@@ -317,7 +317,7 @@ class Win32ComMasterProjectionBackend:
                             f"PATIENT_PLANNER psychology source changed for PatientID {item.patient_id!r}"
                         )
                     psychology_cell = ws.Cells(row, 11)
-                    psychology_cell.NumberFormat = "General"
+                    psychology_cell.NumberFormat = "@"  # Explicit multiline text, not locale-specific General
                     psychology_cell.Value = item.psychology_display
                     psychology_cell.WrapText = True
                     psychology_cell.HorizontalAlignment = -4108
