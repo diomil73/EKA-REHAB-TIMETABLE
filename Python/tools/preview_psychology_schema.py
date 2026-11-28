@@ -109,9 +109,11 @@ def _apply_schema(workbook) -> tuple[tuple[int, int, int], int]:
             _copy_header_style_and_width(
                 planner, planner_headers["ΕΦΑ_Ημέρες"], planner_cols[1]
             )
-        if "ΦΘ_Θεραπευτής" in planner_headers:
+        if "ΕΦΑ_Ώρα" in planner_headers:
+            # Keep all three psychology headings within the same visual group.
+            # The former physical-therapist style made this header blue.
             _copy_header_style_and_width(
-                planner, planner_headers["ΦΘ_Θεραπευτής"], planner_cols[2]
+                planner, planner_headers["ΕΦΑ_Ώρα"], planner_cols[2]
             )
 
         for col, header in zip(planner_cols, PLANNER_HEADERS):
