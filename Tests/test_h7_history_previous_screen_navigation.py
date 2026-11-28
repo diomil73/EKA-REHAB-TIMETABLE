@@ -26,7 +26,8 @@ def test_therapist_report_back_button_same_destination_and_button_width():
     assert 'Array("ekaHistory_Back", 116#)' in src
     installer = inspect.getsource(install_therapist_history_report)
     assert '("Back", "← Προηγούμενη", "ToolbarTherapistDaily")' in installer
-    assert 'width = 90.0 if suffix != "Back" else 116.0' in installer
+    assert 'width = 116.0 if suffix == "Back"' in installer
+    assert '92.0 if suffix == "Master" else 90.0' in installer
     assert 'EnsureOneReportButton ws, "ekaHistory_Back", "← MASTER"' not in src
 
 
