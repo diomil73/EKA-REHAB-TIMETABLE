@@ -25,3 +25,11 @@ def test_inventory_only_prints_navigation_metadata_not_cells():
     source = inspect.getsource(diagnostic.inspect)
     assert ".Cells(" not in source and ".UsedRange" not in source
     assert "SHAPES.items()" in source
+
+
+def test_native_inventory_can_require_the_new_master_button_after_install():
+    source = inspect.getsource(diagnostic.inspect)
+    assert "require_master: bool = False" in source
+    assert 'if name == "ekaHistory_Back" or require_master:' in source
+    main = inspect.getsource(diagnostic.main)
+    assert '"--require-master"' in main
