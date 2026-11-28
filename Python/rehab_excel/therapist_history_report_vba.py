@@ -1220,6 +1220,7 @@ Private Sub EnsureReportButtons(ByVal ws As Worksheet)
     EnsureOneReportButton ws, "ekaHistory_Year", "Έτος", "ShowTherapistHistoryCurrentYear", 66#
     EnsureOneReportButton ws, "ekaHistory_Overall", "Σύνολο", "ShowTherapistHistoryOverall", 80#
     EnsureOneReportButton ws, "ekaHistory_Back", "← Προηγούμενη", "ToolbarTherapistDaily", 116#
+    EnsureOneReportButton ws, "ekaHistory_Master", "← MASTER", "GoToMaster", 92#
     ' The selected report row already refreshes charts automatically.
     ' Retire redundant button on existing templates, including older BZ copies.
     On Error Resume Next
@@ -1268,6 +1269,7 @@ Private Sub PositionReportButtons(ByVal ws As Worksheet)
         Array("ekaHistory_Year", 66#), _
         Array("ekaHistory_Overall", 80#), _
         Array("ekaHistory_Back", 116#), _
+        Array("ekaHistory_Master", 92#), _
         Array("ekaHistory_ManagementExport", 160#), _
         Array("ekaHistory_ManagementView", 160#))
     topPos = ws.Rows(3).Top + 4
@@ -1400,10 +1402,11 @@ def install_therapist_history_report(vbproject, workbook) -> None:
         ("Monthly", "Μηνιαία", "ShowTherapistHistoryMonthly"),
         ("Overall", "Συνολικά", "ShowTherapistHistoryOverall"),
         ("Back", "← Προηγούμενη", "ToolbarTherapistDaily"),
+        ("Master", "← MASTER", "GoToMaster"),
     )
     left = 4.0
     for suffix, caption, macro in button_specs:
-        width = 90.0 if suffix != "Back" else 116.0
+        width = 116.0 if suffix == "Back" else 92.0 if suffix == "Master" else 90.0
         _add_button(report_ws, name=THERAPIST_HISTORY_BUTTON_PREFIX + suffix, caption=caption, macro=macro, left=left, top=48.0, width=width)
         left += width + 6.0
 
