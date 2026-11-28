@@ -12,8 +12,7 @@ from hashlib import sha256
 from pathlib import Path
 import os
 from tempfile import NamedTemporaryFile
-from zipfile import ZipFile, BadZipFile
-import sys
+from zipfile import ZipFile
 
 ROOT = Path(__file__).resolve().parents[2]
 PREVIEWS = (ROOT / "Excel" / "previews").resolve()
@@ -79,7 +78,7 @@ def restore(donor: Path, candidate: Path, output: Path) -> int:
                     data = donor_vba if info.filename == VBA_MEMBER else z_candidate.read(info.filename)
                     z_output.writestr(info, data)
 
-        with ZipFile(output if False else temp) as z_out, ZipFile(candidate) as z_cand:
+        with ZipFile(temp) as z_out, ZipFile(candidate) as z_cand:
             out_items = members(z_out)
             if set(out_items) != set(candidate_items):
                 raise ValueError("Restored archive member inventory mismatch")
@@ -100,7 +99,7 @@ def restore(donor: Path, candidate: Path, output: Path) -> int:
         print("DONOR_AND_CANDIDATE_UNCHANGED=YES")
         print("NATIVE_VBA_AND_USERFORM_AUDIT_REQUIRED=YES")
         return 0
-    except (Exception,) as exc:
+    except Exception as exc:
         print(f"VBA_BINARY_RESTORE=SAFETY_STOP: {type(exc).__name__}: {exc}")
         return 2
     finally:
