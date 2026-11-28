@@ -64,10 +64,18 @@ def inspect(excel, path: Path):
 def main() -> int:
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--root", type=Path, default=ROOT)
+    parser.add_argument(
+        "--preview", type=Path, default=Path(PREVIEW_REL),
+        help="Existing disposable preview inside the repository Excel/previews directory.",
+    )
     args = parser.parse_args()
     root = args.root.resolve()
-    source = root / SOURCE_REL
-    preview = root / PREVIEW_REL
+    source = (root / SOURCE_REL).resolve()
+    preview = (root / args.preview).resolve()
+    preview_dir = (root / "Excel" / "previews").resolve()
+    if not preview.is_relative_to(preview_dir) or preview == source or preview.suffix.casefold() != ".xlsm":
+        print("SAFETY_STOP=PREVIEW_OUTSIDE_ALLOWED_DIRECTORY")
+        return 2
     if sys.platform != "win32":
         print("SAFETY_STOP=WINDOWS_NATIVE_EXCEL_REQUIRED")
         return 2
