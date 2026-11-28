@@ -225,6 +225,7 @@ class Win32ComMasterProjectionBackend:
         workbook = None
         try:
             excel = win32com.client.DispatchEx("Excel.Application")
+            excel.AutomationSecurity = 3  # msoAutomationSecurityForceDisable before opening any file
             excel.Visible = False
             excel.DisplayAlerts = False
             excel.ScreenUpdating = False
