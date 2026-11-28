@@ -377,7 +377,7 @@ def test_fictional_psychology_source_to_master_preview_without_projection_mock(t
     try:
         ws = projected["MASTER_SCHEDULE"]
         # Sorted A02 patient first, after the clinic section row.
-        assert ws["K3"].value == "16:30\\nΔΕ, ΠΕ\\nΣΥΝΘΕΤΙΚΟΣ ΨΥΧΟΛΟΓΟΣ"
+        assert ws["K3"].value == "16:30\nΔΕ, ΠΕ\nΣΥΝΘΕΤΙΚΟΣ ΨΥΧΟΛΟΓΟΣ"
         assert ws["L3"].value in (None, "")
         assert ws["M3"].value == "=PATIENT_PLANNER!E3"
         assert ws["K4"].value in (None, "")
