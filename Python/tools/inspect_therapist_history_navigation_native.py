@@ -26,7 +26,7 @@ def digest(path: Path) -> str:
     return h.hexdigest()
 
 
-def inspect(path: Path) -> int:
+def inspect(path: Path, require_master: bool = False) -> int:
     target = path.resolve()
     if sys.platform != "win32":
         print("SAFETY_STOP=WINDOWS_EXCEL_REQUIRED")
@@ -59,7 +59,7 @@ def inspect(path: Path) -> int:
                 shape = ws.Shapes(name)
             except Exception:
                 print(f"{name}=MISSING")
-                if name == "ekaHistory_Back":
+                if name == "ekaHistory_Back" or require_master:
                     raise RuntimeError("Existing back button missing")
                 continue
             action = str(shape.OnAction).split("!")[-1].strip("'")
@@ -94,8 +94,9 @@ def inspect(path: Path) -> int:
 def main() -> int:
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--source", type=Path, required=True)
+    parser.add_argument("--require-master", action="store_true", help="Fail if direct MASTER button is missing")
     args = parser.parse_args()
-    return inspect(args.source)
+    return inspect(args.source, require_master=args.require_master)
 
 
 if __name__ == "__main__":
