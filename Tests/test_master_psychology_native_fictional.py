@@ -32,3 +32,11 @@ def test_fictional_fixture_projects_exact_psychology_without_real_patients(tmp_p
 def test_native_master_backend_forces_disabled_macros_before_open():
     source = inspect.getsource(Win32ComMasterProjectionBackend.apply)
     assert source.index("excel.AutomationSecurity = 3") < source.index("excel.Workbooks.Open")
+
+
+def test_native_psychology_cell_uses_explicit_text_format_before_value():
+    source = inspect.getsource(Win32ComMasterProjectionBackend.apply)
+    assert 'psychology_cell.NumberFormat = "@"' in source
+    assert source.index('psychology_cell.NumberFormat = "@"') < source.index(
+        "psychology_cell.Value = item.psychology_display"
+    )
