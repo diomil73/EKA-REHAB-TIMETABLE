@@ -28,3 +28,13 @@ def test_therapist_report_back_button_same_destination_and_button_width():
     assert '("Back", "← Προηγούμενη", "ToolbarTherapistDaily")' in installer
     assert 'width = 90.0 if suffix != "Back" else 116.0' in installer
     assert 'EnsureOneReportButton ws, "ekaHistory_Back", "← MASTER"' not in src
+
+
+def test_therapist_report_has_direct_master_return_without_replacing_previous():
+    src = THERAPIST_HISTORY_MODULE_CODE
+    assert 'EnsureOneReportButton ws, "ekaHistory_Back", "← Προηγούμενη", "ToolbarTherapistDaily", 116#' in src
+    assert 'EnsureOneReportButton ws, "ekaHistory_Master", "← MASTER", "GoToMaster", 92#' in src
+    assert 'Array("ekaHistory_Master", 92#)' in src
+    installer = inspect.getsource(install_therapist_history_report)
+    assert '("Master", "← MASTER", "GoToMaster")' in installer
+    assert '92.0 if suffix == "Master"' in installer
