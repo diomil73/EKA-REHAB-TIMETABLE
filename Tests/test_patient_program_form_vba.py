@@ -22,9 +22,9 @@ def test_program_form_preloads_existing_program_into_same_draft():
     code = PATIENT_PROGRAM_FORM_CODE
     assert 'Case "CURRENT"' in code
     assert "mIncluded(treatment) = True" in code
-    assert "mDraftDays(treatment) = Trim$(fields(2))" in code
-    assert "mDraftTimes(treatment) = Trim$(fields(3))" in code
-    assert "mDraftProviders(treatment) = Trim$(fields(4))" in code
+    assert "AddCurrentGroup treatment, Trim$(fields(2)), Trim$(fields(3)), Trim$(fields(4))" in code
+    assert "Private mCurrentGroups As Object" in code
+    assert "CurrentGroupCount(treatment)" in code
     assert "Φορτώθηκε το υπάρχον πρόγραμμα" in code
 
 
@@ -214,3 +214,36 @@ def test_program_form_stays_modeless_and_guarded_against_double_open():
     procedure = code[start:]
     assert "If frmPatientScheduling.Visible Then Exit Sub" in procedure
     assert "frmPatientScheduling.Show vbModeless" in procedure
+
+
+def test_program_form_accumulates_repeated_current_rows_in_ordered_collections():
+    code = PATIENT_PROGRAM_FORM_CODE
+    assert 'Set mCurrentGroups = CreateObject("Scripting.Dictionary")' in code
+    assert "Private Sub AddCurrentGroup" in code
+    assert "groups.Add Array(dayPattern, rawTime, provider)" in code
+    assert "Private Function CurrentGroupCount" in code
+    assert "For Each item In groups" in code
+
+
+def test_program_form_displays_all_repeated_current_rows_without_collapsing():
+    code = PATIENT_PROGRAM_FORM_CODE
+    assert "CurrentGroupSummary(treatment, 0)" in code
+    assert "CurrentGroupSummary(treatment, 1)" in code
+    assert "CurrentGroupSummary(treatment, 2)" in code
+    assert 'CurrentGroupCount(treatment) > 1' in code
+
+
+def test_program_form_blocks_lossy_edit_auto_completion_and_legacy_save_for_multiple_rows():
+    code = PATIENT_PROGRAM_FORM_CODE
+    assert "If CurrentGroupCount(newTreatment) > 1 Then" in code
+    assert "If CurrentGroupCount(mCurrentTreatment) > 1 Then Exit Sub" in code
+    assert "Not HasMultipleCurrentGroups()" in code
+    assert "Η παλιά αποθήκευση μίας ώρας/ημερών δεν επιτρέπεται να τις συμπτύξει" in code
+    assert "Η νέα συναλλαγή δεν έχει ενεργοποιηθεί ακόμη" in code
+
+
+def test_single_current_row_remains_compatible_with_legacy_editor():
+    code = PATIENT_PROGRAM_FORM_CODE
+    assert "LoadSingleCurrentGroupIntoLegacyDraft treatment" in code
+    assert "If CurrentGroupCount(treatment) <> 1 Then Exit Sub" in code
+    assert "If CurrentGroupCount(treatment) > 1 Then Exit Function" in code
