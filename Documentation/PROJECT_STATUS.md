@@ -2399,3 +2399,7 @@ The 10/11/2026 uploaded manual remains historical, F=5/U=19/V=0, unchanged. Full
 ### Additional blocker — grouped transaction must preserve MASTER
 
 Source review confirms the in-memory grouped transaction clears legacy `PATIENT_PLANNER` cells, but the established `BuildTreatmentDisplay` in `patient_program_master_render_vba.py` reads only those cells. `reader.py` does overlay `PROGRAM_WEEKLY_SLOTS` for scheduling, but MASTER renderer does not. A naïve VBA integration would therefore lose the treatment display on MASTER. Do not enable grouped save until one-group legacy mirror and multi-group MASTER rendering are handled and verified. See Master Guide §4.269.
+
+### 2026-11-29 — Grouped MASTER renderer source staged; pending verification
+
+The renderer now prefers canonical PROGRAM_WEEKLY_SLOTS rows and groups them by clock plus optional display name, preserving repeated weekdays at different clocks. Legacy PATIENT_PLANNER display remains the fallback when no granular rows exist; malformed matching granular data stops rendering. Four source-contract tests were added. Code SHA `c1956ea38c5b719fe02e0246a2e9c569e019bc10`; test SHA `21671a349c184f49ddc3634f0b496497ab5f62fe`. No pytest/CI/native Excel result yet. The visual behavior and row-height/wrapping require a disposable native Excel check. Grouped Save remains blocked pending full coordinated transaction and independent MASTER readback. See §4.270.
