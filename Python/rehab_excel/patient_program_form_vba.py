@@ -114,6 +114,7 @@ Private mProviders As Object
 Private mDraftDays As Object
 Private mDraftTimes As Object
 Private mDraftProviders As Object
+Private mCurrentGroups As Object
 Private mIncluded As Object
 Private mStandardSlots As Collection
 Private mReclinedSlots As Collection
@@ -155,6 +156,7 @@ Private Sub UserForm_Initialize()
     Set mDraftDays = CreateObject("Scripting.Dictionary")
     Set mDraftTimes = CreateObject("Scripting.Dictionary")
     Set mDraftProviders = CreateObject("Scripting.Dictionary")
+    Set mCurrentGroups = CreateObject("Scripting.Dictionary")
     Set mIncluded = CreateObject("Scripting.Dictionary")
     Set mStandardSlots = New Collection
     Set mReclinedSlots = New Collection
@@ -213,9 +215,7 @@ Private Sub LoadProgramConfiguration()
                 If UBound(fields) >= 4 Then
                     treatment = fields(1)
                     mIncluded(treatment) = True
-                    If Len(Trim$(fields(2))) > 0 Then mDraftDays(treatment) = Trim$(fields(2))
-                    If Len(Trim$(fields(3))) > 0 Then mDraftTimes(treatment) = Trim$(fields(3))
-                    If Len(Trim$(fields(4))) > 0 Then mDraftProviders(treatment) = Trim$(fields(4))
+                    AddCurrentGroup treatment, Trim$(fields(2)), Trim$(fields(3)), Trim$(fields(4))
                 End If
             Case "DAY_PATTERN"
                 If UBound(fields) >= 1 Then cboDayPattern.AddItem fields(1)
@@ -225,6 +225,18 @@ Private Sub LoadProgramConfiguration()
                 If UBound(fields) >= 1 Then mReclinedSlots.Add fields(1)
         End Select
 NextLine:
+    Next i
+
+    ' Do not expose a lossy single-value editor for treatments with repeated CURRENT rows.
+    For i = 0 To lstTreatments.ListCount - 1
+        treatment = CStr(lstTreatments.List(i, 0))
+        If CurrentGroupCount(treatment) > 1 Then
+            If mDraftDays.Exists(treatment) Then mDraftDays.Remove treatment
+            If mDraftTimes.Exists(treatment) Then mDraftTimes.Remove treatment
+            If mDraftProviders.Exists(treatment) Then mDraftProviders.Remove treatment
+        ElseIf CurrentGroupCount(treatment) = 1 Then
+            LoadSingleCurrentGroupIntoLegacyDraft treatment
+        End If
     Next i
 
     mLoading = False
@@ -241,6 +253,58 @@ LoadError:
     lblStatus.Caption = "Δεν ήταν δυνατή η φόρτωση του προγράμματος: " & Err.Description
 End Sub
 
+Private Sub AddCurrentGroup(ByVal treatment As String, ByVal dayPattern As String, _
+                           ByVal rawTime As String, ByVal provider As String)
+    Dim groups As Collection
+    If Not mCurrentGroups.Exists(treatment) Then
+        Set groups = New Collection
+        mCurrentGroups.Add treatment, groups
+    Else
+        Set groups = mCurrentGroups(treatment)
+    End If
+    groups.Add Array(dayPattern, rawTime, provider)
+End Sub
+
+Private Function CurrentGroupCount(ByVal treatment As String) As Long
+    If mCurrentGroups.Exists(treatment) Then
+        CurrentGroupCount = mCurrentGroups(treatment).Count
+    End If
+End Function
+
+Private Sub LoadSingleCurrentGroupIntoLegacyDraft(ByVal treatment As String)
+    Dim item As Variant
+    If CurrentGroupCount(treatment) <> 1 Then Exit Sub
+    item = mCurrentGroups(treatment)(1)
+    If Len(CStr(item(0))) > 0 Then mDraftDays(treatment) = CStr(item(0))
+    If Len(CStr(item(1))) > 0 Then mDraftTimes(treatment) = CStr(item(1))
+    If Len(CStr(item(2))) > 0 Then mDraftProviders(treatment) = CStr(item(2))
+End Sub
+
+Private Function CurrentGroupSummary(ByVal treatment As String, ByVal fieldIndex As Long) As String
+    Dim item As Variant
+    Dim groups As Collection
+    Dim value As String
+    If Not mCurrentGroups.Exists(treatment) Then Exit Function
+    Set groups = mCurrentGroups(treatment)
+    For Each item In groups
+        value = CStr(item(fieldIndex))
+        If Len(value) > 0 Then
+            If Len(CurrentGroupSummary) > 0 Then CurrentGroupSummary = CurrentGroupSummary & " / "
+            CurrentGroupSummary = CurrentGroupSummary & value
+        End If
+    Next item
+End Function
+
+Private Function HasMultipleCurrentGroups() As Boolean
+    Dim key As Variant
+    For Each key In mCurrentGroups.Keys
+        If CurrentGroupCount(CStr(key)) > 1 Then
+            HasMultipleCurrentGroups = True
+            Exit Function
+        End If
+    Next key
+End Function
+
 Private Sub lstTreatments_Click()
     Dim newTreatment As String
 
@@ -252,11 +316,18 @@ Private Sub lstTreatments_Click()
     mCurrentTreatment = newTreatment
     mIncluded(newTreatment) = True
     RefreshTreatmentRow newTreatment
+    If CurrentGroupCount(newTreatment) > 1 Then
+        lblEditing.Caption = "Υπάρχουν πολλαπλές εβδομαδιαίες εγγραφές: " & newTreatment
+        lblStatus.Caption = "Η θεραπεία έχει " & CStr(CurrentGroupCount(newTreatment)) & _
+            " εγγραφές. Η επεξεργασία και αποθήκευση πολλαπλών ομάδων θα ενεργοποιηθεί μετά τη νέα συναλλαγή. Δεν αλλάξαμε τα υπάρχοντα δεδομένα."
+        Exit Sub
+    End If
     LoadCurrentTreatmentEditor
 End Sub
 
 Private Sub SaveCurrentDraft()
     If Len(mCurrentTreatment) = 0 Then Exit Sub
+    If CurrentGroupCount(mCurrentTreatment) > 1 Then Exit Sub
 
     If Len(Trim$(cboDayPattern.Value)) > 0 Then
         mDraftDays(mCurrentTreatment) = Trim$(cboDayPattern.Value)
@@ -304,6 +375,7 @@ End Function
 
 Private Function TreatmentIsComplete(ByVal treatment As String) As Boolean
     If Not IsIncluded(treatment) Then Exit Function
+    If CurrentGroupCount(treatment) > 1 Then Exit Function
     If Len(DraftValue(mDraftDays, treatment)) = 0 Then Exit Function
     If Len(DraftValue(mDraftTimes, treatment)) = 0 Then Exit Function
     If RequiresProvider(treatment) Then
@@ -336,9 +408,15 @@ Private Sub RefreshTreatmentRow(ByVal treatment As String)
             Else
                 lstTreatments.List(i, 1) = ""
             End If
-            lstTreatments.List(i, 2) = DraftValue(mDraftDays, treatment)
-            lstTreatments.List(i, 3) = DraftValue(mDraftTimes, treatment)
-            lstTreatments.List(i, 4) = DraftValue(mDraftProviders, treatment)
+            If CurrentGroupCount(treatment) > 1 Then
+                lstTreatments.List(i, 2) = CurrentGroupSummary(treatment, 0)
+                lstTreatments.List(i, 3) = CurrentGroupSummary(treatment, 1)
+                lstTreatments.List(i, 4) = CurrentGroupSummary(treatment, 2)
+            Else
+                lstTreatments.List(i, 2) = DraftValue(mDraftDays, treatment)
+                lstTreatments.List(i, 3) = DraftValue(mDraftTimes, treatment)
+                lstTreatments.List(i, 4) = DraftValue(mDraftProviders, treatment)
+            End If
             Exit Sub
         End If
     Next i
@@ -438,8 +516,8 @@ Private Sub UpdateDraftStatus()
         End If
     Next i
 
-    cmdAutoComplete.Enabled = (includedCount > 0)
-    cmdSaveProgram.Enabled = DraftIsComplete()
+    cmdAutoComplete.Enabled = (includedCount > 0 And Not HasMultipleCurrentGroups())
+    cmdSaveProgram.Enabled = (DraftIsComplete() And Not HasMultipleCurrentGroups())
     If Len(mCurrentTreatment) > 0 Then
         lblStatus.Caption = CStr(completeCount) & "/" & CStr(includedCount) & _
             " θεραπείες πλήρεις. Ενεργή τώρα: " & mCurrentTreatment
@@ -621,6 +699,10 @@ Private Sub SavePatientProgramAtomic()
     Dim errorText As String
 
     SaveCurrentDraft
+    If HasMultipleCurrentGroups() Then
+        Err.Raise vbObjectError + 2938, "SavePatientProgramAtomic", _
+            "Υπάρχουν πολλαπλές εβδομαδιαίες εγγραφές. Η παλιά αποθήκευση μίας ώρας/ημερών δεν επιτρέπεται να τις συμπτύξει. Η νέα συναλλαγή δεν έχει ενεργοποιηθεί ακόμη."
+    End If
     If Not DraftIsComplete() Then
         Err.Raise vbObjectError + 2930, "SavePatientProgramAtomic", _
             "Το πρόγραμμα δεν είναι ακόμη πλήρες. Χρησιμοποίησε Αυτόματη συμπλήρωση ή συμπλήρωσε τα κενά πεδία."
