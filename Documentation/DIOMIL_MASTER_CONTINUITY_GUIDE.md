@@ -4160,3 +4160,21 @@ The new workbook-independent contract:
 This is the first source-level slice only. It does **not** yet connect the grouped contract to the VBA form, create or update workbook rows, perform transactional rollback, or prove native Excel save/reopen. Those remain explicit next steps.
 
 New test module has been added but has not yet been executed locally or in CI. No workbook was opened or modified.
+
+
+### Second implementation slice: rollback-safe worksheet partition writer
+
+Added `Python/rehab_excel/weekly_slots_writer.py` with `replace_patient_treatment_rows()`.
+
+Contract:
+- requires the exact `PROGRAM_WEEKLY_SLOTS` header schema and a valid pre-existing source;
+- accepts only non-empty records for exactly one patient/treatment partition;
+- reuses old row positions, appends only when more rows are required, and clears surplus old partition rows without shifting unrelated worksheet rows;
+- snapshots values and number formats before mutation;
+- validates the complete resulting weekly source through the independent reader, including inpatient membership and cross-specialty collision checks;
+- restores the affected cells and removes newly appended empty tail rows on any failure;
+- deliberately does not save the workbook. The caller must own file locking, durable save, close/reopen, and independent readback.
+
+Added `Tests/test_weekly_slots_writer.py` for partition replacement, preservation of other patients, empty/mismatched request rejection, conflict rollback and unknown-inpatient rejection.
+
+This writer is not yet called by the VBA form or bridge. It is a tested-in-isolation implementation component only after the PC test run succeeds. It does not establish operational save/reopen.
