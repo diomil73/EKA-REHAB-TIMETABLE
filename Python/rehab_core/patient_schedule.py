@@ -10,6 +10,15 @@ from .models import BaseScheduleEntry, Session
 from .replacement_options import ReplacementProviderOption, order_timeslots_by_preference
 
 
+# Only these specialties have provider-owned operational Session records.
+# Optional display names on every other specialty must not erase patient occupancy.
+_PROVIDER_OWNED_TREATMENTS = frozenset({"φθ", "ρομποτικό"})
+
+
+def _is_provider_owned_treatment(treatment: str) -> bool:
+    return treatment.strip().casefold() in _PROVIDER_OWNED_TREATMENTS
+
+
 def recurring_patient_conflict_ids(
     *,
     entries: Iterable[BaseScheduleEntry],
@@ -52,18 +61,17 @@ def nonprovider_patient_conflicts_on_date(
 ) -> tuple[BaseScheduleEntry, ...]:
     """Return non-provider specialty commitments blocking one patient slot.
 
-    Provider-owned sessions (for example ΦΘ/Ρομποτικό) are already represented
-    by the operational Session list and are handled by the existing availability
-    engine, including replacements and patient absences. This gate adds the
-    specialties that previously vanished from availability because they have no
-    therapist column in PATIENT_PLANNER, such as Εργο, Λογο, ΕΦΑ, Πισίνα and
-    Ανακλινόμενο.
+    Provider-owned sessions (ΦΘ/Ρομποτικό) are represented by the operational
+    Session list and handled by the existing availability engine. Every other
+    specialty is a patient-time commitment, whether its optional display-name
+    field is blank or populated. Provider-name presence must never decide whether
+    Εργο, Λογο, Ψυχ, ΕΦΑ, Πισίνα or Ανακλινόμενο occupies the patient's time.
     """
 
     return tuple(
         entry
         for entry in entries
-        if entry.therapist_id is None
+        if not _is_provider_owned_treatment(entry.treatment)
         and entry.patient_id == patient_id
         and entry.start_time == target_time
         and pattern_applies_on_date(entry.day_pattern, target_date)
