@@ -4039,3 +4039,26 @@ The operator confirmed that the exact positional clock/day group-count rule appl
 - Python/CI GREEN, native Excel GREEN και επιχειρησιακή αποδοχή αναφέρονται ξεχωριστά.
 
 **Ακριβές επόμενο βήμα:** ο χειριστής εκτελεί μόνο το read-only catalogue/schema inventory παραπάνω στο PC και επιστρέφει το πλήρες privacy-safe output. Με βάση τα πραγματικά ευρήματα επιλέγεται το επόμενο διακριτό disposable working copy και ξεκινά η πρώτη ολοκληρωμένη δοκιμή ασθενούς/προγράμματος. Δεν ξανατρέχουμε την πλήρη regression 3.012 tests χωρίς νέα αλλαγή κώδικα.
+
+
+## 2026-11-29 — Operator clarification: provider names outside ΦΘ are not scheduling requirements
+
+This section supersedes any older wording in the preceding inventory/roadmap that treats a psychologist directory or optional provider-name columns for Εργο/Λογο as schema-readiness requirements.
+
+The operator clarified:
+- For Ψυχ, Εργο and Λογο, the scheduling requirement is the occupied patient time slot, not the provider's name.
+- The operator can enter a display name manually where useful; it is not required for scheduling correctness.
+- There is no replacement workflow for these specialties. Replacement automation remains limited to ΦΘ.
+- The absence of a psychologist directory and the absence of Εργο/Λογο provider columns are therefore **not blockers**.
+- Ψυχ itself must still be available as a treatment in the SETTINGS treatment catalogue / patient-program UI. This is distinct from having a psychologist-name catalogue.
+- All non-ΦΘ occupied time slots must still be visible to patient conflict detection and ΦΘ replacement search, even when no provider name exists.
+
+Baseline source review at HEAD `f96c95369ae04802696d1d0ee784e02b34255721` found that `patient_program_draft.py` already makes provider metadata optional for Ψυχ/Εργο/Λογο and requires a provider only for ΦΘ. The form's atomic writer tolerates a missing optional provider column when the provider field is blank; time/day columns remain required. Keep this behavior and add explicit regression coverage rather than adding unnecessary provider directories/columns.
+
+Granular `PROGRAM_WEEKLY_SLOTS` is a separate question. It is the lossless target for multiple clock/day groups, but the presence of its reader does not prove that the live form writes to it or that every schedule/conflict/replacement reader overlays it. Trace those integrations before treating it as mandatory workbook schema or adding a sheet to any workbook.
+
+The current form has one day-pattern selector and one time selector per treatment. Multi-group authoring/persistence through the live UI remains unproven. Do not store slash-separated times in legacy single-clock `PATIENT_PLANNER` fields.
+
+Detailed operator decision and implementation order: `Documentation/DECISIONS_NON_PHYSIO_PROVIDER_SCOPE_20261129.md`.
+
+**Next engineering checkpoint:** trace all recurring-schedule read paths and the ΦΘ replacement candidate path; then implement focused lossless multi-group UI/write/readback integration only where the actual dependency map requires it. Preserve all existing frozen workbooks, private patient data, VBA integrity and Gate 2 boundaries.
