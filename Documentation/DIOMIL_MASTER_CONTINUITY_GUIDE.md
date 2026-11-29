@@ -4612,3 +4612,15 @@ Added regression tests in `Tests/test_diagnose_patient_program_form_native.py` f
 **Next PC action after pulling this commit:** rerun the same diagnostic with the same source and output arguments. The previous failed run removes the output copy it created, so the same output path should be available unless another process created a file there. If the rerun stops, capture the full new `SAFETY STOP` line and exit code. That will identify the exact phase without exposing workbook contents. Do not enable macros, open the source for editing, or attempt a manual repair.
 
 The previous native attempt remains **NOT GREEN**. The revised diagnostic itself still requires CI confirmation, then a new Windows/Excel execution. No grouped operational save has been enabled.
+
+
+### 4.265.1 Exact cause found and fixed — Auto_Open detector regex — 29/11/2026
+
+The operator's rerun exposed:
+`Native Excel installation failed at stage: check for Auto_Open procedures; exception_type=PatternError`.
+
+Inspected the exact committed source. The regex ended with `(?:\\\\(|$)` inside a raw Python string. The doubled backslash escaped itself, leaving an unmatched opening parenthesis in the regex grammar. This was a defect in our diagnostic, not evidence of a workbook Auto_Open macro or Excel/VBA corruption.
+
+Fixed the pattern to `(?:\\(|$)` in commit `0c95575f6a02d90cf2fda1a98abbdbd7bfb764cd`. Added a regression test in commit `b19e39847a4b98c6951cae6e73118836901568b9` to compile the exact detector and verify positive/negative declarations.
+
+The previous run's stop occurred before any UserForm installation. Its failed output copy is removed by the diagnostic's failure cleanup. After pulling the fix, rerun the same command and capture the next full SAFETY STOP if any. The next stage may expose a distinct native Excel/VBA issue; do not infer success from this regex fix alone.
