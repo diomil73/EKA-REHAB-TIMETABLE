@@ -117,6 +117,7 @@ Private mDraftProviders As Object
 Private mCurrentGroups As Object
 Private mIncluded As Object
 Private mGroupEditMode As Object
+Private mSourceCells As Object
 Private mSelectedGroupIndex As Long
 Private mStandardSlots As Collection
 Private mReclinedSlots As Collection
@@ -161,6 +162,7 @@ Private Sub UserForm_Initialize()
     Set mCurrentGroups = CreateObject("Scripting.Dictionary")
     Set mIncluded = CreateObject("Scripting.Dictionary")
     Set mGroupEditMode = CreateObject("Scripting.Dictionary")
+    Set mSourceCells = CreateObject("Scripting.Dictionary")
     mSelectedGroupIndex = 0
     Set mStandardSlots = New Collection
     Set mReclinedSlots = New Collection
@@ -214,6 +216,10 @@ Private Sub LoadProgramConfiguration()
                     If Not mProviders.Exists(treatment) Then _
                         Set mProviders(treatment) = New Collection
                     mProviders(treatment).Add provider
+                End If
+            Case "SOURCE_CELL"
+                If UBound(fields) >= 2 Then
+                    mSourceCells(fields(1)) = fields(2)
                 End If
             Case "CURRENT"
                 If UBound(fields) >= 4 Then
