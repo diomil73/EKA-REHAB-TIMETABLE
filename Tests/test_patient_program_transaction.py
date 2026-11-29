@@ -133,6 +133,33 @@ def test_two_sheet_grouped_replacement_rolls_back_both_sheets_on_late_conflict()
     assert weekly_after == weekly_before
 
 
+def test_transaction_rejects_planner_row_for_different_patient_before_any_write():
+    planner, weekly = _worksheets()
+    before_planner = [planner.cell(2, col).value for col in range(1, planner.max_column + 1)]
+    before_weekly = [
+        [weekly.cell(row, col).value for col in range(1, 7)]
+        for row in range(1, weekly.max_row + 1)
+    ]
+    with pytest.raises(PatientProgramTransactionError, match="does not belong"):
+        replace_patient_program_partitions(
+            planner,
+            weekly,
+            patient_id="P999",
+            patient_row=2,
+            partitions={
+                "Εργο": (
+                    WeeklySlotRecord("P999", "Εργο", "ΔΕ", time(9, 0), None, "E2"),
+                )
+            },
+            inpatient_ids=("P001", "P002", "P999"),
+        )
+    assert [planner.cell(2, col).value for col in range(1, planner.max_column + 1)] == before_planner
+    assert [
+        [weekly.cell(row, col).value for col in range(1, 7)]
+        for row in range(1, weekly.max_row + 1)
+    ] == before_weekly
+
+
 def test_empty_partition_requires_explicit_clear_authorization():
     planner, weekly = _worksheets()
     with pytest.raises(PatientProgramTransactionError, match="explicit clear_treatments"):
