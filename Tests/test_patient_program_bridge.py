@@ -374,3 +374,59 @@ def test_source_cell_mapping_fails_closed_for_duplicate_or_missing_headers(tmp_p
             patient_id="P001",
             treatments=("ΦΘ",),
         )
+
+
+
+def test_editor_group_request_parser_reads_one_row_and_exact_source_cell():
+    treatment, group, source_cell = bridge._parse_editor_group_request(
+        "Εργο|ΔΕ-ΤΕ|09:00|Χειροκίνητο όνομα|G2"
+    )
+    assert treatment == "Εργο"
+    assert group == ("ΔΕ-ΤΕ", "09:00", "Χειροκίνητο όνομα")
+    assert source_cell == "G2"
+
+
+def test_editor_group_expansion_bridge_groups_rows_by_treatment_and_preserves_order(capsys):
+    bridge._emit_editor_grouped_slots(
+        "P001",
+        [
+            "Εργο|ΔΕ-ΤΕ|09:00||G2",
+            "Εργο|ΤΡ-ΠΕ|11:15||G2",
+            "Ψυχ|ΠΑ|12:00|Χειροκίνητο όνομα|J2",
+        ],
+    )
+    assert capsys.readouterr().out.splitlines() == [
+        "OK\tP001",
+        "SLOT\tP001\tΕργο\tΔΕ\t09:00\t\tG2",
+        "SLOT\tP001\tΕργο\tΤΕ\t09:00\t\tG2",
+        "SLOT\tP001\tΕργο\tΤΡ\t11:15\t\tG2",
+        "SLOT\tP001\tΕργο\tΠΕ\t11:15\t\tG2",
+        "SLOT\tP001\tΨυχ\tΠΑ\t12:00\tΧειροκίνητο όνομα\tJ2",
+    ]
+
+
+def test_editor_group_expansion_bridge_rejects_inconsistent_source_cell_mapping():
+    with pytest.raises(ValueError, match="inconsistent source-cell"):
+        bridge._emit_editor_grouped_slots(
+            "P001",
+            [
+                "Εργο|ΔΕ|09:00||G2",
+                "Εργο|ΤΡ|11:00||G3",
+            ],
+        )
+
+
+def test_editor_group_expansion_bridge_rejects_cross_treatment_slot_collision():
+    with pytest.raises(Exception, match="Patient slot conflict"):
+        bridge._emit_editor_grouped_slots(
+            "P001",
+            [
+                "Εργο|ΔΕ|09:00||G2",
+                "Ψυχ|ΔΕ|09:00||J2",
+            ],
+        )
+
+
+def test_editor_group_expansion_bridge_requires_at_least_one_group():
+    with pytest.raises(ValueError, match="At least one editor group"):
+        bridge._emit_editor_grouped_slots("P001", [])
