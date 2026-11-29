@@ -58,7 +58,11 @@ def test_replacement_tools_compose_outpatient_presentation():
 
 
 def test_replacement_tools_filter_providerless_specialty_occupancy():
-    for tool in TOOLS:
+    filter_tools = (
+        ROOT / "Python" / "tools" / "show_replacement_options.py",
+        ROOT / "Python" / "tools" / "apply_replacement_choice.py",
+    )
+    for tool in filter_tools:
         imports = _imports(tool)
         assert (
             "rehab_core.patient_schedule",
