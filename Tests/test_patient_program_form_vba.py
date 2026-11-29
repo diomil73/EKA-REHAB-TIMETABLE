@@ -371,3 +371,13 @@ def test_grouped_expansion_builder_blocks_uncommitted_editor_values_and_empty_cl
     assert "Πάτησε Προσθήκη πριν από τον έλεγχο" in builder
     assert "Η αφαίρεση όλων των ομάδων δεν υποστηρίζεται ακόμη" in builder
     assert "Δεν βρέθηκε έγκυρο κελί προέλευσης" in builder
+
+
+
+def test_group_add_requires_explicit_new_when_an_existing_group_is_selected():
+    code = PATIENT_PROGRAM_FORM_CODE
+    start = code.index("Private Sub cmdGroupAdd_Click")
+    end = code.index("Private Sub cmdGroupUpdate_Click", start)
+    handler = code[start:end]
+    assert "If mSelectedGroupIndex > 0 Then" in handler
+    assert "Για νέα εγγραφή πάτησε πρώτα Νέα." in handler
