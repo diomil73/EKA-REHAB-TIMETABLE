@@ -529,20 +529,26 @@ End Sub
 
 Private Sub EnsureGroupEditMode(ByVal treatment As String)
     Dim groups As Collection
-    Dim item As Variant
+    Dim newGroups As Collection
+    Dim draftItem As Variant
     If Not mCurrentGroups.Exists(treatment) Then
         Set groups = New Collection
         mCurrentGroups.Add treatment, groups
     Else
         Set groups = mCurrentGroups(treatment)
     End If
-    If groups.Count = 0 Then
-        If Len(DraftValue(mDraftDays, treatment)) > 0 Or _
-           Len(DraftValue(mDraftTimes, treatment)) > 0 Or _
-           Len(DraftValue(mDraftProviders, treatment)) > 0 Then
-            groups.Add Array(DraftValue(mDraftDays, treatment), _
-                             DraftValue(mDraftTimes, treatment), _
-                             DraftValue(mDraftProviders, treatment))
+    If Len(DraftValue(mDraftDays, treatment)) > 0 Or _
+       Len(DraftValue(mDraftTimes, treatment)) > 0 Or _
+       Len(DraftValue(mDraftProviders, treatment)) > 0 Then
+        draftItem = Array(DraftValue(mDraftDays, treatment), _
+                          DraftValue(mDraftTimes, treatment), _
+                          DraftValue(mDraftProviders, treatment))
+        If groups.Count = 0 Then
+            groups.Add draftItem
+        ElseIf groups.Count = 1 Then
+            Set newGroups = New Collection
+            newGroups.Add draftItem
+            Set mCurrentGroups(treatment) = newGroups
         End If
     End If
     If mDraftDays.Exists(treatment) Then mDraftDays.Remove treatment
