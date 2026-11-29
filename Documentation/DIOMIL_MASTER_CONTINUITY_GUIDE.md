@@ -3789,7 +3789,7 @@ Macro activation is a required, expected step for the workbook's interactive fun
 
 **Next implementation/verification sequence (no production writeback):**
 1. Inspect the exact target demo workbook's SETTINGS treatment catalogue and PATIENT_PLANNER headers; verify which specialties are truly exposed, including Ψυχ.
-2. Reuse the existing A:V P/Q mapping and shared parser; add exact source-only regression tests for P107/Q107, a three-day/one-day split, group-count mismatch and malformed tokens. Surface repeated-weekday cases for operator review rather than silently collapsing them.
+2. Reuse the existing A:V P/Q mapping and shared parser; add exact source-only regression tests for P107/Q107, a three-day/one-day split, group-count mismatch and malformed tokens. Preserve repeated-weekday entries at distinct times as separate appointments; assess actual conflicts through the patient/provider interval rules.
 3. Extend the patient-program editor with explicit add/remove controls and a clear distinction between “not scheduled” and “remove existing specialty”; make save clear only the explicitly removed treatment's corresponding time/day/provider fields, with preflight snapshots, readback and rollback.
 4. Define and implement a programme-change ledger with effective date/time and before/after treatment facts (and a reason/actor if the operator confirms those fields), without rewriting finalized attendance history. Rebuild MASTER from the current programme while keeping historical finalized facts immutable.
 5. Verify native Excel behavior only in a distinct approved disposable workbook, then exercise new patient admission, add specialty later, change schedule, remove specialty, save/close/reopen, MASTER readback and historical preservation.
