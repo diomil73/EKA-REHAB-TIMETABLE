@@ -24,16 +24,19 @@ def _worksheets():
         time(11, 0), "Τρ-Πε", "Εργοθεραπευτής",
         time(12, 0), "Πα",
     ))
+    patients = workbook.create_sheet("PATIENTS")
+    patients.append(("PatientID",))
+    patients.append(("P001",))
     weekly = workbook.create_sheet("PROGRAM_WEEKLY_SLOTS")
     weekly.append((
         "PatientID", "Treatment", "Weekday", "StartTime", "Therapist", "SourceCell"
     ))
     weekly.append(("P002", "Εργο", "ΔΕ", time(10, 0), "Άλλος", "E3"))
-    return planner, weekly
+    return planner, weekly, patients
 
 
 def test_two_sheet_grouped_replacement_clears_legacy_cells_and_writes_all_rows():
-    planner, weekly = _worksheets()
+    planner, weekly, patients = _worksheets()
     records = {
         "Εργο": (
             WeeklySlotRecord("P001", "Εργο", "ΔΕ", time(9, 0), "Χειροκίνητο", "E2"),
@@ -47,6 +50,7 @@ def test_two_sheet_grouped_replacement_clears_legacy_cells_and_writes_all_rows()
     written = replace_patient_program_partitions(
         planner,
         weekly,
+        patients_worksheet=patients,
         patient_id="P001",
         patient_row=2,
         partitions=records,
@@ -63,13 +67,14 @@ def test_two_sheet_grouped_replacement_clears_legacy_cells_and_writes_all_rows()
 
 
 def test_multiple_partitions_validate_final_state_not_intermediate_old_rows():
-    planner, weekly = _worksheets()
+    planner, weekly, patients = _worksheets()
     weekly.append(("P001", "Εργο", "ΔΕ", time(8, 45), None, "E2"))
     weekly.append(("P001", "Λογο", "ΔΕ", time(9, 30), None, "H2"))
 
     written = replace_patient_program_partitions(
         planner,
         weekly,
+        patients_worksheet=patients,
         patient_id="P001",
         patient_row=2,
         partitions={
@@ -89,7 +94,7 @@ def test_multiple_partitions_validate_final_state_not_intermediate_old_rows():
 
 
 def test_two_sheet_grouped_replacement_rolls_back_both_sheets_on_late_conflict():
-    planner, weekly = _worksheets()
+    planner, weekly, patients = _worksheets()
     planner_before = [
         (planner.cell(2, col).value, planner.cell(2, col).number_format)
         for col in range(1, planner.max_column + 1)
@@ -114,6 +119,7 @@ def test_two_sheet_grouped_replacement_rolls_back_both_sheets_on_late_conflict()
         replace_patient_program_partitions(
             planner,
             weekly,
+            patients_worksheet=patients,
             patient_id="P001",
             patient_row=2,
             partitions=records,
@@ -134,16 +140,17 @@ def test_two_sheet_grouped_replacement_rolls_back_both_sheets_on_late_conflict()
 
 
 def test_transaction_rejects_planner_row_for_different_patient_before_any_write():
-    planner, weekly = _worksheets()
+    planner, weekly, patients = _worksheets()
     before_planner = [planner.cell(2, col).value for col in range(1, planner.max_column + 1)]
     before_weekly = [
         [weekly.cell(row, col).value for col in range(1, 7)]
         for row in range(1, weekly.max_row + 1)
     ]
-    with pytest.raises(PatientProgramTransactionError, match="does not belong"):
+    with pytest.raises(PatientProgramTransactionError, match="registry row does not belong"):
         replace_patient_program_partitions(
             planner,
             weekly,
+            patients_worksheet=patients,
             patient_id="P999",
             patient_row=2,
             partitions={
@@ -161,11 +168,12 @@ def test_transaction_rejects_planner_row_for_different_patient_before_any_write(
 
 
 def test_empty_partition_requires_explicit_clear_authorization():
-    planner, weekly = _worksheets()
+    planner, weekly, patients = _worksheets()
     with pytest.raises(PatientProgramTransactionError, match="explicit clear_treatments"):
         replace_patient_program_partitions(
             planner,
             weekly,
+            patients_worksheet=patients,
             patient_id="P001",
             patient_row=2,
             partitions={"Εργο": ()},
@@ -174,10 +182,11 @@ def test_empty_partition_requires_explicit_clear_authorization():
 
 
 def test_explicit_clear_removes_only_matching_patient_treatment_and_legacy_cells():
-    planner, weekly = _worksheets()
+    planner, weekly, patients = _worksheets()
     written = replace_patient_program_partitions(
         planner,
         weekly,
+        patients_worksheet=patients,
         patient_id="P001",
         patient_row=2,
         partitions={"Εργο": ()},
@@ -194,7 +203,7 @@ def test_explicit_clear_removes_only_matching_patient_treatment_and_legacy_cells
 
 
 def test_grouped_source_cell_must_match_patient_planner_time_cell():
-    planner, weekly = _worksheets()
+    planner, weekly, patients = _worksheets()
     records = {
         "Εργο": (
             WeeklySlotRecord("P001", "Εργο", "ΔΕ", time(9, 0), None, "F2"),
@@ -204,6 +213,7 @@ def test_grouped_source_cell_must_match_patient_planner_time_cell():
         replace_patient_program_partitions(
             planner,
             weekly,
+            patients_worksheet=patients,
             patient_id="P001",
             patient_row=2,
             partitions=records,
