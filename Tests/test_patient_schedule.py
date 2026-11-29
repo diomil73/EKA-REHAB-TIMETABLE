@@ -148,3 +148,32 @@ def test_permanent_change_does_not_conflict_with_its_own_source_entry():
     )
     assert check.allowed is True
     assert check.patient_conflicts == ()
+
+
+def test_optional_manual_specialty_name_still_blocks_patient_replacement_time():
+    # A manually typed display name is metadata, not evidence of a provider-owned
+    # session. Ψυχ/Εργο/Λογο occupancy must remain visible to ΦΘ replacement checks.
+    entries = [
+        entry("planner:2:Ψυχ", "Ψυχ", T0915, "Καθ/να", therapist="Χειροκίνητο όνομα")
+    ]
+    conflicts = nonprovider_patient_conflicts_on_date(
+        entries=entries,
+        patient_id="P1",
+        target_date=MONDAY,
+        target_time=T0915,
+    )
+    assert len(conflicts) == 1
+    assert conflicts[0].treatment == "Ψυχ"
+
+
+def test_optional_manual_occupational_name_blocks_replacement_option():
+    entries = [
+        entry("planner:2:Εργο", "Εργο", T0915, "Καθ/να", therapist="Εργοθεραπευτής")
+    ]
+    filtered = filter_replacement_options_for_patient_schedule(
+        [option(T0915, T1000)],
+        target_session=target_session(),
+        base_entries=entries,
+    )
+    assert len(filtered) == 1
+    assert filtered[0].available_timeslots == (T1000,)
