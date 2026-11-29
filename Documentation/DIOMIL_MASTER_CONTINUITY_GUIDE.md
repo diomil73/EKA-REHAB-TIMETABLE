@@ -4522,3 +4522,21 @@ The current native attempt is not yet GREEN. No form launch, patient-data write,
 ### ΣΤ. Όριο επαλήθευσης
 
 Το παρόν checkpoint είναι source/documentation inspection. Δεν εκτελέστηκαν tests, δεν έγινε native Excel run, δεν άνοιξε ή αποθηκεύτηκε workbook και δεν άλλαξε patient data. Τα ήδη αναφερθέντα PC results 25 passed αφορούν προηγούμενη έκδοση/περιορισμένο scope και δεν πιστοποιούν τις νεότερες grouped editor / transaction additions.
+
+## 4.269 — MASTER projection gap in proposed grouped two-sheet transaction — 29/11/2026
+
+Further source tracing was performed before any transaction integration:
+- `patient_program_transaction.py::replace_patient_program_partitions` clears the legacy time/day/provider cells in `PATIENT_PLANNER` for every grouped partition after writing `PROGRAM_WEEKLY_SLOTS`, including a partition containing only one weekly record.
+- `patient_program_master_render_vba.py::BuildTreatmentDisplay` reads the treatment time/day/provider exclusively from `PATIENT_PLANNER`; it does not read `PROGRAM_WEEKLY_SLOTS`.
+- `RefreshMasterPatientProgram` uses that display builder for the established MASTER treatment cells.
+- By contrast, `reader.py::read_base_schedule` overlays `PROGRAM_WEEKLY_SLOTS` over matching legacy (PatientID, Treatment) pairs for schedule/conflict reading, preventing double-counting.
+
+**Consequence:** connecting the current in-memory transaction to VBA as-is would clear the legacy cells and then refresh MASTER with an empty treatment display, even though the weekly schedule reader still sees the granular appointments. The transaction tests currently verify weekly rows and legacy clearing, but do not verify the established MASTER cell projection. This is a real integration gap, not a cosmetic preference.
+
+**Required resolution before enabling grouped Save:**
+1. Preserve a faithful legacy mirror when a treatment has exactly one representable time/day group, while still writing the canonical granular row if required by the reader contract; verify the reader overlay prevents duplicates.
+2. For multiple groups, extend the existing MASTER renderer to read the authoritative `PROGRAM_WEEKLY_SLOTS` rows for the patient/treatment and render every distinct time/day/provider group without flattening, broadcasting or losing repeated weekdays. Retain the established clock-above-days display contract per group and verify row-height/wrapping behavior on a disposable workbook.
+3. Include MASTER before/after readback in the coordinated transaction acceptance: `PATIENT_PLANNER`, `PROGRAM_WEEKLY_SLOTS`, and rendered MASTER must agree. On any failure, rollback both source representations and refresh/restore the MASTER projection safely.
+4. Add focused tests for one-group mirror, multiple-group MASTER rendering, same weekday at different times, optional names, empty/removal semantics and reader overlay/no double count. Native Excel Save/Close/Reopen remains mandatory.
+
+No code was changed and no tests or workbook operations were run during this source trace. Grouped saving remains fail-closed. See §4.268 for overall status and next diagnostic.
