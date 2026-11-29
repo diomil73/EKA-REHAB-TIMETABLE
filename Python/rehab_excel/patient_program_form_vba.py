@@ -11,11 +11,11 @@ End Function
 
 Private Function ProgramBridgePath() As String
     Dim candidate As String
-    candidate = ThisWorkbook.Path & "\Python\tools\patient_program_bridge.py"
+    candidate = ThisWorkbook.Path & "\python\tools\patient_program_bridge.py"
     If Len(Dir$(candidate)) > 0 Then ProgramBridgePath = candidate: Exit Function
-    candidate = ThisWorkbook.Path & "\..\Python\tools\patient_program_bridge.py"
+    candidate = ThisWorkbook.Path & "\..\python\tools\patient_program_bridge.py"
     If Len(Dir$(candidate)) > 0 Then ProgramBridgePath = candidate: Exit Function
-    candidate = ThisWorkbook.Path & "\..\..\Python\tools\patient_program_bridge.py"
+    candidate = ThisWorkbook.Path & "\..\..\python\tools\patient_program_bridge.py"
     If Len(Dir$(candidate)) > 0 Then ProgramBridgePath = candidate: Exit Function
     Err.Raise vbObjectError + 2910, "ProgramBridgePath", "Δεν βρέθηκε το patient_program_bridge.py."
 End Function
