@@ -137,14 +137,18 @@ def _form_designer_evidence(workbook):
     return audit_userform_designers(workbook, expected_form_names=names)
 
 
-def _assert_other_component_code_unchanged(before, after) -> int:
+def _canonical_source(component) -> str:
+    return _module_source(component).replace("\r\n", "\n").rstrip("\n")
+
+
+def _assert_other_component_code_unchanged(before, after) -> dict[str, str]:
     ignored = {PATIENT_PROGRAM_FORM_NAME.casefold(), PATIENT_PROGRAM_MODULE_NAME.casefold()}
     common = (set(before) & set(after)) - ignored
     if not common:
         raise PatientProgramNativeDiagnosticError("No pre-existing VBA components to protect")
+    preserved = {key: _canonical_source(after[key]) for key in common}
     changed = sum(
-        _module_source(before[key]).replace("\r\n", "\n").rstrip("\n")
-        != _module_source(after[key]).replace("\r\n", "\n").rstrip("\n")
+        _canonical_source(before[key]) != preserved[key]
         for key in common
     )
     missing = (set(before) - ignored) - set(after)
@@ -153,10 +157,9 @@ def _assert_other_component_code_unchanged(before, after) -> int:
         raise PatientProgramNativeDiagnosticError(
             "Unrelated VBA component inventory/source changed during installation"
         )
-    return len(common)
+    return preserved
 
-
-def _install_and_save(path: Path, *, excel_factory) -> tuple[int, int]:
+def _install_and_save(path: Path, *, excel_factory) -> tuple[dict[str, str], int, tuple]:
     app = None
     workbook = None
     try:
@@ -223,7 +226,7 @@ def _install_and_save(path: Path, *, excel_factory) -> tuple[int, int]:
         workbook = None
         app.Quit()
         app = None
-        return preserved, len(controls)
+        return preserved, len(controls), after_designers
     except PatientProgramNativeDiagnosticError:
         raise
     except Exception as exc:
@@ -243,7 +246,7 @@ def _install_and_save(path: Path, *, excel_factory) -> tuple[int, int]:
                 pass
 
 
-def _readonly_reopen(path: Path, *, excel_factory) -> tuple[int, int]:
+def _readonly_reopen(path: Path, *, excel_factory, expected_code, expected_designers) -> tuple[int, int]:
     app = None
     workbook = None
     try:
@@ -256,6 +259,15 @@ def _readonly_reopen(path: Path, *, excel_factory) -> tuple[int, int]:
         if not bool(workbook.ReadOnly):
             raise PatientProgramNativeDiagnosticError("Final verification was not read-only")
         components = _component_map(workbook)
+        observed_code = {
+            name: _canonical_source(components[name])
+            for name in expected_code
+            if name in components
+        }
+        if observed_code != expected_code:
+            raise PatientProgramNativeDiagnosticError(
+                "Unrelated VBA source changed after saved workbook reopen"
+            )
         module = components.get(PATIENT_PROGRAM_MODULE_NAME.casefold())
         form = components.get(PATIENT_PROGRAM_FORM_NAME.casefold())
         if module is None or form is None or int(form.Type) != FORM_TYPE:
@@ -272,6 +284,10 @@ def _readonly_reopen(path: Path, *, excel_factory) -> tuple[int, int]:
         if controls != _EXPECTED_CONTROLS:
             raise PatientProgramNativeDiagnosticError("Saved UserForm control inventory mismatch")
         designers = _form_designer_evidence(workbook)
+        if designers != expected_designers:
+            raise PatientProgramNativeDiagnosticError(
+                "UserForm designer evidence changed after saved workbook reopen"
+            )
         target = next(
             (item for item in designers if item.name == PATIENT_PROGRAM_FORM_NAME.casefold()),
             None,
@@ -319,12 +335,16 @@ def diagnose_patient_program_form(
     created_output = True
     try:
         selected_factory = excel_factory or _excel_factory
-        preserved, installed_controls = _install_and_save(
+        preserved_code, installed_controls, saved_designers = _install_and_save(
             output, excel_factory=selected_factory,
         )
         components, readback_controls = _readonly_reopen(
-            output, excel_factory=selected_factory,
+            output,
+            excel_factory=selected_factory,
+            expected_code=preserved_code,
+            expected_designers=saved_designers,
         )
+        preserved = len(preserved_code)
         if _sha256(source) != source_hash:
             raise PatientProgramNativeDiagnosticError("Source workbook changed during diagnostic")
         return {
