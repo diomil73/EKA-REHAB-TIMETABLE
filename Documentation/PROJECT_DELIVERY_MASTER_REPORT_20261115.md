@@ -1919,3 +1919,7 @@ Implemented granular-first MASTER display from PROGRAM_WEEKLY_SLOTS, retaining t
 ### 2026-11-30 — Exact-HEAD CI verification
 
 GitHub Actions run `46315266378` on exact branch HEAD `3b54f13fa13dff111a667b329236676db8cd39d8` completed 4/4 jobs successfully. Full Python regression: 3,095 passed on Windows and Ubuntu. Synthetic safety: 233 passed on each OS. The new grouped MASTER renderer tests are included. This does not certify native Excel/VBE installation, visual layout or durable grouped persistence. Next delivery work is a VBA-native grouped transaction coordinating PATIENT_PLANNER, PROGRAM_WEEKLY_SLOTS and MASTER with readback and rollback; grouped Save remains disabled. See §4.271.
+
+### 2026-11-30 — MASTER source mapping guard and native diagnostic
+
+Added strict weekly SourceCell mapping verification against the corresponding PATIENT_PLANNER treatment time cell, fail-closed missing-header handling, an isolated renderer-only installer, and a disposable native Excel install/save/read-only-reopen diagnostic. Exact-HEAD GitHub Actions run `46316572070` at `f1ab4ffbe8a1b07d40351f69e1ec797ba35f22b9` passed 4/4 jobs: 3,103 full regression tests on each OS and 233 synthetic safety tests on each OS. The native diagnostic and actual grouped MASTER visual rendering remain pending on PC. Grouped Save is still not operationally enabled. See §4.272.
