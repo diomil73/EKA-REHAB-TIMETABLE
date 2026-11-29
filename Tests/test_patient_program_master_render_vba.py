@@ -299,7 +299,8 @@ def test_master_renderer_prefers_granular_weekly_rows_before_legacy_cells():
     end = code.index("Private Function FindMasterHeaderRow", start)
     block = code[start:end]
     assert 'ThisWorkbook.Worksheets("PROGRAM_WEEKLY_SLOTS")' in block
-    assert "BuildWeeklyTreatmentDisplay(weekly, patientId, treatment)" in block
+    assert "BuildWeeklyTreatmentDisplay( " in block
+    assert "weekly, patientId, treatment, expectedSourceCell)" in block
     assert "If Len(weeklyDisplay) > 0 Then" in block
     assert block.index("If Len(weeklyDisplay) > 0 Then") < block.index(
         'timeCol = FindHeaderColumn(planner, treatment & "_Ώρα")'
