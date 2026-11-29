@@ -4098,3 +4098,15 @@ Changes committed:
 Scope note: the existing helper currently compares exact start times, not interval overlap. The patient-program solver separately uses 45-minute standard / 30-minute recliner interval conflicts. Do not claim the replacement filter solves all interval overlaps; that is a distinct follow-up decision requiring duration-aware tests and careful exclusion of the displaced target session.
 
 Validation status: source changes and regression assertions are committed, but no GitHub Actions workflow run was associated with the resulting branch HEAD. These tests have **not** been executed in this environment. Run the focused pytest module and related patient-schedule tests on the Windows development PC before any workbook preview or operational use. No workbook was opened or changed by this work.
+
+
+### Follow-up correction: optional display names cannot suppress non-ΦΘ occupancy
+
+The source trace exposed a subtle but important flaw in the existing helper: it classified a commitment as non-provider only when `therapist_id is None`. That contradicted the operator's rule that a manually typed name for Ψυχ/Εργο/Λογο is optional display metadata. A populated optional name could therefore make the specialty disappear from the replacement conflict gate.
+
+Corrected in `rehab_core/patient_schedule.py`:
+- Provider-owned operational sessions are classified by treatment family (ΦΘ and Ρομποτικό), not by whether a name cell happens to be populated.
+- Every other treatment remains a patient-time commitment with either a blank or populated optional name.
+- Added regressions proving that a manually named Ψυχ or Εργο appointment still blocks the same patient time during ΦΘ replacement filtering.
+
+This change aligns the replacement conflict gate with the clarified scope. The helper still checks exact start-time equality only; duration-aware overlap remains separate and unimplemented.
