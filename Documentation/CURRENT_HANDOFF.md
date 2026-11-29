@@ -3166,3 +3166,9 @@ The uploaded 10/11/2026 manual remains historical and read-only: F=5, U=19, V=0.
 ### Additional integration blocker — MASTER projection
 
 A second source trace found that `patient_program_transaction.py` clears legacy `PATIENT_PLANNER` time/day/provider cells for every grouped partition, while `patient_program_master_render_vba.py::BuildTreatmentDisplay` reads only those legacy cells and not `PROGRAM_WEEKLY_SLOTS`. The replacement reader does overlay granular rows for scheduling, but MASTER rendering does not. Therefore connecting the current transaction as-is would make the MASTER treatment cell blank after grouped save. Before enabling grouped persistence, retain a faithful single-group legacy mirror and extend the existing MASTER renderer to render every granular group for multi-group treatments; include MASTER in independent readback and rollback tests. See Master Guide §4.269.
+
+### 2026-11-29 — Grouped MASTER renderer source implementation (verification pending)
+
+After identifying in §4.269 that the MASTER renderer read only PATIENT_PLANNER while the in-memory grouped transaction cleared those cells, `patient_program_master_render_vba.py` was updated. It now reads matching `PROGRAM_WEEKLY_SLOTS` rows first, groups by clock and optional name, preserves weekday order and repeated weekdays at distinct clocks, and falls back to legacy cells only when no matching granular rows exist. A present but malformed granular sheet fails closed. Four source-contract tests were added to `Tests/test_patient_program_master_render_vba.py`.
+
+Commits: code `c1956ea38c5b719fe02e0246a2e9c569e019bc10`; tests `21671a349c184f49ddc3634f0b496497ab5f62fe`. **Not yet run in pytest/CI or native Excel.** Next: focused renderer tests, then disposable native install/readback and visual check for wrapping/row height. Grouped Save remains disabled until two-sheet transaction and MASTER readback/rollback are proven. See Master Guide §4.270.
