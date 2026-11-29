@@ -330,3 +330,12 @@ def test_group_editor_add_update_remove_handlers_mutate_only_ordered_draft_colle
     assert "For i = 1 To oldGroups.Count" in remove_handler
     assert "If i <> mSelectedGroupIndex Then" in remove_handler
     assert "ThisWorkbook.Save" not in add_handler + update_handler + remove_handler
+
+
+
+def test_program_form_loads_authoritative_source_cell_mapping_records():
+    code = PATIENT_PROGRAM_FORM_CODE
+    assert "Private mSourceCells As Object" in code
+    assert 'Set mSourceCells = CreateObject("Scripting.Dictionary")' in code
+    assert 'Case "SOURCE_CELL"' in code
+    assert "mSourceCells(fields(1)) = fields(2)" in code
