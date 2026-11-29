@@ -133,8 +133,10 @@ def split_weekly_cell(
     if requires_therapist and (not names or any(not name for name in names)):
         raise ProgrammeMappingError("Named therapist required for ΦΘ / Ρομποτική")
     group_count = len(groups)
-    if len(parsed_times) not in (1, group_count):
-        raise ProgrammeMappingError("Time/day groups are not positionally aligned")
+    if len(parsed_times) != group_count:
+        raise ProgrammeMappingError(
+            "Time/day groups must have exactly matching positional counts"
+        )
     if names and len(names) not in (1, group_count):
         raise ProgrammeMappingError("Provider/day groups are not positionally aligned")
     result = []
