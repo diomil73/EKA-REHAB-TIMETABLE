@@ -4604,3 +4604,8 @@ $masterExit = $LASTEXITCODE
 Use the existing approved disposable `$source`; never set source and output equal. Stop on any SAFETY_STOP. This diagnostic does not need macro activation. After it is GREEN, the next separate task is an isolated synthetic native render smoke test to exercise grouped rows and visually inspect time/day/provider layout and row heights. Only after that should the native grouped save transaction be integrated.
 
 The existing patient-program form diagnostic is separate and still needs its own strict runtime source readback after the prior P/p mismatch correction. Do not claim it GREEN from this renderer-only diagnostic.
+
+
+### Current branch pointer after §4.272 documentation updates
+
+Current branch HEAD is `de0fe306c020424264d672751d14500f4546a611`. A direct GitHub compare against the tested code HEAD `f1ab4ffbe8a1b07d40351f69e1ec797ba35f22b9` shows exactly six later commits, all documentation-only changes to the six continuity/status/handover files. No Python source or test file changed after run `46316572070`; therefore its 3,103/233 results cover the exact current executable/test code. For PC fast-forward, use the current branch HEAD `de0fe306c020424264d672751d14500f4546a611`.
