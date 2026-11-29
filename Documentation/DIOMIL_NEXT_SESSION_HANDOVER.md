@@ -369,3 +369,15 @@ python -m pytest -q Tests/test_patient_program_form_vba.py
 Do not repeat the three already-green suites above unless affected code changes.
 
 **Still open:** a real multi-row VBA editor, grouped bridge invocation from the form, source-cell resolution, coordinated native VBA transaction across PATIENT_PLANNER + PROGRAM_WEEKLY_SLOTS, rollback/readback, and disposable Excel save-close-reopen proof. Do not claim multi-group authoring or persistence is operational. Do not use the current form to edit/save multiple-row programmes until the new transaction is complete. Frozen and production workbooks remain protected.
+
+
+### 2026-11-29 — Form test expectation aligned with fail-closed save guard
+
+PC run of `Tests/test_patient_program_form_vba.py`: **1 failed, 24 passed**. The only failure was a stale source-contract assertion expecting the former line `cmdSaveProgram.Enabled = DraftIsComplete()`. The implementation intentionally changed this to `cmdSaveProgram.Enabled = (DraftIsComplete() And Not HasMultipleCurrentGroups())` so a multi-row programme cannot be saved through the legacy single-row transaction. Updated the test to assert the new stricter behavior. Production VBA source was not changed for this test failure.
+
+The revised test is committed but has not yet been rerun on the PC. Run only:
+```powershell
+$env:PYTHONPATH = "$PWD\Python"
+python -m pytest -q Tests/test_patient_program_form_vba.py
+```
+Do not rerun unrelated previously-green test modules.
