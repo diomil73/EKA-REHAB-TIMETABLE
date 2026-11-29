@@ -4110,3 +4110,36 @@ Corrected in `rehab_core/patient_schedule.py`:
 - Added regressions proving that a manually named Ψυχ or Εργο appointment still blocks the same patient time during ΦΘ replacement filtering.
 
 This change aligns the replacement conflict gate with the clarified scope. The helper still checks exact start-time equality only; duration-aware overlap remains separate and unimplemented.
+
+
+## 2026-11-29 — PC focused verification checkpoint after specialty-aware replacement changes
+
+Operator ran three distinct focused pytest batches on the Windows PC after syncing the branch:
+
+1. `Tests/test_patient_schedule.py` and `Tests/test_replacement_tools_outpatient_integration.py`: **13 passed in 1.84s**.
+2. `Tests/test_automatic_patient_schedule.py`, `Tests/test_apply_daily_input_replacements_resolution.py`, `Tests/test_service_replacement_options.py`, and `Tests/test_replacement_options.py`: **32 passed in 2.49s**.
+3. `Tests/test_patient_program_draft.py`, `Tests/test_patient_program_form_vba.py`, `Tests/test_patient_program_bridge.py`, and `Tests/test_weekly_slots_source.py`: **53 passed in 4.45s**.
+
+These are three focused successful batches (98 passing test executions reported across the batches; do not describe this as 98 unique tests without collecting pytest node IDs). They are not full regression and do not prove a native Excel save/reopen round-trip.
+
+### Source-level multi-group limitation reconfirmed
+
+At the same branch baseline:
+- `patient_program_bridge.py::_emit_config()` emits one `CURRENT` record for every `BaseScheduleEntry`.
+- The VBA form's `Case "CURRENT"` stores one `mDraftDays(treatment)` and one `mDraftTimes(treatment)` dictionary value. Repeated records for the same treatment overwrite earlier values.
+- `SavePatientProgramAtomic()` snapshots and writes only the legacy `PATIENT_PLANNER` time/day/provider cells. It does not snapshot, replace, write, or read back `PROGRAM_WEEKLY_SLOTS`.
+- `weekly_slots_source.py` provides a validated reader and overlay; it is not a transaction-safe writer.
+
+Therefore multi-group patient-program authoring and lossless persistence remain **not implemented**, despite the existing unit suites passing. Do not mark the feature complete and do not edit/save a patient/treatment pair already represented by multiple weekly rows through the current form.
+
+### Next implementation checkpoint
+
+Implement a grouped schedule data contract across bridge, form and persistence:
+1. Preserve all current weekly rows as grouped values instead of overwriting repeated `CURRENT` records.
+2. Give the form an explicit way to author multiple time/day groups for one treatment, with positional pairing validation and the existing shared programme parser.
+3. Add a transaction-safe writer for `PROGRAM_WEEKLY_SLOTS`: snapshot the complete affected patient/treatment rows, validate IDs/treatments/day/time/provider rules, replace rows atomically, verify by independent reload, and restore original rows on any failure.
+4. Preserve/update the legacy `PATIENT_PLANNER` projection only when a single legacy representation is faithful; never silently collapse multiple groups to one clock/day value.
+5. Add focused tests for repeated CURRENT records, multiple groups, rollback, reopen/readback equality, providerless Ψυχ/Εργο/Λογο, and conflict behavior.
+6. Only after source tests pass, create a new disposable XLSM and run native Excel save-close-reopen verification. Never modify the current inspected workbook, frozen workbooks, quarantined outputs or production files.
+
+No workbook was opened or modified during these three pytest batches.
