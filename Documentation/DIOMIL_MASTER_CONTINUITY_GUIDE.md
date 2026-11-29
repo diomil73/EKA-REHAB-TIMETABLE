@@ -4540,3 +4540,17 @@ Further source tracing was performed before any transaction integration:
 4. Add focused tests for one-group mirror, multiple-group MASTER rendering, same weekday at different times, optional names, empty/removal semantics and reader overlay/no double count. Native Excel Save/Close/Reopen remains mandatory.
 
 No code was changed and no tests or workbook operations were run during this source trace. Grouped saving remains fail-closed. See §4.268 for overall status and next diagnostic.
+
+## 4.270 — MASTER renderer now reads authoritative grouped weekly slots — 29/11/2026
+
+Following §4.269, a targeted source implementation was made in `Python/rehab_excel/patient_program_master_render_vba.py`:
+- `BuildTreatmentDisplay` now checks for `PROGRAM_WEEKLY_SLOTS` before falling back to the legacy `PATIENT_PLANNER` cells.
+- `BuildWeeklyTreatmentDisplay` validates the canonical six headers, matches exact PatientID/treatment, groups rows by clock plus optional display name, and retains first-seen group/day order.
+- Weekdays are rendered in the established Greek short labels. The same weekday at different clocks remains in separate groups. Each group uses the established time-first, days-next, optional-name-third layout, with a blank line between groups.
+- If the granular sheet is absent or has no rows for the patient/treatment, the existing legacy renderer remains the fallback. If the sheet exists but has a malformed schema or invalid matching row, rendering fails closed rather than silently displaying stale legacy data.
+
+Added four source-contract tests in `Tests/test_patient_program_master_render_vba.py` for granular-first rendering, grouping by clock/name, repeated weekday at distinct clocks, and canonical header/time/day validation.
+
+**Status:** code commit `c1956ea38c5b719fe02e0246a2e9c569e019bc10`; test commit `21671a349c184f49ddc3634f0b496497ab5f62fe`. These changes have **not** been executed in pytest/CI in this checkpoint and have **not** been installed or visually inspected in native Excel. Do not call the renderer GREEN or accept grouped Save.
+
+**Next:** focused `Tests/test_patient_program_master_render_vba.py` and dependent form/transaction tests in CI/PC after sync; then a distinct disposable-only native install/readback and visual check. Confirm wrapping/row-height behavior for multiple groups before operational use. The grouped transaction still requires coordinated source/weekly/MASTER readback and rollback; no workbook was opened or modified here.
