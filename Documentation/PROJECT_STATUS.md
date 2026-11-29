@@ -2325,3 +2325,20 @@ Macro activation is a required, expected step for the workbook's interactive fun
 **Business rules:** Monday-Friday only; no weekend therapies; general 45-minute duration with established special exceptions; global equal-count slash groups paired left-to-right; hyphen means same time across joined days; preserve repeated weekday at distinct explicit times. ΦΘ itself has stable recurring times; variable other-specialty times are needed primarily to prevent patient conflicts during ΦΘ absence replacement. Afternoon layout remains deferred. Historical 10/11/2026 manual F=5/U=19/V=0 is not an approved full seed; do not bypass F/U/V or infer outpatient appointments.
 
 **Not authorized:** Gate 2, positive operational receipts, Apply/Restore, real production workbook changes. Python CI, native Excel readback and operator acceptance remain separate statuses.
+
+
+## 2026-11-29 — Grouped patient-program implementation status
+
+The grouped-data foundation has advanced beyond the earlier single-group editor review:
+
+- `patient_program_groups.py`: positional clock/day group expansion to weekly slot records.
+- `weekly_slots_writer.py`: in-memory partition replacement with snapshots, rollback and full-source reader validation; no workbook save.
+- `patient_program_bridge.py expand-vba`: emits one actual tab-delimited SLOT row per weekday/time record.
+- `patient_program_current.py`: lossless parser for repeated CURRENT protocol rows.
+- PC evidence: groups+writer+reader **26 passed**; bridge **15 passed** after delimiter correction; CURRENT parser **5 passed** after fixture correction.
+
+Latest change in `patient_program_form_vba.py` preserves repeated CURRENT rows in per-treatment Collections, shows all rows in summary and blocks lossy legacy editing/auto-completion/save when multiple rows exist. New form source tests are pending PC execution.
+
+**Current state is intentionally fail-closed, not feature-complete.** No actual multi-row editor exists; the grouped bridge is not invoked by VBA; the Python writer is not connected to the live Excel workbook; there is no coordinated transaction for PATIENT_PLANNER and PROGRAM_WEEKLY_SLOTS; no native Excel save-close-reopen proof exists. The legacy single-row path remains the only available save path.
+
+**Next PC action:** run `python -m pytest -q Tests/test_patient_program_form_vba.py` after branch fast-forward. Next code milestone: real grouped editor and serialization; then a native VBA two-sheet snapshot/write/readback/save/rollback transaction; then disposable native Excel round-trip. No production/frozen workbook modifications. Do not repeat previously green tests absent relevant changes.
