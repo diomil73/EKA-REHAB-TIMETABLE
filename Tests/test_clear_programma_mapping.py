@@ -135,3 +135,60 @@ def test_different_patients_may_share_clock_without_patient_conflict():
         clock="11.30", weekdays="ΔΕ",
     )
     validate_weekly_entry_consistency([*first, *second])
+
+
+@pytest.mark.parametrize("treatment,provider", [
+    ("ΦΘ", "DEMO STAFF"),
+    ("Ρομποτικό", "DEMO STAFF"),
+    ("Εργο", None),
+    ("Λογο", None),
+    ("Ψυχ", None),
+    ("ΕΦΑ", None),
+    ("Ανακλινόμενο", None),
+    ("Πισίνα", None),
+])
+def test_every_treatment_requires_equal_clock_and_weekday_group_counts(treatment, provider):
+    from rehab_core.programme_mapping import make_weekly_entries
+    with pytest.raises(ProgrammeMappingError, match="exactly matching"):
+        make_weekly_entries(
+            patient_id="DEMO-P1", treatment=treatment, source_cell="C12",
+            clock="09:00", weekdays="ΔΕ/ΤΡ", therapist=provider,
+        )
+
+
+def test_every_treatment_accepts_two_clock_groups_paired_positionally():
+    from rehab_core.programme_mapping import make_weekly_entries
+    for treatment, provider in (
+        ("ΦΘ", "DEMO STAFF/DEMO STAFF"),
+        ("Ρομποτικό", "DEMO STAFF/DEMO STAFF"),
+        ("Εργο", None), ("Λογο", None), ("Ψυχ", None),
+        ("ΕΦΑ", None), ("Ανακλινόμενο", None), ("Πισίνα", None),
+    ):
+        entries = make_weekly_entries(
+            patient_id="DEMO-P1", treatment=treatment, source_cell="C12",
+            clock="09:00/10:00", weekdays="ΔΕ/ΤΡ", therapist=provider,
+        )
+        assert [(entry.weekday, entry.start_time) for entry in entries] == [
+            ("ΔΕ", time(9)), ("ΤΡ", time(10)),
+        ]
+
+
+def test_one_clock_remains_valid_for_one_ungrouped_multi_day_list():
+    from rehab_core.programme_mapping import make_weekly_entries
+    entries = make_weekly_entries(
+        patient_id="DEMO-P1", treatment="Εργο", source_cell="G12",
+        clock="09:00", weekdays="ΔΕ-ΤΡ-ΠΕ-ΠΑ",
+    )
+    assert [entry.weekday for entry in entries] == ["ΔΕ", "ΤΡ", "ΠΕ", "ΠΑ"]
+    assert all(entry.start_time == time(9) for entry in entries)
+
+
+def test_efa_same_day_different_clock_groups_remain_supported():
+    from rehab_core.programme_mapping import make_weekly_entries
+    entries = make_weekly_entries(
+        patient_id="DEMO-P1", treatment="ΕΦΑ", source_cell="P12",
+        clock="08:00/09:00", weekdays="ΔΕ/ΔΕ",
+    )
+    assert [(entry.weekday, entry.start_time) for entry in entries] == [
+        ("ΔΕ", time(8)), ("ΔΕ", time(9)),
+    ]
