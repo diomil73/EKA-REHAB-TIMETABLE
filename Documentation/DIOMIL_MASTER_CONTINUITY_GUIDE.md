@@ -3871,3 +3871,168 @@ The operator confirmed that the exact positional clock/day group-count rule appl
 
 
 **CI completion update (29/11/2026):** GitHub Actions run `46272846380`, exact code/test HEAD `68f2fd8beb00ddc2f97e836d85b9adccf2c1e2d7`, completed **4/4 jobs SUCCESS**. Full regression: Windows **3,012 passed, 34 warnings**; Ubuntu **3,012 passed, 30 warnings**. The new privacy-safe disposable treatment catalogue inspector and its synthetic tests are included in this GREEN run. The later parser docstring-only correction is commit `70cd06c19993ab0b459ad601fb4a14449edb6f80` and changes no behavior. Actual local workbook inspection is still PENDING.
+
+
+## 2026-11-29 — Πρακτικό σχέδιο μετάβασης από CI σε πραγματική χρήση του DEMO
+
+### Σκοπός της φάσης
+
+Η προτεραιότητα αλλάζει από την προσθήκη ακόμη ενός απομονωμένου τεχνικού test στην **ελεγχόμενη χρήση του DIOMIL ως εφαρμογής Excel**. Στόχος του πρώτου χρήσιμου DEMO είναι να αποδειχθεί μέσα στο ίδιο κατάλληλο ιδιωτικό workbook ότι ο χειριστής μπορεί να:
+1. ανοίξει το αρχείο με τις μακροεντολές ενεργές και να χρησιμοποιήσει την πραγματική πλοήγηση,
+2. εισαγάγει ή να εντοπίσει ασθενή και να επεξεργαστεί τα στοιχεία του,
+3. αναθέσει, προσθέσει, τροποποιήσει και τελικά αφαιρέσει ειδικότητες/θεραπείες κατά τη διάρκεια της νοσηλείας,
+4. δει τις σωστές εγγραφές στο PATIENT_PLANNER και την καθιερωμένη απεικόνιση στο MASTER,
+5. αποθηκεύσει, κλείσει και επανανοίξει χωρίς απώλεια ή αλλοίωση,
+6. ελέγξει το εβδομαδιαίο πρόγραμμα και την ανάγνωση συγκρούσεων για αναπληρώσεις ΦΘ,
+7. περάσει σε ημερήσια λειτουργία και ιστορικό μόνο όταν το κατάλληλο ασφαλές fixture και οι αντίστοιχες συναλλακτικές προϋποθέσεις το επιτρέπουν.
+
+Το DEMO δεν είναι η τελική παραγωγική έκδοση. Η επιτυχία μιας πλοήγησης ή ενός Python test δεν ισοδυναμεί με αποδοχή ολόκληρης της εφαρμογής. Η τελική παραγωγική αποδοχή εξακολουθεί να απαιτεί όλες τις συμφωνημένες λειτουργίες, πλήρη έλεγχο πηγών και ρητή αποδοχή χειριστή.
+
+### Πρόσφατη επιβεβαιωμένη βάση κώδικα
+
+- Branch: `work/afternoon-medical-scope-20261115`.
+- Τρέχον HEAD κατά τη σύνταξη αυτού του checkpoint: `79282aef1d93bd74c20ea7bf712bd7229629ab2c` (περιλαμβάνει ενημερώσεις τεκμηρίωσης μετά το code/test checkpoint).
+- Το code/test checkpoint του privacy-safe catalogue inspector είναι `68f2fd8beb00ddc2f97e836d85b9adccf2c1e2d7`. Η μεταγενέστερη διόρθωση docstring του parser είναι `70cd06c19993ab0b459ad601fb4a14449edb6f80` και δεν αλλάζει συμπεριφορά.
+- GitHub Actions run `46272846380`: **4/4 jobs SUCCESS**. Πλήρης regression: Windows **3.012 passed, 34 warnings**· Ubuntu **3.012 passed, 30 warnings**. Οι δύο synthetic safety jobs επίσης πέτυχαν.
+- Αυτό είναι Python/CI GREEN. Δεν αποδεικνύει τοπική επιθεώρηση του XLSM, native Excel COM, λειτουργία φόρμας, εγγραφή ασθενούς, ενημέρωση MASTER ή operational acceptance.
+
+### Τι γνωρίζουμε για το workbook που θα επιθεωρηθεί
+
+Στόχος του αμέσως επόμενου PC ελέγχου είναι το υπάρχον ξεχωριστό αρχείο:
+`Excel/previews/H10_CC_PSYCH_NAV_MASTER_OLE_RESTORED_20261129.xlsm`.
+
+Το αρχείο είναι disposable παράγωγο και πέρασε τους συγκεκριμένους ελέγχους ακεραιότητας VBA/UserForms και το χειροκίνητο smoke test πλοήγησης που καταγράφονται παραπάνω. Ο χρήστης διευκρίνισε ότι τα ονόματα που εμφανίζονται μπορεί να ανήκουν σε παλιούς ή και υφιστάμενους ασθενείς και ότι χρησιμοποιούνται για την παρούσα εργασία. **Δεν το χαρακτηρίζουμε fictional-only.** Το αντιμετωπίζουμε ως ιδιωτικό αρχείο με πιθανώς πραγματικά δεδομένα υγείας. Δεν δημοσιεύουμε ονόματα, PatientIDs, θεραπευτές, περιεχόμενο κελιών ή ιδιωτικά paths σε GitHub/issues/logs/screenshots.
+
+Το αμέσως επόμενο εργαλείο είναι αυστηρά read-only και privacy-safe:
+`Python/tools/inspect_disposable_treatment_catalogue.py`.
+Διαβάζει με openpyxl σε read-only mode, δεν ανοίγει Excel/COM, δεν εκτελεί μακροεντολές και δεν αποθηκεύει. Ελέγχει μόνο:
+- το treatment catalogue του `SETTINGS` στη στήλη E,
+- το πλήθος μη κενών κελιών της στήλης I του `SETTINGS` (κατάλογος ψυχολόγων),
+- τα headers και τυχόν διπλά headers του `PATIENT_PLANNER`,
+- την παρουσία/headers/πλήθος γραμμών του `PROGRAM_WEEKLY_SLOTS`,
+- συγκεντρωτικά πλήθη γραμμών `PATIENTS` και `PATIENT_PLANNER`,
+- την παρουσία VBA και SHA-256 πριν/μετά.
+
+Δεν εμφανίζει τιμές ασθενών, PatientIDs ή ονόματα θεραπευτών. Εμφανίζει ονομασίες ειδικοτήτων και headers, που είναι schema metadata. Το exit code 0 σημαίνει ότι ολοκληρώθηκε επιτυχώς ο read-only έλεγχος και το αρχείο έμεινε αμετάβλητο· **δεν σημαίνει** ότι όλες οι ειδικότητες ή τα headers είναι πλήρη.
+
+### Ακριβής επόμενη εργασία στο PC — μόνο read-only inventory
+
+Προϋποθέσεις:
+- Να έχει κλείσει το Excel και το συγκεκριμένο XLSM, ώστε να μην υπάρχει ενεργή συνεδρία/κλείδωμα αρχείου.
+- Να μην υπάρχουν τοπικές tracked αλλαγές στο repository. Αν υπάρχουν, STOP· δεν κάνουμε reset, stash, clean ή overwrite.
+- Να χρησιμοποιηθεί αποκλειστικά το παρακάτω αρχείο μέσα στο `Excel/previews`. Δεν χρησιμοποιούμε frozen H2–H10 originals, production workbook ή το quarantined `H10_CC_PSYCH_NAV_MASTER_DISPOSABLE_20261129.xlsm`.
+- Δεν δημιουργούμε ακόμη ασθενή, δεν αλλάζουμε θεραπεία, δεν οριστικοποιούμε ημέρα και δεν αποθηκεύουμε workbook.
+
+Μία ενιαία επικόλληση στο PowerShell:
+
+```powershell
+& {
+    $ErrorActionPreference = 'Stop'
+    $repo = "C:\Users\Dionysis\Documents\GitHub\EKA-REHAB-TIMETABLE"
+    $branch = "work/afternoon-medical-scope-20261115"
+    Set-Location -LiteralPath $repo
+
+    $currentBranch = git branch --show-current
+    if ($LASTEXITCODE -ne 0) { throw "STOP: branch inspection failed" }
+    if ($currentBranch -ne $branch) { throw "STOP: wrong local branch" }
+
+    $dirty = git status --porcelain
+    if ($LASTEXITCODE -ne 0) { throw "STOP: git status failed" }
+    if ($dirty) { throw "STOP: local changes exist; preserve them and stop" }
+
+    git fetch origin $branch
+    if ($LASTEXITCODE -ne 0) { throw "STOP: fetch failed" }
+
+    git merge --ff-only "origin/$branch"
+    if ($LASTEXITCODE -ne 0) { throw "STOP: fast-forward failed" }
+
+    $source = Join-Path $repo "Excel\previews\H10_CC_PSYCH_NAV_MASTER_OLE_RESTORED_20261129.xlsm"
+    if (-not (Test-Path -LiteralPath $source -PathType Leaf)) {
+        throw "STOP: expected disposable workbook not found"
+    }
+
+    python Python\tools\inspect_disposable_treatment_catalogue.py --source "$source"
+    $auditExit = $LASTEXITCODE
+    "CATALOGUE_AUDIT_EXIT_CODE=$auditExit"
+    if ($auditExit -ne 0) { throw "STOP: catalogue audit failed" }
+
+    "LOCAL_HEAD=$(git rev-parse HEAD)"
+    "PC_CATALOGUE_AUDIT=GREEN"
+}
+```
+
+Ο χειριστής επιστρέφει **ολόκληρο το output**. Δεν χρειάζεται screenshot του workbook ούτε αντιγραφή δεδομένων ασθενών.
+
+### Πώς θα χρησιμοποιήσουμε το αποτέλεσμα
+
+| Εύρημα | Τι σημαίνει | Επόμενη ενέργεια |
+|---|---|---|
+| Λείπει ειδικότητα από SETTINGS E | Δεν είναι διαθέσιμη στον δυναμικό κατάλογο του editor σε αυτό το workbook | Ελέγχουμε τον υπάρχοντα preview/schema builder και φτιάχνουμε νέο, διακριτό disposable output· δεν αλλάζουμε το input |
+| Λείπουν headers ειδικότητας στο PATIENT_PLANNER | Το workbook δεν έχει πλήρες source schema για αυτή την ειδικότητα | Εξετάζουμε τον ήδη υπάρχοντα schema builder και readback· όχι χειροκίνητη εισαγωγή στηλών |
+| Λείπουν τα Ψυχ headers ή/και ο κατάλογος ψυχολόγων | Η ύπαρξη κώδικα Ψυχ δεν αποδεικνύει ότι το συγκεκριμένο workbook την προσφέρει | Συμπληρώνουμε το schema/SETTINGS μόνο σε νέο disposable παράγωγο και επαληθεύουμε dropdowns/readback |
+| `PROGRAM_WEEKLY_SLOTS=null` | Δεν υπάρχει granular εβδομαδιαίος πίνακας στο συγκεκριμένο workbook | Δεν αποθηκεύουμε slash-separated ώρες σε legacy single-clock πεδία. Σχεδιάζουμε/ελέγχουμε ξεχωριστό disposable schema path |
+| Διπλά planner headers | Αμφίσημο schema | STOP, καμία εγγραφή |
+| SHA πριν/μετά διαφορετικό ή source_unchanged=False | Το read-only invariant απέτυχε | STOP, κρατάμε το αρχείο και το report για διάγνωση |
+| Όλα τα schema στοιχεία παρόντα | Το workbook είναι schema-ready για το επόμενο review | Δεν σημαίνει ακόμη ότι είναι ασφαλές για write. Περνάμε σε ξεχωριστή απόφαση fixture και ελεγχόμενη λειτουργική δοκιμή |
+
+### Κλειδωμένοι επιχειρησιακοί κανόνες που πρέπει να τηρούν οι επόμενες δοκιμές
+
+1. Εργάσιμες ημέρες ΔΕ–ΠΑ· καμία θεραπεία Σαββατοκύριακο.
+2. Γενική διάρκεια θεραπείας 45 λεπτά, με τις ήδη συμφωνημένες ειδικές εξαιρέσεις, όπως το Ανακλινόμενο των 30 λεπτών.
+3. Σε όλες τις ειδικότητες, ο αριθμός ομάδων ώρας και ομάδων ημερών που χωρίζονται με `/` πρέπει να είναι ίσος και να αντιστοιχίζονται από αριστερά προς τα δεξιά. Η παύλα `-` ενώνει ημέρες κοινής ώρας. Μία ώρα με μία μη χωρισμένη λίστα ημερών παραμένει έγκυρη. Δεν γίνεται broadcast μίας ώρας σε πολλαπλές slash-groups.
+4. Επαναλαμβανόμενη ημέρα σε δύο ρητές ομάδες ώρας διατηρείται ως δύο διακριτές συνεδρίες· δεν συμπτύσσεται. Πραγματική σύγκρουση αξιολογείται από τους κανόνες patient/provider interval.
+5. Η ΦΘ έχει σταθερές επαναλαμβανόμενες ημέρες/ώρες. Η ανάγνωση των διαφορετικών ωρών άλλων ειδικοτήτων είναι κυρίως απαραίτητη ώστε η αναζήτηση αναπλήρωσης ΦΘ να αποκλείει ώρες που συγκρούονται με άλλη θεραπεία του ίδιου ασθενούς.
+6. Η granular μορφή `PROGRAM_WEEKLY_SLOTS` κρατά μία εγγραφή ανά PatientID/ειδικότητα/weekday/time/(provider). Δεν γράφουμε slash-time strings σε legacy PATIENT_PLANNER πεδία που δέχονται μία ώρα.
+7. Το τρέχον `frmPatientScheduling` έχει ένα time control και ένα day-pattern control ανά θεραπεία. Η καταχώριση πολλών slash-groups από το UI δεν έχει ακόμη αποδειχθεί/υλοποιηθεί, παρότι ο shared parser και το granular model υποστηρίζουν την ανάγνωση/αναπαράσταση.
+8. Το πρόγραμμα ασθενούς είναι δυναμικό από εισαγωγή έως εξιτήριο: προσθήκη, αλλαγή και αφαίρεση ειδικοτήτων/ημερών/ωρών/θεραπευτή. Η σημερινή φόρμα υποστηρίζει add/edit, αλλά ρητή αφαίρεση υπάρχουσας ειδικότητας και effective-dated programme-change history παραμένουν ανοικτές εργασίες.
+9. Το απογευματινό U παραμένει εκτός τρέχουσας εισαγωγής μέχρι την ξεχωριστή συμφωνημένη υλοποίηση. Δεν ανοίγουμε τώρα afternoon UI.
+10. Το ιστορικό παρουσιών/οριστικοποιημένων ημερών δεν ξαναγράφεται όταν αλλάζει το μελλοντικό πρόγραμμα ασθενούς.
+
+### Ακολουθία λειτουργικών δοκιμών μετά το inventory
+
+**Φάση A — Catalogue/schema readiness**
+- Επιβεβαίωση SETTINGS, PATIENT_PLANNER, PSYCHOLOGISTS και PROGRAM_WEEKLY_SLOTS.
+- Επιλογή κατάλληλου νέου disposable working copy, με διατήρηση του input και όλων των frozen/quarantined αρχείων.
+
+**Φάση B — Ασθενής και πρόγραμμα**
+- Νέος ασθενής ή ελεγχόμενη επεξεργασία ενός εγκεκριμένου test record στο νέο disposable.
+- Αρχική ανάθεση ΦΘ και των ειδικοτήτων που είναι διαθέσιμες.
+- Προσθήκη δεύτερης ειδικότητας μετά την αρχική εισαγωγή.
+- Αλλαγή ημερών/ώρας/θεραπευτή.
+- Ρητή αφαίρεση ειδικότητας: πρώτα υλοποίηση και regression, επειδή δεν είναι αποδεδειγμένη στη σημερινή φόρμα.
+- Έλεγχος PATIENT_PLANNER, MASTER και granular weekly slots, χωρίς απώλεια ειδικής μορφοποίησης.
+
+**Φάση C — Αποθήκευση και επαναφορά**
+- Save, πλήρες κλείσιμο Excel, Reopen.
+- Ανεξάρτητο readback των ίδιων εγγραφών και σύγκριση με το πριν το κλείσιμο.
+- Καμία αποδοχή μόνο από ό,τι φαίνεται στην οθόνη πριν το κλείσιμο.
+
+**Φάση D — Αναπλήρωση ΦΘ**
+- Δοκιμή σε απομονωμένο disposable fixture.
+- Επιβεβαίωση ότι το candidate search διαβάζει όλες τις ειδικότητες του ίδιου ασθενούς, με σωστή ημέρα και ώρα.
+- Απόρριψη πραγματικής επικάλυψης και διατήρηση πραγματικά ελεύθερης ώρας.
+- Η τελική επιλογή επαναελέγχεται με το ίδιο πλήρες base schedule.
+- Δεν εκτελείται μη εξουσιοδοτημένο Apply/Restore και δεν ανοίγει το Gate 2.
+
+**Φάση E — Ημερήσια λειτουργία / ιστορικό**
+- Μόνο αφού επιλεγεί ρητά κατάλληλο απομονωμένο fixture και επιβεβαιωθεί η επιτρεπόμενη διαδρομή.
+- Οριστικοποίηση δοκιμαστικής ημέρας μόνο μέσα σε εγκεκριμένο disposable workflow.
+- Κατόπιν ελέγχονται ιστορικό και στατιστικά θεραπευτών. Κενά στατιστικά πριν υπάρξει οριστικοποιημένη ημέρα είναι αναμενόμενα, όχι bug.
+
+### Διαχωρισμός εργασιών ανά συσκευή
+
+- **Κινητό:** ανάγνωση/ανάλυση πηγαίου κώδικα, GitHub commits, source-only tests, τεκμηρίωση, σχεδιασμός και review. Δεν ζητούνται PowerShell, local files, Excel COM ή screenshots που απαιτούν PC.
+- **PC:** local Git fast-forward, focused local pytest όταν απαιτείται, read-only έλεγχοι πραγματικών τοπικών αρχείων, native Excel/COM, μακροεντολές και κουμπιά, πραγματική οπτική/λειτουργική αποδοχή. Όταν ο χρήστης δηλώσει ότι βρίσκεται στο PC, προτεραιοποιούνται αυτές οι εργασίες και δίνονται ενιαία, ασφαλή PowerShell blocks.
+- Δεν ζητάμε επαναλαμβανόμενη συγκατάθεση για κάθε ασφαλές engineering checkpoint. Σταματάμε μόνο σε πραγματική ανθρώπινη/κλινική απόφαση, αμφισημία πηγής ή safety stop.
+
+### Τι ΔΕΝ αλλάζει
+
+- Τα αρχικά πραγματικά XLSX και το παραγωγικό Excel δεν τροποποιούνται.
+- Τα frozen H2–H10 και τα quarantined outputs δεν ξαναγράφονται/δεν επαναχρησιμοποιούνται.
+- Το παλιό manual 10/11/2026 παραμένει historical snapshot. Τα F=5, U=19, V=0 παραμένουν admission blockers για πλήρη real-data seed· δεν παρακάμπτονται και δεν μαντεύονται. Το U δεν εισάγεται αυτόματα.
+- Δεν δημοσιεύονται στοιχεία ασθενών στο GitHub.
+- Gate 2, θετικά operational receipts, Apply και Restore παραμένουν κλειστά/μη εξουσιοδοτημένα.
+- Τα REPORT_ADAPTER_ONLY των DAILY_INPUT δεν είναι trusted attestation και δεν παρέχουν operational authorization. Η εργασία του transaction-receipt track δεν πρέπει να συγχέεται με την ελεγχόμενη UI/DEMO δοκιμή.
+- Python/CI GREEN, native Excel GREEN και επιχειρησιακή αποδοχή αναφέρονται ξεχωριστά.
+
+**Ακριβές επόμενο βήμα:** ο χειριστής εκτελεί μόνο το read-only catalogue/schema inventory παραπάνω στο PC και επιστρέφει το πλήρες privacy-safe output. Με βάση τα πραγματικά ευρήματα επιλέγεται το επόμενο διακριτό disposable working copy και ξεκινά η πρώτη ολοκληρωμένη δοκιμή ασθενούς/προγράμματος. Δεν ξανατρέχουμε την πλήρη regression 3.012 tests χωρίς νέα αλλαγή κώδικα.
