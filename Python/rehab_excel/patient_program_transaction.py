@@ -77,8 +77,10 @@ def replace_patient_program_partitions(
 
     Each key in partitions is one treatment whose complete weekly state is being
     replaced. Empty values are accepted only when the treatment is explicitly
-    listed in clear_treatments. The matching PATIENT_PLANNER time/day/provider
-    cells are cleared so overlay_weekly_entries cannot double-count legacy data.
+    listed in clear_treatments. planner_row and patients_row are independent:
+    the former locates the legacy projection cells, while the latter validates
+    PatientID against the authoritative registry. The matching PATIENT_PLANNER
+    time/day/provider cells are cleared so overlays cannot double-count legacy data.
 
     Both worksheets are snapshotted before the first write. Any failure restores
     both in-memory worksheets. This function never saves the workbook and cannot
