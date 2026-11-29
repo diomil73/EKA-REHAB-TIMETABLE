@@ -278,3 +278,14 @@ def test_program_form_group_editor_transitions_single_legacy_draft_without_dupli
     assert "EnsureGroupEditMode mCurrentTreatment" in code
     assert 'cboDayPattern.Value = ""' in code
     assert "mSelectedGroupIndex = 0" in code
+
+
+
+def test_group_editor_transition_carries_forward_single_group_edits():
+    code = PATIENT_PROGRAM_FORM_CODE
+    start = code.index("Private Sub EnsureGroupEditMode")
+    end = code.index("Private Sub LoadGroupAtIndex", start)
+    transition = code[start:end]
+    assert "ElseIf groups.Count = 1 Then" in transition
+    assert "draftItem = Array(DraftValue(mDraftDays, treatment)" in transition
+    assert "Set mCurrentGroups(treatment) = newGroups" in transition
