@@ -3145,3 +3145,20 @@ The ΦΘ replacement candidate filter and daily replacement hard check now rejec
 **No PC action is required to validate this source change:** the full cross-platform CI is GREEN. The outstanding PC-only step remains the single privacy-safe read-only catalogue inspection of `Excel/previews/H10_CC_PSYCH_NAV_MASTER_OLE_RESTORED_20261129.xlsm` using `Python/tools/inspect_disposable_treatment_catalogue.py`, after closing Excel and fast-forwarding the local branch. Do not use the PII-printing legacy planner inspector, edit the workbook or finalize a test day during the inventory.
 
 **Next mobile engineering task:** continue the real multi-group patient-program editor design and implementation. Repeated CURRENT rows are preserved and summarized, but no actual multi-row editor or coordinated PATIENT_PLANNER + PROGRAM_WEEKLY_SLOTS transaction exists. Keep multi-row saving disabled until both representations can be snapshotted, written, independently read back, saved once and rolled back together. No native Excel or operator acceptance is implied by this CI result.
+
+## 2026-11-29 — Handoff correction: grouped patient-program implementation and guide recovery
+
+The active branch was compared with the last full guide checkpoint `27e856e23cb95cfdeee01bf4525384f1e269f9ec`: it is 77 commits ahead. The current branch's Master Continuity Guide had been reduced from 4,445 lines to only §4.267 (12 additions / 4,436 deletions). The full guide was restored from the last complete checkpoint, the current §4.267 was retained, and §4.268 was appended. New guide blob is `7bfd4379040058b30e1f1ac991b16e0e2824f6be`; restoration commit `19d314e00bf0540d235898b9a7c5afcb876ec1dc`.
+
+Current source inspection:
+- `patient_program_form_vba.py` has ordered repeated-CURRENT collections, grouped draft controls (New/Add/Update/Remove), and read-only grouped expansion validation.
+- `patient_program_bridge.py` supports `expand-editor-vba` and emits SLOT rows; it does not write the workbook.
+- `patient_program_transaction.py` coordinates two worksheets in memory and rolls back in-memory values/formats; it performs no file I/O or workbook save.
+- The live UserForm's `SavePatientProgramAtomic` remains legacy single-row persistence and deliberately rejects grouped-edit state. The grouped validation button does not save.
+- Therefore there is still no VBA-integrated two-sheet transaction, durable Save/Close/Reopen proof, or operational grouped programme editing.
+
+The current native diagnostic source contains the corrected Auto_Open pattern and lowercase Windows bridge-path candidates. The operator's latest native run stopped on strict source mismatch at line 9 / column 30 (P versus p). The source correction exists, but no exact-current-HEAD CI GREEN was independently verified in this review. Do not weaken strict VBA equality.
+
+**Next:** verify CI for the exact branch HEAD; after green, PC fast-forward and rerun only `diagnose_patient_program_form_native.py` using the existing disposable source/output variables. Capture any next SAFETY_STOP verbatim. Cloud/mobile work may continue on the VBA-native grouped transaction integration, reusing the existing grouped contract/writer and preserving the fail-closed save guard. Do not rerun already-green parser/bridge suites without a relevant change.
+
+The uploaded 10/11/2026 manual remains historical and read-only: F=5, U=19, V=0. No source workbook or Excel file was modified. Full real-data seed remains blocked; outpatient source/clinical approvals are not inferred. Gate 2, Apply/Restore and positive operational transactions remain closed. See Master Guide §4.268.
