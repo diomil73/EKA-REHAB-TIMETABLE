@@ -71,7 +71,7 @@ def serialize_editor_groups(
     if any(not days or not clock for days, clock, _ in rows):
         raise ProgrammeMappingError("Every editor group requires days and time")
     if any(
-        any(separator in value for separator in ("/", "|", "\\t", "\\r", "\\n"))
+        any(separator in value for separator in ("/", "|", chr(9), chr(10), chr(13)))
         for days, clock, provider in rows
         for value in (days, clock, provider)
     ):
