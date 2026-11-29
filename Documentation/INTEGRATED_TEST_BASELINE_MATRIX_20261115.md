@@ -1415,3 +1415,17 @@ Do not rerun the 3,012-test full regression without a relevant code change. Do n
 | Permanent recurring-assignment conflict helper | `recurring_patient_conflict_ids` | NOT changed by this checkpoint | Still exact-start-time; do not claim global duration-aware conflict coverage |
 
 Do not repeat this full regression absent a relevant code change. The grouped patient-program editor and coordinated PATIENT_PLANNER + PROGRAM_WEEKLY_SLOTS transaction remain open; multi-row save remains fail-closed.
+
+## 2026-11-29 — Patient-program grouped editor / transaction baseline correction
+
+| Component | Current implementation | Verification boundary |
+|---|---|---|
+| Repeated CURRENT rows | VBA form retains ordered Collections per treatment | Source present; latest expanded form suite not confirmed run on PC |
+| Group editor | Draft-only New/Add/Update/Remove controls; read-only expansion validation | No workbook write |
+| Grouped bridge | `expand-editor-vba`, tab-delimited SLOT records | Validation/serialization only; no workbook write |
+| Weekly-slot writer | In-memory worksheet partition replacement with readback/rollback | No durable save |
+| Two-sheet coordinator | `patient_program_transaction.py` snapshots/rolls back PATIENT_PLANNER + PROGRAM_WEEKLY_SLOTS in memory | Not invoked by VBA; no native Excel transaction |
+| UserForm save | Legacy single-row PATIENT_PLANNER write only; grouped state fails closed | Multi-group save not operational |
+| Native form diagnostic | Strict VBA runtime + designer readback; Auto_Open regex and lowercase bridge paths corrected in source | Latest operator run had P/p source mismatch; exact current CI and rerun pending |
+
+Do not repeat the prior 25-pass form test result as evidence for the newer grouped editor/transaction additions. Do not rerun grouped parser/bridge suites without affected code. Next PC action after exact-current-HEAD CI GREEN: rerun the native patient-program form diagnostic on a disposable copy. Native two-sheet Save/Close/Reopen and rollback proof remain NOT IMPLEMENTED / NOT ACCEPTED. See Master Guide §4.268.
