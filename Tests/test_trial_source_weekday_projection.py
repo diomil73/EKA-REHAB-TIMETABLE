@@ -148,6 +148,36 @@ def test_efa_distinct_same_day_times_preserve_both_slots():
     ]
 
 
+def test_efa_uploaded_row_107_pairs_tuesday_and_thursday_with_their_own_times():
+    result = preview(P="10.00/10.45", Q="ΤΡ/ΠΕ")
+    assert result.blockers == ()
+    assert [(x.weekday, x.start_time, x.source_cell) for x in result.entries] == [
+        ("ΤΡ", time(10), "P4"),
+        ("ΠΕ", time(10, 45), "P4"),
+    ]
+
+
+def test_efa_three_day_group_and_one_day_group_pair_positionally():
+    result = preview(P="11.30/12.15", Q="ΔΕ-ΤΡ-ΠΕ/ΠΑ")
+    assert result.blockers == ()
+    assert [(x.weekday, x.start_time) for x in result.entries] == [
+        ("ΔΕ", time(11, 30)),
+        ("ΤΡ", time(11, 30)),
+        ("ΠΕ", time(11, 30)),
+        ("ΠΑ", time(12, 15)),
+    ]
+
+
+@pytest.mark.parametrize("clock,days", [
+    ("10.00", "ΔΕ-ΤΡ/ΠΑ"),
+    ("10.00/10.45", "ΔΕ-ΤΡ"),
+])
+def test_efa_slash_in_one_field_requires_matching_groups_in_the_other(clock, days):
+    result = preview(P=clock, Q=days)
+    assert result.entries == ()
+    assert result.blockers == ("UNPARSEABLE_TREATMENT_P",)
+
+
 @pytest.mark.parametrize("clock,days", [
     ("08:00/08:00", "ΔΕ/ΔΕ"),
     ("08:00", "ΔΕ/ΔΕ"),
