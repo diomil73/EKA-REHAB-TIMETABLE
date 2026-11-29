@@ -65,6 +65,7 @@ def replace_patient_program_partitions(
     planner_worksheet,
     weekly_worksheet,
     *,
+    patients_worksheet,
     patient_id: str,
     patient_row: int,
     partitions: Mapping[str, Iterable[WeeklySlotRecord]],
@@ -89,10 +90,12 @@ def replace_patient_program_partitions(
         raise PatientProgramTransactionError("At least one treatment partition is required")
 
     headers = _header_columns(planner_worksheet)
-    observed_patient_id = str(planner_worksheet.cell(patient_row, 1).value or "").strip()
+    # PATIENT_PLANNER A:E are formula projections from PATIENTS, so identity
+    # must be resolved from the authoritative registry rather than formula text.
+    observed_patient_id = str(patients_worksheet.cell(patient_row, 1).value or "").strip()
     if observed_patient_id.casefold() != patient_id.casefold():
         raise PatientProgramTransactionError(
-            "PATIENT_PLANNER row does not belong to the requested PatientID"
+            "PATIENTS registry row does not belong to the requested PatientID"
         )
     clear_set = {str(item).strip() for item in clear_treatments}
     normalized: dict[str, tuple[WeeklySlotRecord, ...]] = {}
