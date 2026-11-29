@@ -57,6 +57,117 @@ Private Function TimeText(ByVal rawValue As Variant) As String
     End If
 End Function
 
+Private Function DisplayWeeklyWeekday(ByVal rawValue As Variant) As String
+    Select Case UCase$(Trim$(CStr(rawValue)))
+        Case "ΔΕ": DisplayWeeklyWeekday = "Δε"
+        Case "ΤΡ": DisplayWeeklyWeekday = "Τρ"
+        Case "ΤΕ": DisplayWeeklyWeekday = "Τε"
+        Case "ΠΕ": DisplayWeeklyWeekday = "Πε"
+        Case "ΠΑ": DisplayWeeklyWeekday = "Πα"
+        Case Else
+            Err.Raise vbObjectError + 2941, "DisplayWeeklyWeekday", _
+                "Invalid PROGRAM_WEEKLY_SLOTS weekday"
+    End Select
+End Function
+
+Private Function BuildWeeklyTreatmentDisplay(ByVal weekly As Worksheet, _
+                                             ByVal patientId As String, _
+                                             ByVal treatment As String) As String
+    Dim idCol As Long
+    Dim treatmentCol As Long
+    Dim weekdayCol As Long
+    Dim timeCol As Long
+    Dim providerCol As Long
+    Dim sourceCol As Long
+    Dim lastRow As Long
+    Dim rowIndex As Long
+    Dim rawTime As Variant
+    Dim clockText As String
+    Dim weekdayText As String
+    Dim providerText As String
+    Dim groupKey As String
+    Dim groups As Object
+    Dim daySets As Object
+    Dim groupOrder As Collection
+    Dim days As Collection
+    Dim daySet As Object
+    Dim item As Variant
+    Dim dayItem As Variant
+    Dim parts() As String
+    Dim dayPattern As String
+    Dim part As String
+    Dim result As String
+
+    If Len(Trim$(patientId)) = 0 Then Exit Function
+
+    idCol = FindHeaderColumn(weekly, "PatientID")
+    treatmentCol = FindHeaderColumn(weekly, "Treatment")
+    weekdayCol = FindHeaderColumn(weekly, "Weekday")
+    timeCol = FindHeaderColumn(weekly, "StartTime")
+    providerCol = FindHeaderColumn(weekly, "Therapist")
+    sourceCol = FindHeaderColumn(weekly, "SourceCell")
+    If idCol = 0 Or treatmentCol = 0 Or weekdayCol = 0 Or _
+       timeCol = 0 Or providerCol = 0 Or sourceCol = 0 Then
+        Err.Raise vbObjectError + 2942, "BuildWeeklyTreatmentDisplay", _
+            "PROGRAM_WEEKLY_SLOTS headers differ from the canonical contract"
+    End If
+
+    Set groups = CreateObject("Scripting.Dictionary")
+    Set daySets = CreateObject("Scripting.Dictionary")
+    Set groupOrder = New Collection
+    lastRow = weekly.Cells(weekly.Rows.Count, idCol).End(xlUp).Row
+
+    For rowIndex = 2 To lastRow
+        If StrComp(Trim$(CStr(weekly.Cells(rowIndex, idCol).Value)), _
+                   Trim$(patientId), vbTextCompare) = 0 And _
+           StrComp(Trim$(CStr(weekly.Cells(rowIndex, treatmentCol).Value)), _
+                   Trim$(treatment), vbTextCompare) = 0 Then
+
+            rawTime = weekly.Cells(rowIndex, timeCol).Value
+            If Not (IsDate(rawTime) Or IsNumeric(rawTime)) Then
+                Err.Raise vbObjectError + 2943, "BuildWeeklyTreatmentDisplay", _
+                    "PROGRAM_WEEKLY_SLOTS contains an invalid start time"
+            End If
+            clockText = TimeText(rawTime)
+            weekdayText = DisplayWeeklyWeekday(weekly.Cells(rowIndex, weekdayCol).Value)
+            providerText = Trim$(CStr(weekly.Cells(rowIndex, providerCol).Value))
+            groupKey = clockText & Chr$(30) & providerText
+
+            If Not groups.Exists(groupKey) Then
+                Set days = New Collection
+                groups.Add groupKey, days
+                Set daySet = CreateObject("Scripting.Dictionary")
+                daySets.Add groupKey, daySet
+                groupOrder.Add groupKey
+            End If
+
+            Set days = groups(groupKey)
+            Set daySet = daySets(groupKey)
+            If Not daySet.Exists(weekdayText) Then
+                days.Add weekdayText
+                daySet.Add weekdayText, True
+            End If
+        End If
+    Next rowIndex
+
+    For Each item In groupOrder
+        parts = Split(CStr(item), Chr$(30))
+        Set days = groups(CStr(item))
+        dayPattern = ""
+        For Each dayItem In days
+            If Len(dayPattern) > 0 Then dayPattern = dayPattern & "-"
+            dayPattern = dayPattern & CStr(dayItem)
+        Next dayItem
+
+        part = parts(0) & vbLf & dayPattern
+        If Len(parts(1)) > 0 Then part = part & vbLf & parts(1)
+        If Len(result) > 0 Then result = result & vbLf & vbLf
+        result = result & part
+    Next item
+
+    BuildWeeklyTreatmentDisplay = result
+End Function
+
 Private Function BuildTreatmentDisplay(ByVal planner As Worksheet, ByVal rowIndex As Long, ByVal treatment As String) As String
     Dim timeCol As Long
     Dim daysCol As Long
@@ -64,6 +175,24 @@ Private Function BuildTreatmentDisplay(ByVal planner As Worksheet, ByVal rowInde
     Dim providerHeader As String
     Dim result As String
     Dim part As String
+    Dim weekly As Worksheet
+    Dim patientIdCol As Long
+    Dim patientId As String
+    Dim weeklyDisplay As String
+
+    patientIdCol = FindHeaderColumn(planner, "PatientID")
+    If patientIdCol = 0 Then patientIdCol = 1
+    patientId = Trim$(CStr(planner.Cells(rowIndex, patientIdCol).Value))
+    On Error Resume Next
+    Set weekly = ThisWorkbook.Worksheets("PROGRAM_WEEKLY_SLOTS")
+    On Error GoTo 0
+    If Not weekly Is Nothing Then
+        weeklyDisplay = BuildWeeklyTreatmentDisplay(weekly, patientId, treatment)
+        If Len(weeklyDisplay) > 0 Then
+            BuildTreatmentDisplay = weeklyDisplay
+            Exit Function
+        End If
+    End If
 
     timeCol = FindHeaderColumn(planner, treatment & "_Ώρα")
     daysCol = FindHeaderColumn(planner, treatment & "_Ημέρες")
