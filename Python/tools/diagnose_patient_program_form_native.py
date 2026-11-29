@@ -100,7 +100,7 @@ def _assert_no_auto_open_macros(workbook) -> None:
             continue
         source = str(module.Lines(1, count))
         if re.search(
-            r"(?im)^\\s*(?:(?:Public|Private|Friend)\\s+)?Sub\\s+Auto_Open\\s*(?:\\(|$)",
+            r"(?im)^\s*(?:(?:Public|Private|Friend)\s+)?Sub\s+Auto_Open\s*(?:\\(|$)",
             source,
         ):
             raise PatientProgramNativeDiagnosticError(
@@ -143,8 +143,8 @@ def _assert_other_component_code_unchanged(before, after) -> int:
     if not common:
         raise PatientProgramNativeDiagnosticError("No pre-existing VBA components to protect")
     changed = sum(
-        _module_source(before[key]).replace("\\r\\n", "\\n").rstrip("\\n")
-        != _module_source(after[key]).replace("\\r\\n", "\\n").rstrip("\\n")
+        _module_source(before[key]).replace("\r\n", "\n").rstrip("\n")
+        != _module_source(after[key]).replace("\r\n", "\n").rstrip("\n")
         for key in common
     )
     missing = (set(before) - ignored) - set(after)
@@ -180,12 +180,12 @@ def _install_and_save(path: Path, *, excel_factory) -> tuple[int, int]:
         form = after.get(PATIENT_PROGRAM_FORM_NAME.casefold())
         if module is None or form is None or int(form.Type) != FORM_TYPE:
             raise PatientProgramNativeDiagnosticError("Patient-program VBA components missing")
-        if _module_source(module).replace("\\r\\n", "\\n").rstrip("\\n") != (
-            PATIENT_PROGRAM_MODULE_CODE.replace("\\r\\n", "\\n").rstrip("\\n")
+        if _module_source(module).replace("\r\n", "\n").rstrip("\n") != (
+            PATIENT_PROGRAM_MODULE_CODE.replace("\r\n", "\n").rstrip("\n")
         ):
             raise PatientProgramNativeDiagnosticError("Patient-program runtime source mismatch")
-        if _module_source(form).replace("\\r\\n", "\\n").rstrip("\\n") != (
-            PATIENT_PROGRAM_FORM_CODE.replace("\\r\\n", "\\n").rstrip("\\n")
+        if _module_source(form).replace("\r\n", "\n").rstrip("\n") != (
+            PATIENT_PROGRAM_FORM_CODE.replace("\r\n", "\n").rstrip("\n")
         ):
             raise PatientProgramNativeDiagnosticError("Patient-program UserForm source mismatch")
         controls = _control_names(form)
@@ -236,12 +236,12 @@ def _readonly_reopen(path: Path, *, excel_factory) -> tuple[int, int]:
         form = components.get(PATIENT_PROGRAM_FORM_NAME.casefold())
         if module is None or form is None or int(form.Type) != FORM_TYPE:
             raise PatientProgramNativeDiagnosticError("Saved patient-program components missing")
-        if _module_source(module).replace("\\r\\n", "\\n").rstrip("\\n") != (
-            PATIENT_PROGRAM_MODULE_CODE.replace("\\r\\n", "\\n").rstrip("\\n")
+        if _module_source(module).replace("\r\n", "\n").rstrip("\n") != (
+            PATIENT_PROGRAM_MODULE_CODE.replace("\r\n", "\n").rstrip("\n")
         ):
             raise PatientProgramNativeDiagnosticError("Runtime source changed after reopen")
-        if _module_source(form).replace("\\r\\n", "\\n").rstrip("\\n") != (
-            PATIENT_PROGRAM_FORM_CODE.replace("\\r\\n", "\\n").rstrip("\\n")
+        if _module_source(form).replace("\r\n", "\n").rstrip("\n") != (
+            PATIENT_PROGRAM_FORM_CODE.replace("\r\n", "\n").rstrip("\n")
         ):
             raise PatientProgramNativeDiagnosticError("UserForm source changed after reopen")
         controls = _control_names(form)
