@@ -1869,3 +1869,6 @@ Source inspection identified a remaining UI limitation: `frmPatientScheduling` h
 The exact uploaded 10/11/2026 manual was read-only inspected in this conversation: F=5, U=19, V=0; source unchanged. This is not a current-source approval and the existing special-field seed gate remains closed.
 
 A privacy-safe read-only disposable workbook catalogue inspector and focused tests were added; GitHub run `46272846380` was pending at the time of this entry. Its PC use is limited to `Excel/previews/H10_CC_PSYCH_NAV_MASTER_OLE_RESTORED_20261129.xlsm`, with aggregate/schema output only and no macros or save.
+
+
+**CI completion update (29/11/2026):** GitHub Actions run `46272846380`, exact code/test HEAD `68f2fd8beb00ddc2f97e836d85b9adccf2c1e2d7`, completed **4/4 jobs SUCCESS**. Full regression: Windows **3,012 passed, 34 warnings**; Ubuntu **3,012 passed, 30 warnings**. The new privacy-safe disposable treatment catalogue inspector and its synthetic tests are included in this GREEN run. The later parser docstring-only correction is commit `70cd06c19993ab0b459ad601fb4a14449edb6f80` and changes no behavior. Actual local workbook inspection is still PENDING.
