@@ -663,8 +663,8 @@ def _patch_patient_edit_refresh(code_module) -> None:
     _write_code_module(code_module, patched_text)
 
 
-def install_patient_program_master_render(vbproject) -> None:
-    """Install MASTER renderer plus patient-program conflict validation hooks."""
+def install_patient_program_master_render_module(vbproject) -> None:
+    """Install only the MASTER renderer module, without patching any other VBA component."""
 
     module = _get_component(vbproject, MASTER_RENDER_MODULE_NAME)
     if module is None:
@@ -672,6 +672,11 @@ def install_patient_program_master_render(vbproject) -> None:
         module.Name = MASTER_RENDER_MODULE_NAME
     _replace_component_code(module, MASTER_RENDER_MODULE_CODE)
 
+
+def install_patient_program_master_render(vbproject) -> None:
+    """Install MASTER renderer plus patient-program conflict validation hooks."""
+
+    install_patient_program_master_render_module(vbproject)
     _install_conflict_form(vbproject)
 
     runtime = vbproject.VBComponents(PATIENT_PROGRAM_RUNTIME_NAME)
