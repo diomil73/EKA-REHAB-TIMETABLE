@@ -217,3 +217,18 @@ def test_daily_replacement_conflict_check_uses_interval_overlap():
         target_treatment="ΦΘ",
     )
     assert tuple(item.base_entry_id for item in conflicts) == ("planner:2:Εργο",)
+
+
+def test_guided_replacement_hard_gate_rejects_overlapping_specialty_interval():
+    import pytest
+    from rehab_core.patient_schedule import validate_patient_cross_specialty_time
+
+    entries = [entry("planner:2:Εργο", "Εργο", time(9, 0), "Καθ/να")]
+    with pytest.raises(ValueError, match="another specialty"):
+        validate_patient_cross_specialty_time(
+            patient_id="P1",
+            target_date=MONDAY,
+            target_time=time(9, 30),
+            base_entries=entries,
+            target_treatment="ΦΘ",
+        )
