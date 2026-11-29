@@ -4526,3 +4526,19 @@ CI: the first editor implementation at `eda2fa504514e5e24e2611b1a06c26b327fe9725
 **Important limitations / not operational acceptance:** No real Excel UserForm has yet been opened to visually or interactively test these controls. The grouped list currently edits draft records as `(day_pattern, time, provider)`; it does not yet serialize and persist them. There is no native Excel save, rollback across both sheets, close/reopen readback, or operational acceptance. Save and automatic completion remain deliberately blocked for group mode. Do not enable them. The current bridge `CURRENT` protocol still represents one CURRENT record as treatment/day-pattern/time/provider; a later integration step must convert the complete edited group collection into the existing `expand-vba` grouped request protocol without losing order, and must use authoritative row resolution in the transaction.
 
 **Next steps:** inspect the latest CI result; add further pure VBA-source contract tests for add/update/remove and selection behavior; verify the actual UserForm control installation/readback on a disposable workbook on Windows; then implement a tested serializer from each treatment's ordered group collection to `expand-vba` requests and finally the coordinated transaction. Preserve the existing no-production-workbook and macro-security gates.
+
+## 4.262 Group editor interaction hardening and CI test correction — 29/11/2026
+
+Follow-up review of §4.261 found and corrected three draft-editor interaction details:
+
+- Entering group mode from a legacy single-group treatment now carries forward the latest edited draft values into the existing single group before clearing the legacy dictionaries. This avoids losing edits made immediately before switching modes.
+- The treatment summary now displays group values even when group mode contains exactly one row; it no longer falls back to now-cleared legacy draft dictionaries.
+- After adding a group, the editor clears its fields and resets the selected-group index, preventing a second click from silently updating/removing the just-added row. A separate explicit `Νέα` action clears the editor for the next group.
+
+Added focused source-contract tests for preserving the single-group draft on transition, group-mode summary, post-add reset, explicit New, and add/update/remove handlers mutating only the in-memory ordered collection. These handlers contain no workbook save call.
+
+Commits: test source fix `e2008487de79cab9ba61f29ec2db2a27a5de2cf3`; summary/post-add behavior `76811a40402764e0467da178f0499340e4f665b2`; focused tests `74a46ca2aee59a8812e5a7eb854778c15d0f67ff`; add/update/remove handler tests `3169dda8ca943accedf7c314dd430e157a087b00`. Latest branch HEAD at this documentation checkpoint: `3169dda8ca943accedf7c314dd430e157a087b00`.
+
+**CI test correction transparency:** The first new editor test incorrectly searched `PATIENT_PROGRAM_FORM_CODE` for designer control declarations. Those declarations live in the installer source outside the raw VBA form string. The test failed on both OS runners for that reason, not because the controls were missing. Corrected it to inspect the installer source file for control declarations and the form code for event handlers. The next run at commit `e2008487de79cab9ba61f29ec2db2a27a5de2cf3` completed 4/4 SUCCESS. Subsequent runs for the later summary and add/update/remove regression commits were still in progress at the time this section was written; do not infer their result from the earlier green run.
+
+**Still not operationally accepted:** no native Excel UserForm visual/interactivity test has been performed. No workbook has been opened or saved for this change. The editor modifies only the in-memory form draft; multi-group save, Python bridge serialization, transaction call, workbook save/rollback and independent reopen/readback remain disabled/unimplemented. Do not mark the feature complete or enable save.
