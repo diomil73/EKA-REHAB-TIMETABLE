@@ -143,6 +143,11 @@ def _emit_config(workbook: Path, patient_id: str) -> None:
         )
         for provider in spec.provider_choices:
             print("\t".join(("PROVIDER", _safe(spec.treatment), _safe(provider))))
+        print(
+            "\t".join(
+                ("SOURCE_CELL", _safe(spec.treatment), _safe(source_cells[spec.treatment]))
+            )
+        )
 
     patient_key = patient_id.strip().casefold()
     authoritative = {item.treatment.strip().casefold() for item in draft.treatments}
