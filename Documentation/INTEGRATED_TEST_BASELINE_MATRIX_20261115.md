@@ -1385,3 +1385,6 @@ Macro activation is a required, expected step for the workbook's interactive fun
 | Disposable treatment catalogue inspector | `Tests/test_inspect_disposable_treatment_catalogue.py`, Actions `46272846380` | CI pending at documentation time | Read-only XLSM schema/catalogue inspection, no PII output, no macro execution, no save |
 
 Do not repeat the 3,009-test full regression absent a relevant code change. Next PC work after the new inspector CI succeeds: run the focused read-only catalogue inventory against the existing restored disposable preview. No patient names/IDs are emitted. Native UI/data-entry acceptance remains open.
+
+
+**CI completion update (29/11/2026):** GitHub Actions run `46272846380`, exact code/test HEAD `68f2fd8beb00ddc2f97e836d85b9adccf2c1e2d7`, completed **4/4 jobs SUCCESS**. Full regression: Windows **3,012 passed, 34 warnings**; Ubuntu **3,012 passed, 30 warnings**. The new privacy-safe disposable treatment catalogue inspector and its synthetic tests are included in this GREEN run. The later parser docstring-only correction is commit `70cd06c19993ab0b459ad601fb4a14449edb6f80` and changes no behavior. Actual local workbook inspection is still PENDING.
