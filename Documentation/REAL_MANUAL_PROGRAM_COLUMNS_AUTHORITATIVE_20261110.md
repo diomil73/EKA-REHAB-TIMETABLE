@@ -112,3 +112,19 @@ Windows result also confirmed: **35 passed in 1.65s** for the C parser, E/H spli
 **Concrete new gate, not a synthetic replacement for the user's real-data DEMO:** `Python/rehab_excel/trial_special_fields_audit.py`, `Python/tools/audit_real_manual_specials.py`, `Tests/test_trial_special_fields_audit.py` provide the first **single-source-only** private read-only inspection of actual manual A:V columns **F** (reclining, known 30-minute ΦΘ-related operation), **U** (legacy afternoon, no auto-import) and **V** (morning pool). No review/clinical approval/clean XLSM required for this *diagnostic* first command. It checks original source sheet/header, SHA-256 before/after, cached and raw Excel formula values (never omit formula-only cells), missing-patient source rows, time parseability, all counts and no PII emitted. The tool **never creates sessions, guesses F/V weekdays or imports old U**. It returns 0 if F/U/V truly empty (not whole source approval), 3 for pending real special records, 2 on safety stop. Exact local command, interpretations and privacy gates: `Documentation/REAL_MANUAL_SPECIAL_FIELDS_AUDIT_20261116.md`.
 
 **Verified code evidence:** `95157af7dbb32c6cb8aca210c503ffbb7f63be17`, GitHub Actions `43804737124`, **1,991 passing pytest in both Windows and Linux**, all four full/synthetic CI jobs successful. This is not proof that the real private manual has been scanned or a working native Excel was built. **Real-data DEMO remains NOT DELIVERED.** F/V day/provider/duration-aware scheduling approval, U source scope and independently reviewed outpatient programme remain blockers. Next meaningful step is run the read-only audit against the operator-approved private CURRENT manual snapshot, capture only totals, finish explicit F/V mapping and standalone outpatient source, then eligible private native seed and full side-by-side weekday/operator acceptance. Frozen H2–H10 proof artifacts remain untouched.
+
+
+## 2026-11-29 — Operator-confirmed paired weekday/time groups in P/Q (ΕΦΑ)
+
+The operator confirmed the interpretation of the separate source columns **P = ΩΡΕΣ ΕΦΑ** and **Q = ΜΕΡΑ ΕΦΑ**. This rule is authoritative for these paired P/Q values:
+
+- A hyphen `-` joins weekdays that share the same time within one group. Example: `ΔΕ-ΤΡ-ΠΕ` means Monday, Tuesday and Thursday all use the same associated time.
+- A slash `/` separates ordered groups. The time groups in P and weekday groups in Q are paired **positionally, from left to right**.
+- The number of time groups must equal the number of weekday groups. A mismatch, unrecognized token, or repeated weekday assigned to different time groups is **REVIEW/HOLD**, never guessed.
+- Within each paired group, every weekday receives that group's time. Example: P `10.00/10.45`, Q `ΔΕ-ΤΡ/ΠΑ` => ΔΕ 10:00, ΤΡ 10:00, ΠΑ 10:45.
+- Example: P `11.30/12.15`, Q `ΔΕ-ΤΡ-ΠΕ/ΠΑ` => ΔΕ/ΤΡ/ΠΕ 11:30 and ΠΑ 12:15.
+- P `10.00/10.45`, Q `ΤΡ/ΠΕ` => ΤΡ 10:00 and ΠΕ 10:45.
+
+The slash is therefore a **group boundary**, not a list separator that broadcasts every time to every day. The hyphen is a same-time weekday grouping marker. Preserve exact source cell addresses and raw P/Q text; expand only to source-bound weekday/time proposals. This rule does not itself authorize patient identity mapping, therapist/resource assignment, date inference, clinical approval, or workbook writeback.
+
+The uploaded source's actual row 107 example is P107 `10.00/10.45` and Q107 `ΤΡ/ΠΕ`, yielding Tuesday 10:00 and Thursday 10:45. This was confirmed from the uploaded workbook, without modifying it.
