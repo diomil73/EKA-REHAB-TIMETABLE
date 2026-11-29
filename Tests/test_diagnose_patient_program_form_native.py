@@ -92,3 +92,27 @@ def test_native_diagnostic_control_inventory_has_no_duplicate_names():
         match="Duplicate UserForm control names",
     ):
         diagnostic._control_names(Form(["lstGroups", "lstGroups"]))
+
+
+
+def test_native_diagnostic_compares_unrelated_vba_sources_and_designers_after_reopen():
+    source = Path(diagnostic.__file__).read_text(encoding="utf-8")
+    assert "expected_code=preserved_code" in source
+    assert "expected_designers=saved_designers" in source
+    assert "Unrelated VBA source changed after saved workbook reopen" in source
+    assert "UserForm designer evidence changed after saved workbook reopen" in source
+
+
+def test_native_diagnostic_canonicalizes_only_vba_line_endings():
+    class Module:
+        CountOfLines = 2
+
+        def Lines(self, start, count):
+            return "Option Explicit\r\nSub Keep()\r\nEnd Sub"
+
+    class Component:
+        CodeModule = Module()
+
+    assert diagnostic._canonical_source(Component()) == (
+        "Option Explicit\nSub Keep()\nEnd Sub"
+    )
