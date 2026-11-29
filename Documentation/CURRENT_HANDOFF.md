@@ -3176,3 +3176,11 @@ Commits: code `c1956ea38c5b719fe02e0246a2e9c569e019bc10`; tests `21671a349c184f4
 ### 2026-11-30 — Exact-HEAD CI GREEN
 
 Verified GitHub Actions run `46315266378` against exact branch HEAD `3b54f13fa13dff111a667b329236676db8cd39d8`: 4/4 jobs successful. Windows full suite 3,095 passed (31 warnings); Ubuntu full suite 3,095 passed (28 warnings); Ubuntu synthetic safety 233 passed; Windows synthetic safety 233 passed. The new grouped MASTER renderer tests are included. This is Python/mock/synthetic CI only, not native Excel/VBE, visual or Save/Close/Reopen acceptance. Next engineering step is VBA-native grouped persistence using bridge SLOT rows, with PATIENT_PLANNER + PROGRAM_WEEKLY_SLOTS + MASTER snapshot/readback/rollback. Grouped Save remains disabled. See Master Guide §4.271.
+
+### 2026-11-30 — MASTER source-cell integrity + isolated native diagnostic
+
+The grouped MASTER renderer now rejects any matching weekly row whose SourceCell differs from the exact PATIENT_PLANNER treatment time-cell address. Missing time header with a present granular sheet also fails closed. An isolated installer changes only PatientProgramMasterRender; a new disposable native diagnostic installs it with macros disabled, verifies unrelated VBA source unchanged, saves/closes and reopens read-only for exact source readback. It does not render cells or touch patient data.
+
+Exact-HEAD CI run `46316572070` at `f1ab4ffbe8a1b07d40351f69e1ec797ba35f22b9`: 4/4 jobs successful. Full suite 3,103 passed on Windows (34 warnings) and Ubuntu (30 warnings); synthetic safety 233 passed on both OS. This supersedes the earlier stale-test-assertion failure, which was fixed and rerun successfully.
+
+Next PC action after fast-forward: run `Python/tools/diagnose_patient_program_master_render_native.py --source $source --output $masterOutput` on an approved disposable preview. This is source-install/readback only. Then create a separate synthetic native render smoke test for grouped cells, row heights and wrapping. The patient-program form native diagnostic remains separate. Grouped Save remains disabled. See Master Guide §4.272.
