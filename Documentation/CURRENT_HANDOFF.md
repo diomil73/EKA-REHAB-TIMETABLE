@@ -3097,3 +3097,15 @@ Latest branch work after the earlier catalogue inventory checkpoint:
 **Immediate PC action after fast-forward:** `$env:PYTHONPATH="$PWD\Python"; python -m pytest -q Tests/test_patient_program_form_vba.py`. Return complete output. Do not rerun unrelated previously green suites.
 
 **Next engineering sequence:** after form tests pass, add an actual multi-row group editor; serialize rows to SLOT; implement a native VBA transaction that resolves source-cell mappings from live headers, snapshots both PATIENT_PLANNER and the affected PROGRAM_WEEKLY_SLOTS partition, writes and independently verifies both, saves once, and rolls back both on failure. Then use only an approved disposable XLSM for native Excel save-close-reopen verification. No production/frozen workbook edits.
+
+
+### 2026-11-29 — Form test expectation aligned with fail-closed save guard
+
+PC run of `Tests/test_patient_program_form_vba.py`: **1 failed, 24 passed**. The only failure was a stale source-contract assertion expecting the former line `cmdSaveProgram.Enabled = DraftIsComplete()`. The implementation intentionally changed this to `cmdSaveProgram.Enabled = (DraftIsComplete() And Not HasMultipleCurrentGroups())` so a multi-row programme cannot be saved through the legacy single-row transaction. Updated the test to assert the new stricter behavior. Production VBA source was not changed for this test failure.
+
+The revised test is committed but has not yet been rerun on the PC. Run only:
+```powershell
+$env:PYTHONPATH = "$PWD\Python"
+python -m pytest -q Tests/test_patient_program_form_vba.py
+```
+Do not rerun unrelated previously-green test modules.
