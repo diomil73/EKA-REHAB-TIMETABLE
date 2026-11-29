@@ -4062,3 +4062,20 @@ The current form has one day-pattern selector and one time selector per treatmen
 Detailed operator decision and implementation order: `Documentation/DECISIONS_NON_PHYSIO_PROVIDER_SCOPE_20261129.md`.
 
 **Next engineering checkpoint:** trace all recurring-schedule read paths and the ΦΘ replacement candidate path; then implement focused lossless multi-group UI/write/readback integration only where the actual dependency map requires it. Preserve all existing frozen workbooks, private patient data, VBA integrity and Gate 2 boundaries.
+
+
+## 2026-11-29 — Source trace: granular reader exists; patient-program UI write/read round-trip is incomplete
+
+A focused source trace at the current branch confirms the following exact dependency chain:
+
+- `rehab_excel.reader.read_base_schedule()` reads the legacy `PATIENT_PLANNER` blocks and, when `PROGRAM_WEEKLY_SLOTS` exists, calls `read_weekly_slots_sheet()` followed by `overlay_weekly_entries()`. The granular pair supersedes the corresponding legacy patient/treatment cell, preventing double counting.
+- `tools.patient_program_bridge._emit_config()` obtains existing patient assignments from `read_base_schedule()` and emits one `CURRENT` record per returned `BaseScheduleEntry`.
+- `frmPatientScheduling` handles each `CURRENT` record by assigning a single `mDraftDays(treatment)` and `mDraftTimes(treatment)` value. Repeated `CURRENT` records for one treatment overwrite those dictionary values; the form therefore cannot round-trip a multi-row granular programme.
+- `SavePatientProgramAtomic()` writes only one time and one day-pattern value to legacy `PATIENT_PLANNER` columns. It does not write, replace or transactionally snapshot rows in `PROGRAM_WEEKLY_SLOTS`.
+- The shared parser `programme_mapping.split_weekly_cell()` and the granular reader exist, but that does not establish UI authoring, save, or reload support for multiple groups.
+
+**Safety implication:** do not use the current patient-program form to edit/save a patient/treatment pair that is already represented by multiple granular weekly rows. The form can collapse the visible draft to the last returned group and its save path is legacy-only. This is a code-level round-trip gap, not a reason to modify the current inspected workbook.
+
+The reader's granular overlay is already available to `read_base_schedule()`, which is used by the patient-program bridge and the automatic patient-program scheduling engine. The automatic patient-program engine additionally checks candidate intervals against the full `base_entries` collection, including entries without provider names. A separate trace is still required for every other ΦΘ replacement entry point before claiming universal conflict coverage.
+
+**Next focused implementation:** introduce a grouped programme representation at the bridge boundary; retain each positional clock/day group in the form; implement a transaction-safe Excel-native write path that keeps the MASTER-compatible legacy projection and writes the full lossless weekly rows; independently reload and compare the complete grouped programme. Add focused tests for no-provider Ψυχ/Εργο/Λογο slots and for a ΦΘ candidate blocked by a providerless specialty interval. Do not change existing workbook files or run native installation until the source-level transaction contract is green.
