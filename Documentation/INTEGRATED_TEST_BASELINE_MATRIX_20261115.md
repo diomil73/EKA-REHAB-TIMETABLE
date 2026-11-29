@@ -1437,3 +1437,5 @@ Do not repeat the prior 25-pass form test result as evidence for the newer group
 | Exact HEAD CI for grouped MASTER renderer | Run 46315266378 at `3b54f13fa13dff111a667b329236676db8cd39d8` | Windows 3,095 passed / 31 warnings; Ubuntu 3,095 passed / 28 warnings; synthetic safety 233 passed on each OS | Python CI GREEN; native Excel/VBE, visual and durable Save/Close/Reopen NOT VERIFIED | Proceed to VBA-native transaction implementation; keep grouped Save disabled |
 
 | Grouped MASTER SourceCell integrity | Every matching weekly row must point to exact PATIENT_PLANNER time cell | New source-contract tests included in exact-HEAD CI | Windows/Ubuntu full suites 3,103 passed each; synthetic safety 233 each | Native renderer install/readback pending on PC; actual grouped cell rendering/visual acceptance still pending |
+
+| Native MASTER install/readback | PC run stopped at unrelated VBA component inventory/source guard, exit 2 | Diagnostic now emits name-only added/missing/changed component delta; no source text exposed | Exact-HEAD CI 3,104 full tests + 233 safety tests per OS GREEN | Rerun on disposable source after sync; do not bypass guard |
