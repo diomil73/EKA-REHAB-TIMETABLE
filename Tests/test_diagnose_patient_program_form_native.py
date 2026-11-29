@@ -153,3 +153,29 @@ def test_auto_open_detector_regex_compiles_and_matches_only_procedure_declaratio
     assert compiled.search("Sub Auto_Open")
     assert not compiled.search("Private Sub Auto_Open_Helper()")
     assert not compiled.search("' Sub Auto_Open()")
+
+
+
+def test_source_mismatch_summary_reports_only_safe_structural_details():
+    expected = "Option Explicit\\nSub A()\\nEnd Sub"
+    actual = "Option Explicit\\nSub B()\\nEnd Sub"
+    summary = diagnostic._source_mismatch_summary(expected, actual)
+    assert "expected_lines=3" in summary
+    assert "actual_lines=3" in summary
+    assert "first_difference_line=2" in summary
+    assert "first_difference_column=5" in summary
+    assert "expected_character=U+0041" in summary
+    assert "actual_character=U+0042" in summary
+    assert "expected_sha256=" in summary
+    assert "actual_sha256=" in summary
+    assert "Sub A" not in summary
+    assert "Sub B" not in summary
+
+
+def test_source_mismatch_summary_detects_extra_or_missing_trailing_lines():
+    summary = diagnostic._source_mismatch_summary("A\\nB", "A\\nB\\n")
+    assert "expected_lines=2" in summary
+    assert "actual_lines=3" in summary
+    assert "first_difference_line=3" in summary
+    assert "expected_character=NONE" in summary
+    assert "actual_character=NONE" in summary
