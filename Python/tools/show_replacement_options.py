@@ -13,6 +13,7 @@ if str(PYTHON_ROOT) not in sys.path:
 
 from rehab_core.base_schedule import materialize_sessions_for_date  # noqa: E402
 from rehab_core.models import Therapist  # noqa: E402
+from rehab_core.patient_schedule import filter_replacement_options_for_patient_schedule  # noqa: E402
 from rehab_core.replacement_options import find_replacement_options  # noqa: E402
 from rehab_excel.reader import (  # noqa: E402
     read_base_schedule,
@@ -121,6 +122,11 @@ def main() -> int:
             patients=patients,
             requested_time=args.time,
             timeslots=timeslots,
+        )
+        options = filter_replacement_options_for_patient_schedule(
+            options,
+            target_session=target,
+            base_entries=base_entries,
         )
     except ValueError as exc:
         print(f"SAFETY STOP: {exc}")
