@@ -152,7 +152,8 @@ def validate_choice(workbook_path: str | Path, *, target_session_id: str, provid
         replacement_id=_replacement_id(target, history), target_session=target,
         replacement_therapist_id=provider_id, therapists=therapists, sessions=sessions,
         absences=daily.absences, replacements=existing, cancellations=daily.cancellations,
-        replacement_time=chosen_time, reason="DAILY_INPUT therapist absence", patients=patients,
+        replacement_time=chosen_time, reason="DAILY_INPUT therapist absence",
+        patients=patients, base_entries=base_entries,
     )
     if file_sha256(source) != source_hash:
         raise ReplacementChoiceValidationError("Workbook changed during replacement choice validation")
