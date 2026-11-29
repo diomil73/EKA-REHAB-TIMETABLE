@@ -4609,3 +4609,30 @@ The existing patient-program form diagnostic is separate and still needs its own
 ### Current branch pointer after §4.272 documentation updates
 
 Current branch HEAD is `de0fe306c020424264d672751d14500f4546a611`. A direct GitHub compare against the tested code HEAD `f1ab4ffbe8a1b07d40351f69e1ec797ba35f22b9` shows exactly six later commits, all documentation-only changes to the six continuity/status/handover files. No Python source or test file changed after run `46316572070`; therefore its 3,103/233 results cover the exact current executable/test code. For PC fast-forward, use the current branch HEAD `de0fe306c020424264d672751d14500f4546a611`.
+
+## 4.273 — Native MASTER diagnostic stopped on component inventory; privacy-safe drift report added — 30/11/2026
+
+### PC result
+The operator ran `diagnose_patient_program_master_render_native.py` on the approved disposable source path. Excel provisioning reached the guard `verify no unrelated VBA component changed` and stopped with:
+`PatientProgramMasterNativeDiagnosticError: Unrelated VBA component inventory/source changed`, exit code 2.
+
+The diagnostic's exception path deletes its disposable output copy. The source workbook is opened only as the input to `create_probe_copy`; Excel opens the disposable output, not the source. No evidence indicates the source was modified. However, because the failure occurred before the final source-hash comparison, do not report the source-hash postcondition as independently verified by this run. Do not treat the failed disposable as a preview or open it for operational use.
+
+### Corrective diagnostic instrumentation
+The native diagnostic previously reported only the generic inventory/source mismatch. It now reports the component-name sets only: `added=[...]`, `missing=[...]`, `source_changed=[...]`. It does not print VBA source text or cell contents. This is diagnostic observability only; it does not relax the guard or permit unrelated changes.
+
+Added a focused test for the privacy-safe name-only report.
+
+### Exact-HEAD CI
+GitHub Actions run `46317178297` matches code/test HEAD `cfe48548230fa1aa474bc229fe0e0a08d9a87e06`; all 4 jobs succeeded:
+- Windows complete regression: **3,104 passed, 31 warnings**.
+- Ubuntu complete regression: **3,104 passed, 31 warnings**.
+- Windows synthetic safety: **233 passed**.
+- Ubuntu synthetic safety: **233 passed**.
+
+This confirms the instrumentation/test changes but cannot explain the user's native component mismatch. The native diagnostic has not yet been rerun with the improved report.
+
+### Next PC action
+Fast-forward to the current branch HEAD after this documentation update, then rerun the same native MASTER diagnostic using the same approved disposable source and a new distinct output filename. The improved diagnostic should identify whether the drift is an added component, missing component, or changed pre-existing component, without exposing source text. Do not alter or rename components manually. If it reports changed/missing pre-existing components, stop and investigate the exact component in a separate disposable copy before any further installation. If it reports only an unexpected newly added component name, inspect why Excel did not retain the requested `PatientProgramMasterRender` name before changing installer logic.
+
+The MASTER renderer has not been accepted natively. No actual MASTER cell render, grouped-save transaction, or operational workbook acceptance is claimed. Keep grouped Save disabled.
