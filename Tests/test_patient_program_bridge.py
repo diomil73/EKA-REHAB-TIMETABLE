@@ -358,12 +358,19 @@ def test_source_cell_mapping_fails_closed_for_duplicate_or_missing_headers(tmp_p
             treatments=("ΦΘ",),
         )
 
-    worksheet.delete_cols(2, 2)
-    workbook.save(workbook_path)
     workbook.close()
+
+    missing_path = tmp_path / "missing-header.xlsx"
+    missing_workbook = Workbook()
+    missing_worksheet = missing_workbook.active
+    missing_worksheet.title = "PATIENT_PLANNER"
+    missing_worksheet.append(["PatientID", "Εργο_Ώρα"])
+    missing_worksheet.append(["P001", None])
+    missing_workbook.save(missing_path)
+    missing_workbook.close()
     with pytest.raises(ValueError, match="missing time header"):
         bridge._read_patient_program_source_cells(
-            workbook_path,
+            missing_path,
             patient_id="P001",
             treatments=("ΦΘ",),
         )
