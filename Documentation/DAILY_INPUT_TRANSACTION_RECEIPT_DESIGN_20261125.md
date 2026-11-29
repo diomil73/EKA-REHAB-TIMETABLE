@@ -270,3 +270,7 @@ Registry status for REPLACEMENTS_REOPEN is **REPORT_ADAPTER_ONLY**. CI injects a
 Final CI run \`46165623512\`, exact code/test HEAD \`ad18f3305bd3d5f3a3caa7c1f6b55df575940f5a\`: Windows 2972 passed / 29 warnings; Ubuntu 2972 passed / 28 warnings; both synthetic safety jobs passed.
 
 **Next:** build the separate OPERATOR_RESOLUTION evidence artifact and reader. Bind it to operation ID, prior pending inventory digest, exact resolution mode and the pending target set. Do not accept the operation enum alone as proof of an operator decision.
+
+## 21. Workstream boundary update — patient-program grouped editor is separate
+
+The current patient-program work is a separate workbook feature and does not alter the DAILY_INPUT receipt/phase-report contracts in this design. The latest recorded `PENDING_DECISION_INVENTORY` and `REPLACEMENTS_REOPEN` adapters remain `REPORT_ADAPTER_ONLY`; they do not provide trusted attestation, receipt/journal authorization, Apply/Restore permission or Gate 2 opening. The next work in this receipt design remains the independent OPERATOR_RESOLUTION evidence artifact/reader, bound to the exact operation and pending-target set. Do not conflate patient-program save work with daily operational transaction authorization.
