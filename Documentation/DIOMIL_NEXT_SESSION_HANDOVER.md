@@ -348,3 +348,24 @@ After the inventory: establish a controlled private disposable working copy; tes
 The operator clarified that the target workbook may contain former or current patient names and is used for the project. Treat it as private/potentially real, never call it fictional-only and never put patient-level details in public logs. The inventory emits only schema/catalogue labels and aggregate counts. No patient edits or day finalization yet.
 
 Gate 2, Apply/Restore and positive operational transactions remain closed. Afternoon UI remains deferred. See master guide for all locked rules and the complete functional sequence.
+
+
+## 2026-11-29 — Updated handover: grouped-programme form safety
+
+Current branch: `work/afternoon-medical-scope-20261115`.
+
+Latest PC-confirmed tests:
+- `Tests/test_patient_program_groups.py` + `Tests/test_weekly_slots_writer.py` + `Tests/test_weekly_slots_source.py`: **26 passed**.
+- `Tests/test_patient_program_bridge.py` after actual-tab delimiter correction: **15 passed**.
+- `Tests/test_patient_program_current.py` after correcting literal-backslash-t test fixtures: **5 passed**.
+
+New VBA form source work (not yet PC-tested): `mCurrentGroups` retains every repeated CURRENT record in order; multi-row summaries are shown without collapsing; the single-row legacy editor path is retained; selection of a multi-row treatment does not load the one-row editor; automatic completion and legacy save are blocked for multi-row state; atomic save also fails closed rather than writing one clock/day over multiple appointments.
+
+**Immediate PC action:** fast-forward the active branch and run:
+```powershell
+$env:PYTHONPATH = "$PWD\Python"
+python -m pytest -q Tests/test_patient_program_form_vba.py
+```
+Do not repeat the three already-green suites above unless affected code changes.
+
+**Still open:** a real multi-row VBA editor, grouped bridge invocation from the form, source-cell resolution, coordinated native VBA transaction across PATIENT_PLANNER + PROGRAM_WEEKLY_SLOTS, rollback/readback, and disposable Excel save-close-reopen proof. Do not claim multi-group authoring or persistence is operational. Do not use the current form to edit/save multiple-row programmes until the new transaction is complete. Frozen and production workbooks remain protected.
