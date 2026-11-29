@@ -1897,3 +1897,13 @@ Commits: `65533a90c0efc306bab9fa2638764cd719053bc0`, `e2857de9951bd0ee933f3fada8
 GitHub Actions run `46306496297` for final code/test HEAD `27e856e23cb95cfdeee01bf4525384f1e269f9ec`: **4/4 jobs SUCCESS**, including full Windows and Ubuntu regression and both synthetic safety jobs. No native Excel workbook was opened or modified.
 
 Scope remains limited to ΦΘ replacement candidate filtering and daily replacement validation. The separate permanent recurring-assignment helper `recurring_patient_conflict_ids` still uses exact start-time equality and is not covered by this change. This checkpoint does not establish native Excel, clinical, operator or operational acceptance.
+
+## Delivery checkpoint — 2026-11-29: grouped patient-program UI exists; persistence remains blocked
+
+A source review of the current branch confirms a meaningful implementation advance beyond the earlier single-field editor: repeated CURRENT rows are retained in ordered VBA Collections; the form now exposes draft-only grouped New/Add/Update/Remove controls; and `expand-editor-vba` validates/expands the draft into tab-delimited SLOT records.
+
+A new `patient_program_transaction.py` coordinates `PATIENT_PLANNER` and `PROGRAM_WEEKLY_SLOTS` in memory, snapshots values/formats, and rolls back both worksheets on an in-memory failure. It explicitly does not save a workbook. The bridge does not call it, and the VBA UserForm still routes Save to the legacy single-row `SavePatientProgramAtomic`, which rejects grouped-edit state. Thus this is not yet a delivered grouped programme persistence feature.
+
+The native patient-program form diagnostic has a corrected Auto_Open regex and lowercase Windows bridge path candidates. The last operator result still stopped at strict runtime-source equality (P/p at line 9, column 30); the code correction exists, but exact-current-HEAD CI and a successful rerun are not evidenced here. No native form launch, patient-program write, two-sheet rollback, or Save/Close/Reopen acceptance is claimed.
+
+The Master Continuity Guide was restored after branch comparison showed the active branch 77 commits beyond `27e856e23cb95cfdeee01bf4525384f1e269f9ec`, but the guide had been truncated from 4,445 lines to §4.267 only. Full history and §4.267 are preserved in the restored guide; see §4.268. No production/frozen workbook or uploaded manual was changed.
