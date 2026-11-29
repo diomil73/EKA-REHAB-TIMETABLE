@@ -4570,3 +4570,37 @@ This run includes the newly added grouped MASTER renderer source-contract tests 
 **Boundary remains:** this is GitHub Actions Python/mock/synthetic evidence. It is not native Excel/VBE installation, runtime source readback, real cell rendering, visual row-height/wrapping acceptance, workbook Save/Close/Reopen, or durable grouped-save transaction proof. The patient-program native diagnostic still requires the separately recorded PC run after CI. No workbook was opened or modified in this CI review.
 
 Next work: prepare a VBA-native grouped persistence transaction. The bridge already emits validated SLOT rows; the form currently only counts those rows in `cmdValidateGroups_Click`. The legacy `SavePatientProgramAtomic` still rejects multiple current groups. Any new native transaction must snapshot/verify PROGRAM_WEEKLY_SLOTS and PATIENT_PLANNER, refresh and verify MASTER, rollback all three in-memory projections on failure, save once, and keep the UI fail-closed until disposable native Save/Close/Reopen evidence passes.
+
+## 4.272 — Source-cell integrity guard and isolated native MASTER renderer diagnostic — 30/11/2026
+
+### Implementation
+The grouped MASTER renderer now validates every matching `PROGRAM_WEEKLY_SLOTS` row's `SourceCell` against the exact `PATIENT_PLANNER` time-cell address for the same patient/treatment row. A mismatch fails closed with a specific VBA error; a present weekly sheet with a missing treatment time header also fails closed. This prevents stale/mis-mapped granular rows from being rendered into the wrong MASTER treatment cell.
+
+Added `install_patient_program_master_render_module(vbproject)`, an isolated installer that changes only the `PatientProgramMasterRender` standard module. The existing full installer now reuses it.
+
+Added `Python/tools/diagnose_patient_program_master_render_native.py`. It makes an exact disposable XLSM copy, opens a separate native Excel instance with macros/events disabled, installs only the renderer module, checks all unrelated VBA components remain unchanged, saves/closes, reopens read-only, and verifies exact module source again. It does not invoke the renderer, edit patient data or modify the source workbook. Its GREEN result will establish native VBA installation/source readback only, not actual MASTER cell rendering or visual acceptance.
+
+Added tests for the SourceCell guard, missing time header fail-closed behavior, isolated installer scope and native diagnostic safety/readback contract. A stale source-contract assertion initially failed after the renderer call signature changed; the assertion was corrected to check grouped rendering precedes the legacy display fallback. No production code was weakened.
+
+### Exact-HEAD CI
+GitHub Actions run `46316572070` matches exact branch HEAD `f1ab4ffbe8a1b07d40351f69e1ec797ba35f22b9`, event push, conclusion success, 4/4 jobs:
+- Windows complete regression: **3,103 passed, 34 warnings**.
+- Ubuntu complete regression: **3,103 passed, 30 warnings**.
+- Windows synthetic safety: **233 passed**.
+- Ubuntu synthetic safety: **233 passed**.
+
+This is Python CI / mocked COM / synthetic evidence. It does not execute native Excel COM or the new native diagnostic on a Windows desktop. It does not prove real cell rendering, wrapping/row heights, grouped persistence, transaction rollback or Save/Close/Reopen.
+
+### Next PC-only step
+After fast-forward to `f1ab4ffbe8a1b07d40351f69e1ec797ba35f22b9`, run the new isolated renderer diagnostic on an existing disposable preview source, with a separate output path, for example:
+
+```powershell
+$masterOutput = Join-Path "$PWD\Excel\previews" ("H10_MASTER_RENDER_NATIVE_" + (Get-Date -Format "yyyyMMdd_HHmmss") + ".xlsm")
+python Python/tools/diagnose_patient_program_master_render_native.py --source $source --output $masterOutput
+$masterExit = $LASTEXITCODE
+"MASTER_RENDER_NATIVE_DIAGNOSTIC_EXIT_CODE=$masterExit"
+```
+
+Use the existing approved disposable `$source`; never set source and output equal. Stop on any SAFETY_STOP. This diagnostic does not need macro activation. After it is GREEN, the next separate task is an isolated synthetic native render smoke test to exercise grouped rows and visually inspect time/day/provider layout and row heights. Only after that should the native grouped save transaction be integrated.
+
+The existing patient-program form diagnostic is separate and still needs its own strict runtime source readback after the prior P/p mismatch correction. Do not claim it GREEN from this renderer-only diagnostic.
