@@ -263,7 +263,7 @@ def _emit_editor_grouped_slots(patient_id: str, raw_requests: list[str]) -> None
         for treatment, groups in grouped.items()
     ]
     records = expand_grouped_program(programs, source_cells=source_cells)
-    print("\\t".join(("OK", _safe(patient_id))))
+    print("\t".join(("OK", _safe(patient_id))))
     for record in records:
         print(
             "\\t".join(
