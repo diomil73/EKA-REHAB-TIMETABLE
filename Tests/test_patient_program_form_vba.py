@@ -339,3 +339,35 @@ def test_program_form_loads_authoritative_source_cell_mapping_records():
     assert 'Set mSourceCells = CreateObject("Scripting.Dictionary")' in code
     assert 'Case "SOURCE_CELL"' in code
     assert "mSourceCells(fields(1)) = fields(2)" in code
+
+
+
+def test_program_form_exposes_read_only_grouped_expansion_validation():
+    runtime = PATIENT_PROGRAM_MODULE_CODE
+    code = PATIENT_PROGRAM_FORM_CODE
+    installer = PATIENT_PROGRAM_INSTALLER_SOURCE
+    assert "Public Function ExpandPatientProgramGroups" in runtime
+    assert '"expand-editor-vba "' in runtime
+    assert "Private Function BuildGroupedExpansionRequestArguments" in code
+    assert "For Each item In groups" in code
+    assert "mSourceCells(treatment)" in code
+    assert "Private Sub cmdValidateGroups_Click" in code
+    assert "ExpandPatientProgramGroups(" in code
+    assert '("Forms.CommandButton.1", "cmdValidateGroups"' in installer
+    validation = code[
+        code.index("Private Sub cmdValidateGroups_Click"):
+        code.index("Private Sub cmdGroupNew_Click")
+    ]
+    assert "Δεν έγινε αποθήκευση στο Excel." in validation
+    assert "ThisWorkbook.Save" not in validation
+
+
+def test_grouped_expansion_builder_blocks_uncommitted_editor_values_and_empty_clear():
+    code = PATIENT_PROGRAM_FORM_CODE
+    start = code.index("Private Function BuildGroupedExpansionRequestArguments")
+    end = code.index("Private Sub cmdValidateGroups_Click", start)
+    builder = code[start:end]
+    assert "Πάτησε Ενημέρωση πριν από τον έλεγχο" in builder
+    assert "Πάτησε Προσθήκη πριν από τον έλεγχο" in builder
+    assert "Η αφαίρεση όλων των ομάδων δεν υποστηρίζεται ακόμη" in builder
+    assert "Δεν βρέθηκε έγκυρο κελί προέλευσης" in builder
