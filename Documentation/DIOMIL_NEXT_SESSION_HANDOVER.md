@@ -322,3 +322,29 @@ A new privacy-safe read-only inspector `Python/tools/inspect_disposable_treatmen
 
 
 **CI completion update (29/11/2026):** GitHub Actions run `46272846380`, exact code/test HEAD `68f2fd8beb00ddc2f97e836d85b9adccf2c1e2d7`, completed **4/4 jobs SUCCESS**. Full regression: Windows **3,012 passed, 34 warnings**; Ubuntu **3,012 passed, 30 warnings**. The new privacy-safe disposable treatment catalogue inspector and its synthetic tests are included in this GREEN run. The later parser docstring-only correction is commit `70cd06c19993ab0b459ad601fb4a14449edb6f80` and changes no behavior. Actual local workbook inspection is still PENDING.
+
+## 2026-11-29 — Current handover after catalogue inspector CI completion
+
+**Live branch:** `work/afternoon-medical-scope-20261115`  
+**Branch HEAD at this handover:** `79282aef1d93bd74c20ea7bf712bd7229629ab2c` (the handover update itself will create a newer documentation commit).  
+**Code/test CI:** run `46272846380`, code/test HEAD `68f2fd8beb00ddc2f97e836d85b9adccf2c1e2d7`, 4/4 SUCCESS; Windows 3,012 passed / 34 warnings; Ubuntu 3,012 passed / 30 warnings.
+
+### Next PC action
+
+Close Excel. Confirm local branch is the exact active branch and tracked tree clean. Fast-forward only. Run only:
+
+```powershell
+python Python\tools\inspect_disposable_treatment_catalogue.py --source "$PWD\Excel\previews\H10_CC_PSYCH_NAV_MASTER_OLE_RESTORED_20261129.xlsm"
+```
+
+Use the full guarded one-paste block in the final section of `DIOMIL_MASTER_CONTINUITY_GUIDE.md` for local synchronization and existence checks. Return the complete output. This is a privacy-safe read-only inventory, not a write or functional acceptance. Do not run `inspect_patient_planner_schema.py`, do not open the workbook for editing, and do not create/finalize a test day during this step.
+
+### Why / what follows
+
+The inventory answers whether the selected workbook actually contains all required specialty catalogue entries, the corresponding PATIENT_PLANNER fields, psychology dropdown catalogue, and granular PROGRAM_WEEKLY_SLOTS sheet. The result decides whether a new schema-ready disposable derivative is required before patient workflow.
+
+After the inventory: establish a controlled private disposable working copy; test patient registration/edit, treatment assignment, later add/change/remove, MASTER and weekly-slot readback, Save/Close/Reopen; then verify ΦΘ replacement conflict reading against all other specialties. Explicit removal/effective-dated programme history and multi-group UI authoring are open work. The historical 10/11/2026 manual F/U/V blockers remain unresolved. Do not bypass them.
+
+The operator clarified that the target workbook may contain former or current patient names and is used for the project. Treat it as private/potentially real, never call it fictional-only and never put patient-level details in public logs. The inventory emits only schema/catalogue labels and aggregate counts. No patient edits or day finalization yet.
+
+Gate 2, Apply/Restore and positive operational transactions remain closed. Afternoon UI remains deferred. See master guide for all locked rules and the complete functional sequence.
