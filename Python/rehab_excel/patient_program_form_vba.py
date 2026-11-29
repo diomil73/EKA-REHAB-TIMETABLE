@@ -75,6 +75,13 @@ Public Function CompletePatientProgram(ByVal patientId As String, ByVal requestA
     )
 End Function
 
+Public Function ExpandPatientProgramGroups(ByVal patientId As String, ByVal requestArguments As String) As String
+    ExpandPatientProgramGroups = RunProgramBridge( _
+        "expand-editor-vba " & QuoteArg(ThisWorkbook.FullName) & _
+        " --patient-id " & QuoteArg(patientId) & requestArguments _
+    )
+End Function
+
 Public Function FindPatientDisplayName(ByVal patientId As String) As String
     Dim ws As Worksheet
     Dim lastRow As Long
