@@ -89,6 +89,11 @@ def replace_patient_program_partitions(
         raise PatientProgramTransactionError("At least one treatment partition is required")
 
     headers = _header_columns(planner_worksheet)
+    observed_patient_id = str(planner_worksheet.cell(patient_row, 1).value or "").strip()
+    if observed_patient_id.casefold() != patient_id.casefold():
+        raise PatientProgramTransactionError(
+            "PATIENT_PLANNER row does not belong to the requested PatientID"
+        )
     clear_set = {str(item).strip() for item in clear_treatments}
     normalized: dict[str, tuple[WeeklySlotRecord, ...]] = {}
     target_cells: set[tuple[int, int]] = set()
