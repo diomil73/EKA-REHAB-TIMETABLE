@@ -73,8 +73,18 @@ def _install_and_save(path: Path, *, excel_factory):
             if name != MASTER_RENDER_MODULE_NAME.casefold()
         }
         if before_other != after_other:
+            before_names = set(before_other)
+            after_names = set(after_other)
+            added_names = sorted(after_names - before_names)
+            missing_names = sorted(before_names - after_names)
+            changed_names = sorted(
+                name for name in before_names & after_names
+                if before_other[name] != after_other[name]
+            )
             raise PatientProgramMasterNativeDiagnosticError(
-                "Unrelated VBA component inventory/source changed"
+                "Unrelated VBA component inventory/source changed; "
+                f"added={added_names}; missing={missing_names}; "
+                f"source_changed={changed_names}"
             )
 
         stage = "verify exact MASTER renderer source before save"
