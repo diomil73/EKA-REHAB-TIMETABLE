@@ -2403,3 +2403,7 @@ Source review confirms the in-memory grouped transaction clears legacy `PATIENT_
 ### 2026-11-29 — Grouped MASTER renderer source staged; pending verification
 
 The renderer now prefers canonical PROGRAM_WEEKLY_SLOTS rows and groups them by clock plus optional display name, preserving repeated weekdays at different clocks. Legacy PATIENT_PLANNER display remains the fallback when no granular rows exist; malformed matching granular data stops rendering. Four source-contract tests were added. Code SHA `c1956ea38c5b719fe02e0246a2e9c569e019bc10`; test SHA `21671a349c184f49ddc3634f0b496497ab5f62fe`. No pytest/CI/native Excel result yet. The visual behavior and row-height/wrapping require a disposable native Excel check. Grouped Save remains blocked pending full coordinated transaction and independent MASTER readback. See §4.270.
+
+### 2026-11-30 — Exact-HEAD CI GREEN
+
+GitHub Actions run `46315266378`, exact HEAD `3b54f13fa13dff111a667b329236676db8cd39d8`: 4/4 jobs success. Windows and Ubuntu full suites each 3,095 passed; synthetic safety each 233 passed. Renderer source-contract tests are included. Native Excel/VBE installation, MASTER visual behavior, and durable Save/Close/Reopen remain unverified. Next: VBA-native grouped persistence transaction and three-surface readback/rollback; keep grouped Save fail-closed. See §4.271.
