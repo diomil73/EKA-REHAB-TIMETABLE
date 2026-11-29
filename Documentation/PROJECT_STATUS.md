@@ -2342,3 +2342,15 @@ Latest change in `patient_program_form_vba.py` preserves repeated CURRENT rows i
 **Current state is intentionally fail-closed, not feature-complete.** No actual multi-row editor exists; the grouped bridge is not invoked by VBA; the Python writer is not connected to the live Excel workbook; there is no coordinated transaction for PATIENT_PLANNER and PROGRAM_WEEKLY_SLOTS; no native Excel save-close-reopen proof exists. The legacy single-row path remains the only available save path.
 
 **Next PC action:** run `python -m pytest -q Tests/test_patient_program_form_vba.py` after branch fast-forward. Next code milestone: real grouped editor and serialization; then a native VBA two-sheet snapshot/write/readback/save/rollback transaction; then disposable native Excel round-trip. No production/frozen workbook modifications. Do not repeat previously green tests absent relevant changes.
+
+
+### 2026-11-29 — Form test expectation aligned with fail-closed save guard
+
+PC run of `Tests/test_patient_program_form_vba.py`: **1 failed, 24 passed**. The only failure was a stale source-contract assertion expecting the former line `cmdSaveProgram.Enabled = DraftIsComplete()`. The implementation intentionally changed this to `cmdSaveProgram.Enabled = (DraftIsComplete() And Not HasMultipleCurrentGroups())` so a multi-row programme cannot be saved through the legacy single-row transaction. Updated the test to assert the new stricter behavior. Production VBA source was not changed for this test failure.
+
+The revised test is committed but has not yet been rerun on the PC. Run only:
+```powershell
+$env:PYTHONPATH = "$PWD\Python"
+python -m pytest -q Tests/test_patient_program_form_vba.py
+```
+Do not rerun unrelated previously-green test modules.
