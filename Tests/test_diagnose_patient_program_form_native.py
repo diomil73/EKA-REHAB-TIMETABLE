@@ -157,8 +157,8 @@ def test_auto_open_detector_regex_compiles_and_matches_only_procedure_declaratio
 
 
 def test_source_mismatch_summary_reports_only_safe_structural_details():
-    expected = "Option Explicit\\nSub A()\\nEnd Sub"
-    actual = "Option Explicit\\nSub B()\\nEnd Sub"
+    expected = "Option Explicit\nSub A()\nEnd Sub"
+    actual = "Option Explicit\nSub B()\nEnd Sub"
     summary = diagnostic._source_mismatch_summary(expected, actual)
     assert "expected_lines=3" in summary
     assert "actual_lines=3" in summary
@@ -173,7 +173,7 @@ def test_source_mismatch_summary_reports_only_safe_structural_details():
 
 
 def test_source_mismatch_summary_detects_extra_or_missing_trailing_lines():
-    summary = diagnostic._source_mismatch_summary("A\\nB", "A\\nB\\n")
+    summary = diagnostic._source_mismatch_summary("A\nB", "A\nB\n")
     assert "expected_lines=2" in summary
     assert "actual_lines=3" in summary
     assert "first_difference_line=3" in summary
