@@ -72,7 +72,8 @@ End Function
 
 Private Function BuildWeeklyTreatmentDisplay(ByVal weekly As Worksheet, _
                                              ByVal patientId As String, _
-                                             ByVal treatment As String) As String
+                                             ByVal treatment As String, _
+                                             ByVal expectedSourceCell As String) As String
     Dim idCol As Long
     Dim treatmentCol As Long
     Dim weekdayCol As Long
@@ -122,6 +123,12 @@ Private Function BuildWeeklyTreatmentDisplay(ByVal weekly As Worksheet, _
                    Trim$(patientId), vbTextCompare) = 0 And _
            StrComp(Trim$(CStr(weekly.Cells(rowIndex, treatmentCol).Value)), _
                    Trim$(treatment), vbTextCompare) = 0 Then
+
+            If StrComp(Trim$(CStr(weekly.Cells(rowIndex, sourceCol).Value)), _
+                       Trim$(expectedSourceCell), vbTextCompare) <> 0 Then
+                Err.Raise vbObjectError + 2944, "BuildWeeklyTreatmentDisplay", _
+                    "PROGRAM_WEEKLY_SLOTS SourceCell does not match PATIENT_PLANNER"
+            End If
 
             rawTime = weekly.Cells(rowIndex, timeCol).Value
             If Not (IsDate(rawTime) Or IsNumeric(rawTime)) Then
@@ -179,22 +186,25 @@ Private Function BuildTreatmentDisplay(ByVal planner As Worksheet, ByVal rowInde
     Dim patientIdCol As Long
     Dim patientId As String
     Dim weeklyDisplay As String
+    Dim expectedSourceCell As String
 
     patientIdCol = FindHeaderColumn(planner, "PatientID")
     If patientIdCol = 0 Then patientIdCol = 1
     patientId = Trim$(CStr(planner.Cells(rowIndex, patientIdCol).Value))
+    timeCol = FindHeaderColumn(planner, treatment & "_Ώρα")
     On Error Resume Next
     Set weekly = ThisWorkbook.Worksheets("PROGRAM_WEEKLY_SLOTS")
     On Error GoTo 0
-    If Not weekly Is Nothing Then
-        weeklyDisplay = BuildWeeklyTreatmentDisplay(weekly, patientId, treatment)
+    If Not weekly Is Nothing And timeCol > 0 Then
+        expectedSourceCell = planner.Cells(rowIndex, timeCol).Address(False, False)
+        weeklyDisplay = BuildWeeklyTreatmentDisplay( _
+            weekly, patientId, treatment, expectedSourceCell)
         If Len(weeklyDisplay) > 0 Then
             BuildTreatmentDisplay = weeklyDisplay
             Exit Function
         End If
     End If
 
-    timeCol = FindHeaderColumn(planner, treatment & "_Ώρα")
     daysCol = FindHeaderColumn(planner, treatment & "_Ημέρες")
     providerHeader = ProviderHeaderName(treatment)
     If Len(providerHeader) > 0 Then providerCol = FindHeaderColumn(planner, providerHeader)
