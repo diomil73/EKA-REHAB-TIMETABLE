@@ -13,8 +13,7 @@ from openpyxl.utils import get_column_letter
 
 from .patient_program_groups import WeeklySlotRecord
 from .weekly_slots_writer import (
-    WeeklySlotsWriteError,
-    replace_patient_treatment_rows,
+    replace_patient_treatment_partitions,
 )
 
 
@@ -149,16 +148,13 @@ def replace_patient_program_partitions(
     weekly_snapshot = _snapshot_cells(weekly_worksheet, weekly_cells)
 
     try:
-        written: dict[str, tuple[int, ...]] = {}
-        for treatment, records in normalized.items():
-            written[treatment] = replace_patient_treatment_rows(
-                weekly_worksheet,
-                patient_id=patient_id,
-                treatment=treatment,
-                records=records,
-                inpatient_ids=inpatient_ids,
-                allow_clear=(treatment in clear_set),
-            )
+        written = replace_patient_treatment_partitions(
+            weekly_worksheet,
+            patient_id=patient_id,
+            partitions=normalized,
+            inpatient_ids=inpatient_ids,
+            clear_treatments=clear_set,
+        )
 
         for treatment, (time_column, days_column, provider_column) in target_columns.items():
             planner_worksheet.cell(patient_row, time_column).value = None
