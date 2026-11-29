@@ -4562,3 +4562,32 @@ CI: earlier corrected bridge commits `b85f00d317926173d6110e79314dc7142b239bd5` 
 **Still not operational acceptance:** This is a read-only validation path only. No PROGRAM_WEEKLY_SLOTS write, no PATIENT_PLANNER clearing, no in-memory two-sheet transaction call, no workbook save, no rollback/readback, and no native Excel UserForm visual or interactive test has occurred. The existing save gate remains in force for multiple groups. The bridge rejects zero-group partitions; explicit clear semantics are not implemented. Do not enable grouped saving or claim completion.
 
 **Next steps:** verify latest Windows CI; add native Windows disposable-workbook checks for UserForm control creation, SOURCE_CELL parsing and button interaction; then implement a separate explicit clear/replace intent and connect the validated `SLOT` records to `replace_patient_program_partitions` only after proving authoritative PATIENTS and PATIENT_PLANNER row resolution, inpatient eligibility, combined-slot confirmation handling, two-sheet rollback, one durable save, and independent close/reopen readback. Keep production workbooks out of diagnostics.
+
+
+## 4.264 Native Excel patient-program UserForm installation/readback diagnostic — 29/11/2026
+
+Added `Python/tools/diagnose_patient_program_form_native.py` as the next Windows-only acceptance gate for the grouped patient-program editor.
+
+The diagnostic:
+- Requires an explicit source XLSM and a distinct, not-yet-existing output XLSM path.
+- Creates the output through the exclusive byte-exact `create_probe_copy` helper; source is never opened for writing.
+- Starts an isolated native Excel instance with `AutomationSecurity=3`, events disabled, and macros disabled.
+- Refuses signed/read-only copies, protected VBA projects, and any `Auto_Open` procedure.
+- Installs `PatientProgramRuntime` and `frmPatientScheduling` only on the disposable copy.
+- Checks the exact 27-control inventory, exact runtime and form module source readback, and unchanged source code for all unrelated VBA components.
+- Audits all pre-existing UserForm designers before/after installation (excluding only the target form) and compares the saved designer evidence again after closing and read-only reopening.
+- Verifies the target VBA source and control inventory after close/reopen, confirms source SHA-256 unchanged, and leaves the successful disposable preview for visual inspection.
+- Removes only the output copy it created if any stage fails.
+- Does not instantiate or invoke the form, run macros, write patient data, or test the grouped save transaction.
+
+New tests: `Tests/test_diagnose_patient_program_form_native.py` covers the copy-only contract, macro-disabled/read-only flow, exact control inventory, component/design preservation gates, path safety, duplicate control rejection, and VBA newline canonicalization.
+
+The first test-only CI attempt caught two assertions that did not match the actual diagnostic source text/constants; those assertions were corrected. Do not count that initial attempt as a code regression. The subsequent run must be checked before claiming this diagnostic's test suite is GREEN.
+
+**How to run on Windows with Excel:** from the repository root, use a disposable candidate workbook as `--source` and a new path under an existing previews folder as `--output`:
+```powershell
+python Python/tools/diagnose_patient_program_form_native.py --source "C:\\path\\to\\DISPOSABLE_SOURCE.xlsm" --output "Excel\\previews\\PATIENT_PROGRAM_FORM_NATIVE_PREVIEW.xlsm"
+```
+Do not point `--source` at a frozen production workbook unless the operator has explicitly selected a disposable source candidate. Open only the generated preview for visual inspection after the diagnostic returns GREEN.
+
+**Acceptance boundary:** A GREEN result proves native Excel installation and saved readback of the form/runtime source and designer controls on the disposable copy only. It does not prove form launch, data loading, user interaction, scheduling conflict behavior, or operational saving. It does not enable the multi-group save button. The existing single-row legacy atomic save remains the only save path; multiple-group saving remains blocked pending a separately proven native two-sheet transaction, clear/replace semantics, durable save, rollback, and independent readback.
