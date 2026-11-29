@@ -4554,3 +4554,19 @@ Added four source-contract tests in `Tests/test_patient_program_master_render_vb
 **Status:** code commit `c1956ea38c5b719fe02e0246a2e9c569e019bc10`; test commit `21671a349c184f49ddc3634f0b496497ab5f62fe`. These changes have **not** been executed in pytest/CI in this checkpoint and have **not** been installed or visually inspected in native Excel. Do not call the renderer GREEN or accept grouped Save.
 
 **Next:** focused `Tests/test_patient_program_master_render_vba.py` and dependent form/transaction tests in CI/PC after sync; then a distinct disposable-only native install/readback and visual check. Confirm wrapping/row-height behavior for multiple groups before operational use. The grouped transaction still requires coordinated source/weekly/MASTER readback and rollback; no workbook was opened or modified here.
+
+## 4.271 — Exact-HEAD GitHub Actions verification of grouped MASTER renderer — 30/11/2026
+
+GitHub Actions run `46315266378` was fetched directly from the repository API and verified against the exact active branch HEAD `3b54f13fa13dff111a667b329236676db8cd39d8` (branch `work/afternoon-medical-scope-20261115`). Run conclusion: `success`, event `push`, 4/4 jobs completed successfully.
+
+Observed job log results:
+- Windows complete Python regression: **3,095 passed, 31 warnings** in 44.25s.
+- Ubuntu complete Python regression: **3,095 passed, 28 warnings** in 30.41s.
+- Ubuntu synthetic safety regression: **233 passed** in 4.78s.
+- Windows synthetic safety regression: **233 passed** in 6.07s.
+
+This run includes the newly added grouped MASTER renderer source-contract tests and all other tests present at exact HEAD. Thus the renderer's Python source/test contract is CI GREEN on both platforms. The warnings include runner/toolchain deprecations and are not test failures.
+
+**Boundary remains:** this is GitHub Actions Python/mock/synthetic evidence. It is not native Excel/VBE installation, runtime source readback, real cell rendering, visual row-height/wrapping acceptance, workbook Save/Close/Reopen, or durable grouped-save transaction proof. The patient-program native diagnostic still requires the separately recorded PC run after CI. No workbook was opened or modified in this CI review.
+
+Next work: prepare a VBA-native grouped persistence transaction. The bridge already emits validated SLOT rows; the form currently only counts those rows in `cmdValidateGroups_Click`. The legacy `SavePatientProgramAtomic` still rejects multiple current groups. Any new native transaction must snapshot/verify PROGRAM_WEEKLY_SLOTS and PATIENT_PLANNER, refresh and verify MASTER, rollback all three in-memory projections on failure, save once, and keep the UI fail-closed until disposable native Save/Close/Reopen evidence passes.
