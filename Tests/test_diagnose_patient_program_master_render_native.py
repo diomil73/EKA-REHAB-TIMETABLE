@@ -50,3 +50,15 @@ def test_native_master_diagnostic_uses_strict_source_readback_after_reopen():
     source = Path(diagnostic.__file__).read_text(encoding="utf-8")
     assert "_canonical_source(module) != MASTER_RENDER_MODULE_CODE.rstrip(\"\\n\")" in source
     assert "MASTER renderer source changed after saved workbook reopen" in source
+
+
+def test_native_master_diagnostic_reports_only_component_names_for_inventory_drift():
+    source = Path(diagnostic.__file__).read_text(encoding="utf-8")
+    assert "added_names = sorted(after_names - before_names)" in source
+    assert "missing_names = sorted(before_names - after_names)" in source
+    assert "changed_names = sorted(" in source
+    assert 'f"added={added_names}; missing={missing_names}; "' in source
+    assert 'f"source_changed={changed_names}"' in source
+    # Diagnostic output must never include VBA module source or patient-cell values.
+    assert "before_other[name]" not in source
+    assert "after_other[name]" not in source
