@@ -4319,3 +4319,17 @@ Before implementation, preserve these constraints:
 - The current form generator and code-level tests are not a substitute for a native Excel disposable-workbook round-trip.
 
 No workbook was opened or modified by this source review.
+
+
+### 2026-11-29 — PC verification after grouped bridge tab-delimiter correction
+
+The operator ran the focused bridge test module after the tab-delimiter correction:
+
+- Command: `python -m pytest -q Tests/test_patient_program_bridge.py`
+- Result: **15 passed in 3.78s**.
+
+This confirms the bridge test module, including grouped bridge output using actual tab delimiters, passes in the operator's PC environment. The bridge remains an expansion/validation protocol only; it does not invoke the VBA form, write `PROGRAM_WEEKLY_SLOTS`, coordinate the legacy projection, or prove native Excel save-close-reopen.
+
+No workbook was opened or modified for this test.
+
+Next work: add a separately testable Python configuration representation that retains every repeated `CURRENT` row as an ordered collection of grouped records, then expose the grouped editor in the VBA form. Do not change legacy save behavior until the coordinated two-sheet transaction and its rollback/readback proof exist.
