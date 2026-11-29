@@ -67,7 +67,8 @@ def replace_patient_program_partitions(
     *,
     patients_worksheet,
     patient_id: str,
-    patient_row: int,
+    planner_row: int,
+    patients_row: int,
     partitions: Mapping[str, Iterable[WeeklySlotRecord]],
     inpatient_ids: Iterable[str],
     clear_treatments: Iterable[str] = (),
@@ -84,15 +85,17 @@ def replace_patient_program_partitions(
     claim durable readback or native Excel acceptance.
     """
     patient_id = str(patient_id).strip()
-    if not patient_id or patient_row < 2:
-        raise PatientProgramTransactionError("Valid PatientID and planner row are required")
+    if not patient_id or planner_row < 2 or patients_row < 2:
+        raise PatientProgramTransactionError(
+            "Valid PatientID, PATIENT_PLANNER row and PATIENTS row are required"
+        )
     if not partitions:
         raise PatientProgramTransactionError("At least one treatment partition is required")
 
     headers = _header_columns(planner_worksheet)
     # PATIENT_PLANNER A:E are formula projections from PATIENTS, so identity
     # must be resolved from the authoritative registry rather than formula text.
-    observed_patient_id = str(patients_worksheet.cell(patient_row, 1).value or "").strip()
+    observed_patient_id = str(patients_worksheet.cell(patients_row, 1).value or "").strip()
     if observed_patient_id.casefold() != patient_id.casefold():
         raise PatientProgramTransactionError(
             "PATIENTS registry row does not belong to the requested PatientID"
@@ -131,7 +134,7 @@ def replace_patient_program_partitions(
             )
         provider_header = _PROVIDER_HEADERS.get(treatment)
         provider_column = headers.get(provider_header) if provider_header else None
-        expected_source = f"{get_column_letter(time_column)}{patient_row}".upper()
+        expected_source = f"{get_column_letter(time_column)}{planner_row}".upper()
         if any(record.source_cell.strip().upper() != expected_source for record in records):
             raise PatientProgramTransactionError(
                 f"Grouped {treatment} rows do not point to {expected_source}"
@@ -139,10 +142,10 @@ def replace_patient_program_partitions(
 
         normalized[treatment] = records
         target_columns[treatment] = (time_column, days_column, provider_column)
-        target_cells.add((patient_row, time_column))
-        target_cells.add((patient_row, days_column))
+        target_cells.add((planner_row, time_column))
+        target_cells.add((planner_row, days_column))
         if provider_column is not None:
-            target_cells.add((patient_row, provider_column))
+            target_cells.add((planner_row, provider_column))
 
     # The weekly writer only touches columns A:F; snapshot the complete existing
     # six-column source, including formats, and its original row boundary.
@@ -165,10 +168,10 @@ def replace_patient_program_partitions(
         )
 
         for treatment, (time_column, days_column, provider_column) in target_columns.items():
-            planner_worksheet.cell(patient_row, time_column).value = None
-            planner_worksheet.cell(patient_row, days_column).value = None
+            planner_worksheet.cell(planner_row, time_column).value = None
+            planner_worksheet.cell(planner_row, days_column).value = None
             if provider_column is not None:
-                planner_worksheet.cell(patient_row, provider_column).value = None
+                planner_worksheet.cell(planner_row, provider_column).value = None
 
         return written
     except Exception as exc:
