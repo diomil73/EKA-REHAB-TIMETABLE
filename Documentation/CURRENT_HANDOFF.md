@@ -3079,3 +3079,21 @@ The operator clarified that workbook names may be former or current patients and
 Universal weekday/time convention: applies to all specialties; exact equal counts of slash-separated clock/day groups, paired left-to-right; hyphen joins days sharing a time; one clock + one ungrouped day list remains valid; repeated weekdays in separate groups remain separate appointments. ΦΘ has stable recurring times; other-specialty time variation matters primarily to patient-conflict detection during ΦΘ replacement search.
 
 The 10/11/2026 manual is historical; its read-only counts F=5, U=19, V=0 remain unresolved import blockers. No bypass of F/U/V, no automatic import of old U, no inferred outpatient source. Afternoon UI remains deferred. Gate 2, Apply/Restore and positive operational transactions remain closed. See the new detailed operator plan in §4 of `DIOMIL_MASTER_CONTINUITY_GUIDE.md`.
+
+
+## 2026-11-29 — Latest grouped patient-program work
+
+Latest branch work after the earlier catalogue inventory checkpoint:
+
+- Grouped programme model/expansion: `Python/rehab_excel/patient_program_groups.py`.
+- Rollback-safe in-memory weekly partition writer: `Python/rehab_excel/weekly_slots_writer.py`.
+- Grouped bridge protocol: `patient_program_bridge.py expand-vba`, with actual tab-delimited SLOT records.
+- Lossless repeated CURRENT parser: `patient_program_current.py`.
+- PC results: grouped+writer+reader **26 passed**; bridge after tab-delimiter fix **15 passed**; CURRENT parser after correcting test fixtures **5 passed**.
+- Latest form source change: `patient_program_form_vba.py` now accumulates every repeated CURRENT row in per-treatment VBA Collections, displays multi-row summaries, retains the single-row legacy editor path, and blocks editing/automatic completion/legacy save when multiple rows exist. The old one-row save is explicitly fail-closed for multi-row data.
+
+**Important:** the latest VBA form source and its new source-contract tests have not yet been run on the PC. No true multi-group editor or two-sheet save transaction exists yet. The Python weekly writer is not called by VBA and does not save a workbook. No native Excel round-trip has been done.
+
+**Immediate PC action after fast-forward:** `$env:PYTHONPATH="$PWD\Python"; python -m pytest -q Tests/test_patient_program_form_vba.py`. Return complete output. Do not rerun unrelated previously green suites.
+
+**Next engineering sequence:** after form tests pass, add an actual multi-row group editor; serialize rows to SLOT; implement a native VBA transaction that resolves source-cell mappings from live headers, snapshots both PATIENT_PLANNER and the affected PROGRAM_WEEKLY_SLOTS partition, writes and independently verifies both, saves once, and rolls back both on failure. Then use only an approved disposable XLSM for native Excel save-close-reopen verification. No production/frozen workbook edits.
