@@ -46,17 +46,16 @@ def serialize_editor_groups(
     patient_id: str,
     treatment: str,
     groups: Iterable[tuple[str, str, str]],
-    source_cell: str,
 ) -> GroupedTreatmentProgram:
     """Serialize ordered UserForm draft groups to the existing slash-group bridge.
 
     Each tuple is (day_pattern, HH:MM, provider/name). Group order is retained
     exactly. Empty optional provider values retain their positional slash slot
-    when another group has a name. This function performs no workbook I/O.
+    when another group has a name. Source-cell mapping remains a separate,
+    authoritative workbook-derived input to expand_grouped_program.
     """
     normalized_patient = str(patient_id).strip()
     normalized_treatment = str(treatment).strip()
-    normalized_source = str(source_cell).strip().upper()
     rows = tuple(
         (
             str(days).strip(),
@@ -67,8 +66,6 @@ def serialize_editor_groups(
     )
     if not normalized_patient or not normalized_treatment:
         raise ProgrammeMappingError("PatientID and treatment are required")
-    if not normalized_source:
-        raise ProgrammeMappingError("Exact source cell address is required")
     if not rows:
         raise ProgrammeMappingError("At least one editor group is required")
     if any(not days or not clock for days, clock, _ in rows):
