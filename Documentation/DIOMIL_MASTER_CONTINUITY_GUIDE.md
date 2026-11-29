@@ -4143,3 +4143,20 @@ Implement a grouped schedule data contract across bridge, form and persistence:
 6. Only after source tests pass, create a new disposable XLSM and run native Excel save-close-reopen verification. Never modify the current inspected workbook, frozen workbooks, quarantined outputs or production files.
 
 No workbook was opened or modified during these three pytest batches.
+
+
+## 2026-11-29 — First implementation slice: grouped programme contract
+
+Added `Python/rehab_excel/patient_program_groups.py` and `Tests/test_patient_program_groups.py`.
+
+The new workbook-independent contract:
+- accepts one treatment with slash-separated positional clock/day groups;
+- expands each group into one row per weekday/time commitment in the exact `PROGRAM_WEEKLY_SLOTS` column order;
+- preserves optional manually entered names for non-ΦΘ specialties as metadata;
+- retains the required provider rule for ΦΘ / Ρομποτικό;
+- rejects mismatched/empty groups, duplicate treatment entries, missing source-cell mappings and unconfirmed cross-treatment patient-time collisions;
+- delegates parsing and collision semantics to the existing shared `programme_mapping` implementation.
+
+This is the first source-level slice only. It does **not** yet connect the grouped contract to the VBA form, create or update workbook rows, perform transactional rollback, or prove native Excel save/reopen. Those remain explicit next steps.
+
+New test module has been added but has not yet been executed locally or in CI. No workbook was opened or modified.
