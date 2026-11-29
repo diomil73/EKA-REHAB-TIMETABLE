@@ -172,9 +172,33 @@ def _install_and_save(path: Path, *, excel_factory) -> tuple[int, int]:
             )
         _assert_no_auto_open_macros(workbook)
         before = _component_map(workbook)
+        before_forms = tuple(
+            str(component.Name)
+            for component in before.values()
+            if int(component.Type) == FORM_TYPE
+        )
+        before_designers = (
+            audit_userform_designers(workbook, expected_form_names=before_forms)
+            if before_forms else ()
+        )
         install_patient_program_ui(workbook.VBProject, position_control=_position_control)
         after = _component_map(workbook)
         preserved = _assert_other_component_code_unchanged(before, after)
+        after_forms = tuple(
+            str(component.Name)
+            for component in after.values()
+            if int(component.Type) == FORM_TYPE
+        )
+        after_designers = audit_userform_designers(
+            workbook, expected_form_names=after_forms,
+        )
+        before_by_name = {item.name: item for item in before_designers}
+        after_by_name = {item.name: item for item in after_designers}
+        for name in set(before_by_name) - {PATIENT_PROGRAM_FORM_NAME.casefold()}:
+            if before_by_name[name] != after_by_name.get(name):
+                raise PatientProgramNativeDiagnosticError(
+                    "Unrelated UserForm designer changed during installation"
+                )
 
         module = after.get(PATIENT_PROGRAM_MODULE_NAME.casefold())
         form = after.get(PATIENT_PROGRAM_FORM_NAME.casefold())
