@@ -116,3 +116,23 @@ def test_native_diagnostic_canonicalizes_only_vba_line_endings():
     assert diagnostic._canonical_source(Component()) == (
         "Option Explicit\nSub Keep()\nEnd Sub"
     )
+
+
+
+def test_native_diagnostic_reports_stage_and_numeric_com_error_without_private_text():
+    class FakeComError(Exception):
+        hresult = -2147352567
+        excepinfo = (None, None, None, None, None, -2146827284)
+
+    signature = diagnostic._failure_signature(FakeComError("private workbook path"))
+    assert "exception_type=FakeComError" in signature
+    assert "HRESULT=0x80020009" in signature
+    assert "SCODE=0x800A03EC" in signature
+    assert "private workbook path" not in signature
+
+
+def test_native_diagnostic_prints_actionable_safety_stop_detail():
+    source = Path(diagnostic.__file__).read_text(encoding="utf-8")
+    assert "Native Excel installation failed at stage:" in source
+    assert "Read-only Excel verification failed at stage:" in source
+    assert "FAILED ({type(exc).__name__}): {exc}" in source
