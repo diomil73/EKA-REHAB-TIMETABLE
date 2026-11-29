@@ -15,6 +15,10 @@ from rehab_excel.automatic_patient_schedule import (
     propose_automatic_patient_schedule,
 )
 from rehab_excel.patient_program_draft import build_patient_program_draft
+from rehab_excel.patient_program_groups import (
+    GroupedTreatmentProgram,
+    expand_grouped_program,
+)
 from rehab_excel.reader import read_base_schedule, read_settings
 from rehab_excel.afternoon_patient_form_state import (
     read_afternoon_patient_form_state,
@@ -83,6 +87,53 @@ def _emit_config(workbook: Path, patient_id: str) -> None:
         print("\t".join(("STANDARD_SLOT", slot.strftime("%H:%M"))))
     for slot in settings.reclined_timeslots:
         print("\t".join(("RECLINED_SLOT", slot.strftime("%H:%M"))))
+
+
+def _parse_grouped_request(raw: str, *, patient_id: str) -> GroupedTreatmentProgram:
+    fields = raw.split("|", 4)
+    while len(fields) < 5:
+        fields.append("")
+    treatment, clocks, weekdays, therapists, source_cell = (
+        item.strip() for item in fields
+    )
+    if not treatment or not clocks or not weekdays or not source_cell:
+        raise ValueError(
+            "Grouped request requires treatment, clock groups, weekday groups and source cell"
+        )
+    return GroupedTreatmentProgram(
+        patient_id=patient_id,
+        treatment=treatment,
+        clock_groups=clocks,
+        weekday_groups=weekdays,
+        therapist_groups=therapists,
+    ), source_cell
+
+
+def _emit_grouped_slots(patient_id: str, raw_requests: list[str]) -> None:
+    if not raw_requests:
+        raise ValueError("At least one grouped treatment is required")
+    programs = []
+    source_cells = {}
+    for raw in raw_requests:
+        program, source_cell = _parse_grouped_request(raw, patient_id=patient_id)
+        programs.append(program)
+        source_cells[program.treatment] = source_cell
+    records = expand_grouped_program(programs, source_cells=source_cells)
+    print("\\t".join(("OK", _safe(patient_id))))
+    for record in records:
+        print(
+            "\\t".join(
+                (
+                    "SLOT",
+                    _safe(record.patient_id),
+                    _safe(record.treatment),
+                    _safe(record.weekday),
+                    record.start_time.strftime("%H:%M"),
+                    _safe(record.therapist_name or ""),
+                    _safe(record.source_cell),
+                )
+            )
+        )
 
 
 def _parse_request(raw: str) -> AutomaticTreatmentRequest:
@@ -237,7 +288,7 @@ def _emit_afternoon_state(workbook: Path, patient_id: str) -> None:
 
 def build_parser() -> argparse.ArgumentParser:
     parser = argparse.ArgumentParser(description="Patient program editor runtime bridge")
-    parser.add_argument("command", choices=("config-vba", "complete-vba", "validate-vba", "afternoon-state-vba"))
+    parser.add_argument("command", choices=("config-vba", "complete-vba", "validate-vba", "afternoon-state-vba", "expand-vba"))
     parser.add_argument("workbook", type=Path)
     parser.add_argument("--patient-id", required=True)
     parser.add_argument("--request", action="append", default=[])
@@ -255,6 +306,8 @@ def main(argv: list[str] | None = None) -> int:
             _emit_validation(args.patient_id, args.request)
         elif args.command == "afternoon-state-vba":
             _emit_afternoon_state(args.workbook, args.patient_id)
+        elif args.command == "expand-vba":
+            _emit_grouped_slots(args.patient_id, args.request)
         return 0
     except Exception as exc:
         print("ERROR\t" + _safe(exc))
