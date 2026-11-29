@@ -4079,3 +4079,22 @@ A focused source trace at the current branch confirms the following exact depend
 The reader's granular overlay is already available to `read_base_schedule()`, which is used by the patient-program bridge and the automatic patient-program scheduling engine. The automatic patient-program engine additionally checks candidate intervals against the full `base_entries` collection, including entries without provider names. A separate trace is still required for every other ΦΘ replacement entry point before claiming universal conflict coverage.
 
 **Next focused implementation:** introduce a grouped programme representation at the bridge boundary; retain each positional clock/day group in the form; implement a transaction-safe Excel-native write path that keeps the MASTER-compatible legacy projection and writes the full lossless weekly rows; independently reload and compare the complete grouped programme. Add focused tests for no-provider Ψυχ/Εργο/Λογο slots and for a ΦΘ candidate blocked by a providerless specialty interval. Do not change existing workbook files or run native installation until the source-level transaction contract is green.
+
+
+## 2026-11-29 — ΦΘ replacement cross-specialty gate wired into legacy preview tools
+
+A source-level trace of the replacement entry points found:
+
+- `rehab_core.patient_schedule.filter_replacement_options_for_patient_schedule()` already removes candidate times that exactly coincide with a providerless specialty commitment for the same patient/date.
+- `validate_patient_cross_specialty_time()` is the corresponding hard check before accepting a selected time.
+- The sequential DAILY_INPUT replacement tool already calls the hard check after selection and before creating a replacement assignment.
+- However, the read-only `show_replacement_options.py` and guided `apply_replacement_choice.py` tools previously calculated provider availability without applying the patient-specialty filter. The guided tool also lacked the final hard check.
+
+Changes committed:
+- `show_replacement_options.py` now filters the ranked candidates using the effective `PATIENT_PLANNER` base entries before displaying them.
+- `apply_replacement_choice.py` now filters candidates using the unified inpatient + outpatient recurring source, then calls the hard cross-specialty check again on the selected recommended time before creating the preview assignment.
+- `Tests/test_replacement_tools_outpatient_integration.py` now has source-contract regression checks for both paths and verifies the guided hard check precedes construction of the replacement assignment.
+
+Scope note: the existing helper currently compares exact start times, not interval overlap. The patient-program solver separately uses 45-minute standard / 30-minute recliner interval conflicts. Do not claim the replacement filter solves all interval overlaps; that is a distinct follow-up decision requiring duration-aware tests and careful exclusion of the displaced target session.
+
+Validation status: source changes and regression assertions are committed, but no GitHub Actions workflow run was associated with the resulting branch HEAD. These tests have **not** been executed in this environment. Run the focused pytest module and related patient-schedule tests on the Windows development PC before any workbook preview or operational use. No workbook was opened or changed by this work.
