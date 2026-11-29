@@ -159,32 +159,55 @@ def _assert_other_component_code_unchanged(before, after) -> dict[str, str]:
         )
     return preserved
 
+def _failure_signature(exc: Exception) -> str:
+    """Return numeric COM failure identifiers only; never log private workbook text."""
+    parts = [f"exception_type={type(exc).__name__}"]
+    hresult = getattr(exc, "hresult", None)
+    if type(hresult) is int:
+        parts.append(f"HRESULT=0x{hresult & 0xffffffff:08X}")
+    details = getattr(exc, "excepinfo", None)
+    if type(details) in (tuple, list) and len(details) >= 6:
+        scode = details[5]
+        if type(scode) is int:
+            parts.append(f"SCODE=0x{scode & 0xffffffff:08X}")
+    return "; ".join(parts)
+
+
 def _install_and_save(path: Path, *, excel_factory) -> tuple[dict[str, str], int, tuple]:
     app = None
     workbook = None
+    stage = "create isolated Excel instance"
     try:
         app = excel_factory()
+        stage = "configure Excel with macros and events disabled"
         _configure_excel(app)
+        stage = "open disposable copy for installation"
         workbook = app.Workbooks.Open(
             str(path.resolve()), UpdateLinks=0, ReadOnly=False,
             AddToMru=False, IgnoreReadOnlyRecommended=True,
         )
+        stage = "check disposable copy writeability and signature"
         if bool(workbook.ReadOnly) or bool(workbook.VBASigned):
             raise PatientProgramNativeDiagnosticError(
                 "Disposable copy is read-only or digitally signed"
             )
+        stage = "check for Auto_Open procedures"
         _assert_no_auto_open_macros(workbook)
+        stage = "capture pre-install VBA component inventory"
         before = _component_map(workbook)
         before_forms = tuple(
             str(component.Name)
             for component in before.values()
             if int(component.Type) == FORM_TYPE
         )
+        stage = "audit pre-install UserForm designers"
         before_designers = (
             audit_userform_designers(workbook, expected_form_names=before_forms)
             if before_forms else ()
         )
+        stage = "install patient-program runtime and UserForm"
         install_patient_program_ui(workbook.VBProject, position_control=_position_control)
+        stage = "verify VBA component inventory and unrelated code"
         after = _component_map(workbook)
         preserved = _assert_other_component_code_unchanged(before, after)
         after_forms = tuple(
@@ -192,6 +215,7 @@ def _install_and_save(path: Path, *, excel_factory) -> tuple[dict[str, str], int
             for component in after.values()
             if int(component.Type) == FORM_TYPE
         )
+        stage = "audit post-install UserForm designers"
         after_designers = audit_userform_designers(
             workbook, expected_form_names=after_forms,
         )
@@ -203,6 +227,7 @@ def _install_and_save(path: Path, *, excel_factory) -> tuple[dict[str, str], int
                     "Unrelated UserForm designer changed during installation"
                 )
 
+        stage = "verify installed runtime and UserForm source"
         module = after.get(PATIENT_PROGRAM_MODULE_NAME.casefold())
         form = after.get(PATIENT_PROGRAM_FORM_NAME.casefold())
         if module is None or form is None or int(form.Type) != FORM_TYPE:
@@ -221,9 +246,12 @@ def _install_and_save(path: Path, *, excel_factory) -> tuple[dict[str, str], int
                 "Patient-program UserForm control inventory mismatch"
             )
 
+        stage = "save disposable copy"
         workbook.Save()
+        stage = "close workbook after save"
         workbook.Close(SaveChanges=False)
         workbook = None
+        stage = "quit installation Excel instance"
         app.Quit()
         app = None
         return preserved, len(controls), after_designers
@@ -231,8 +259,8 @@ def _install_and_save(path: Path, *, excel_factory) -> tuple[dict[str, str], int
         raise
     except Exception as exc:
         raise PatientProgramNativeDiagnosticError(
-            "Native Excel installation failed; see local Excel/VBA diagnostics"
-        ) from exc
+            f"Native Excel installation failed at stage: {stage}; {_failure_signature(exc)}"
+        ) from None
     finally:
         if workbook is not None:
             try:
@@ -249,15 +277,19 @@ def _install_and_save(path: Path, *, excel_factory) -> tuple[dict[str, str], int
 def _readonly_reopen(path: Path, *, excel_factory, expected_code, expected_designers) -> tuple[int, int]:
     app = None
     workbook = None
+    stage = "create isolated verification Excel instance"
     try:
         app = excel_factory()
+        stage = "configure verification Excel with macros disabled"
         _configure_excel(app, readonly=True)
+        stage = "reopen saved disposable copy read-only"
         workbook = app.Workbooks.Open(
             str(path.resolve()), UpdateLinks=0, ReadOnly=True,
             AddToMru=False, IgnoreReadOnlyRecommended=True,
         )
         if not bool(workbook.ReadOnly):
             raise PatientProgramNativeDiagnosticError("Final verification was not read-only")
+        stage = "read back VBA component inventory and unrelated source"
         components = _component_map(workbook)
         observed_code = {
             name: _canonical_source(components[name])
@@ -268,6 +300,7 @@ def _readonly_reopen(path: Path, *, excel_factory, expected_code, expected_desig
             raise PatientProgramNativeDiagnosticError(
                 "Unrelated VBA source changed after saved workbook reopen"
             )
+        stage = "read back patient-program runtime and UserForm source"
         module = components.get(PATIENT_PROGRAM_MODULE_NAME.casefold())
         form = components.get(PATIENT_PROGRAM_FORM_NAME.casefold())
         if module is None or form is None or int(form.Type) != FORM_TYPE:
@@ -283,6 +316,7 @@ def _readonly_reopen(path: Path, *, excel_factory, expected_code, expected_desig
         controls = _control_names(form)
         if controls != _EXPECTED_CONTROLS:
             raise PatientProgramNativeDiagnosticError("Saved UserForm control inventory mismatch")
+        stage = "read back all UserForm designer properties"
         designers = _form_designer_evidence(workbook)
         if designers != expected_designers:
             raise PatientProgramNativeDiagnosticError(
@@ -294,8 +328,10 @@ def _readonly_reopen(path: Path, *, excel_factory, expected_code, expected_desig
         )
         if target is None or target.controls != len(_EXPECTED_CONTROLS):
             raise PatientProgramNativeDiagnosticError("Saved UserForm designer readback mismatch")
+        stage = "close read-only verification workbook"
         workbook.Close(SaveChanges=False)
         workbook = None
+        stage = "quit read-only verification Excel instance"
         app.Quit()
         app = None
         return len(components), target.controls
@@ -303,8 +339,8 @@ def _readonly_reopen(path: Path, *, excel_factory, expected_code, expected_desig
         raise
     except Exception as exc:
         raise PatientProgramNativeDiagnosticError(
-            "Read-only native Excel reopen verification failed"
-        ) from exc
+            f"Read-only Excel verification failed at stage: {stage}; {_failure_signature(exc)}"
+        ) from None
     finally:
         if workbook is not None:
             try:
@@ -372,7 +408,7 @@ def main(argv: list[str] | None = None) -> int:
     try:
         result = diagnose_patient_program_form(args.source, args.output)
     except Exception as exc:
-        print(f"SAFETY STOP: PATIENT PROGRAM FORM NATIVE DIAGNOSTIC FAILED ({type(exc).__name__})")
+        print(f"SAFETY STOP: PATIENT PROGRAM FORM NATIVE DIAGNOSTIC FAILED ({type(exc).__name__}): {exc}")
         return 2
     print("PATIENT PROGRAM FORM NATIVE INSTALL + READBACK GREEN")
     print(f"Preserved existing VBA components: {result['preserved_components']}")
