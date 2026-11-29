@@ -70,17 +70,22 @@ def serialize_editor_groups(
         raise ProgrammeMappingError("At least one editor group is required")
     if any(not days or not clock for days, clock, _ in rows):
         raise ProgrammeMappingError("Every editor group requires days and time")
-    if any("/" in days or "|" in days or "|" in clock or "|" in provider
-           for days, clock, provider in rows):
+    if any(
+        any(separator in value for separator in ("/", "|", "\\t", "\\r", "\\n"))
+        for days, clock, provider in rows
+        for value in (days, clock, provider)
+    ):
         raise ProgrammeMappingError("Editor group contains a reserved bridge separator")
-    if any("/" in clock or "/" in provider for _, clock, provider in rows):
-        raise ProgrammeMappingError("Each editor row must contain one time and one provider")
+    provider_values = tuple(provider for _, _, provider in rows)
+    therapist_groups = (
+        "/".join(provider_values) if any(provider_values) else ""
+    )
     return GroupedTreatmentProgram(
         patient_id=normalized_patient,
         treatment=normalized_treatment,
         clock_groups="/".join(clock for _, clock, _ in rows),
         weekday_groups="/".join(days for days, _, _ in rows),
-        therapist_groups="/".join(provider for _, _, provider in rows),
+        therapist_groups=therapist_groups,
     )
 
 
