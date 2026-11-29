@@ -443,3 +443,19 @@ if ($LASTEXITCODE -ne 0) {
 **Next separate real-data source bridge:** `Python/rehab_excel/trial_private_outpatient_audit.py` and `Python/tools/audit_real_outpatient_source.py` inspect only a PRIVATE, institution-approved current outpatient export in `.xlsx` form. They require the already-supported `PATIENTS` and `OUTPATIENT_SCHEDULE` sheets and their existing exact leading column headers. Reuse `read_patient_registry`, `read_outpatient_schedule` and `parse_day_pattern` to check outpatient identity/type/name consistency, Mon-Fri days, times, provider for ΦΘ, no robotic outpatient, per-weekday duplicate bookings, no formula-only or orphan source rows and SHA-256 read-only preservation. CLI emits only aggregate counts; never names/IDs/paths. `Tests/test_trial_private_outpatient_audit.py` uses only fictional private fixtures. **This is a diagnostic admission precondition, not an outpatient import or proof of completeness**. Full native outbound bridging from this separate approved source into the same private XLSM remains PENDING. Do not infer outpatients from the existing inpatient A:V review or omit them from the final pilot. Full command and schema: `Documentation/REAL_OUTPATIENT_SOURCE_EXISTING_SCHEMA_AUDIT_20261116.md`.
 
 **Real workbook and operator acceptance status remains unchanged:** no current actual source files available in GitHub, no private native Excel produced or verified, outpatient source admission/merged seed and F/U/V approvals still open, 1:1 real manual comparison pending. Previous 2,002 test green code checkpoint `3cfdf61b` with GitHub run `43805735643` establishes the earlier MASTER bulk-display integration, not outpatient native acceptance. Check the new outpatient audit CI separately. Frozen H2–H10 acceptance files stay immutable.
+
+## 2026-11-29 — Immediate PC command: privacy-safe workbook catalogue/schema inventory
+
+Before any patient workflow, close Excel and synchronize a clean local checkout of `work/afternoon-medical-scope-20261115`. The exact next read-only command is:
+
+```powershell
+python Python\tools\inspect_disposable_treatment_catalogue.py --source "$PWD\Excel\previews\H10_CC_PSYCH_NAV_MASTER_OLE_RESTORED_20261129.xlsm"
+```
+
+Use the complete guarded one-paste PowerShell block in `Documentation/DIOMIL_MASTER_CONTINUITY_GUIDE.md` to check branch, tracked cleanliness, fast-forward and source existence before running it.
+
+The inspector is restricted to an existing XLSM under `Excel/previews`. It uses openpyxl read-only; no Excel/COM, macros or save. It prints SETTINGS E treatment catalogue labels, SETTINGS I psychologist count, PATIENT_PLANNER header names and duplicate-header findings, PROGRAM_WEEKLY_SLOTS header names/row count, PATIENTS/PATIENT_PLANNER aggregate row counts, VBA presence and SHA-256 before/after. It does not print patient names, PatientIDs or therapist names. A zero exit means the inventory ran and source bytes remained unchanged, not that every schema field exists or the workbook is ready for writes.
+
+The target `H10_CC_PSYCH_NAV_MASTER_OLE_RESTORED_20261129.xlsm` may contain former/current patient records. Treat as private/potentially real patient data, not fictional-only. This inventory is allowed because it is read-only and emits only schema/aggregate data. Do not send patient-level values, screenshots or raw workbook content to GitHub.
+
+After the output, decide whether the target already has the complete specialty catalogue/schema or whether a new non-overwriting private disposable derivative must be created using the existing builder. Only then plan the first controlled patient registration/program edit. Do not edit/finalize a test day during the inventory. The historical manual dated 10/11/2026 has F=5, U=19, V=0; those remain unresolved real-data seed blockers and must not be bypassed.
