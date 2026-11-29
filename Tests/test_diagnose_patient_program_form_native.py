@@ -136,3 +136,20 @@ def test_native_diagnostic_prints_actionable_safety_stop_detail():
     assert "Native Excel installation failed at stage:" in source
     assert "Read-only Excel verification failed at stage:" in source
     assert "FAILED ({type(exc).__name__}): {exc}" in source
+
+
+
+def test_auto_open_detector_regex_compiles_and_matches_only_procedure_declaration():
+    import re
+
+    source = Path(diagnostic.__file__).read_text(encoding="utf-8")
+    line = next(
+        line for line in source.splitlines()
+        if 'r"(?im)^' in line and "Auto_Open" in line
+    )
+    pattern = line.strip().split('r"', 1)[1].rsplit('"', 1)[0]
+    compiled = re.compile(pattern)
+    assert compiled.search("Private Sub Auto_Open()")
+    assert compiled.search("Sub Auto_Open")
+    assert not compiled.search("Private Sub Auto_Open_Helper()")
+    assert not compiled.search("' Sub Auto_Open()")
