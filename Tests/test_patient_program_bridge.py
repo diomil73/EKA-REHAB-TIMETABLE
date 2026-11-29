@@ -430,3 +430,19 @@ def test_editor_group_expansion_bridge_rejects_cross_treatment_slot_collision():
 def test_editor_group_expansion_bridge_requires_at_least_one_group():
     with pytest.raises(ValueError, match="At least one editor group"):
         bridge._emit_editor_grouped_slots("P001", [])
+
+
+
+def test_program_bridge_parser_accepts_editor_group_expansion_command():
+    args = bridge.build_parser().parse_args(
+        [
+            "expand-editor-vba",
+            "dummy.xlsm",
+            "--patient-id",
+            "P001",
+            "--request",
+            "Εργο|ΔΕ|09:00||G2",
+        ]
+    )
+    assert args.command == "expand-editor-vba"
+    assert args.request == ["Εργο|ΔΕ|09:00||G2"]
