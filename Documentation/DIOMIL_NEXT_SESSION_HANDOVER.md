@@ -417,3 +417,24 @@ The Master Continuity Guide was restored after branch comparison showed the acti
 **Next cloud/mobile engineering:** integrate the existing grouped contract into a VBA-native two-sheet transaction with exact header/source-cell resolution, snapshots, collision checks, independent readback and rollback. Do not call the openpyxl in-memory writer against a workbook open in Excel. Keep grouped Save disabled until native verification.
 
 Historical manual F/U/V remains 5/19/0 and blocks full real-data seed; outpatient source and clinical approvals remain separate. Gate 2, Apply/Restore and positive operational transactions remain closed. Afternoon UI remains deferred for PC visual review.
+
+## 2026-11-29 — Latest grouped programme / MASTER renderer checkpoint
+
+The full Master Continuity Guide is restored and now ends with §4.270. The current grouped patient-program UI remains draft-only; its Python two-sheet coordinator is in-memory and not called by VBA. Grouped Save remains fail-closed.
+
+A further integration gap was found: the in-memory transaction clears legacy PATIENT_PLANNER cells, while the original MASTER renderer read only those cells. The renderer source has now been updated to read canonical PROGRAM_WEEKLY_SLOTS rows first and render grouped clock/day/provider blocks, retaining repeated weekdays at different times. It falls back to legacy display only if there are no matching granular rows; malformed matching granular data stops rendering. Four source-contract tests were added.
+
+- Renderer code commit: `c1956ea38c5b719fe02e0246a2e9c569e019bc10`
+- Renderer tests commit: `21671a349c184f49ddc3634f0b496497ab5f62fe`
+- Latest documentation commit at this update: `29e1f927a4f121d3118e71df86f6d3cf03718d12`
+
+**Not yet verified:** no pytest/CI execution for the renderer additions and no native Excel installation, readback or visual inspection. Do not treat the renderer as GREEN.
+
+### Next PC work, after exact branch CI completes
+
+1. Fast-forward only to the current branch HEAD and run the focused `Tests/test_patient_program_master_render_vba.py`; run dependent transaction/form tests only if CI indicates a relevant failure or the changed code affects them.
+2. Run the patient-program native form diagnostic after the Auto_Open/lowercase-path CI gate is green.
+3. Prepare a distinct approved disposable XLSM for installing the updated MASTER renderer, then verify the exact VBA source readback and display of one-group and multi-group schedules, including repeated weekday at different clocks. Check wrapping and row height. Do not use the currently inspected workbook, frozen files or production source.
+4. Only after this can the VBA-native two-sheet save transaction be integrated and tested. It must verify PATIENT_PLANNER, PROGRAM_WEEKLY_SLOTS and MASTER together and roll back all affected state on failure.
+
+Use the mandatory one-paste/saved-script PowerShell procedure. Preserve all logs and disposable outputs. No workbook was opened or changed by the cloud source edits.
