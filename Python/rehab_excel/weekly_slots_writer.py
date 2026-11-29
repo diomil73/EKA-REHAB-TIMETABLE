@@ -27,6 +27,7 @@ def replace_patient_treatment_rows(
     treatment: str,
     records: Iterable[WeeklySlotRecord],
     inpatient_ids: Iterable[str],
+    allow_clear: bool = False,
 ) -> tuple[int, ...]:
     """Replace exactly one patient/treatment partition, verifying before return.
 
@@ -44,8 +45,8 @@ def replace_patient_treatment_rows(
         raise WeeklySlotsWriteError(f"{SHEET_NAME} headers differ from contract")
 
     records = tuple(records)
-    if not records:
-        raise WeeklySlotsWriteError("Empty replacement is not an authorized clear operation")
+    if not records and not allow_clear:
+        raise WeeklySlotsWriteError("Empty replacement requires explicit allow_clear=True")
     for record in records:
         if record.patient_id != patient_id or record.treatment != treatment:
             raise WeeklySlotsWriteError("Replacement contains a different patient/treatment")
