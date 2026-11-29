@@ -127,12 +127,19 @@ def test_program_bridge_emits_every_treatment_provider_and_existing_program(monk
     monkeypatch.setattr(bridge, "build_patient_program_draft", lambda *a, **k: fake_draft)
     monkeypatch.setattr(bridge, "read_settings", lambda *a, **k: fake_settings)
     monkeypatch.setattr(bridge, "read_base_schedule", lambda *a, **k: [existing])
+    monkeypatch.setattr(
+        bridge,
+        "_read_patient_program_source_cells",
+        lambda *a, **k: {"ΦΘ": "G2", "Εργο": "J2", "Ανακλινόμενο": "M2"},
+    )
 
     bridge._emit_config(Path("dummy.xlsm"), "P001")
     output = capsys.readouterr().out
 
     assert "TREATMENT\t1\tΦΘ\tphysiotherapist\t1" in output
     assert "PROVIDER\tΦΘ\tΦυσιο 1" in output
+    assert "SOURCE_CELL\tΦΘ\tG2" in output
+    assert "SOURCE_CELL\tΕργο\tJ2" in output
     assert "TREATMENT\t2\tΕργο\toccupational_therapist\t0" in output
     assert "TREATMENT\t3\tΑνακλινόμενο\tnone\t0" in output
     assert "CURRENT\tΕργο\tΤρ-Πε\t11:00\tΧειροκίνητο Όνομα" in output
@@ -288,3 +295,75 @@ def test_grouped_bridge_rejects_missing_source_cell_and_misaligned_groups():
         bridge._emit_grouped_slots("P001", ["Εργο|09:00|ΔΕ||"])
     with pytest.raises(Exception, match="matching positional counts"):
         bridge._emit_grouped_slots("P001", ["Εργο|09:00/11:00|ΔΕ||G2"])
+
+
+
+def test_source_cell_mapping_uses_exact_patient_row_and_treatment_time_header(tmp_path):
+    from openpyxl import Workbook
+
+    workbook_path = tmp_path / "source-cells.xlsx"
+    workbook = Workbook()
+    worksheet = workbook.active
+    worksheet.title = "PATIENT_PLANNER"
+    worksheet.append(["PatientID", "ΦΘ_Ώρα", "Εργο_Ώρα"])
+    worksheet.append(["P000", None, None])
+    worksheet.append(["P001", None, None])
+    workbook.save(workbook_path)
+    workbook.close()
+
+    assert bridge._read_patient_program_source_cells(
+        workbook_path,
+        patient_id="P001",
+        treatments=("ΦΘ", "Εργο"),
+    ) == {"ΦΘ": "B3", "Εργο": "C3"}
+
+
+def test_source_cell_mapping_fails_closed_for_duplicate_patient_rows(tmp_path):
+    from openpyxl import Workbook
+
+    workbook_path = tmp_path / "duplicate-patient.xlsx"
+    workbook = Workbook()
+    worksheet = workbook.active
+    worksheet.title = "PATIENT_PLANNER"
+    worksheet.append(["PatientID", "ΦΘ_Ώρα"])
+    worksheet.append(["P001", None])
+    worksheet.append(["P001", None])
+    workbook.save(workbook_path)
+    workbook.close()
+
+    with pytest.raises(ValueError, match="found 2"):
+        bridge._read_patient_program_source_cells(
+            workbook_path,
+            patient_id="P001",
+            treatments=("ΦΘ",),
+        )
+
+
+def test_source_cell_mapping_fails_closed_for_duplicate_or_missing_headers(tmp_path):
+    from openpyxl import Workbook
+
+    workbook_path = tmp_path / "bad-headers.xlsx"
+    workbook = Workbook()
+    worksheet = workbook.active
+    worksheet.title = "PATIENT_PLANNER"
+    worksheet.append(["PatientID", "ΦΘ_Ώρα", "ΦΘ_Ώρα"])
+    worksheet.append(["P001", None, None])
+    workbook.save(workbook_path)
+    workbook.close()
+
+    with pytest.raises(ValueError, match="duplicate header"):
+        bridge._read_patient_program_source_cells(
+            workbook_path,
+            patient_id="P001",
+            treatments=("ΦΘ",),
+        )
+
+    worksheet.delete_cols(2, 2)
+    workbook.save(workbook_path)
+    workbook.close()
+    with pytest.raises(ValueError, match="missing time header"):
+        bridge._read_patient_program_source_cells(
+            workbook_path,
+            patient_id="P001",
+            treatments=("ΦΘ",),
+        )
