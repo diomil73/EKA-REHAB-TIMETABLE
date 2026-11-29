@@ -120,7 +120,7 @@ The operator confirmed the interpretation of the separate source columns **P = �
 
 - A hyphen `-` joins weekdays that share the same time within one group. Example: `ΔΕ-ΤΡ-ΠΕ` means Monday, Tuesday and Thursday all use the same associated time.
 - A slash `/` separates ordered groups. The time groups in P and weekday groups in Q are paired **positionally, from left to right**.
-- The number of time groups must equal the number of weekday groups. A mismatch, unrecognized token, or repeated weekday assigned to different time groups is **REVIEW/HOLD**, never guessed.
+- The number of time groups must equal the number of weekday groups. A mismatch or unrecognized token is **REVIEW/HOLD**, never guessed. If a weekday appears in two separate groups, the literal mapping yields two appointments on that weekday at the two corresponding times; do not silently collapse them. Because this can also be a source typo, flag the repeated weekday for operator confirmation before admission.
 - Within each paired group, every weekday receives that group's time. Example: P `10.00/10.45`, Q `ΔΕ-ΤΡ/ΠΑ` => ΔΕ 10:00, ΤΡ 10:00, ΠΑ 10:45.
 - Example: P `11.30/12.15`, Q `ΔΕ-ΤΡ-ΠΕ/ΠΑ` => ΔΕ/ΤΡ/ΠΕ 11:30 and ΠΑ 12:15.
 - P `10.00/10.45`, Q `ΤΡ/ΠΕ` => ΤΡ 10:00 and ΠΕ 10:45.
