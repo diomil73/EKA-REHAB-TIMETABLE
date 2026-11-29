@@ -89,7 +89,9 @@ def _emit_config(workbook: Path, patient_id: str) -> None:
         print("\t".join(("RECLINED_SLOT", slot.strftime("%H:%M"))))
 
 
-def _parse_grouped_request(raw: str, *, patient_id: str) -> GroupedTreatmentProgram:
+def _parse_grouped_request(
+    raw: str, *, patient_id: str
+) -> tuple[GroupedTreatmentProgram, str]:
     fields = raw.split("|", 4)
     while len(fields) < 5:
         fields.append("")
