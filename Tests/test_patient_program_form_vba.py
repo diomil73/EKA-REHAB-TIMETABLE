@@ -247,3 +247,34 @@ def test_single_current_row_remains_compatible_with_legacy_editor():
     assert "LoadSingleCurrentGroupIntoLegacyDraft treatment" in code
     assert "If CurrentGroupCount(treatment) <> 1 Then Exit Sub" in code
     assert "If CurrentGroupCount(treatment) > 1 Then Exit Function" in code
+
+
+
+def test_program_form_has_lossless_draft_group_editor_controls():
+    code = PATIENT_PROGRAM_FORM_CODE
+    assert '("Forms.ListBox.1", "lstGroups"' in code
+    assert '("Forms.CommandButton.1", "cmdGroupAdd"' in code
+    assert '("Forms.CommandButton.1", "cmdGroupUpdate"' in code
+    assert '("Forms.CommandButton.1", "cmdGroupRemove"' in code
+    assert "Private Sub RenderCurrentGroups" in code
+    assert "Private Sub LoadGroupAtIndex" in code
+    assert "Private Sub ReplaceGroupAtIndex" in code
+    assert "groups.Add Array(dayPattern, rawTime, provider)" in code
+
+
+def test_program_form_group_editor_keeps_changes_draft_only_and_save_disabled():
+    code = PATIENT_PROGRAM_FORM_CODE
+    assert "Η ομάδα προστέθηκε στο πρόχειρο. Δεν έχει αποθηκευτεί στο Excel." in code
+    assert "Η ομάδα ενημερώθηκε στο πρόχειρο. Δεν έχει αποθηκευτεί στο Excel." in code
+    assert "Η ομάδα αφαιρέθηκε από το πρόχειρο. Δεν έχει αποθηκευτεί στο Excel." in code
+    assert "If CBool(mGroupEditMode(CStr(key))) Then" in code
+    assert "cmdSaveProgram.Enabled = (DraftIsComplete() And Not HasMultipleCurrentGroups())" in code
+
+
+def test_program_form_group_editor_transitions_single_legacy_draft_without_duplicate():
+    code = PATIENT_PROGRAM_FORM_CODE
+    assert "alreadyEditingGroups = False" in code
+    assert "If Not alreadyEditingGroups Then" in code
+    assert "EnsureGroupEditMode mCurrentTreatment" in code
+    assert 'cboDayPattern.Value = ""' in code
+    assert "mSelectedGroupIndex = 0" in code
