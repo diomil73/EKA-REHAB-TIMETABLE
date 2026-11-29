@@ -3184,3 +3184,11 @@ The grouped MASTER renderer now rejects any matching weekly row whose SourceCell
 Exact-HEAD CI run `46316572070` at `f1ab4ffbe8a1b07d40351f69e1ec797ba35f22b9`: 4/4 jobs successful. Full suite 3,103 passed on Windows (34 warnings) and Ubuntu (30 warnings); synthetic safety 233 passed on both OS. This supersedes the earlier stale-test-assertion failure, which was fixed and rerun successfully.
 
 Next PC action after fast-forward: run `Python/tools/diagnose_patient_program_master_render_native.py --source $source --output $masterOutput` on an approved disposable preview. This is source-install/readback only. Then create a separate synthetic native render smoke test for grouped cells, row heights and wrapping. The patient-program form native diagnostic remains separate. Grouped Save remains disabled. See Master Guide §4.272.
+
+### 2026-11-30 — Native MASTER diagnostic SAFETY_STOP and next action
+
+PC diagnostic stopped at the guard comparing unrelated VBA component inventory/source: `Unrelated VBA component inventory/source changed`, exit 2. The diagnostic deletes its disposable output on exception. It opens Excel on the disposable copy, not the source; however, the final source-hash postcondition was not reached, so don't claim that check passed. No source modification is indicated.
+
+Added name-only mismatch details to the diagnostic: added component names, missing names, changed component names. No VBA source or patient-cell content is printed. Exact-HEAD CI run `46317178297` at `cfe48548230fa1aa474bc229fe0e0a08d9a87e06`: Windows/Ubuntu full regression 3,104 passed each (31 warnings each); synthetic safety 233 passed each; 4/4 jobs GREEN. This validates instrumentation only, not the native mismatch.
+
+Next: fast-forward to current branch HEAD and rerun on the same approved disposable source with a new output filename. Do not manually rename or alter components. Use the name-only delta to isolate the issue. MASTER native acceptance and grouped Save remain blocked. See Master Guide §4.273.
