@@ -4591,3 +4591,24 @@ python Python/tools/diagnose_patient_program_form_native.py --source "C:\path\to
 Do not point `--source` at a frozen production workbook unless the operator has explicitly selected a disposable source candidate. Open only the generated preview for visual inspection after the diagnostic returns GREEN.
 
 **Acceptance boundary:** A GREEN result proves native Excel installation and saved readback of the form/runtime source and designer controls on the disposable copy only. It does not prove form launch, data loading, user interaction, scheduling conflict behavior, or operational saving. It does not enable the multi-group save button. The existing single-row legacy atomic save remains the only save path; multiple-group saving remains blocked pending a separately proven native two-sheet transaction, clear/replace semantics, durable save, rollback, and independent readback.
+
+
+## 4.265 Follow-up: expose native patient-program diagnostic stop stage — 29/11/2026
+
+Operator ran the first native diagnostic on the PC and received only:
+`SAFETY STOP: PATIENT PROGRAM FORM NATIVE DIAGNOSTIC FAILED (PatientProgramNativeDiagnosticError)`, exit code 2.
+
+This output was insufficient: the top-level handler discarded the specific safe diagnostic message, and generic COM exceptions inside the install/reopen phases were wrapped without identifying the failing operation. No conclusion about the actual failing Excel/VBA operation can be drawn from that first output.
+
+Updated `Python/tools/diagnose_patient_program_form_native.py`:
+- Installation and read-only verification now track the exact stage being executed.
+- Generic COM exceptions report only exception type and numeric HRESULT/SCODE, not COM descriptions, workbook paths, cell contents, patient data, or other private values.
+- Existing explicit fail-closed diagnostic messages remain visible.
+- The top-level SAFETY STOP now prints the diagnostic's safe actionable message.
+- Failed disposable output cleanup behavior remains unchanged; the source workbook is not opened for writing.
+
+Added regression tests in `Tests/test_diagnose_patient_program_form_native.py` for safe HRESULT/SCODE reporting, suppression of private exception text, and actionable stage output.
+
+**Next PC action after pulling this commit:** rerun the same diagnostic with the same source and output arguments. The previous failed run removes the output copy it created, so the same output path should be available unless another process created a file there. If the rerun stops, capture the full new `SAFETY STOP` line and exit code. That will identify the exact phase without exposing workbook contents. Do not enable macros, open the source for editing, or attempt a manual repair.
+
+The previous native attempt remains **NOT GREEN**. The revised diagnostic itself still requires CI confirmation, then a new Windows/Excel execution. No grouped operational save has been enabled.
