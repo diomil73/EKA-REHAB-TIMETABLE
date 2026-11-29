@@ -118,10 +118,12 @@ def split_weekly_cell(
     implicit_daily: bool = False,
     allow_distinct_same_day: bool = False,
 ) -> tuple[WeekdaySlot, ...]:
-    """Map slash-separated fields positionally; do not guess mismatched cardinalities.
+    """Map clock/day groups one-to-one from left to right.
 
-    A single clock/name is broadcast to every day group. Two clocks require
-    exactly two slash-separated *day groups*, never an inferred pairing.
+    A single clock is valid only with one weekday group (which may contain
+    several hyphen-separated days). Multiple clock groups require exactly the
+    same number of slash-separated weekday groups. Provider names retain their
+    separate one-name broadcast or exact positional-group behavior.
     """
     if not _text(clock):
         raise ProgrammeMappingError("Missing clock time")
