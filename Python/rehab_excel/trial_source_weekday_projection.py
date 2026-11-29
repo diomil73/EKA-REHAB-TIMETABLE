@@ -97,6 +97,18 @@ def preview_source_weekdays(
             if _present(days) or _present(provider):
                 blockers.append(f"MISSING_CLOCK_{clock_col}")
             continue
+        if treatment == "ΕΦΑ":
+            # P/Q use the operator-confirmed positional group contract:
+            # a slash in either field requires the same number of groups
+            # in both fields. Do not broadcast one clock over day/day groups.
+            clock_groups = len(clock.split("/")) if isinstance(clock, str) else 1
+            day_groups = len(days.split("/")) if isinstance(days, str) else 1
+            if (isinstance(clock, str) and "/" in clock) or (
+                isinstance(days, str) and "/" in days
+            ):
+                if clock_groups != day_groups:
+                    blockers.append("UNPARSEABLE_TREATMENT_P")
+                    continue
         try:
             candidates.extend(make_weekly_entries(
                 patient_id=confirmed_patient_id,
