@@ -446,3 +446,11 @@ Run `46315266378` was fetched from GitHub and matches exact branch HEAD `3b54f13
 The form currently sends editor groups to `expand-editor-vba`; `cmdValidateGroups_Click` counts SLOT records but does not persist them. `SavePatientProgramAtomic` still blocks multiple groups. The Python transaction helper is in-memory/openpyxl only and is not called from VBA.
 
 Next engineering task: create a native VBA transaction that consumes the existing SLOT response, validates patient/treatment/source-cell/weekday/time/provider, snapshots affected PROGRAM_WEEKLY_SLOTS rows and PATIENT_PLANNER cells, writes/reuses/appends rows, independently reads back, refreshes MASTER and independently verifies the displayed grouped blocks, then saves once. Any failure before commit must restore all three in-memory surfaces and retain the fail-closed state. Add focused source/mock tests. Do not enable grouped Save until disposable native Excel Save/Close/Reopen proof passes.
+
+## 2026-11-30 — Latest MASTER renderer gate
+
+Exact branch HEAD: `f1ab4ffbe8a1b07d40351f69e1ec797ba35f22b9`. GitHub Actions run `46316572070` is GREEN 4/4: Windows 3,103 passed / 34 warnings; Ubuntu 3,103 passed / 30 warnings; synthetic safety 233 passed on each OS.
+
+Renderer source now checks every matching PROGRAM_WEEKLY_SLOTS SourceCell against the exact PATIENT_PLANNER treatment time-cell address. Missing time header fails closed. New isolated installer changes only PatientProgramMasterRender. New `Python/tools/diagnose_patient_program_master_render_native.py` performs disposable native Excel install/save/close/read-only-reopen and exact source readback with macros disabled. It does NOT invoke renderer or write patient data.
+
+**Next PC action:** fast-forward only; run the new diagnostic using existing approved disposable `$source` and a distinct `$masterOutput` under Excel/previews. Do not enable macros. If GREEN, next create a separate synthetic native render smoke test to verify grouped time/day/provider display and visual row height/wrapping. Then run the separate patient-program form native diagnostic after its strict P/p source correction is CI-confirmed. Grouped Save remains disabled until a complete VBA-native transaction verifies PROGRAM_WEEKLY_SLOTS, PATIENT_PLANNER and MASTER together, rolls all three back on failure, saves once and passes Save/Close/Reopen.
