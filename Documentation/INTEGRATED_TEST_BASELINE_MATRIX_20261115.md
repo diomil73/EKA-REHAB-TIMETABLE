@@ -1401,3 +1401,17 @@ Do not repeat the 3,009-test full regression absent a relevant code change. Next
 | ΦΘ replacement patient-conflict reading | Unified base schedule and patient-centric replacement checks | Source architecture exists; weekday-specific grouped programme must be represented losslessly | Test native/functional flow only after schema inventory and safe fixture selection |
 
 Do not rerun the 3,012-test full regression without a relevant code change. Do not repeat prior VBA/OLE/navigation proofs without a material change. Frozen H2-H10 files, quarantined navigation candidate, production data and Gate 2 remain protected.
+
+
+## 2026-11-29 — Duration-aware patient conflict checks for ΦΘ replacement
+
+| Item | Evidence | Result | Boundary |
+|---|---|---|---|
+| Standard treatment interval overlap in replacement candidates | `Tests/test_patient_schedule.py::test_replacement_candidate_rejects_interval_overlap_not_only_equal_start_time`; Actions `46306496297` | GREEN | Standard duration 45 minutes; Python/CI only |
+| Ανακλινόμενο duration exception | `test_reclined_specialty_uses_its_30_minute_duration_for_replacement_overlap`; Actions `46306496297` | GREEN | 30 minutes; touching endpoints allowed |
+| Daily replacement hard check | `test_daily_replacement_conflict_check_uses_interval_overlap`; Actions `46306496297` | GREEN | Checks same-day interval overlap against the effective recurring schedule |
+| Guided replacement final gate | `test_guided_replacement_hard_gate_rejects_overlapping_specialty_interval`; Actions `46306496297` | GREEN | Final validation before preview assignment creation |
+| Cross-platform regression and synthetic safety | Actions `46306496297` | Windows + Ubuntu full regression; 4/4 jobs SUCCESS | No native Excel/COM or operator acceptance |
+| Permanent recurring-assignment conflict helper | `recurring_patient_conflict_ids` | NOT changed by this checkpoint | Still exact-start-time; do not claim global duration-aware conflict coverage |
+
+Do not repeat this full regression absent a relevant code change. The grouped patient-program editor and coordinated PATIENT_PLANNER + PROGRAM_WEEKLY_SLOTS transaction remain open; multi-row save remains fail-closed.

@@ -2376,3 +2376,10 @@ Result: **25 passed in 2.24s**.
 The form source tests now pass with the stricter save-button condition that disables the legacy single-row save when repeated weekly rows exist. This verifies source-level safety logic only. It does not establish an interactive multi-group editor, grouped bridge invocation from VBA, two-sheet transactional persistence, or native Excel save-close-reopen.
 
 Next implementation milestone is the actual multi-group editor surface. The current generated UserForm still has one day selector and one time selector; repeated existing groups are retained/displayed safely but cannot yet be edited or authored through dedicated group controls. Keep all multi-group save paths fail-closed until the coordinated transaction and disposable native Excel round-trip are complete.
+
+
+## 2026-11-29 — ΦΘ replacement interval validation status
+
+The replacement candidate filter and daily replacement hard check now compare appointment intervals, not only equal start times. The standard duration is 45 minutes; Ανακλινόμενο is 30 minutes. Four focused regressions and the final guided replacement call-site binding are included in GitHub Actions run `46306496297`, final HEAD `27e856e23cb95cfdeee01bf4525384f1e269f9ec`, **4/4 jobs SUCCESS** across Windows/Ubuntu full regression and synthetic safety.
+
+This is source/CI GREEN only. It does not establish native Excel behavior. The permanent recurring-assignment helper `recurring_patient_conflict_ids` remains an exact-start-time check and requires a separate review. Multi-group patient-program UI authoring and the coordinated two-sheet save/rollback transaction remain incomplete and fail-closed. The PC-only catalogue inventory remains pending. No workbook was opened or modified; Gate 2, Apply/Restore and positive operational transactions remain closed.

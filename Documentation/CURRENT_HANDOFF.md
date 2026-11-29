@@ -3131,3 +3131,17 @@ Result: **25 passed in 2.24s**.
 The form source tests now pass with the stricter save-button condition that disables the legacy single-row save when repeated weekly rows exist. This verifies source-level safety logic only. It does not establish an interactive multi-group editor, grouped bridge invocation from VBA, two-sheet transactional persistence, or native Excel save-close-reopen.
 
 Next implementation milestone is the actual multi-group editor surface. The current generated UserForm still has one day selector and one time selector; repeated existing groups are retained/displayed safely but cannot yet be edited or authored through dedicated group controls. Keep all multi-group save paths fail-closed until the coordinated transaction and disposable native Excel round-trip are complete.
+
+
+## 2026-11-29 — Latest engineering checkpoint: duration-aware ΦΘ replacement validation
+
+**Live branch HEAD:** `27e856e23cb95cfdeee01bf4525384f1e269f9ec`  
+**CI:** Actions run `46306496297`, final code/test HEAD above, **4/4 SUCCESS** (Windows and Ubuntu full regression; Windows and Ubuntu synthetic safety).
+
+The ΦΘ replacement candidate filter and daily replacement hard check now reject interval overlaps, not only identical start times. Standard treatments use 45 minutes; Ανακλινόμενο uses 30 minutes; touching endpoints are allowed. Four focused tests cover the candidate filter, recliner duration, daily replacement and guided final validation.
+
+**Important scope limit:** `recurring_patient_conflict_ids`, used by the separate permanent recurring-assignment check, remains exact-start-time. Do not describe all patient conflict paths as duration-aware.
+
+**No PC action is required to validate this source change:** the full cross-platform CI is GREEN. The outstanding PC-only step remains the single privacy-safe read-only catalogue inspection of `Excel/previews/H10_CC_PSYCH_NAV_MASTER_OLE_RESTORED_20261129.xlsm` using `Python/tools/inspect_disposable_treatment_catalogue.py`, after closing Excel and fast-forwarding the local branch. Do not use the PII-printing legacy planner inspector, edit the workbook or finalize a test day during the inventory.
+
+**Next mobile engineering task:** continue the real multi-group patient-program editor design and implementation. Repeated CURRENT rows are preserved and summarized, but no actual multi-row editor or coordinated PATIENT_PLANNER + PROGRAM_WEEKLY_SLOTS transaction exists. Keep multi-row saving disabled until both representations can be snapshotted, written, independently read back, saved once and rolled back together. No native Excel or operator acceptance is implied by this CI result.

@@ -4442,3 +4442,22 @@ Result: **25 passed in 2.24s**.
 The form source tests now pass with the stricter save-button condition that disables the legacy single-row save when repeated weekly rows exist. This verifies source-level safety logic only. It does not establish an interactive multi-group editor, grouped bridge invocation from VBA, two-sheet transactional persistence, or native Excel save-close-reopen.
 
 Next implementation milestone is the actual multi-group editor surface. The current generated UserForm still has one day selector and one time selector; repeated existing groups are retained/displayed safely but cannot yet be edited or authored through dedicated group controls. Keep all multi-group save paths fail-closed until the coordinated transaction and disposable native Excel round-trip are complete.
+
+
+## 4.257 ΦΘ replacement patient-conflict gate: duration-aware interval checks — 29/11/2026
+
+A source review found that the patient-specialty filter for ΦΘ replacement candidates rejected only equal start times. That was insufficient for the established appointment durations: standard treatments are 45 minutes and Ανακλινόμενο is 30 minutes. A candidate beginning at a different clock time can still overlap an existing specialty commitment.
+
+**Implemented on the active branch:**
+- `Python/rehab_core/patient_schedule.py` now uses same-day interval overlap for `nonprovider_patient_conflicts_on_date`, `filter_replacement_options_for_patient_schedule`, `validate_patient_cross_specialty_time`, `daily_recurring_patient_conflicts` and `validate_daily_replacement_patient_slot`.
+- Standard treatment intervals use 45 minutes; Ανακλινόμενο uses 30 minutes. Touching endpoints are allowed; an appointment ending exactly when another begins is not treated as overlap.
+- The guided replacement hard gate explicitly passes the target session's treatment to the interval check in `Python/tools/apply_replacement_choice.py`.
+- Four new regressions in `Tests/test_patient_schedule.py` cover standard 45-minute overlap, the 30-minute recliner exception, daily replacement validation and the final guided hard gate.
+
+**Commits:** implementation `65533a90c0efc306bab9fa2638764cd719053bc0`; replacement-path tests `e2857de9951bd0ee933f3fada84755cb14bcbca5`; guided call-site treatment binding `7ec82666cef0b2cf7150cb7215dc2847828b40b0`; final hard-gate regression `27e856e23cb95cfdeee01bf4525384f1e269f9ec`.
+
+**CI evidence:** GitHub Actions run `46306496297`, final code/test HEAD `27e856e23cb95cfdeee01bf4525384f1e269f9ec`, completed with **4/4 jobs SUCCESS**: full regression on Windows and Ubuntu, plus synthetic safety jobs on Windows and Ubuntu. This is Python/CI evidence, not native Excel or operator acceptance.
+
+**Scope boundary:** this hardens the ΦΘ replacement candidate and daily replacement conflict path. It does not claim that every other permanent-assignment entry point is now duration-aware; `recurring_patient_conflict_ids` remains a separate exact-start-time path and must be reviewed independently before any broader claim. No workbook was opened or modified. Apply/Restore and Gate 2 remain closed.
+
+**Next work:** continue the grouped patient-program editor and its native two-sheet transaction design. The current form still preserves and displays repeated CURRENT rows but does not yet author/edit/persist multiple groups. Keep multi-row saving fail-closed. The PC-only read-only catalogue inventory for `H10_CC_PSYCH_NAV_MASTER_OLE_RESTORED_20261129.xlsm` also remains pending; do not replace it with another source/schema audit.

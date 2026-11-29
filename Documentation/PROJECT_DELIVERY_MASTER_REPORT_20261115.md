@@ -1884,3 +1884,16 @@ A privacy-safe read-only disposable workbook catalogue inspector and focused tes
 **Purpose and subsequent acceptance path:** establish the actual SETTINGS specialty catalogue and PATIENT_PLANNER/PROGRAM_WEEKLY_SLOTS schema before exercising registration and treatment assignment. Then test adding/changing/removing a specialty during admission, established MASTER rendering, Save/Close/Reopen and ΦΘ replacement conflict detection against other specialties' weekday-specific appointments. Existing editor supports add/edit; explicit remove and effective-dated programme-change history remain open. UI authoring of multiple slash groups remains open even though the shared parser supports exact positional pairing. Do not treat parser CI as UI/native acceptance.
 
 **Boundaries:** the uploaded 10/11/2026 manual is historical and its F=5/U=19/V=0 special-field counts remain blockers to full seed. Do not bypass F/U/V or infer outpatient schedules. Afternoon UI remains deferred. Gate 2, Apply/Restore and positive operational transaction authorization remain closed.
+
+
+## Delivery checkpoint — 2026-11-29: duration-aware ΦΘ replacement conflict checks
+
+The replacement patient-conflict path previously compared only exact start times. Updated it to compare actual appointment intervals using the established durations: 45 minutes for standard treatments and 30 minutes for Ανακλινόμενο. Equal endpoints are allowed; partial overlap is rejected.
+
+Changed `Python/rehab_core/patient_schedule.py` and the guided hard-check call in `Python/tools/apply_replacement_choice.py`. Added four tests to `Tests/test_patient_schedule.py` covering a standard overlap at a different start time, the 30-minute recliner exception, daily replacement conflict validation and the final guided replacement hard gate.
+
+Commits: `65533a90c0efc306bab9fa2638764cd719053bc0`, `e2857de9951bd0ee933f3fada84755cb14bcbca5`, `7ec82666cef0b2cf7150cb7215dc2847828b40b0`, `27e856e23cb95cfdeee01bf4525384f1e269f9ec`.
+
+GitHub Actions run `46306496297` for final code/test HEAD `27e856e23cb95cfdeee01bf4525384f1e269f9ec`: **4/4 jobs SUCCESS**, including full Windows and Ubuntu regression and both synthetic safety jobs. No native Excel workbook was opened or modified.
+
+Scope remains limited to ΦΘ replacement candidate filtering and daily replacement validation. The separate permanent recurring-assignment helper `recurring_patient_conflict_ids` still uses exact start-time equality and is not covered by this change. This checkpoint does not establish native Excel, clinical, operator or operational acceptance.
