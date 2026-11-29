@@ -619,6 +619,117 @@ Private Sub lstGroups_Click()
     LoadGroupAtIndex lstGroups.ListIndex + 1
 End Sub
 
+Private Function BuildGroupedExpansionRequestArguments() As String
+    Dim i As Long
+    Dim treatment As String
+    Dim groups As Collection
+    Dim item As Variant
+    Dim payload As String
+    Dim groupMode As Boolean
+    Dim useCurrentGroups As Boolean
+
+    For i = 0 To lstTreatments.ListCount - 1
+        treatment = CStr(lstTreatments.List(i, 0))
+        If IsIncluded(treatment) Then
+            If Not mSourceCells.Exists(treatment) Then
+                Err.Raise vbObjectError + 2940, "BuildGroupedExpansionRequestArguments", _
+                    "Δεν βρέθηκε έγκυρο κελί προέλευσης για: " & treatment
+            End If
+
+            groupMode = False
+            If mGroupEditMode.Exists(treatment) Then _
+                groupMode = CBool(mGroupEditMode(treatment))
+            useCurrentGroups = (CurrentGroupCount(treatment) > 1 Or groupMode)
+
+            If useCurrentGroups Then
+                If Not mCurrentGroups.Exists(treatment) Then
+                    Err.Raise vbObjectError + 2941, "BuildGroupedExpansionRequestArguments", _
+                        "Λείπουν οι εβδομαδιαίες ομάδες για: " & treatment
+                End If
+                Set groups = mCurrentGroups(treatment)
+                If groups.Count = 0 Then
+                    Err.Raise vbObjectError + 2942, "BuildGroupedExpansionRequestArguments", _
+                        "Η αφαίρεση όλων των ομάδων δεν υποστηρίζεται ακόμη για: " & treatment
+                End If
+                If groupMode And StrComp(treatment, mCurrentTreatment, vbTextCompare) = 0 Then
+                    If mSelectedGroupIndex > 0 Then
+                        item = groups(mSelectedGroupIndex)
+                        If CStr(item(0)) <> Trim$(cboDayPattern.Value) Or _
+                           CStr(item(1)) <> Trim$(cboTime.Value) Or _
+                           CStr(item(2)) <> Trim$(cboProvider.Value) Then
+                            Err.Raise vbObjectError + 2943, "BuildGroupedExpansionRequestArguments", _
+                                "Πάτησε Ενημέρωση πριν από τον έλεγχο της επιλεγμένης ομάδας."
+                        End If
+                    ElseIf Len(Trim$(cboDayPattern.Value)) > 0 Or _
+                           Len(Trim$(cboTime.Value)) > 0 Or _
+                           Len(Trim$(cboProvider.Value)) > 0 Then
+                        Err.Raise vbObjectError + 2944, "BuildGroupedExpansionRequestArguments", _
+                            "Πάτησε Προσθήκη πριν από τον έλεγχο της νέας ομάδας."
+                    End If
+                End If
+            Else
+                If Not mDraftDays.Exists(treatment) Or Not mDraftTimes.Exists(treatment) Then
+                    Err.Raise vbObjectError + 2945, "BuildGroupedExpansionRequestArguments", _
+                        "Η θεραπεία δεν έχει πλήρεις ημέρες και ώρα: " & treatment
+                End If
+                Set groups = New Collection
+                groups.Add Array( _
+                    DraftValue(mDraftDays, treatment), _
+                    DraftValue(mDraftTimes, treatment), _
+                    DraftValue(mDraftProviders, treatment))
+            End If
+
+            For Each item In groups
+                payload = treatment & "|" & CStr(item(0)) & "|" & _
+                          CStr(item(1)) & "|" & CStr(item(2)) & "|" & _
+                          CStr(mSourceCells(treatment))
+                BuildGroupedExpansionRequestArguments = _
+                    BuildGroupedExpansionRequestArguments & _
+                    " --request " & Chr$(34) & Replace(payload, Chr$(34), "") & Chr$(34)
+            Next item
+        End If
+    Next i
+
+    If Len(BuildGroupedExpansionRequestArguments) = 0 Then
+        Err.Raise vbObjectError + 2946, "BuildGroupedExpansionRequestArguments", _
+            "Δεν υπάρχουν επιλεγμένες θεραπείες για έλεγχο."
+    End If
+End Function
+
+Private Sub cmdValidateGroups_Click()
+    Dim response As String
+    Dim lines() As String
+    Dim fields() As String
+    Dim i As Long
+    Dim slotCount As Long
+
+    On Error GoTo ValidationError
+    SaveCurrentDraft
+    response = ExpandPatientProgramGroups( _
+        mPatientId, BuildGroupedExpansionRequestArguments())
+    lines = Split(Replace(response, vbCrLf, vbLf), vbLf)
+    For i = LBound(lines) To UBound(lines)
+        If Len(Trim$(lines(i))) = 0 Then GoTo NextValidationLine
+        fields = Split(lines(i), vbTab)
+        If fields(0) = "ERROR" Then
+            Err.Raise vbObjectError + 2947, "cmdValidateGroups_Click", fields(1)
+        ElseIf fields(0) = "SLOT" Then
+            slotCount = slotCount + 1
+        End If
+NextValidationLine:
+    Next i
+    If slotCount = 0 Then
+        Err.Raise vbObjectError + 2948, "cmdValidateGroups_Click", _
+            "Ο έλεγχος δεν επέστρεψε εβδομαδιαίες εγγραφές."
+    End If
+    lblStatus.Caption = "Ο έλεγχος ολοκληρώθηκε: " & CStr(slotCount) & _
+        " εβδομαδιαίες εγγραφές. Δεν έγινε αποθήκευση στο Excel."
+    Exit Sub
+ValidationError:
+    lblStatus.Caption = "Ο έλεγχος δεν ολοκληρώθηκε: " & Err.Description
+    MsgBox Err.Description, vbExclamation, "Έλεγχος εβδομαδιαίου προγράμματος"
+End Sub
+
 Private Sub cmdGroupNew_Click()
     If Len(mCurrentTreatment) = 0 Then Exit Sub
     EnsureGroupEditMode mCurrentTreatment
