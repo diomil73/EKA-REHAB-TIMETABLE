@@ -1907,3 +1907,7 @@ A new `patient_program_transaction.py` coordinates `PATIENT_PLANNER` and `PROGRA
 The native patient-program form diagnostic has a corrected Auto_Open regex and lowercase Windows bridge path candidates. The last operator result still stopped at strict runtime-source equality (P/p at line 9, column 30); the code correction exists, but exact-current-HEAD CI and a successful rerun are not evidenced here. No native form launch, patient-program write, two-sheet rollback, or Save/Close/Reopen acceptance is claimed.
 
 The Master Continuity Guide was restored after branch comparison showed the active branch 77 commits beyond `27e856e23cb95cfdeee01bf4525384f1e269f9ec`, but the guide had been truncated from 4,445 lines to §4.267 only. Full history and §4.267 are preserved in the restored guide; see §4.268. No production/frozen workbook or uploaded manual was changed.
+
+### Additional source-review finding — MASTER display must be included in grouped transaction
+
+The current in-memory transaction clears legacy PATIENT_PLANNER cells after writing PROGRAM_WEEKLY_SLOTS. The existing MASTER display builder reads PATIENT_PLANNER only; it does not read the granular sheet. The scheduling reader does overlay the granular sheet, but this does not update MASTER. Thus the in-memory transaction cannot be connected to the form as-is. A faithful one-group mirror and a multi-group MASTER display path, with independent readback, are prerequisites. No code or workbook changed. See Master Guide §4.269.
