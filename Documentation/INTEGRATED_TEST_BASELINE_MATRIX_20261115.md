@@ -1388,3 +1388,16 @@ Do not repeat the 3,009-test full regression absent a relevant code change. Next
 
 
 **CI completion update (29/11/2026):** GitHub Actions run `46272846380`, exact code/test HEAD `68f2fd8beb00ddc2f97e836d85b9adccf2c1e2d7`, completed **4/4 jobs SUCCESS**. Full regression: Windows **3,012 passed, 34 warnings**; Ubuntu **3,012 passed, 30 warnings**. The new privacy-safe disposable treatment catalogue inspector and its synthetic tests are included in this GREEN run. The later parser docstring-only correction is commit `70cd06c19993ab0b459ad601fb4a14449edb6f80` and changes no behavior. Actual local workbook inspection is still PENDING.
+
+## 2026-11-29 — Catalogue inspector CI baseline and PC-only execution boundary
+
+| Item | Evidence | Result | Boundary / next action |
+|---|---|---|---|
+| Privacy-safe disposable catalogue/schema inspector | `Python/tools/inspect_disposable_treatment_catalogue.py`; `Tests/test_inspect_disposable_treatment_catalogue.py`; Actions `46272846380` | Windows 3,012 passed / 34 warnings; Ubuntu 3,012 passed / 30 warnings; 4/4 jobs SUCCESS | Source/synthetic CI only; actual local XLSM inspection remains pending |
+| Read-only workbook inventory | Target `Excel/previews/H10_CC_PSYCH_NAV_MASTER_OLE_RESTORED_20261129.xlsm` | NOT YET EXECUTED on operator PC | Run inspector after clean fast-forward; no Excel COM/macros/save; source SHA must remain unchanged |
+| Specialty catalogue / planner headers | SETTINGS E, SETTINGS I, PATIENT_PLANNER, PROGRAM_WEEKLY_SLOTS | Actual target findings pending | Exit 0 means read completed, not all specialties/schema ready |
+| Patient workflow / add-change-remove | Existing registration/program form source | Add/edit path present; explicit removal and effective-dated programme-change history not proven | Requires controlled disposable UI integration and targeted code work |
+| Multi-group UI authoring | Shared parser and granular weekly slots | Parser supports strict positional groups; current form has one time/day control per treatment | UI authoring remains open; never store slash-time strings in legacy single-clock cells |
+| ΦΘ replacement patient-conflict reading | Unified base schedule and patient-centric replacement checks | Source architecture exists; weekday-specific grouped programme must be represented losslessly | Test native/functional flow only after schema inventory and safe fixture selection |
+
+Do not rerun the 3,012-test full regression without a relevant code change. Do not repeat prior VBA/OLE/navigation proofs without a material change. Frozen H2-H10 files, quarantined navigation candidate, production data and Gate 2 remain protected.
