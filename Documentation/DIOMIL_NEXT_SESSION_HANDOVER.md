@@ -456,3 +456,11 @@ Renderer source now checks every matching PROGRAM_WEEKLY_SLOTS SourceCell agains
 **Next PC action:** fast-forward only; run the new diagnostic using existing approved disposable `$source` and a distinct `$masterOutput` under Excel/previews. Do not enable macros. If GREEN, next create a separate synthetic native render smoke test to verify grouped time/day/provider display and visual row height/wrapping. Then run the separate patient-program form native diagnostic after its strict P/p source correction is CI-confirmed. Grouped Save remains disabled until a complete VBA-native transaction verifies PROGRAM_WEEKLY_SLOTS, PATIENT_PLANNER and MASTER together, rolls all three back on failure, saves once and passes Save/Close/Reopen.
 
 Current branch HEAD after the six documentation-only checkpoint updates is `8c22bc77548b807abc7866a90508283c652f3c99`. Compared with tested code HEAD `f1ab4ffbe8a1b07d40351f69e1ec797ba35f22b9`, only documentation files changed; no executable source or tests changed after GREEN run `46316572070`. Fast-forward to the current HEAD above.
+
+## 2026-11-30 — Native MASTER install stopped; rerun with component-name delta
+
+The user's PC run of `diagnose_patient_program_master_render_native.py` stopped at `Unrelated VBA component inventory/source changed`, exit 2. The diagnostic deletes the disposable output on failure. Excel operates on the disposable copy; source is not the Excel-open target, but final source hash verification was not reached, so don't overclaim it.
+
+The diagnostic now reports only component-name deltas: added, missing and changed component names. No VBA source or cell content is logged. Exact-HEAD CI run `46317178297` at code/test HEAD `cfe48548230fa1aa474bc229fe0e0a08d9a87e06`: Windows and Ubuntu full suites 3,104 passed each (31 warnings each), synthetic safety 233 passed each; all four jobs GREEN.
+
+Next: sync current branch HEAD, rerun on same approved disposable source with a fresh output filename. Do not manually change component names. Interpret the name-only delta first. If a pre-existing component is missing/changed, stop and investigate on a separate disposable copy. Native renderer acceptance, visual cell rendering and grouped save remain blocked.
