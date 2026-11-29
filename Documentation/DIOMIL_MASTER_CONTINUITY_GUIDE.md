@@ -4190,3 +4190,17 @@ Corrected `Tests/test_weekly_slots_writer.py`:
 - verifies all six columns of all four original rows are unchanged after rollback.
 
 No production code change was made in response to this failure. The corrected focused test must be rerun on the PC before treating the writer slice as green. Commit: `6f5eee718f5841812aa35b09029ddea31336a21c`.
+
+
+### Third implementation slice: grouped bridge protocol
+
+Added `expand-vba` to `Python/tools/patient_program_bridge.py`.
+
+Input protocol: one `--request` per treatment, encoded as
+`treatment|clock_groups|weekday_groups|optional_manual_names|source_cell`.
+
+The bridge validates all treatment groups together through `expand_grouped_program()` and emits one `SLOT` record per weekday/time row. It does not open or write a workbook, and it rejects missing source-cell mappings and misaligned clock/day groups.
+
+Added focused tests in `Tests/test_patient_program_bridge.py` for positional group parsing, per-weekday SLOT emission, missing source cells and mismatched group counts.
+
+This is a bridge/data-contract slice only. The VBA form does not yet expose multiple groups or call `expand-vba`; the existing legacy atomic save remains unchanged. Do not claim end-to-end UI or workbook integration. Next, add a grouped editor surface and VBA save transaction that snapshots both PATIENT_PLANNER projection cells and the affected PROGRAM_WEEKLY_SLOTS partition, invokes the grouped bridge for validation, writes rows, verifies, saves once, and rolls back both representations on failure. Then test close/reopen readback in a disposable workbook.
