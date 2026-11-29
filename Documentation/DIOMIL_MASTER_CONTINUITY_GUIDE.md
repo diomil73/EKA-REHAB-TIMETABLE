@@ -3931,7 +3931,7 @@ The operator confirmed that the exact positional clock/day group-count rule appl
 ```powershell
 & {
     $ErrorActionPreference = 'Stop'
-    $repo = "C:\Users\Dionysis\Documents\GitHub\EKA-REHAB-TIMETABLE"
+    $repo = Join-Path $HOME "Documents\GitHub\EKA-REHAB-TIMETABLE"
     $branch = "work/afternoon-medical-scope-20261115"
     Set-Location -LiteralPath $repo
 
