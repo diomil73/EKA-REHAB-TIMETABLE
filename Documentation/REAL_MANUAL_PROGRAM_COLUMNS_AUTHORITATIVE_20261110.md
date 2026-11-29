@@ -128,3 +128,16 @@ The operator confirmed the interpretation of the separate source columns **P = �
 The slash is therefore a **group boundary**, not a list separator that broadcasts every time to every day. The hyphen is a same-time weekday grouping marker. Preserve exact source cell addresses and raw P/Q text; expand only to source-bound weekday/time proposals. This rule does not itself authorize patient identity mapping, therapist/resource assignment, date inference, clinical approval, or workbook writeback.
 
 The uploaded source's actual row 107 example is P107 `10.00/10.45` and Q107 `ΤΡ/ΠΕ`, yielding Tuesday 10:00 and Thursday 10:45. This was confirmed from the uploaded workbook, without modifying it.
+
+
+## 2026-11-29 — Operator-confirmed time/day group convention applies to every specialty
+
+The operator confirmed that the positional slash-group convention is universal across all specialty time/day fields, not limited to ΕΦΑ P/Q:
+
+- One ungrouped weekday group may contain multiple hyphen-separated days and pairs with exactly one time group, e.g. `09:00` + `ΔΕ-ΤΡ-ΠΕ`.
+- When a slash `/` separates weekday groups, the time field must contain the same number of slash-separated time groups. Pair them left-to-right, one-to-one, e.g. `09:00/10:00` + `ΔΕ-ΤΡ/ΠΕ-ΠΑ`.
+- One time with multiple slash-separated weekday groups is invalid; unequal group counts are REVIEW/HOLD, never broadcast or guessed.
+- Repeated weekday in separate groups remains separate when explicitly paired with distinct times (e.g. `08:00/09:00` + `ΔΕ/ΔΕ`); do not collapse it. Actual overlap is handled by patient/provider interval conflict checks.
+- Provider-name fields retain their separate established one-name broadcast or exact positional group rule; this confirmation changes clock/day group cardinality, not provider semantics.
+
+The shared `programme_mapping.split_weekly_cell` now enforces this contract for ΦΘ, Ρομποτικό, Εργο, Λογο, Ψυχ, ΕΦΑ, Ανακλινόμενο and Πισίνα. This is source parser behavior; the interactive patient-program VBA form still has one time/day selector pair per treatment and has not yet been extended for multi-group authoring. Multiple distinct weekly placements must remain granular in `PROGRAM_WEEKLY_SLOTS`, not be compressed into a legacy single-clock PATIENT_PLANNER cell.
