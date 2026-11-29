@@ -230,6 +230,7 @@ def main() -> int:
             target_date=args.date,
             target_time=option.recommended_time,
             base_entries=base_entries,
+            target_treatment=target.treatment or "ΦΘ",
         )
 
         replacement = ReplacementAssignment(
