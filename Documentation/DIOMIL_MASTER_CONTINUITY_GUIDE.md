@@ -4354,3 +4354,19 @@ python -m pytest -q Tests/test_patient_program_current.py Tests/test_patient_pro
 ```
 
 After green PC confirmation, wire a collection-based grouped draft into the form. Keep the current atomic legacy save unchanged until a single coordinated, rollback-safe transaction for both PATIENT_PLANNER and PROGRAM_WEEKLY_SLOTS is implemented and verified.
+
+
+### 2026-11-29 — CURRENT parser PC test failure: test fixture delimiter corrected
+
+The first PC run of `Tests/test_patient_program_current.py` reported **4 failed, 9 passed** (combined with the already-green grouped-programme tests).
+
+Root cause: the new test fixtures contained the literal two-character sequence backslash + `t` (`\\t`) rather than Python tab escapes (`\t`). The parser correctly splits on actual tab characters, as required by the bridge protocol. Therefore it ignored the malformed CURRENT lines, and malformed-row cases were also ignored as non-CURRENT lines. This was a test-fixture defect, not a parser defect.
+
+Corrected only `Tests/test_patient_program_current.py` so fixtures use actual tab characters at runtime. The parser remains strict and unchanged. No production code was weakened to accept malformed protocol input.
+
+The corrected test file is committed but has **not yet been rerun on the PC**. Run:
+```powershell
+$env:PYTHONPATH = "$PWD\Python"
+python -m pytest -q Tests/test_patient_program_current.py
+```
+The prior grouped-programme test suite had 9 passes in the combined run; it does not need to be rerun for this fixture-only correction.
