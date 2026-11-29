@@ -343,3 +343,25 @@ def test_master_renderer_requires_canonical_weekly_headers_and_valid_weekday_tim
     assert 'Case "ΠΑ": DisplayWeeklyWeekday = "Πα"' in block
     assert "Invalid PROGRAM_WEEKLY_SLOTS weekday" in block
     assert "PROGRAM_WEEKLY_SLOTS contains an invalid start time" in block
+
+
+def test_master_renderer_rejects_weekly_rows_with_wrong_legacy_source_cell():
+    code = MASTER_RENDER_MODULE_CODE
+    start = code.index("Private Function BuildWeeklyTreatmentDisplay")
+    end = code.index("Private Function BuildTreatmentDisplay", start)
+    block = code[start:end]
+    assert "ByVal expectedSourceCell As String" in block
+    assert "weekly.Cells(rowIndex, sourceCol).Value" in block
+    assert "Trim$(expectedSourceCell)" in block
+    assert "PROGRAM_WEEKLY_SLOTS SourceCell does not match PATIENT_PLANNER" in block
+
+
+def test_master_renderer_fails_closed_when_weekly_schema_exists_but_planner_time_header_is_missing():
+    code = MASTER_RENDER_MODULE_CODE
+    start = code.index("Private Function BuildTreatmentDisplay")
+    end = code.index("Private Function FindMasterHeaderRow", start)
+    block = code[start:end]
+    assert "If Not weekly Is Nothing Then" in block
+    assert "If timeCol = 0 Then" in block
+    assert "PATIENT_PLANNER treatment time header is missing" in block
+    assert "planner.Cells(rowIndex, timeCol).Address(False, False)" in block
