@@ -7,6 +7,7 @@ from __future__ import annotations
 
 from dataclasses import dataclass
 from datetime import time
+from collections.abc import Iterable
 
 from rehab_core.programme_mapping import (
     ProgrammeMappingError,
@@ -38,6 +39,52 @@ class GroupedTreatmentProgram:
             raise
         except (TypeError, ValueError) as exc:
             raise ProgrammeMappingError("Invalid grouped treatment programme") from exc
+
+
+def serialize_editor_groups(
+    *,
+    patient_id: str,
+    treatment: str,
+    groups: Iterable[tuple[str, str, str]],
+    source_cell: str,
+) -> GroupedTreatmentProgram:
+    """Serialize ordered UserForm draft groups to the existing slash-group bridge.
+
+    Each tuple is (day_pattern, HH:MM, provider/name). Group order is retained
+    exactly. Empty optional provider values retain their positional slash slot
+    when another group has a name. This function performs no workbook I/O.
+    """
+    normalized_patient = str(patient_id).strip()
+    normalized_treatment = str(treatment).strip()
+    normalized_source = str(source_cell).strip().upper()
+    rows = tuple(
+        (
+            str(days).strip(),
+            str(clock).strip(),
+            str(provider).strip(),
+        )
+        for days, clock, provider in groups
+    )
+    if not normalized_patient or not normalized_treatment:
+        raise ProgrammeMappingError("PatientID and treatment are required")
+    if not normalized_source:
+        raise ProgrammeMappingError("Exact source cell address is required")
+    if not rows:
+        raise ProgrammeMappingError("At least one editor group is required")
+    if any(not days or not clock for days, clock, _ in rows):
+        raise ProgrammeMappingError("Every editor group requires days and time")
+    if any("/" in days or "|" in days or "|" in clock or "|" in provider
+           for days, clock, provider in rows):
+        raise ProgrammeMappingError("Editor group contains a reserved bridge separator")
+    if any("/" in clock or "/" in provider for _, clock, provider in rows):
+        raise ProgrammeMappingError("Each editor row must contain one time and one provider")
+    return GroupedTreatmentProgram(
+        patient_id=normalized_patient,
+        treatment=normalized_treatment,
+        clock_groups="/".join(clock for _, clock, _ in rows),
+        weekday_groups="/".join(days for days, _, _ in rows),
+        therapist_groups="/".join(provider for _, _, provider in rows),
+    )
 
 
 @dataclass(frozen=True)
