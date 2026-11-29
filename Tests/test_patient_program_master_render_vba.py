@@ -366,3 +366,59 @@ def test_master_renderer_fails_closed_when_weekly_schema_exists_but_planner_time
     assert "If timeCol = 0 Then" in block
     assert "PATIENT_PLANNER treatment time header is missing" in block
     assert "planner.Cells(rowIndex, timeCol).Address(False, False)" in block
+
+
+def test_isolated_master_renderer_installer_does_not_patch_other_components():
+    from rehab_excel.patient_program_master_render_vba import (
+        install_patient_program_master_render_module,
+    )
+
+    class FakeCodeModule:
+        def __init__(self):
+            self.text = ""
+
+        @property
+        def CountOfLines(self):
+            return len(self.text.splitlines())
+
+        def DeleteLines(self, start, count):
+            self.text = ""
+
+        def AddFromString(self, source):
+            self.text = source
+
+    class FakeComponent:
+        def __init__(self, name):
+            self.Name = name
+            self.CodeModule = FakeCodeModule()
+
+    class FakeComponents:
+        def __init__(self):
+            self.items = {"ExistingModule": FakeComponent("ExistingModule")}
+            self.added = []
+
+        def __call__(self, name):
+            if name not in self.items:
+                raise KeyError(name)
+            return self.items[name]
+
+        def Add(self, component_type):
+            component = FakeComponent("")
+            self.added.append((component_type, component))
+            return component
+
+    class FakeProject:
+        def __init__(self):
+            self.VBComponents = FakeComponents()
+
+    project = FakeProject()
+    existing = project.VBComponents.items["ExistingModule"]
+    existing.CodeModule.AddFromString("Option Explicit\nPrivate Sub Keep()\nEnd Sub")
+
+    install_patient_program_master_render_module(project)
+
+    assert len(project.VBComponents.added) == 1
+    assert project.VBComponents.added[0][0] == 1
+    assert project.VBComponents.added[0][1].Name == MASTER_RENDER_MODULE_NAME
+    assert project.VBComponents.added[0][1].CodeModule.text == MASTER_RENDER_MODULE_CODE
+    assert existing.CodeModule.text == "Option Explicit\nPrivate Sub Keep()\nEnd Sub"
