@@ -1,6 +1,8 @@
 from datetime import time
 from pathlib import Path
 import subprocess
+
+import pytest
 import sys
 
 from tools import patient_program_bridge as bridge
@@ -253,3 +255,36 @@ def test_completion_emits_solver_assignments(monkeypatch, capsys):
     )
     output = capsys.readouterr().out
     assert "ASSIGNMENT\tΦΘ\tΔε-Τε-Πα\t10:00\tT2\tΦυσιο 2\t3" in output
+
+
+def test_grouped_bridge_parser_preserves_multiple_positional_groups():
+    program, source_cell = bridge._parse_grouped_request(
+        "Εργο|09:00/11:15|ΔΕ-ΤΕ/ΤΡ-ΠΕ|Χειροκίνητο όνομα|G2",
+        patient_id="P001",
+    )
+    assert program.patient_id == "P001"
+    assert program.treatment == "Εργο"
+    assert program.clock_groups == "09:00/11:15"
+    assert program.weekday_groups == "ΔΕ-ΤΕ/ΤΡ-ΠΕ"
+    assert program.therapist_groups == "Χειροκίνητο όνομα"
+    assert source_cell == "G2"
+
+
+def test_grouped_bridge_emits_one_slot_record_per_weekday(capsys):
+    bridge._emit_grouped_slots(
+        "P001",
+        ["Ψυχ|10:00/12:00|ΔΕ/ΠΑ||J2"],
+    )
+    output = capsys.readouterr().out.splitlines()
+    assert output[0] == "OK\\tP001"
+    assert output[1:] == [
+        "SLOT\\tP001\\tΨυχ\\tΔΕ\\t10:00\\t\\tJ2",
+        "SLOT\\tP001\\tΨυχ\\tΠΑ\\t12:00\\t\\tJ2",
+    ]
+
+
+def test_grouped_bridge_rejects_missing_source_cell_and_misaligned_groups():
+    with pytest.raises(ValueError, match="source cell"):
+        bridge._emit_grouped_slots("P001", ["Εργο|09:00|ΔΕ||"])
+    with pytest.raises(Exception, match="matching positional counts"):
+        bridge._emit_grouped_slots("P001", ["Εργο|09:00/11:00|ΔΕ||G2"])
