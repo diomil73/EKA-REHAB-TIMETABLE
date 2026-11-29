@@ -114,6 +114,48 @@ def _module_source(component) -> str:
     return str(module.Lines(1, count)) if count else ""
 
 
+def _source_mismatch_summary(expected: str, actual: str) -> str:
+    expected_lines = expected.replace("\r\n", "\n").replace("\r", "\n").split("\n")
+    actual_lines = actual.replace("\r\n", "\n").replace("\r", "\n").split("\n")
+    line_index = next(
+        (
+            index for index, (left, right) in enumerate(zip(expected_lines, actual_lines), start=1)
+            if left != right
+        ),
+        None,
+    )
+    if line_index is None and len(expected_lines) != len(actual_lines):
+        line_index = min(len(expected_lines), len(actual_lines)) + 1
+    expected_line = expected_lines[line_index - 1] if line_index and line_index <= len(expected_lines) else ""
+    actual_line = actual_lines[line_index - 1] if line_index and line_index <= len(actual_lines) else ""
+    char_index = next(
+        (
+            index for index, (left, right) in enumerate(zip(expected_line, actual_line), start=1)
+            if left != right
+        ),
+        None,
+    )
+    if char_index is None and len(expected_line) != len(actual_line):
+        char_index = min(len(expected_line), len(actual_line)) + 1
+    expected_code = (
+        f"U+{ord(expected_line[char_index - 1]):04X}"
+        if char_index and char_index <= len(expected_line) else "NONE"
+    )
+    actual_code = (
+        f"U+{ord(actual_line[char_index - 1]):04X}"
+        if char_index and char_index <= len(actual_line) else "NONE"
+    )
+    return (
+        f"expected_lines={len(expected_lines)}; actual_lines={len(actual_lines)}; "
+        f"first_difference_line={line_index or 'NONE'}; "
+        f"expected_line_length={len(expected_line)}; actual_line_length={len(actual_line)}; "
+        f"first_difference_column={char_index or 'NONE'}; "
+        f"expected_character={expected_code}; actual_character={actual_code}; "
+        f"expected_sha256={sha256(expected.encode('utf-8')).hexdigest()}; "
+        f"actual_sha256={sha256(actual.encode('utf-8')).hexdigest()}"
+    )
+
+
 def _control_names(form_component) -> frozenset[str]:
     controls = form_component.Designer.Controls
     count = int(controls.Count)
@@ -232,14 +274,20 @@ def _install_and_save(path: Path, *, excel_factory) -> tuple[dict[str, str], int
         form = after.get(PATIENT_PROGRAM_FORM_NAME.casefold())
         if module is None or form is None or int(form.Type) != FORM_TYPE:
             raise PatientProgramNativeDiagnosticError("Patient-program VBA components missing")
-        if _module_source(module).replace("\r\n", "\n").rstrip("\n") != (
-            PATIENT_PROGRAM_MODULE_CODE.replace("\r\n", "\n").rstrip("\n")
-        ):
-            raise PatientProgramNativeDiagnosticError("Patient-program runtime source mismatch")
-        if _module_source(form).replace("\r\n", "\n").rstrip("\n") != (
-            PATIENT_PROGRAM_FORM_CODE.replace("\r\n", "\n").rstrip("\n")
-        ):
-            raise PatientProgramNativeDiagnosticError("Patient-program UserForm source mismatch")
+        actual_runtime = _module_source(module).replace("\r\n", "\n").rstrip("\n")
+        expected_runtime = PATIENT_PROGRAM_MODULE_CODE.replace("\r\n", "\n").rstrip("\n")
+        if actual_runtime != expected_runtime:
+            raise PatientProgramNativeDiagnosticError(
+                "Patient-program runtime source mismatch; "
+                + _source_mismatch_summary(expected_runtime, actual_runtime)
+            )
+        actual_form = _module_source(form).replace("\r\n", "\n").rstrip("\n")
+        expected_form = PATIENT_PROGRAM_FORM_CODE.replace("\r\n", "\n").rstrip("\n")
+        if actual_form != expected_form:
+            raise PatientProgramNativeDiagnosticError(
+                "Patient-program UserForm source mismatch; "
+                + _source_mismatch_summary(expected_form, actual_form)
+            )
         controls = _control_names(form)
         if controls != _EXPECTED_CONTROLS:
             raise PatientProgramNativeDiagnosticError(
