@@ -4624,3 +4624,24 @@ Inspected the exact committed source. The regex ended with `(?:\\\\(|$)` inside 
 Fixed the pattern to `(?:\\(|$)` in commit `0c95575f6a02d90cf2fda1a98abbdbd7bfb764cd`. Added a regression test in commit `b19e39847a4b98c6951cae6e73118836901568b9` to compile the exact detector and verify positive/negative declarations.
 
 The previous run's stop occurred before any UserForm installation. Its failed output copy is removed by the diagnostic's failure cleanup. After pulling the fix, rerun the same command and capture the next full SAFETY STOP if any. The next stage may expose a distinct native Excel/VBA issue; do not infer success from this regex fix alone.
+
+
+## 4.266 Native patient-program runtime source readback mismatch — 29/11/2026
+
+After correcting the Auto_Open detector, the operator reran the native disposable-copy diagnostic. It passed the Auto_Open check and reached the install/readback stage, then stopped with:
+`Patient-program runtime source mismatch`.
+
+This is a strict equality failure between the source inserted by `install_patient_program_ui` and the VBA CodeModule source read back immediately after insertion. It does **not** establish whether the cause is line-count/line-ending normalization, a one-character transformation, or substantive source alteration. The source workbook remains protected; this attempt is not GREEN.
+
+Added safe structural diagnostics to `Python/tools/diagnose_patient_program_form_native.py`:
+- Reports expected/actual line counts.
+- Reports the first differing line and column.
+- Reports only Unicode code points at the first differing position, never source text.
+- Reports SHA-256 hashes of expected and actual source.
+- Applies the same detailed comparison to the target UserForm if runtime comparison passes first.
+
+Added regression tests in `Tests/test_diagnose_patient_program_form_native.py` for same-length character mismatch and extra/missing trailing lines. Commits: `06cf89f1ff8cf728bf93464ebd6c35b850942496` (diagnostic), `72e208c59b0691129018d200826a453d489777e9` (tests).
+
+**Next PC action:** pull the latest branch and rerun the same diagnostic using the same `$source` and `$output` variables. The failed diagnostic removes the disposable output it created. Capture the full SAFETY STOP line. Do not weaken equality checks or normalize substantive characters until the exact mismatch is known. The preceding Auto_Open correction CI was green; CI for this source-difference diagnostic/test update must be checked separately.
+
+No native form launch, patient-data write, grouped persistence, or operational acceptance has occurred.
