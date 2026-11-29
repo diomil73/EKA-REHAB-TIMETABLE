@@ -1911,3 +1911,7 @@ The Master Continuity Guide was restored after branch comparison showed the acti
 ### Additional source-review finding — MASTER display must be included in grouped transaction
 
 The current in-memory transaction clears legacy PATIENT_PLANNER cells after writing PROGRAM_WEEKLY_SLOTS. The existing MASTER display builder reads PATIENT_PLANNER only; it does not read the granular sheet. The scheduling reader does overlay the granular sheet, but this does not update MASTER. Thus the in-memory transaction cannot be connected to the form as-is. A faithful one-group mirror and a multi-group MASTER display path, with independent readback, are prerequisites. No code or workbook changed. See Master Guide §4.269.
+
+### Delivery checkpoint — grouped MASTER renderer source implementation
+
+Implemented granular-first MASTER display from PROGRAM_WEEKLY_SLOTS, retaining the existing time/day/provider layout for each group and preserving repeated weekdays at distinct times. Added four source-contract tests. Code commit `c1956ea38c5b719fe02e0246a2e9c569e019bc10`; test commit `21671a349c184f49ddc3634f0b496497ab5f62fe`. No test, CI or native Excel result is yet available; this is not a delivered/accepted renderer. Native disposable visual review and transaction integration remain required. See Master Guide §4.270.
