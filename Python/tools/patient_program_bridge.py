@@ -121,10 +121,10 @@ def _emit_grouped_slots(patient_id: str, raw_requests: list[str]) -> None:
         programs.append(program)
         source_cells[program.treatment] = source_cell
     records = expand_grouped_program(programs, source_cells=source_cells)
-    print("\\t".join(("OK", _safe(patient_id))))
+    print("\t".join(("OK", _safe(patient_id))))
     for record in records:
         print(
-            "\\t".join(
+            "\t".join(
                 (
                     "SLOT",
                     _safe(record.patient_id),
