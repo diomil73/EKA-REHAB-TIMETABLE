@@ -17,7 +17,7 @@ def test_native_diagnostic_uses_disposable_copy_and_never_enables_macros():
     assert "app.AutomationSecurity = 3" in source
     assert "ReadOnly=True" in source
     assert "workbook.Save()" in source
-    assert "source workbook changed during diagnostic" in source
+    assert "Source workbook changed during diagnostic" in source
     assert "Form instantiated or invoked: NO" in source
     assert "Patient data written: NO" in source
 
@@ -30,8 +30,8 @@ def test_native_diagnostic_installs_and_checks_exact_patient_program_sources():
     assert "Unrelated VBA component inventory/source changed" in source
     assert "Unrelated UserForm designer changed" in source
     assert "Saved UserForm control inventory mismatch" in source
-    assert PATIENT_PROGRAM_FORM_NAME.casefold() in source.casefold()
-    assert PATIENT_PROGRAM_MODULE_NAME.casefold() in source.casefold()
+    assert "PATIENT_PROGRAM_FORM_NAME" in source
+    assert "PATIENT_PROGRAM_MODULE_NAME" in source
     assert PATIENT_PROGRAM_FORM_CODE
     assert PATIENT_PROGRAM_MODULE_CODE
 
