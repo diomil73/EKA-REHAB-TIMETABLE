@@ -74,3 +74,7 @@ This is a structural example only, not a DIOMIL test command.
 ## Current 2026-11-28 disposition
 
 The H10 K schema comparison of three frozen candidates is PENDING because its PowerShell wrapper did not complete. The reported FINAL_STATUS=B is invalid and must not mark any candidate BAD. Re-run only the read-only schema comparison using this standard. Earlier PREPARED digest test (1 passed) and warning diagnostic (109 passed, 1 skipped) remain green and must not be repeated without a technical reason.
+
+## 2026-11-29 — Current patient-program native diagnostic disposition
+
+The prior H10 K schema-comparison task is closed and must not be repeated. The current PC-only follow-up is the patient-program UserForm native diagnostic, but it must not run until the exact current branch CI is confirmed GREEN for the Auto_Open pattern and lowercase Windows bridge-path source correction. After that gate, use one complete saved `.ps1` or one complete `& { ... }` submission, fast-forward only, capture the native exit code immediately, and stop on any SAFETY_STOP. Do not split try/finally blocks or continue after a failed diagnostic. See Master Guide §4.268 and the latest DIOMIL_NEXT_SESSION_HANDOVER entry.
