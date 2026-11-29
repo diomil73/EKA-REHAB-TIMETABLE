@@ -1429,3 +1429,5 @@ Do not repeat this full regression absent a relevant code change. The grouped pa
 | Native form diagnostic | Strict VBA runtime + designer readback; Auto_Open regex and lowercase bridge paths corrected in source | Latest operator run had P/p source mismatch; exact current CI and rerun pending |
 
 Do not repeat the prior 25-pass form test result as evidence for the newer grouped editor/transaction additions. Do not rerun grouped parser/bridge suites without affected code. Next PC action after exact-current-HEAD CI GREEN: rerun the native patient-program form diagnostic on a disposable copy. Native two-sheet Save/Close/Reopen and rollback proof remain NOT IMPLEMENTED / NOT ACCEPTED. See Master Guide §4.268.
+
+| MASTER projection after grouped save | Current renderer reads PATIENT_PLANNER only; grouped transaction clears those cells | Integration blocker: grouped source rows would be visible to schedule reader but blank on MASTER | Add one-group mirror and multi-group renderer tests plus native MASTER readback before grouped Save
