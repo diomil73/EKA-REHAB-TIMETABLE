@@ -426,7 +426,8 @@ Private Sub RefreshTreatmentRow(ByVal treatment As String)
             Else
                 lstTreatments.List(i, 1) = ""
             End If
-            If CurrentGroupCount(treatment) > 1 Then
+            If CurrentGroupCount(treatment) > 1 Or _
+               (mGroupEditMode.Exists(treatment) And CBool(mGroupEditMode(treatment))) Then
                 lstTreatments.List(i, 2) = CurrentGroupSummary(treatment, 0)
                 lstTreatments.List(i, 3) = CurrentGroupSummary(treatment, 1)
                 lstTreatments.List(i, 4) = CurrentGroupSummary(treatment, 2)
@@ -644,7 +645,12 @@ Private Sub cmdGroupAdd_Click()
     Set groups = mCurrentGroups(mCurrentTreatment)
     groups.Add Array(Trim$(cboDayPattern.Value), Trim$(cboTime.Value), Trim$(cboProvider.Value))
     RenderCurrentGroups mCurrentTreatment
-    mSelectedGroupIndex = groups.Count
+    mSelectedGroupIndex = 0
+    mLoading = True
+    cboDayPattern.Value = ""
+    cboTime.Value = ""
+    cboProvider.Value = ""
+    mLoading = False
     RefreshTreatmentRow mCurrentTreatment
     UpdateDraftStatus
     lblStatus.Caption = "Η ομάδα προστέθηκε στο πρόχειρο. Δεν έχει αποθηκευτεί στο Excel."
