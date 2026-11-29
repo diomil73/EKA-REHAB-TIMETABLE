@@ -313,3 +313,20 @@ def test_group_mode_summary_and_add_action_preserve_clear_selection_state():
     assert "mSelectedGroupIndex = 0" in add_handler
     assert 'cboDayPattern.Value = ""' in add_handler
     assert 'cboTime.Value = ""' in add_handler
+
+
+
+def test_group_editor_add_update_remove_handlers_mutate_only_ordered_draft_collection():
+    code = PATIENT_PROGRAM_FORM_CODE
+    add_start = code.index("Private Sub cmdGroupAdd_Click")
+    update_start = code.index("Private Sub cmdGroupUpdate_Click", add_start)
+    remove_start = code.index("Private Sub cmdGroupRemove_Click", update_start)
+    close_start = code.index("Private Sub cboDayPattern_Change", remove_start)
+    add_handler = code[add_start:update_start]
+    update_handler = code[update_start:remove_start]
+    remove_handler = code[remove_start:close_start]
+    assert "groups.Add Array(" in add_handler
+    assert "ReplaceGroupAtIndex mSelectedGroupIndex" in update_handler
+    assert "For i = 1 To oldGroups.Count" in remove_handler
+    assert "If i <> mSelectedGroupIndex Then" in remove_handler
+    assert "ThisWorkbook.Save" not in add_handler + update_handler + remove_handler
