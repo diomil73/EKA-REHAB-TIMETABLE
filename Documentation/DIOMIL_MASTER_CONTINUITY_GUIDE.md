@@ -4408,3 +4408,15 @@ python -m pytest -q Tests/test_patient_program_form_vba.py
 ```
 
 If green, the next implementation step is a real grouped editor control and collection-to-SLOT serialization. Do not enable multi-group saving until a native VBA transaction snapshots, writes, verifies and rolls back both `PATIENT_PLANNER` and `PROGRAM_WEEKLY_SLOTS`, followed by disposable native Excel close/reopen verification. No workbook was opened or modified by this source change.
+
+
+### 2026-11-29 — Form test expectation aligned with fail-closed save guard
+
+PC run of `Tests/test_patient_program_form_vba.py`: **1 failed, 24 passed**. The only failure was a stale source-contract assertion expecting the former line `cmdSaveProgram.Enabled = DraftIsComplete()`. The implementation intentionally changed this to `cmdSaveProgram.Enabled = (DraftIsComplete() And Not HasMultipleCurrentGroups())` so a multi-row programme cannot be saved through the legacy single-row transaction. Updated the test to assert the new stricter behavior. Production VBA source was not changed for this test failure.
+
+The revised test is committed but has not yet been rerun on the PC. Run only:
+```powershell
+$env:PYTHONPATH = "$PWD\Python"
+python -m pytest -q Tests/test_patient_program_form_vba.py
+```
+Do not rerun unrelated previously-green test modules.
