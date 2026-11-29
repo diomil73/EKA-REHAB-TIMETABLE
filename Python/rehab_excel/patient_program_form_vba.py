@@ -605,6 +605,19 @@ Private Sub lstGroups_Click()
     LoadGroupAtIndex lstGroups.ListIndex + 1
 End Sub
 
+Private Sub cmdGroupNew_Click()
+    If Len(mCurrentTreatment) = 0 Then Exit Sub
+    EnsureGroupEditMode mCurrentTreatment
+    mSelectedGroupIndex = 0
+    mLoading = True
+    cboDayPattern.Value = ""
+    cboTime.Value = ""
+    cboProvider.Value = ""
+    mLoading = False
+    lstGroups.ListIndex = -1
+    lblStatus.Caption = "Νέα ομάδα σε επεξεργασία. Συμπλήρωσε τα πεδία και πάτησε Προσθήκη."
+End Sub
+
 Private Sub cmdGroupAdd_Click()
     Dim groups As Collection
     Dim alreadyEditingGroups As Boolean
@@ -1105,9 +1118,10 @@ def install_patient_program_ui(vbproject, *, position_control) -> None:
         ("Forms.Label.1", "lblProvider", "Θεραπευτής / όνομα", 620, 378, 350, 18),
         ("Forms.ComboBox.1", "cboProvider", None, 620, 398, 350, 22),
         ("Forms.ListBox.1", "lstGroups", None, 620, 144, 390, 76),
-        ("Forms.CommandButton.1", "cmdGroupAdd", "Προσθήκη ομάδας", 620, 226, 122, 26),
-        ("Forms.CommandButton.1", "cmdGroupUpdate", "Ενημέρωση", 750, 226, 105, 26),
-        ("Forms.CommandButton.1", "cmdGroupRemove", "Αφαίρεση", 863, 226, 105, 26),
+        ("Forms.CommandButton.1", "cmdGroupNew", "Νέα", 620, 226, 72, 26),
+        ("Forms.CommandButton.1", "cmdGroupAdd", "Προσθήκη", 698, 226, 92, 26),
+        ("Forms.CommandButton.1", "cmdGroupUpdate", "Ενημέρωση", 796, 226, 98, 26),
+        ("Forms.CommandButton.1", "cmdGroupRemove", "Αφαίρεση", 900, 226, 98, 26),
         ("Forms.Label.1", "lblPreference", "", 620, 438, 390, 42),
         ("Forms.Label.1", "lblStatus", "", 620, 482, 390, 48),
         ("Forms.CommandButton.1", "cmdAutoComplete", "Αυτόματη συμπλήρωση", 620, 540, 180, 30),
