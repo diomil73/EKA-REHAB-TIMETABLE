@@ -4204,3 +4204,75 @@ The bridge validates all treatment groups together through `expand_grouped_progr
 Added focused tests in `Tests/test_patient_program_bridge.py` for positional group parsing, per-weekday SLOT emission, missing source cells and mismatched group counts.
 
 This is a bridge/data-contract slice only. The VBA form does not yet expose multiple groups or call `expand-vba`; the existing legacy atomic save remains unchanged. Do not claim end-to-end UI or workbook integration. Next, add a grouped editor surface and VBA save transaction that snapshots both PATIENT_PLANNER projection cells and the affected PROGRAM_WEEKLY_SLOTS partition, invokes the grouped bridge for validation, writes rows, verifies, saves once, and rolls back both representations on failure. Then test close/reopen readback in a disposable workbook.
+
+
+## 2026-11-29 — PC verification and grouped bridge implementation checkpoint
+
+### Confirmed PC test results after the writer fixture correction
+
+The operator ran the corrected focused checks on the Windows PC:
+
+- `Tests/test_weekly_slots_writer.py`: **4 passed in 1.74s**.
+- Combined `Tests/test_patient_program_groups.py`, `Tests/test_weekly_slots_writer.py`, and `Tests/test_weekly_slots_source.py`: **26 passed in 3.30s**.
+
+The earlier grouped-programme contract suite had also passed independently: `Tests/test_patient_program_groups.py`: **8 passed in 1.46s**.
+
+The corrected writer conflict/rollback test now uses a same-patient (P001), same-weekday (ΤΡ), same-time (10:00) Λογο row to conflict with the proposed Εργο row. It verifies all six columns of the four pre-existing rows are unchanged after rollback. The earlier 25-passed/1-failed run was a bad test fixture (the conflicting Λογο row belonged to P002); it did not demonstrate a production writer defect.
+
+### Grouped bridge protocol added after the 26-test run
+
+Added to `Python/tools/patient_program_bridge.py`:
+- new command `expand-vba`;
+- one repeated `--request` per treatment, with fields `treatment|clock_groups|weekday_groups|optional_manual_names|source_cell`;
+- expansion of all supplied treatment groups through `expand_grouped_program()`;
+- tab-separated `SLOT` output, one row per weekday/time placement.
+
+Added three bridge tests in `Tests/test_patient_program_bridge.py` for:
+1. positional grouped-request parsing;
+2. emission of one SLOT record per weekday/time;
+3. rejection of missing source-cell mapping and mismatched clock/day group counts.
+
+**Important validation status:** the 26-pass PC batch occurred before these three new bridge tests and before the new `expand-vba` bridge path was added. The bridge tests and command have therefore **not yet been run on the PC**. Do not describe the bridge protocol as PC-verified until the focused bridge test module is run after pulling the latest branch.
+
+### Current implementation boundary (must be preserved in future handoffs)
+
+Implemented and PC-tested:
+- workbook-independent grouped treatment parser/expander;
+- in-memory `PROGRAM_WEEKLY_SLOTS` partition writer with rollback and independent reader validation;
+- existing granular weekly-slot reader/overlay;
+- 26-pass combined PC suite for groups + writer + reader.
+
+Implemented but not yet PC-tested:
+- `expand-vba` bridge command and its three new tests.
+
+Not implemented:
+- grouped editing controls / multiple groups in `frmPatientScheduling`;
+- preservation of repeated `CURRENT` records as multiple groups in the form (current dictionaries still hold one days/time value per treatment and repeated CURRENT records overwrite);
+- VBA invocation of `expand-vba`;
+- a coordinated save transaction that updates both the legacy `PATIENT_PLANNER` projection and the affected `PROGRAM_WEEKLY_SLOTS` partition, snapshots both, verifies both, saves once and rolls both back on failure;
+- close/reopen native Excel readback equality in a disposable XLSM.
+
+The current `SavePatientProgramAtomic()` remains legacy-only. The new Python writer is not called by VBA and does not save the workbook. Do not use the current form to edit/save a patient/treatment pair represented by multiple granular weekly rows; that can collapse the displayed draft and cannot persist the full grouped programme.
+
+### Immediate next PC command
+
+After pulling the latest branch, run:
+
+```powershell
+$env:PYTHONPATH = "$PWD\Python"
+python -m pytest -q Tests/test_patient_program_bridge.py
+```
+
+This is required because the bridge test additions came after the 26-pass batch. Do not rerun the already-green 26-test batch unless subsequent code changes affect groups, writer or reader.
+
+### Next engineering sequence
+
+1. Get PC confirmation for the new bridge protocol tests.
+2. Design and implement the form's grouped editor so the operator can enter multiple positional clock/day groups per treatment without relying on opaque free-text alone; preserve optional manual display names for Ψυχ/Εργο/Λογο and keep ΦΘ/Ρομποτικό provider requirements unchanged.
+3. Make config loading retain every weekly row, rather than overwriting repeated CURRENT records into one dictionary value.
+4. Add a VBA-callable persistence boundary for the grouped records. Resolve source-cell mappings from the actual planner headers/row, never guess cell addresses.
+5. Coordinate both representations in one fail-closed transaction: snapshot legacy projection and complete affected weekly partition; validate all grouped records and full-sheet collisions; write weekly rows; update the MASTER-compatible legacy projection only if a single legacy cell remains faithful; independently read back both; save once; on any pre-save failure restore both snapshots and event state.
+6. Add source tests for repeated CURRENT rows, source-cell resolution, optional-name metadata, no-provider specialty occupancy, duplicate groups, cross-specialty collision, rollback of both representations and no silent lossy projection.
+7. Only then prepare a disposable XLSM from an approved preview and test native Excel save-close-reopen equality. Do not open, save or modify the currently inspected workbook, frozen workbooks, quarantined outputs or production files.
+
+No workbook was opened or modified during the above Python test runs or GitHub source edits.
