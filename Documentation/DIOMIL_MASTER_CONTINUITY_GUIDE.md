@@ -3840,3 +3840,16 @@ The operator clarified that variable weekday/time groups are needed primarily so
 
 
 **Verification result for the final-choice revalidation fix:** GitHub Actions run `46270804042`, code HEAD `13fa23637c13d01257c9fc158c76625ccc8a67e1`, completed successfully: Windows full regression **2,998 passed**; Ubuntu full regression **2,998 passed**; both synthetic safety jobs also succeeded (4/4 jobs). This validates source-level Python regressions only, not a native Excel replacement session.
+
+
+## 2026-11-29 — Exact clock/day group alignment generalized to every treatment
+
+The operator confirmed that the positional group-count rule should apply across **all** treatment categories, not only ΕΦΑ.
+
+**Implemented:** `Python/rehab_core/programme_mapping.py::split_weekly_cell` now requires the number of parsed clock groups to equal the number of slash-separated weekday groups exactly. A single clock with multiple slash-separated weekday groups is rejected instead of being broadcast ambiguously. This is a shared low-level parser rule, so it applies to ΦΘ, Ρομποτικό, Εργο, Λογο, Ψυχ, ΕΦΑ, Ανακλινόμενο and Πισίνα through `make_weekly_entries`.
+
+**Still valid:** one clock with one ungrouped weekday list, e.g. `09:00` + `ΔΕ-ΤΡ-ΠΕ-ΠΑ`, remains valid. Two clock groups with two day groups are paired positionally. EΦΑ's explicitly supported same-day distinct times remain valid when each repeated day is paired with its own distinct clock group, e.g. `08:00/09:00` + `ΔΕ/ΔΕ`. Provider groups retain their existing one-name broadcast or exact positional group matching; mandatory named providers for ΦΘ/Ρομποτικό remain unchanged.
+
+**Regression additions:** `Tests/test_clear_programma_mapping.py` now exercises rejection and acceptance across all eight treatment types, the ordinary single ungrouped day-list case, and EΦΑ's same-day distinct-time exception. No clinical data, source workbook, VBA, MASTER layout, Gate 2 or frozen proof workbook was changed.
+
+**CI pending at documentation time:** GitHub Actions run `46272048297`, head `bff0fdc21b473327f4ee8a8d2fca3d03c3a9391b`. Record the final Windows/Ubuntu results after completion. This parser/test change is not yet native Excel acceptance.
