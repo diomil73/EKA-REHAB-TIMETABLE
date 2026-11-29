@@ -4370,3 +4370,17 @@ $env:PYTHONPATH = "$PWD\Python"
 python -m pytest -q Tests/test_patient_program_current.py
 ```
 The prior grouped-programme test suite had 9 passes in the combined run; it does not need to be rerun for this fixture-only correction.
+
+
+### 2026-11-29 — PC verification: lossless repeated CURRENT parser
+
+The operator reran the corrected focused test module on the Windows PC:
+
+- Command: `python -m pytest -q Tests/test_patient_program_current.py`
+- Result: **5 passed in 1.56s**.
+
+This confirms the standalone parser preserves repeated CURRENT rows and rejects malformed rows when given actual tab-delimited protocol input. The previous 4-failed/9-passed run was caused by literal backslash-t test fixtures; only the fixtures were corrected, and the production parser remained strict and unchanged.
+
+The parser is not yet connected to the VBA UserForm. Repeated CURRENT records can now be represented losslessly by the Python parser, but the form still uses single-value per-treatment dictionaries and its legacy-only atomic save. No end-to-end UI or workbook persistence claim is permitted.
+
+No workbook was opened or modified for this test.
