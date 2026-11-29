@@ -2354,3 +2354,14 @@ $env:PYTHONPATH = "$PWD\Python"
 python -m pytest -q Tests/test_patient_program_form_vba.py
 ```
 Do not rerun unrelated previously-green test modules.
+
+
+### 2026-11-29 — PC verification: repeated-CURRENT VBA form safety
+
+The operator reran `Tests/test_patient_program_form_vba.py` after updating the stale save-button source-contract assertion.
+
+- Result: **25 passed in 2.24s**.
+- This confirms the current form source-contract tests, including ordered accumulation of repeated CURRENT rows, multi-row summaries, single-row legacy compatibility, and fail-closed protection against editing/auto-completing/saving multi-row programmes through the legacy one-row transaction.
+- The previous 1-failed/24-passed run was a stale test expectation; the production VBA source was not changed for that failure. The test now asserts the stricter condition `DraftIsComplete() And Not HasMultipleCurrentGroups()`.
+
+This is source-level verification only. A real multi-group editor, VBA invocation of the grouped bridge, coordinated two-sheet persistence/rollback, and native Excel save-close-reopen proof are still outstanding. No workbook was opened or modified for this test.
