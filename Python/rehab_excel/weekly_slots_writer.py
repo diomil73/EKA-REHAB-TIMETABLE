@@ -71,6 +71,7 @@ def replace_patient_treatment_rows(
         max(2, worksheet.max_row + 1 + index)
         for index in range(max(0, len(records) - len(old_rows)))
     ]
+    original_max_row = worksheet.max_row
     affected_rows = sorted(set(old_rows + target_rows))
     snapshot = {
         (row, col): (
@@ -79,7 +80,6 @@ def replace_patient_treatment_rows(
         )
         for row in affected_rows for col in range(1, 7)
     }
-    original_max_row = worksheet.max_row
     try:
         for row in old_rows:
             for col in range(1, 7):
