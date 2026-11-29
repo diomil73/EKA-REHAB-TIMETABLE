@@ -762,6 +762,11 @@ Private Sub cmdGroupAdd_Click()
         lblStatus.Caption = "Η επεξεργασία ομάδων ενεργοποιήθηκε στο πρόχειρο. Συμπλήρωσε τα πεδία και πάτησε Προσθήκη ομάδας."
         Exit Sub
     End If
+    If mSelectedGroupIndex > 0 Then
+        MsgBox "Για νέα εγγραφή πάτησε πρώτα Νέα. Για αλλαγή της επιλεγμένης ομάδας πάτησε Ενημέρωση.", _
+            vbInformation, "Ομάδες εβδομάδας"
+        Exit Sub
+    End If
     If Not GroupEditorValuesAreComplete() Then
         MsgBox "Συμπλήρωσε ημέρες, ώρα και τον απαιτούμενο θεραπευτή.", vbExclamation, "Νέα ομάδα"
         Exit Sub
