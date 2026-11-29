@@ -150,7 +150,7 @@ Private Sub UserForm_Initialize()
     lblTitle.Caption = "Πρόγραμμα θεραπείας ασθενούς"
     lblTitle.Font.Bold = True
     lblTitle.Font.Size = 15
-    lblHint.Caption = "Επίλεξε μία θεραπεία κάθε φορά. Ό,τι συμπληρώνεις γράφεται αμέσως στη γραμμή της. Η Αυτόματη συμπλήρωση προσθέτει μόνο τα κενά στοιχεία."
+    lblHint.Caption = "Επίλεξε μία θεραπεία κάθε φορά. Οι αλλαγές μένουν στο πρόχειρο μέχρι την επιβεβαιωμένη αποθήκευση. Η Αυτόματη συμπλήρωση προσθέτει μόνο τα κενά στοιχεία."
 
     lstTreatments.MultiSelect = 0
     lstTreatments.ListStyle = 1
@@ -1240,6 +1240,7 @@ def install_patient_program_ui(vbproject, *, position_control) -> None:
         ("Forms.Label.1", "lblColTime", "Ώρα", 315, 122, 60, 18),
         ("Forms.Label.1", "lblColProvider", "Θεραπευτής / όνομα", 385, 122, 200, 18),
         ("Forms.ListBox.1", "lstTreatments", None, 18, 144, 575, 310),
+        ("Forms.CommandButton.1", "cmdValidateGroups", "Έλεγχος εβδομαδιαίου προγράμματος", 18, 470, 230, 30),
         ("Forms.Label.1", "lblEditing", "Ρυθμίσεις θεραπείας", 620, 122, 390, 20),
         ("Forms.Label.1", "lblDays", "Ημέρες", 620, 262, 300, 18),
         ("Forms.ComboBox.1", "cboDayPattern", None, 620, 282, 300, 22),
