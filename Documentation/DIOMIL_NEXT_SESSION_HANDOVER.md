@@ -403,3 +403,17 @@ Result: **25 passed in 2.24s**.
 The form source tests now pass with the stricter save-button condition that disables the legacy single-row save when repeated weekly rows exist. This verifies source-level safety logic only. It does not establish an interactive multi-group editor, grouped bridge invocation from VBA, two-sheet transactional persistence, or native Excel save-close-reopen.
 
 Next implementation milestone is the actual multi-group editor surface. The current generated UserForm still has one day selector and one time selector; repeated existing groups are retained/displayed safely but cannot yet be edited or authored through dedicated group controls. Keep all multi-group save paths fail-closed until the coordinated transaction and disposable native Excel round-trip are complete.
+
+## 2026-11-29 — Authoritative continuation superseding the older H10 schema task
+
+The older H10 K schema comparison task is closed: all three pinned frozen candidates were read-only inspected and none had the expanded PATIENT_PLANNER psychology headers. Do not repeat that comparison. The later psychology disposable and MASTER navigation checkpoints are also recorded above; the restored navigation preview's direct MASTER button was manually clicked successfully. This does not establish patient-program workflow acceptance.
+
+The Master Continuity Guide was restored after branch comparison showed the active branch 77 commits ahead of `27e856e23cb95cfdeee01bf4525384f1e269f9ec`, while the guide had been truncated to §4.267. It now contains the full prior 4,445-line history, current §4.267 and new §4.268. Restoration commit: `19d314e00bf0540d235898b9a7c5afcb876ec1dc`.
+
+**Current patient-program source state:** the form has ordered repeated-CURRENT collections and a draft-only grouped editor; `expand-editor-vba` validates and emits SLOT records. `patient_program_transaction.py` is in-memory only and is not called by VBA. The legacy form save blocks grouped state. No coordinated native two-sheet transaction or Save/Close/Reopen proof exists. Latest native diagnostic stopped on strict runtime-source P/p mismatch; the lowercase-path correction and Auto_Open regex fix are present in source, but exact-current-HEAD CI is not yet confirmed.
+
+**Next PC action only after exact-current-HEAD CI is GREEN:** use a single saved PowerShell script or one complete `& { ... }` block, following `POWERSHELL_OPERATOR_EXECUTION_STANDARD.md`. Fast-forward only, then rerun `Python/tools/diagnose_patient_program_form_native.py` with the existing disposable `$source` and new `$output` variables. Capture the exit code immediately. Do not run a follow-on command after a failed gate. The diagnostic must remain on a disposable copy and does not enable macros or write patient data.
+
+**Next cloud/mobile engineering:** integrate the existing grouped contract into a VBA-native two-sheet transaction with exact header/source-cell resolution, snapshots, collision checks, independent readback and rollback. Do not call the openpyxl in-memory writer against a workbook open in Excel. Keep grouped Save disabled until native verification.
+
+Historical manual F/U/V remains 5/19/0 and blocks full real-data seed; outpatient source and clinical approvals remain separate. Gate 2, Apply/Restore and positive operational transactions remain closed. Afternoon UI remains deferred for PC visual review.
