@@ -1915,3 +1915,7 @@ The current in-memory transaction clears legacy PATIENT_PLANNER cells after writ
 ### Delivery checkpoint — grouped MASTER renderer source implementation
 
 Implemented granular-first MASTER display from PROGRAM_WEEKLY_SLOTS, retaining the existing time/day/provider layout for each group and preserving repeated weekdays at distinct times. Added four source-contract tests. Code commit `c1956ea38c5b719fe02e0246a2e9c569e019bc10`; test commit `21671a349c184f49ddc3634f0b496497ab5f62fe`. No test, CI or native Excel result is yet available; this is not a delivered/accepted renderer. Native disposable visual review and transaction integration remain required. See Master Guide §4.270.
+
+### 2026-11-30 — Exact-HEAD CI verification
+
+GitHub Actions run `46315266378` on exact branch HEAD `3b54f13fa13dff111a667b329236676db8cd39d8` completed 4/4 jobs successfully. Full Python regression: 3,095 passed on Windows and Ubuntu. Synthetic safety: 233 passed on each OS. The new grouped MASTER renderer tests are included. This does not certify native Excel/VBE installation, visual layout or durable grouped persistence. Next delivery work is a VBA-native grouped transaction coordinating PATIENT_PLANNER, PROGRAM_WEEKLY_SLOTS and MASTER with readback and rollback; grouped Save remains disabled. See §4.271.
