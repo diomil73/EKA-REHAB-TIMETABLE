@@ -2407,3 +2407,9 @@ The renderer now prefers canonical PROGRAM_WEEKLY_SLOTS rows and groups them by 
 ### 2026-11-30 — Exact-HEAD CI GREEN
 
 GitHub Actions run `46315266378`, exact HEAD `3b54f13fa13dff111a667b329236676db8cd39d8`: 4/4 jobs success. Windows and Ubuntu full suites each 3,095 passed; synthetic safety each 233 passed. Renderer source-contract tests are included. Native Excel/VBE installation, MASTER visual behavior, and durable Save/Close/Reopen remain unverified. Next: VBA-native grouped persistence transaction and three-surface readback/rollback; keep grouped Save fail-closed. See §4.271.
+
+### 2026-11-30 — MASTER renderer source guard and native diagnostic prepared
+
+Added strict SourceCell-to-PATIENT_PLANNER time-cell validation, an isolated renderer-only VBA installer, and a disposable native Excel install/save/read-only-reopen diagnostic. No patient data is written by this diagnostic.
+
+Exact-HEAD CI run `46316572070` at `f1ab4ffbe8a1b07d40351f69e1ec797ba35f22b9`: Windows and Ubuntu full suites each 3,103 passed; synthetic safety 233 passed on both. All 4 jobs GREEN. Native diagnostic has not yet run on the user's PC; no visual render or durable grouped save is claimed. Next: PC disposable renderer install/readback, then a synthetic native render smoke test. See §4.272.
