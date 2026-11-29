@@ -136,7 +136,7 @@ End Sub
 Private Sub UserForm_Initialize()
     Me.Caption = "Πρόγραμμα θεραπείας ασθενούς"
     Me.Width = 1080
-    Me.Height = 585
+    Me.Height = 665
     Me.BackColor = RGB(245, 247, 250)
 
     lblTitle.Caption = "Πρόγραμμα θεραπείας ασθενούς"
@@ -601,9 +601,23 @@ End Sub
 
 Private Sub cmdGroupAdd_Click()
     Dim groups As Collection
+    Dim alreadyEditingGroups As Boolean
     On Error GoTo GroupError
     If Len(mCurrentTreatment) = 0 Then Exit Sub
-    EnsureGroupEditMode mCurrentTreatment
+    alreadyEditingGroups = False
+    If mGroupEditMode.Exists(mCurrentTreatment) Then _
+        alreadyEditingGroups = CBool(mGroupEditMode(mCurrentTreatment))
+    If Not alreadyEditingGroups Then
+        EnsureGroupEditMode mCurrentTreatment
+        mSelectedGroupIndex = 0
+        mLoading = True
+        cboDayPattern.Value = ""
+        cboTime.Value = ""
+        cboProvider.Value = ""
+        mLoading = False
+        lblStatus.Caption = "Η επεξεργασία ομάδων ενεργοποιήθηκε στο πρόχειρο. Συμπλήρωσε τα πεδία και πάτησε Προσθήκη ομάδας."
+        Exit Sub
+    End If
     If Not GroupEditorValuesAreComplete() Then
         MsgBox "Συμπλήρωσε ημέρες, ώρα και τον απαιτούμενο θεραπευτή.", vbExclamation, "Νέα ομάδα"
         Exit Sub
@@ -1063,7 +1077,7 @@ def install_patient_program_ui(vbproject, *, position_control) -> None:
     designer.Caption = "Πρόγραμμα θεραπείας ασθενούς"
     try:
         designer.Width = 1045
-        designer.Height = 555
+        designer.Height = 635
     except Exception:
         pass
 
@@ -1078,21 +1092,21 @@ def install_patient_program_ui(vbproject, *, position_control) -> None:
         ("Forms.Label.1", "lblColProvider", "Θεραπευτής / όνομα", 385, 122, 200, 18),
         ("Forms.ListBox.1", "lstTreatments", None, 18, 144, 575, 310),
         ("Forms.Label.1", "lblEditing", "Ρυθμίσεις θεραπείας", 620, 122, 390, 20),
-        ("Forms.Label.1", "lblDays", "Ημέρες", 620, 160, 300, 18),
-        ("Forms.ComboBox.1", "cboDayPattern", None, 620, 180, 300, 22),
-        ("Forms.Label.1", "lblTime", "Ώρα", 620, 218, 300, 18),
-        ("Forms.ComboBox.1", "cboTime", None, 620, 238, 300, 22),
-        ("Forms.Label.1", "lblProvider", "Θεραπευτής / όνομα", 620, 276, 350, 18),
-        ("Forms.ComboBox.1", "cboProvider", None, 620, 296, 350, 22),
+        ("Forms.Label.1", "lblDays", "Ημέρες", 620, 262, 300, 18),
+        ("Forms.ComboBox.1", "cboDayPattern", None, 620, 282, 300, 22),
+        ("Forms.Label.1", "lblTime", "Ώρα", 620, 320, 300, 18),
+        ("Forms.ComboBox.1", "cboTime", None, 620, 340, 300, 22),
+        ("Forms.Label.1", "lblProvider", "Θεραπευτής / όνομα", 620, 378, 350, 18),
+        ("Forms.ComboBox.1", "cboProvider", None, 620, 398, 350, 22),
         ("Forms.ListBox.1", "lstGroups", None, 620, 144, 390, 76),
         ("Forms.CommandButton.1", "cmdGroupAdd", "Προσθήκη ομάδας", 620, 226, 122, 26),
         ("Forms.CommandButton.1", "cmdGroupUpdate", "Ενημέρωση", 750, 226, 105, 26),
         ("Forms.CommandButton.1", "cmdGroupRemove", "Αφαίρεση", 863, 226, 105, 26),
-        ("Forms.Label.1", "lblPreference", "", 620, 336, 390, 42),
-        ("Forms.Label.1", "lblStatus", "", 620, 388, 390, 48),
-        ("Forms.CommandButton.1", "cmdAutoComplete", "Αυτόματη συμπλήρωση", 620, 446, 180, 30),
-        ("Forms.CommandButton.1", "cmdSaveProgram", "Αποθήκευση προγράμματος", 810, 446, 200, 30),
-        ("Forms.CommandButton.1", "cmdClose", "Κλείσιμο", 890, 486, 120, 30),
+        ("Forms.Label.1", "lblPreference", "", 620, 438, 390, 42),
+        ("Forms.Label.1", "lblStatus", "", 620, 482, 390, 48),
+        ("Forms.CommandButton.1", "cmdAutoComplete", "Αυτόματη συμπλήρωση", 620, 540, 180, 30),
+        ("Forms.CommandButton.1", "cmdSaveProgram", "Αποθήκευση προγράμματος", 810, 540, 200, 30),
+        ("Forms.CommandButton.1", "cmdClose", "Κλείσιμο", 890, 580, 120, 30),
     )
     for prog_id, name, caption, left, top, width, height in controls:
         control = _ensure_control(
