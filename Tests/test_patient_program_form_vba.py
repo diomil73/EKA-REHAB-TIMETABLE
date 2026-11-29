@@ -150,7 +150,7 @@ def test_save_button_enables_only_when_every_included_treatment_is_complete():
     assert "Private Function TreatmentIsComplete" in code
     assert "Private Function DraftIsComplete" in code
     assert "If RequiresProvider(treatment) Then" in code
-    assert "cmdSaveProgram.Enabled = DraftIsComplete()" in code
+    assert "cmdSaveProgram.Enabled = (DraftIsComplete() And Not HasMultipleCurrentGroups())" in code
 
 
 def test_atomic_save_resolves_all_headers_and_snapshots_before_first_write():
