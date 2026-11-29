@@ -2383,3 +2383,15 @@ Next implementation milestone is the actual multi-group editor surface. The curr
 The replacement candidate filter and daily replacement hard check now compare appointment intervals, not only equal start times. The standard duration is 45 minutes; Ανακλινόμενο is 30 minutes. Four focused regressions and the final guided replacement call-site binding are included in GitHub Actions run `46306496297`, final HEAD `27e856e23cb95cfdeee01bf4525384f1e269f9ec`, **4/4 jobs SUCCESS** across Windows/Ubuntu full regression and synthetic safety.
 
 This is source/CI GREEN only. It does not establish native Excel behavior. The permanent recurring-assignment helper `recurring_patient_conflict_ids` remains an exact-start-time check and requires a separate review. Multi-group patient-program UI authoring and the coordinated two-sheet save/rollback transaction remain incomplete and fail-closed. The PC-only catalogue inventory remains pending. No workbook was opened or modified; Gate 2, Apply/Restore and positive operational transactions remain closed.
+
+## 2026-11-29 — Current status correction: patient-program grouped editor
+
+The Master Continuity Guide was restored after detecting a branch documentation regression: active branch comparison against `27e856e23cb95cfdeee01bf4525384f1e269f9ec` showed 77 commits ahead, while the guide had been reduced from 4,445 lines to only §4.267. The full prior guide and current §4.267 were preserved; new §4.268 records the current implementation and boundaries. Restoration commit: `19d314e00bf0540d235898b9a7c5afcb876ec1dc`.
+
+**Implemented in source, not yet operationally accepted:** repeated CURRENT rows are retained in ordered collections; the UserForm has draft-only grouped add/update/remove controls and read-only expansion validation; the bridge emits grouped SLOT rows. The new `patient_program_transaction.py` is an in-memory two-sheet coordinator with rollback, not a durable XLSM writer. It is not invoked by VBA. The UserForm's legacy save remains single-row only and blocks grouped state. No coordinated native Excel write/readback/save/rollback or Save/Close/Reopen proof exists.
+
+**Native diagnostic:** Auto_Open regex and lowercase Windows bridge path corrections are present in current source. The latest operator diagnostic stopped on strict VBA runtime source mismatch (105 lines; line 9, column 30; P/p). CI for the exact current branch HEAD was not independently verified in this review. Keep the strict equality gate.
+
+**Next:** verify exact-current-HEAD CI, then one PC rerun of the native patient-program form diagnostic. In parallel, implement the VBA-native two-sheet transaction and focused regression coverage, reusing the existing in-memory model where appropriate. Do not enable grouped save until native disposable readback and rollback evidence pass.
+
+The 10/11/2026 uploaded manual remains historical, F=5/U=19/V=0, unchanged. Full real-data seed, clinical/outpatient approval and operator acceptance remain pending. Afternoon UI remains deferred for PC visual review. Gate 2, Apply/Restore and positive operational transactions remain closed.
