@@ -3774,7 +3774,7 @@ Macro activation is a required, expected step for the workbook's interactive fun
 
 ## 2026-11-29 — P/Q ΕΦΑ paired weekday/time interpretation and patient programme lifecycle gap
 
-**Operator-confirmed source rule:** In the uploaded manual worksheet `ΠΡΟΓΡΑΜΜΑ`, P is `ΩΡΕΣ ΕΦΑ` and Q is `ΜΕΡΑ ΕΦΑ`. A hyphen joins weekdays that share one time; a slash separates ordered groups. Pair P time groups and Q weekday groups left-to-right, one-to-one. Example P `10.00/10.45`, Q `ΔΕ-ΤΡ/ΠΑ` => ΔΕ and ΤΡ at 10:00, ΠΑ at 10:45. P `10.00/10.45`, Q `ΤΡ/ΠΕ` => ΤΡ 10:00, ΠΕ 10:45. Unequal group counts or unknown tokens must remain REVIEW/HOLD. If a weekday occurs in two separate groups, preserve the two corresponding time-specific appointments as a proposal, but flag the repeated weekday for operator confirmation because it may be intentional or a source typo. Do not broadcast all times to all days, infer dates, or write to a workbook from parsing alone. Full rule and provenance contract: `Documentation/REAL_MANUAL_PROGRAM_COLUMNS_AUTHORITATIVE_20261110.md`.
+**Operator-confirmed source rule:** In the uploaded manual worksheet `ΠΡΟΓΡΑΜΜΑ`, P is `ΩΡΕΣ ΕΦΑ` and Q is `ΜΕΡΑ ΕΦΑ`. A hyphen joins weekdays that share one time; a slash separates ordered groups. Pair P time groups and Q weekday groups left-to-right, one-to-one. Example P `10.00/10.45`, Q `ΔΕ-ΤΡ/ΠΑ` => ΔΕ and ΤΡ at 10:00, ΠΑ at 10:45. P `10.00/10.45`, Q `ΤΡ/ΠΕ` => ΤΡ 10:00, ΠΕ 10:45. Unequal group counts or unknown tokens must remain REVIEW/HOLD. If a weekday occurs in two separate groups, preserve the two corresponding time-specific appointments as a proposal, and do not collapse them or automatically reject them merely because the weekday repeats. Any actual overlap/conflict is assessed by the relevant patient/provider interval rules. Do not broadcast all times to all days, infer dates, or write to a workbook from parsing alone. Full rule and provenance contract: `Documentation/REAL_MANUAL_PROGRAM_COLUMNS_AUTHORITATIVE_20261110.md`.
 
 **Operator's broader business requirement:** A patient's treatment programme is dynamic throughout admission until discharge. The application must support adding and removing specialties and changing days, times and provider after initial admission, while preserving prior programme state/history and refreshing MASTER accurately.
 
@@ -3795,3 +3795,25 @@ Macro activation is a required, expected step for the workbook's interactive fun
 5. Verify native Excel behavior only in a distinct approved disposable workbook, then exercise new patient admission, add specialty later, change schedule, remove specialty, save/close/reopen, MASTER readback and historical preservation.
 
 **Status:** documentation/code review only. No application code, VBA, workbook, patient schedule, history, Gate 2, Apply/Restore or production data changed by this checkpoint. The P/Q paired-group rule is recorded; parser implementation and the add/remove lifecycle remain pending.
+
+
+## 2026-11-29 — Clarification: variable weekday times are primarily a replacement-reading requirement
+
+The operator clarified that the difficult part of differing weekday times is **not entering or placing those days/times**, but correctly reading them later when searching for feasible days/times for absence replacements.
+
+Business scope:
+- The current operational feature of interest is the **ΦΘ therapist absence/replacement workflow**. ΦΘ itself has stable recurring days and times.
+- Nevertheless, a patient may have other specialties whose recurring times differ by weekday or may contain more than one distinct time group. When the system searches for a replacement ΦΘ appointment, it must read those existing appointments accurately so it does not propose a time that conflicts with another treatment for the same patient.
+- This does **not** mean forcing every specialty to use the same hours on every weekday, nor changing clinical scheduling rules to make data simpler.
+- The source-entry representation must be structured and consistent enough for a reader to expand it into distinct weekday/time appointments. The reader must preserve each paired group and any repeated weekday at different times as separate appointments; it must not flatten, broadcast, merge, or silently discard them.
+- The schedule parser/reader is therefore part of replacement feasibility and patient-availability calculation. It must feed the existing patient-centric conflict checks before any replacement is offered or committed.
+- Scope this work to the currently required ΦΘ replacement use case and the other patient treatments that must be considered to prevent patient overlap. Do not expand it into a general redesign of every specialty's clinical scheduling workflow.
+
+Implementation guidance:
+1. Trace the real replacement candidate pipeline to identify exactly where the patient's recurring weekly programme is read and converted into date-specific sessions/availability.
+2. Reuse the established weekday/time source mapping where correct; do not create a parallel parser. Ensure all relevant treatment fields are expanded losslessly into patient/specialty/weekday/time/provider entries.
+3. Verify the entry-side format and reader-side interpretation together using source-bound examples with unequal weekday times, multiple groups, and repeated weekdays at different times.
+4. Add patient-centric replacement tests proving that a proposed ΦΘ replacement is rejected when it collides with any other existing treatment of that patient, including a treatment whose time differs by weekday; prove that genuinely free times remain candidates.
+5. Keep therapist availability, daily workload, treatment duration/adjacency, and the existing replacement ranking policy as separate constraints. Do not change those policies as a side effect of schedule parsing.
+
+This clarification supersedes any interpretation that the goal is to impose fixed weekday hours on all specialties. It is a requirement for lossless schedule reading in the current ΦΘ absence/replacement workflow.
