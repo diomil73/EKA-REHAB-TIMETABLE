@@ -386,7 +386,7 @@ def test_group_add_requires_explicit_new_when_an_existing_group_is_selected():
 
 def test_runtime_bridge_path_literals_use_stable_lowercase_windows_directory():
     runtime = PATIENT_PROGRAM_MODULE_CODE
-    assert r'"\\python\\tools\\patient_program_bridge.py"' in runtime
-    assert r'"\\..\\python\\tools\\patient_program_bridge.py"' in runtime
-    assert r'"\\..\\..\\python\\tools\\patient_program_bridge.py"' in runtime
-    assert r'"\\Python\\tools\\patient_program_bridge.py"' not in runtime
+    assert r'"\python\tools\patient_program_bridge.py"' in runtime
+    assert r'"\..\python\tools\patient_program_bridge.py"' in runtime
+    assert r'"\..\..\python\tools\patient_program_bridge.py"' in runtime
+    assert r'"\Python\tools\patient_program_bridge.py"' not in runtime
