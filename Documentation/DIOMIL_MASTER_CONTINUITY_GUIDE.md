@@ -4333,3 +4333,24 @@ This confirms the bridge test module, including grouped bridge output using actu
 No workbook was opened or modified for this test.
 
 Next work: add a separately testable Python configuration representation that retains every repeated `CURRENT` row as an ordered collection of grouped records, then expose the grouped editor in the VBA form. Do not change legacy save behavior until the coordinated two-sheet transaction and its rollback/readback proof exist.
+
+
+### 2026-11-29 — Lossless CURRENT-row parser added (PC test pending)
+
+Added `Python/rehab_excel/patient_program_current.py` with immutable `CurrentTreatmentRow` records and `parse_current_records()`. It parses the existing tab-separated `CURRENT` protocol into an ordered tuple and deliberately preserves repeated treatment names, individual day rows, clock values and optional manual names. It ignores other protocol record types and fails closed on incomplete rows or invalid times.
+
+Added `Tests/test_patient_program_current.py` covering:
+- three repeated Ψυχ rows retained independently and in source order;
+- preservation of optional manually entered name metadata;
+- ignoring non-CURRENT protocol lines;
+- rejection of incomplete rows, blank required fields and invalid clock values.
+
+These new files are committed but **not yet PC-tested**. The parser is currently a standalone source-contract layer; it has not yet been wired into the VBA UserForm. The UserForm still overwrites repeated CURRENT records in its single-value dictionaries. Do not claim that the UI now preserves multiple groups.
+
+Next PC command:
+```powershell
+$env:PYTHONPATH = "$PWD\Python"
+python -m pytest -q Tests/test_patient_program_current.py Tests/test_patient_program_groups.py
+```
+
+After green PC confirmation, wire a collection-based grouped draft into the form. Keep the current atomic legacy save unchanged until a single coordinated, rollback-safe transaction for both PATIENT_PLANNER and PROGRAM_WEEKLY_SLOTS is implemented and verified.
