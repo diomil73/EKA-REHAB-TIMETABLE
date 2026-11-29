@@ -62,6 +62,32 @@ def test_two_sheet_grouped_replacement_clears_legacy_cells_and_writes_all_rows()
     assert weekly.cell(5, 2).value == "Λογο"
 
 
+def test_multiple_partitions_validate_final_state_not_intermediate_old_rows():
+    planner, weekly = _worksheets()
+    weekly.append(("P001", "Εργο", "ΔΕ", time(8, 45), None, "E2"))
+    weekly.append(("P001", "Λογο", "ΔΕ", time(9, 30), None, "H2"))
+
+    written = replace_patient_program_partitions(
+        planner,
+        weekly,
+        patient_id="P001",
+        patient_row=2,
+        partitions={
+            "Εργο": (
+                WeeklySlotRecord("P001", "Εργο", "ΔΕ", time(9, 30), None, "E2"),
+            ),
+            "Λογο": (
+                WeeklySlotRecord("P001", "Λογο", "ΔΕ", time(10, 15), None, "H2"),
+            ),
+        },
+        inpatient_ids=("P001", "P002"),
+    )
+
+    assert written == {"Εργο": (3,), "Λογο": (4,)}
+    assert weekly.cell(3, 4).value == time(9, 30)
+    assert weekly.cell(4, 4).value == time(10, 15)
+
+
 def test_two_sheet_grouped_replacement_rolls_back_both_sheets_on_late_conflict():
     planner, weekly = _worksheets()
     planner_before = [
