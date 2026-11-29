@@ -301,3 +301,15 @@ def test_group_editor_transition_carries_forward_single_group_edits():
     assert "ElseIf groups.Count = 1 Then" in transition
     assert "draftItem = Array(DraftValue(mDraftDays, treatment)" in transition
     assert "Set mCurrentGroups(treatment) = newGroups" in transition
+
+
+
+def test_group_mode_summary_and_add_action_preserve_clear_selection_state():
+    code = PATIENT_PROGRAM_FORM_CODE
+    assert "mGroupEditMode.Exists(treatment) And CBool(mGroupEditMode(treatment))" in code
+    start = code.index("Private Sub cmdGroupAdd_Click")
+    end = code.index("Private Sub cmdGroupUpdate_Click", start)
+    add_handler = code[start:end]
+    assert "mSelectedGroupIndex = 0" in add_handler
+    assert 'cboDayPattern.Value = ""' in add_handler
+    assert 'cboTime.Value = ""' in add_handler
