@@ -4178,3 +4178,15 @@ Contract:
 Added `Tests/test_weekly_slots_writer.py` for partition replacement, preservation of other patients, empty/mismatched request rejection, conflict rollback and unknown-inpatient rejection.
 
 This writer is not yet called by the VBA form or bridge. It is a tested-in-isolation implementation component only after the PC test run succeeds. It does not establish operational save/reopen.
+
+
+### 2026-11-29 — Weekly writer test failure was an invalid conflict fixture, corrected
+
+The first PC run of the grouped-programme + writer + reader batch reported **25 passed, 1 failed**. The failing test intended to prove rollback on a cross-specialty conflict, but its fixture placed the existing conflicting Λογο appointment on patient `P002`, while the attempted Εργο write was for `P001`. Different patients do not conflict, so the writer correctly accepted the write and the test's expected exception was invalid.
+
+Corrected `Tests/test_weekly_slots_writer.py`:
+- adds a Λογο appointment for the same patient `P001`, same weekday ΤΡ and same time 10:00;
+- asserts the writer rejects the resulting same-patient collision;
+- verifies all six columns of all four original rows are unchanged after rollback.
+
+No production code change was made in response to this failure. The corrected focused test must be rerun on the PC before treating the writer slice as green. Commit: `6f5eee718f5841812aa35b09029ddea31336a21c`.
