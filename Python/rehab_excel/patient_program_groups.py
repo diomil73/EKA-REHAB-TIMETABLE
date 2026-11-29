@@ -27,13 +27,24 @@ class GroupedTreatmentProgram:
     def to_weekly_entries(self, *, source_cell: str) -> tuple[SourceWeeklyEntry, ...]:
         """Expand aligned slash groups to one row per weekday/time commitment."""
         try:
-            return make_weekly_entries(
+            entries = make_weekly_entries(
                 patient_id=self.patient_id,
                 treatment=self.treatment,
                 source_cell=source_cell,
                 clock=self.clock_groups,
                 weekdays=self.weekday_groups,
                 therapist=self.therapist_groups or None,
+            )
+            return tuple(
+                SourceWeeklyEntry(
+                    item.patient_id,
+                    item.treatment,
+                    item.weekday,
+                    item.start_time,
+                    item.therapist_name or None,
+                    item.source_cell,
+                )
+                for item in entries
             )
         except ProgrammeMappingError:
             raise
