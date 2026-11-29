@@ -4586,7 +4586,7 @@ The first test-only CI attempt caught two assertions that did not match the actu
 
 **How to run on Windows with Excel:** from the repository root, use a disposable candidate workbook as `--source` and a new path under an existing previews folder as `--output`:
 ```powershell
-python Python/tools/diagnose_patient_program_form_native.py --source "C:\\path\\to\\DISPOSABLE_SOURCE.xlsm" --output "Excel\\previews\\PATIENT_PROGRAM_FORM_NATIVE_PREVIEW.xlsm"
+python Python/tools/diagnose_patient_program_form_native.py --source "C:\path\to\DISPOSABLE_SOURCE.xlsm" --output "Excel\previews\PATIENT_PROGRAM_FORM_NATIVE_PREVIEW.xlsm"
 ```
 Do not point `--source` at a frozen production workbook unless the operator has explicitly selected a disposable source candidate. Open only the generated preview for visual inspection after the diagnostic returns GREEN.
 
