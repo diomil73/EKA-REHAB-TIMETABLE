@@ -2395,3 +2395,7 @@ The Master Continuity Guide was restored after detecting a branch documentation 
 **Next:** verify exact-current-HEAD CI, then one PC rerun of the native patient-program form diagnostic. In parallel, implement the VBA-native two-sheet transaction and focused regression coverage, reusing the existing in-memory model where appropriate. Do not enable grouped save until native disposable readback and rollback evidence pass.
 
 The 10/11/2026 uploaded manual remains historical, F=5/U=19/V=0, unchanged. Full real-data seed, clinical/outpatient approval and operator acceptance remain pending. Afternoon UI remains deferred for PC visual review. Gate 2, Apply/Restore and positive operational transactions remain closed.
+
+### Additional blocker — grouped transaction must preserve MASTER
+
+Source review confirms the in-memory grouped transaction clears legacy `PATIENT_PLANNER` cells, but the established `BuildTreatmentDisplay` in `patient_program_master_render_vba.py` reads only those cells. `reader.py` does overlay `PROGRAM_WEEKLY_SLOTS` for scheduling, but MASTER renderer does not. A naïve VBA integration would therefore lose the treatment display on MASTER. Do not enable grouped save until one-group legacy mirror and multi-group MASTER rendering are handled and verified. See Master Guide §4.269.
