@@ -2365,3 +2365,14 @@ The operator reran `Tests/test_patient_program_form_vba.py` after updating the s
 - The previous 1-failed/24-passed run was a stale test expectation; the production VBA source was not changed for that failure. The test now asserts the stricter condition `DraftIsComplete() And Not HasMultipleCurrentGroups()`.
 
 This is source-level verification only. A real multi-group editor, VBA invocation of the grouped bridge, coordinated two-sheet persistence/rollback, and native Excel save-close-reopen proof are still outstanding. No workbook was opened or modified for this test.
+
+
+### 2026-11-29 — PC verification: VBA form repeated-CURRENT safety tests GREEN
+
+The operator ran `python -m pytest -q Tests/test_patient_program_form_vba.py` after pulling the corrected source-contract assertion.
+
+Result: **25 passed in 2.24s**.
+
+The form source tests now pass with the stricter save-button condition that disables the legacy single-row save when repeated weekly rows exist. This verifies source-level safety logic only. It does not establish an interactive multi-group editor, grouped bridge invocation from VBA, two-sheet transactional persistence, or native Excel save-close-reopen.
+
+Next implementation milestone is the actual multi-group editor surface. The current generated UserForm still has one day selector and one time selector; repeated existing groups are retained/displayed safely but cannot yet be edited or authored through dedicated group controls. Keep all multi-group save paths fail-closed until the coordinated transaction and disposable native Excel round-trip are complete.
