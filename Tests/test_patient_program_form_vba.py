@@ -253,8 +253,10 @@ def test_single_current_row_remains_compatible_with_legacy_editor():
 def test_program_form_has_lossless_draft_group_editor_controls():
     code = PATIENT_PROGRAM_FORM_CODE
     assert '("Forms.ListBox.1", "lstGroups"' in code
+    assert '("Forms.CommandButton.1", "cmdGroupNew"' in code
     assert '("Forms.CommandButton.1", "cmdGroupAdd"' in code
     assert '("Forms.CommandButton.1", "cmdGroupUpdate"' in code
+    assert "Private Sub cmdGroupNew_Click" in code
     assert '("Forms.CommandButton.1", "cmdGroupRemove"' in code
     assert "Private Sub RenderCurrentGroups" in code
     assert "Private Sub LoadGroupAtIndex" in code
