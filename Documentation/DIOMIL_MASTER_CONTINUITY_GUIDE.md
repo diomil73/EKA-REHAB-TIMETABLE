@@ -4384,3 +4384,27 @@ This confirms the standalone parser preserves repeated CURRENT rows and rejects 
 The parser is not yet connected to the VBA UserForm. Repeated CURRENT records can now be represented losslessly by the Python parser, but the form still uses single-value per-treatment dictionaries and its legacy-only atomic save. No end-to-end UI or workbook persistence claim is permitted.
 
 No workbook was opened or modified for this test.
+
+
+### 2026-11-29 — VBA form safety slice: preserve repeated CURRENT rows and fail closed
+
+Updated `Python/rehab_excel/patient_program_form_vba.py`:
+
+- Added `mCurrentGroups`, a per-treatment dictionary of ordered VBA Collections.
+- Every `CURRENT` bridge row is appended as its own `(day pattern, time, optional name)` record. Repeated rows are no longer silently overwritten in the form's retained source model.
+- A single existing CURRENT row is copied into the legacy one-row editor draft, preserving the existing single-row editing path.
+- Multiple CURRENT rows are summarized in the treatment list without collapsing their individual values.
+- Selecting a treatment with multiple rows displays a clear status and does not load the lossy one-row editor.
+- Automatic completion and the legacy Save button are disabled when any repeated multi-row treatment exists.
+- `SavePatientProgramAtomic()` has an explicit fail-closed guard against collapsing multiple weekly rows into one legacy time/day cell.
+- Added source-contract regression tests in `Tests/test_patient_program_form_vba.py` for accumulation, summary, single-row compatibility and the fail-closed behavior.
+
+This is deliberately a **preservation/safety checkpoint**, not yet a grouped editor. Operators cannot yet add, edit or remove multiple groups in the form. The grouped Python parser, writer and bridge are still not connected to the form's persistence path. The existing save transaction remains legacy-only for single-row programmes.
+
+The source changes and tests are committed but have **not yet been run on the PC**. Next PC command:
+```powershell
+$env:PYTHONPATH = "$PWD\Python"
+python -m pytest -q Tests/test_patient_program_form_vba.py
+```
+
+If green, the next implementation step is a real grouped editor control and collection-to-SLOT serialization. Do not enable multi-group saving until a native VBA transaction snapshots, writes, verifies and rolls back both `PATIENT_PLANNER` and `PROGRAM_WEEKLY_SLOTS`, followed by disposable native Excel close/reopen verification. No workbook was opened or modified by this source change.
