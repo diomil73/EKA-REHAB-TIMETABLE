@@ -438,3 +438,11 @@ A further integration gap was found: the in-memory transaction clears legacy PAT
 4. Only after this can the VBA-native two-sheet save transaction be integrated and tested. It must verify PATIENT_PLANNER, PROGRAM_WEEKLY_SLOTS and MASTER together and roll back all affected state on failure.
 
 Use the mandatory one-paste/saved-script PowerShell procedure. Preserve all logs and disposable outputs. No workbook was opened or changed by the cloud source edits.
+
+## 2026-11-30 — Exact-HEAD CI is GREEN; next is native transaction engineering
+
+Run `46315266378` was fetched from GitHub and matches exact branch HEAD `3b54f13fa13dff111a667b329236676db8cd39d8`. All four jobs passed: Windows full suite 3,095 passed (31 warnings); Ubuntu full suite 3,095 passed (28 warnings); synthetic safety 233 passed on each OS. New grouped MASTER renderer tests are included. This is not native Excel acceptance.
+
+The form currently sends editor groups to `expand-editor-vba`; `cmdValidateGroups_Click` counts SLOT records but does not persist them. `SavePatientProgramAtomic` still blocks multiple groups. The Python transaction helper is in-memory/openpyxl only and is not called from VBA.
+
+Next engineering task: create a native VBA transaction that consumes the existing SLOT response, validates patient/treatment/source-cell/weekday/time/provider, snapshots affected PROGRAM_WEEKLY_SLOTS rows and PATIENT_PLANNER cells, writes/reuses/appends rows, independently reads back, refreshes MASTER and independently verifies the displayed grouped blocks, then saves once. Any failure before commit must restore all three in-memory surfaces and retain the fail-closed state. Add focused source/mock tests. Do not enable grouped Save until disposable native Excel Save/Close/Reopen proof passes.
