@@ -2309,3 +2309,19 @@ Macro activation is a required, expected step for the workbook's interactive fun
 
 
 **CI completion update (29/11/2026):** GitHub Actions run `46272846380`, exact code/test HEAD `68f2fd8beb00ddc2f97e836d85b9adccf2c1e2d7`, completed **4/4 jobs SUCCESS**. Full regression: Windows **3,012 passed, 34 warnings**; Ubuntu **3,012 passed, 30 warnings**. The new privacy-safe disposable treatment catalogue inspector and its synthetic tests are included in this GREEN run. The later parser docstring-only correction is commit `70cd06c19993ab0b459ad601fb4a14449edb6f80` and changes no behavior. Actual local workbook inspection is still PENDING.
+
+## 2026-11-29 — Practical DEMO workstream and next PC action
+
+**Current objective:** stop adding unrelated isolated checks and move to a controlled, real Excel application workflow, while preserving the separation between a useful DEMO and final production acceptance.
+
+**CI baseline:** GitHub Actions run `46272846380`, code/test HEAD `68f2fd8beb00ddc2f97e836d85b9adccf2c1e2d7`, 4/4 jobs SUCCESS. Windows 3,012 passed / 34 warnings; Ubuntu 3,012 passed / 30 warnings. Current branch HEAD at documentation update: `79282aef1d93bd74c20ea7bf712bd7229629ab2c` (documentation descendants). Do not repeat the full suite absent code changes.
+
+**Next PC action — READY, not yet operator-executed:** run `Python/tools/inspect_disposable_treatment_catalogue.py` against `Excel/previews/H10_CC_PSYCH_NAV_MASTER_OLE_RESTORED_20261129.xlsm` after closing Excel and fast-forwarding a clean local branch. The inspector is openpyxl read-only; no Excel COM, macros or save. It reports only treatment catalogue labels, schema headers, duplicate headers, aggregate row counts, PROGRAM_WEEKLY_SLOTS presence/count, VBA presence and before/after SHA. It emits no patient names, PatientIDs or therapist names. Exit 0 is inventory completion/source unchanged, not schema readiness or operational acceptance. Do not use the legacy patient planner inspector that prints PII.
+
+**Data context:** operator states names in this workbook may be former or current patients and are used for project work. Treat it as private/potentially real patient data, not fictional-only. Inventory only at this stage; no patient edits or synthetic day finalization. Do not publish patient-level output.
+
+**Functional sequence after inventory:** confirm specialty menu/headers; select/create a separate suitable private disposable working copy; test patient registration/edit; test specialty assignment and later add/change/remove; verify PATIENT_PLANNER, granular PROGRAM_WEEKLY_SLOTS and established MASTER rendering; Save/Close/Reopen; then test ΦΘ replacement patient conflicts against all other specialties' weekday-specific slots. Day finalization/history/statistics require a separate approved disposable workflow. The editor's explicit remove action/effective-dated programme history and multi-group slash authoring remain open. The parser supports universal exact positional clock/day group pairing; legacy single-clock planner fields must not receive slash-separated time strings.
+
+**Business rules:** Monday-Friday only; no weekend therapies; general 45-minute duration with established special exceptions; global equal-count slash groups paired left-to-right; hyphen means same time across joined days; preserve repeated weekday at distinct explicit times. ΦΘ itself has stable recurring times; variable other-specialty times are needed primarily to prevent patient conflicts during ΦΘ absence replacement. Afternoon layout remains deferred. Historical 10/11/2026 manual F=5/U=19/V=0 is not an approved full seed; do not bypass F/U/V or infer outpatient appointments.
+
+**Not authorized:** Gate 2, positive operational receipts, Apply/Restore, real production workbook changes. Python CI, native Excel readback and operator acceptance remain separate statuses.
