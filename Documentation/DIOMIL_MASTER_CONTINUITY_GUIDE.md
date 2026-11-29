@@ -4498,3 +4498,15 @@ Treatment catalogue observed in SETTINGS: ΦΘ, Ρομποτικό, Πισίνα
 
 **Disposition:** the previously pending read-only catalogue/schema inventory noted in §4.257 is now completed for this disposable file. Do not repeat the same inventory or ask the operator to rerun it absent a specific new question. The remaining work is to determine, from the authoritative workbook design and existing code/schema history, whether Εργο/Λογο are intentionally provider-free or whether provider columns are a required future schema change. Keep this as a separate schema decision; it is not a reason to change the workbook during the grouped-editor work.
 
+
+## 4.260 Transaction row identity hardening — independent worksheet row indices — 29/11/2026
+
+During continued source review of §4.258, identified that the new in-memory transaction accepted one `patient_row` and used it both to locate legacy cells in `PATIENT_PLANNER` and to verify identity in `PATIENTS`. Although the current planner projection is designed row-for-row from PATIENTS, coupling the two indices was unnecessary and could silently target the wrong registry record if the sheets ever become independently ordered.
+
+Corrected `replace_patient_program_partitions()` to require separate `planner_row` and `patients_row` arguments. The planner row controls source-cell addresses and legacy cells cleared; the PATIENTS row independently verifies the authoritative PatientID in column A. Updated transaction tests to pass both indices explicitly and added a regression that places P002 in PATIENTS row 2 and P001 in row 3 while P001 remains in PATIENT_PLANNER row 2. The test verifies the transaction uses the correct two rows without touching P002.
+
+Commits: implementation `9bac5c6112b74cbeba0c441ff29068396c43d88e`; independent-row regression `802bbbac28979ee6539e0db8e6c63a88832ab092`; docstring clarification `7e596697ffb132d1ded994b7d599943d1037a7e8`.
+
+**Verification status:** source and focused regression have been committed, but CI has not yet completed at this checkpoint. Do not call this change GREEN until the new run passes. No PC workbook or production workbook was opened or modified.
+
+**Scope remains unchanged:** the coordinator is still an in-memory Python foundation, not connected to the VBA UserForm and not a durable Excel transaction. The actual grouped editor, VBA/native Excel write, rollback and save-close-reopen readback remain outstanding. The prior §4.259 catalogue inventory remains complete; do not repeat it.
