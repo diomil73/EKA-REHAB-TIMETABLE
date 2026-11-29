@@ -55,3 +55,29 @@ def test_replacement_tools_compose_outpatient_presentation():
         source = _source(tool)
         assert "compose_outpatient_daily_plan(" in source
         assert "apply_write_plan_to_copy(\n            composed_plan," in source
+
+
+def test_replacement_tools_filter_providerless_specialty_occupancy():
+    for tool in TOOLS:
+        imports = _imports(tool)
+        assert (
+            "rehab_core.patient_schedule",
+            "filter_replacement_options_for_patient_schedule",
+        ) in imports, tool
+        source = _source(tool)
+        assert "filter_replacement_options_for_patient_schedule(" in source
+        assert "base_entries=base_entries" in source
+
+
+def test_guided_replacement_revalidates_selected_patient_slot_before_preview():
+    tool = ROOT / "Python" / "tools" / "apply_replacement_choice.py"
+    imports = _imports(tool)
+    assert (
+        "rehab_core.patient_schedule",
+        "validate_patient_cross_specialty_time",
+    ) in imports
+    source = _source(tool)
+    assert "validate_patient_cross_specialty_time(" in source
+    assert source.index("validate_patient_cross_specialty_time(") < source.index(
+        "replacement = ReplacementAssignment("
+    )
