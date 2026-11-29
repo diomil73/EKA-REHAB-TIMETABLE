@@ -266,15 +266,19 @@ Private Sub AddCurrentGroup(ByVal treatment As String, ByVal dayPattern As Strin
 End Sub
 
 Private Function CurrentGroupCount(ByVal treatment As String) As Long
+    Dim groups As Collection
     If mCurrentGroups.Exists(treatment) Then
-        CurrentGroupCount = mCurrentGroups(treatment).Count
+        Set groups = mCurrentGroups(treatment)
+        CurrentGroupCount = groups.Count
     End If
 End Function
 
 Private Sub LoadSingleCurrentGroupIntoLegacyDraft(ByVal treatment As String)
     Dim item As Variant
+    Dim groups As Collection
     If CurrentGroupCount(treatment) <> 1 Then Exit Sub
-    item = mCurrentGroups(treatment)(1)
+    Set groups = mCurrentGroups(treatment)
+    item = groups(1)
     If Len(CStr(item(0))) > 0 Then mDraftDays(treatment) = CStr(item(0))
     If Len(CStr(item(1))) > 0 Then mDraftTimes(treatment) = CStr(item(1))
     If Len(CStr(item(2))) > 0 Then mDraftProviders(treatment) = CStr(item(2))
