@@ -276,10 +276,10 @@ def test_grouped_bridge_emits_one_slot_record_per_weekday(capsys):
         ["Ψυχ|10:00/12:00|ΔΕ/ΠΑ||J2"],
     )
     output = capsys.readouterr().out.splitlines()
-    assert output[0] == "OK\\tP001"
+    assert output[0] == "OK\tP001"
     assert output[1:] == [
-        "SLOT\\tP001\\tΨυχ\\tΔΕ\\t10:00\\t\\tJ2",
-        "SLOT\\tP001\\tΨυχ\\tΠΑ\\t12:00\\t\\tJ2",
+        "SLOT\tP001\tΨυχ\tΔΕ\t10:00\t\tJ2",
+        "SLOT\tP001\tΨυχ\tΠΑ\t12:00\t\tJ2",
     ]
 
 
