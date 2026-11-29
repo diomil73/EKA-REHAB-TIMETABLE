@@ -1,7 +1,16 @@
+from pathlib import Path
+
 from rehab_excel.patient_program_form_vba import (
     PATIENT_PROGRAM_FORM_CODE,
     PATIENT_PROGRAM_MODULE_CODE,
 )
+
+PATIENT_PROGRAM_INSTALLER_SOURCE = (
+    Path(__file__).resolve().parents[1]
+    / "Python"
+    / "rehab_excel"
+    / "patient_program_form_vba.py"
+).read_text(encoding="utf-8")
 
 
 def test_program_form_loads_configuration_from_patient_program_bridge():
@@ -252,12 +261,13 @@ def test_single_current_row_remains_compatible_with_legacy_editor():
 
 def test_program_form_has_lossless_draft_group_editor_controls():
     code = PATIENT_PROGRAM_FORM_CODE
-    assert '("Forms.ListBox.1", "lstGroups"' in code
-    assert '("Forms.CommandButton.1", "cmdGroupNew"' in code
-    assert '("Forms.CommandButton.1", "cmdGroupAdd"' in code
-    assert '("Forms.CommandButton.1", "cmdGroupUpdate"' in code
+    installer = PATIENT_PROGRAM_INSTALLER_SOURCE
+    assert '("Forms.ListBox.1", "lstGroups"' in installer
+    assert '("Forms.CommandButton.1", "cmdGroupNew"' in installer
+    assert '("Forms.CommandButton.1", "cmdGroupAdd"' in installer
+    assert '("Forms.CommandButton.1", "cmdGroupUpdate"' in installer
+    assert '("Forms.CommandButton.1", "cmdGroupRemove"' in installer
     assert "Private Sub cmdGroupNew_Click" in code
-    assert '("Forms.CommandButton.1", "cmdGroupRemove"' in code
     assert "Private Sub RenderCurrentGroups" in code
     assert "Private Sub LoadGroupAtIndex" in code
     assert "Private Sub ReplaceGroupAtIndex" in code
