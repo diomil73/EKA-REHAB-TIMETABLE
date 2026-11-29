@@ -63,7 +63,13 @@ def test_writer_rejects_empty_clear_and_mismatched_partition_without_changes():
 
 def test_writer_fails_closed_on_cross_specialty_conflict_and_rolls_back():
     ws = _sheet()
-    before = [tuple(ws.cell(row, col).value for col in range(1, 7)) for row in range(1, 4)]
+    # The conflicting appointment must belong to the SAME patient. The
+    # original fixture's P002 appointment cannot block P001.
+    ws.append(("P001", "Λογο", "ΤΡ", time(10), None, "H4"))
+    before = [
+        tuple(ws.cell(row, col).value for col in range(1, 7))
+        for row in range(1, 5)
+    ]
 
     with pytest.raises(WeeklySlotsWriteError, match="rolled back"):
         replace_patient_treatment_rows(
@@ -72,8 +78,11 @@ def test_writer_fails_closed_on_cross_specialty_conflict_and_rolls_back():
             inpatient_ids=("P001", "P002"),
         )
 
-    after = [tuple(ws.cell(row, col).value for col in range(1, 4 + 1)) for row in range(1, 4)]
-    assert [row[:6] for row in after] == before
+    after = [
+        tuple(ws.cell(row, col).value for col in range(1, 7))
+        for row in range(1, 5)
+    ]
+    assert after == before
 
 
 def test_writer_rejects_unknown_inpatient_before_modifying_rows():
