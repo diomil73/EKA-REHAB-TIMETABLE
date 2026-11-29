@@ -177,3 +177,43 @@ def test_optional_manual_occupational_name_blocks_replacement_option():
     )
     assert len(filtered) == 1
     assert filtered[0].available_timeslots == (T1000,)
+
+
+def test_replacement_candidate_rejects_interval_overlap_not_only_equal_start_time():
+    entries = [entry("planner:2:Εργο", "Εργο", time(9, 0), "Καθ/να")]
+    filtered = filter_replacement_options_for_patient_schedule(
+        [option(time(9, 30), T1000)],
+        target_session=target_session(),
+        base_entries=entries,
+    )
+    assert len(filtered) == 1
+    assert filtered[0].available_timeslots == (T1000,)
+    assert filtered[0].recommended_time == T1000
+
+
+def test_reclined_specialty_uses_its_30_minute_duration_for_replacement_overlap():
+    entries = [
+        entry("planner:2:Ανακλινόμενο", "Ανακλινόμενο", time(9, 0), "Καθ/να")
+    ]
+    filtered = filter_replacement_options_for_patient_schedule(
+        [option(time(9, 15), time(9, 30))],
+        target_session=target_session(),
+        base_entries=entries,
+    )
+    assert len(filtered) == 1
+    assert filtered[0].available_timeslots == (time(9, 30),)
+
+
+def test_daily_replacement_conflict_check_uses_interval_overlap():
+    from rehab_core.patient_schedule import daily_recurring_patient_conflicts
+
+    entries = [entry("planner:2:Εργο", "Εργο", time(9, 0), "Καθ/να")]
+    conflicts = daily_recurring_patient_conflicts(
+        entries=entries,
+        patient_id="P1",
+        target_date=MONDAY,
+        target_time=time(9, 30),
+        target_base_entry_id="planner:2:ΦΘ",
+        target_treatment="ΦΘ",
+    )
+    assert tuple(item.base_entry_id for item in conflicts) == ("planner:2:Εργο",)
