@@ -303,7 +303,7 @@ def test_master_renderer_prefers_granular_weekly_rows_before_legacy_cells():
     assert "weekly, patientId, treatment, expectedSourceCell)" in block
     assert "If Len(weeklyDisplay) > 0 Then" in block
     assert block.index("If Len(weeklyDisplay) > 0 Then") < block.index(
-        'timeCol = FindHeaderColumn(planner, treatment & "_Ώρα")'
+        'If timeCol > 0 Then result = TimeText(planner.Cells(rowIndex, timeCol).Value)'
     )
 
 
