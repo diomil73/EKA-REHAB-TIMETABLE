@@ -81,7 +81,7 @@ def _install_and_save(path: Path, *, excel_factory):
         module = after.get(MASTER_RENDER_MODULE_NAME.casefold())
         if module is None:
             raise PatientProgramMasterNativeDiagnosticError("MASTER renderer module missing")
-        if _canonical_source(module) != MASTER_RENDER_MODULE_CODE.rstrip("\\n"):
+        if _canonical_source(module) != MASTER_RENDER_MODULE_CODE.rstrip("\n"):
             raise PatientProgramMasterNativeDiagnosticError(
                 "MASTER renderer VBA source mismatch before save"
             )
@@ -146,7 +146,7 @@ def _readonly_reopen(path: Path, *, excel_factory, expected_other):
 
         stage = "read back exact MASTER renderer source"
         module = components.get(MASTER_RENDER_MODULE_NAME.casefold())
-        if module is None or _canonical_source(module) != MASTER_RENDER_MODULE_CODE.rstrip("\\n"):
+        if module is None or _canonical_source(module) != MASTER_RENDER_MODULE_CODE.rstrip("\n"):
             raise PatientProgramMasterNativeDiagnosticError(
                 "MASTER renderer source changed after saved workbook reopen"
             )
