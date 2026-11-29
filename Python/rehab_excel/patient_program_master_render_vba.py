@@ -195,7 +195,11 @@ Private Function BuildTreatmentDisplay(ByVal planner As Worksheet, ByVal rowInde
     On Error Resume Next
     Set weekly = ThisWorkbook.Worksheets("PROGRAM_WEEKLY_SLOTS")
     On Error GoTo 0
-    If Not weekly Is Nothing And timeCol > 0 Then
+    If Not weekly Is Nothing Then
+        If timeCol = 0 Then
+            Err.Raise vbObjectError + 2945, "BuildTreatmentDisplay", _
+                "PATIENT_PLANNER treatment time header is missing"
+        End If
         expectedSourceCell = planner.Cells(rowIndex, timeCol).Address(False, False)
         weeklyDisplay = BuildWeeklyTreatmentDisplay( _
             weekly, patientId, treatment, expectedSourceCell)
