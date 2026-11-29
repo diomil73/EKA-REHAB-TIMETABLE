@@ -291,3 +291,55 @@ def test_patient_edit_refresh_patch_is_idempotent():
     _patch_patient_edit_refresh(module)
 
     assert module.add_count == 0
+
+
+def test_master_renderer_prefers_granular_weekly_rows_before_legacy_cells():
+    code = MASTER_RENDER_MODULE_CODE
+    start = code.index("Private Function BuildTreatmentDisplay")
+    end = code.index("Private Function FindMasterHeaderRow", start)
+    block = code[start:end]
+    assert 'ThisWorkbook.Worksheets("PROGRAM_WEEKLY_SLOTS")' in block
+    assert "BuildWeeklyTreatmentDisplay(weekly, patientId, treatment)" in block
+    assert "If Len(weeklyDisplay) > 0 Then" in block
+    assert block.index("If Len(weeklyDisplay) > 0 Then") < block.index(
+        'timeCol = FindHeaderColumn(planner, treatment & "_Ώρα")'
+    )
+
+
+def test_master_renderer_groups_granular_rows_by_clock_and_optional_name():
+    code = MASTER_RENDER_MODULE_CODE
+    start = code.index("Private Function BuildWeeklyTreatmentDisplay")
+    end = code.index("Private Function BuildTreatmentDisplay", start)
+    block = code[start:end]
+    assert 'groupKey = clockText & Chr$(30) & providerText' in block
+    assert "groups.Add groupKey, days" in block
+    assert "daySets.Add groupKey, daySet" in block
+    assert "If Not daySet.Exists(weekdayText) Then" in block
+    assert 'part = parts(0) & vbLf & dayPattern' in block
+    assert "part = part & vbLf & parts(1)" in block
+    assert "result = result & vbLf & vbLf" in block
+
+
+def test_master_renderer_preserves_same_weekday_at_different_times_as_distinct_groups():
+    code = MASTER_RENDER_MODULE_CODE
+    start = code.index("Private Function BuildWeeklyTreatmentDisplay")
+    end = code.index("Private Function BuildTreatmentDisplay", start)
+    block = code[start:end]
+    # Clock is part of the group key; the weekday de-duplication set is scoped
+    # to that key, so a repeated weekday at another clock remains a separate line.
+    assert 'groupKey = clockText & Chr$(30) & providerText' in block
+    assert "Set daySet = daySets(groupKey)" in block
+    assert "daySet.Add weekdayText, True" in block
+
+
+def test_master_renderer_requires_canonical_weekly_headers_and_valid_weekday_time():
+    code = MASTER_RENDER_MODULE_CODE
+    start = code.index("Private Function DisplayWeeklyWeekday")
+    end = code.index("Private Function BuildTreatmentDisplay", start)
+    block = code[start:end]
+    for header in ("PatientID", "Treatment", "Weekday", "StartTime", "Therapist", "SourceCell"):
+        assert f'FindHeaderColumn(weekly, "{header}")' in block
+    assert 'Case "ΔΕ": DisplayWeeklyWeekday = "Δε"' in block
+    assert 'Case "ΠΑ": DisplayWeeklyWeekday = "Πα"' in block
+    assert "Invalid PROGRAM_WEEKLY_SLOTS weekday" in block
+    assert "PROGRAM_WEEKLY_SLOTS contains an invalid start time" in block
