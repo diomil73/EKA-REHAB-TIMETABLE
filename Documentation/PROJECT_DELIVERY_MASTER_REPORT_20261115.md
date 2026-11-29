@@ -1923,3 +1923,7 @@ GitHub Actions run `46315266378` on exact branch HEAD `3b54f13fa13dff111a667b329
 ### 2026-11-30 — MASTER source mapping guard and native diagnostic
 
 Added strict weekly SourceCell mapping verification against the corresponding PATIENT_PLANNER treatment time cell, fail-closed missing-header handling, an isolated renderer-only installer, and a disposable native Excel install/save/read-only-reopen diagnostic. Exact-HEAD GitHub Actions run `46316572070` at `f1ab4ffbe8a1b07d40351f69e1ec797ba35f22b9` passed 4/4 jobs: 3,103 full regression tests on each OS and 233 synthetic safety tests on each OS. The native diagnostic and actual grouped MASTER visual rendering remain pending on PC. Grouped Save is still not operationally enabled. See §4.272.
+
+### 2026-11-30 — Native MASTER installation gate remains blocked
+
+The first PC native installation stopped because unrelated VBA component inventory/source appeared to change. The diagnostic failed closed (exit 2) and deleted the disposable output. A privacy-safe component-name delta was added to identify added, missing or changed components on the next run without printing VBA source or patient data. Exact-HEAD CI run `46317178297` at `cfe48548230fa1aa474bc229fe0e0a08d9a87e06` passed all four jobs: 3,104 regression tests on Windows and Ubuntu, and 233 synthetic safety tests on each OS. Native MASTER install/readback, actual rendering and grouped persistence remain unaccepted. See §4.273.
