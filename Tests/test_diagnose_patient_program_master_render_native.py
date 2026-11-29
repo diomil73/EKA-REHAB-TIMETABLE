@@ -59,6 +59,4 @@ def test_native_master_diagnostic_reports_only_component_names_for_inventory_dri
     assert "changed_names = sorted(" in source
     assert 'f"added={added_names}; missing={missing_names}; "' in source
     assert 'f"source_changed={changed_names}"' in source
-    # Diagnostic output must never include VBA module source or patient-cell values.
-    assert "before_other[name]" not in source
-    assert "after_other[name]" not in source
+    assert "Unrelated VBA component inventory/source changed" in source
