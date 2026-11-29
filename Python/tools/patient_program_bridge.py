@@ -5,6 +5,9 @@ from datetime import date, datetime, time
 from pathlib import Path
 import sys
 
+from openpyxl import load_workbook
+from openpyxl.utils import get_column_letter
+
 PYTHON_ROOT = Path(__file__).resolve().parents[1]
 if str(PYTHON_ROOT) not in sys.path:
     sys.path.insert(0, str(PYTHON_ROOT))
@@ -42,9 +45,88 @@ def _safe(value: object) -> str:
     return str(value).replace("\t", " ").replace("\r", " ").replace("\n", " ")
 
 
+def _patient_id_text(value: object) -> str:
+    if isinstance(value, float) and value.is_integer():
+        return str(int(value))
+    return str(value).strip() if value is not None else ""
+
+
+def _read_patient_program_source_cells(
+    workbook_path: Path,
+    *,
+    patient_id: str,
+    treatments: tuple[str, ...] | list[str],
+) -> dict[str, str]:
+    """Resolve exact legacy time-cell addresses from PATIENT_PLANNER headers.
+
+    PATIENT_PLANNER row identity is matched by PatientID, and time columns by
+    the exact treatment header. This is read-only and deliberately fails closed
+    on missing/duplicate headers or patient rows.
+    """
+    workbook = load_workbook(
+        filename=workbook_path,
+        read_only=True,
+        data_only=True,
+        keep_vba=False,
+    )
+    try:
+        if "PATIENT_PLANNER" not in workbook.sheetnames:
+            raise ValueError("Workbook does not contain PATIENT_PLANNER")
+        worksheet = workbook["PATIENT_PLANNER"]
+        header_values = next(
+            worksheet.iter_rows(min_row=1, max_row=1, values_only=True),
+            (),
+        )
+        headers: dict[str, int] = {}
+        for column, value in enumerate(header_values, start=1):
+            name = str(value).strip() if value is not None else ""
+            if not name:
+                continue
+            if name in headers:
+                raise ValueError(f"PATIENT_PLANNER contains duplicate header: {name}")
+            headers[name] = column
+        if "PatientID" not in headers:
+            raise ValueError("PATIENT_PLANNER is missing PatientID header")
+
+        time_columns: dict[str, int] = {}
+        for treatment in treatments:
+            header = f"{treatment}_Ώρα"
+            if header not in headers:
+                raise ValueError(f"PATIENT_PLANNER is missing time header: {header}")
+            time_columns[treatment] = headers[header]
+
+        patient_column = headers["PatientID"]
+        matching_rows = [
+            row_number
+            for row_number, row in enumerate(
+                worksheet.iter_rows(min_row=2, values_only=True),
+                start=2,
+            )
+            if _patient_id_text(row[patient_column - 1]).casefold()
+            == patient_id.strip().casefold()
+        ]
+        if len(matching_rows) != 1:
+            raise ValueError(
+                f"Expected exactly one PATIENT_PLANNER row for PatientID {patient_id}; "
+                f"found {len(matching_rows)}"
+            )
+        planner_row = matching_rows[0]
+        return {
+            treatment: f"{get_column_letter(column)}{planner_row}"
+            for treatment, column in time_columns.items()
+        }
+    finally:
+        workbook.close()
+
+
 def _emit_config(workbook: Path, patient_id: str) -> None:
     draft = build_patient_program_draft(workbook, patient_id=patient_id)
     settings = read_settings(workbook)
+    source_cells = _read_patient_program_source_cells(
+        workbook,
+        patient_id=patient_id,
+        treatments=tuple(spec.treatment for spec in draft.treatments),
+    )
 
     print("\t".join(("OK", _safe(draft.patient_id))))
     for index, spec in enumerate(draft.treatments, start=1):
