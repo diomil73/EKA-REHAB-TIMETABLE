@@ -116,6 +116,8 @@ Private mDraftTimes As Object
 Private mDraftProviders As Object
 Private mCurrentGroups As Object
 Private mIncluded As Object
+Private mGroupEditMode As Object
+Private mSelectedGroupIndex As Long
 Private mStandardSlots As Collection
 Private mReclinedSlots As Collection
 
@@ -158,6 +160,8 @@ Private Sub UserForm_Initialize()
     Set mDraftProviders = CreateObject("Scripting.Dictionary")
     Set mCurrentGroups = CreateObject("Scripting.Dictionary")
     Set mIncluded = CreateObject("Scripting.Dictionary")
+    Set mGroupEditMode = CreateObject("Scripting.Dictionary")
+    mSelectedGroupIndex = 0
     Set mStandardSlots = New Collection
     Set mReclinedSlots = New Collection
 
@@ -307,6 +311,12 @@ Private Function HasMultipleCurrentGroups() As Boolean
             Exit Function
         End If
     Next key
+    For Each key In mGroupEditMode.Keys
+        If CBool(mGroupEditMode(CStr(key))) Then
+            HasMultipleCurrentGroups = True
+            Exit Function
+        End If
+    Next key
 End Function
 
 Private Sub lstTreatments_Click()
@@ -321,16 +331,17 @@ Private Sub lstTreatments_Click()
     mIncluded(newTreatment) = True
     RefreshTreatmentRow newTreatment
     If CurrentGroupCount(newTreatment) > 1 Then
-        lblEditing.Caption = "Υπάρχουν πολλαπλές εβδομαδιαίες εγγραφές: " & newTreatment
-        lblStatus.Caption = "Η θεραπεία έχει " & CStr(CurrentGroupCount(newTreatment)) & _
-            " εγγραφές. Η επεξεργασία και αποθήκευση πολλαπλών ομάδων θα ενεργοποιηθεί μετά τη νέα συναλλαγή. Δεν αλλάξαμε τα υπάρχοντα δεδομένα."
-        Exit Sub
+        mGroupEditMode(newTreatment) = True
     End If
     LoadCurrentTreatmentEditor
+    RenderCurrentGroups newTreatment
 End Sub
 
 Private Sub SaveCurrentDraft()
     If Len(mCurrentTreatment) = 0 Then Exit Sub
+    If mGroupEditMode.Exists(mCurrentTreatment) Then
+        If CBool(mGroupEditMode(mCurrentTreatment)) Then Exit Sub
+    End If
     If CurrentGroupCount(mCurrentTreatment) > 1 Then Exit Sub
 
     If Len(Trim$(cboDayPattern.Value)) > 0 Then
@@ -380,6 +391,9 @@ End Function
 Private Function TreatmentIsComplete(ByVal treatment As String) As Boolean
     If Not IsIncluded(treatment) Then Exit Function
     If CurrentGroupCount(treatment) > 1 Then Exit Function
+    If mGroupEditMode.Exists(treatment) Then
+        If CBool(mGroupEditMode(treatment)) Then Exit Function
+    End If
     If Len(DraftValue(mDraftDays, treatment)) = 0 Then Exit Function
     If Len(DraftValue(mDraftTimes, treatment)) = 0 Then Exit Function
     If RequiresProvider(treatment) Then
@@ -485,13 +499,173 @@ Private Sub LoadCurrentTreatmentEditor()
     cboDayPattern.ListIndex = -1
     cboTime.ListIndex = -1
     cboProvider.ListIndex = -1
+    lstGroups.Clear
+    lstGroups.ColumnCount = 3
+    lstGroups.ColumnWidths = "110 pt;75 pt;150 pt"
     cboProvider.Value = ""
     If mDraftDays.Exists(treatment) Then cboDayPattern.Value = mDraftDays(treatment)
     If mDraftTimes.Exists(treatment) Then cboTime.Value = mDraftTimes(treatment)
     If mDraftProviders.Exists(treatment) Then cboProvider.Value = mDraftProviders(treatment)
 
     mLoading = False
+    RenderCurrentGroups treatment
     UpdateDraftStatus
+End Sub
+
+Private Sub RenderCurrentGroups(ByVal treatment As String)
+    Dim groups As Collection
+    Dim item As Variant
+    Dim rowIndex As Long
+    lstGroups.Clear
+    If Not mCurrentGroups.Exists(treatment) Then Exit Sub
+    Set groups = mCurrentGroups(treatment)
+    For Each item In groups
+        lstGroups.AddItem CStr(item(0))
+        rowIndex = lstGroups.ListCount - 1
+        lstGroups.List(rowIndex, 1) = CStr(item(1))
+        lstGroups.List(rowIndex, 2) = CStr(item(2))
+    Next item
+End Sub
+
+Private Sub EnsureGroupEditMode(ByVal treatment As String)
+    Dim groups As Collection
+    Dim item As Variant
+    If Not mCurrentGroups.Exists(treatment) Then
+        Set groups = New Collection
+        mCurrentGroups.Add treatment, groups
+    Else
+        Set groups = mCurrentGroups(treatment)
+    End If
+    If groups.Count = 0 Then
+        If Len(DraftValue(mDraftDays, treatment)) > 0 Or _
+           Len(DraftValue(mDraftTimes, treatment)) > 0 Or _
+           Len(DraftValue(mDraftProviders, treatment)) > 0 Then
+            groups.Add Array(DraftValue(mDraftDays, treatment), _
+                             DraftValue(mDraftTimes, treatment), _
+                             DraftValue(mDraftProviders, treatment))
+        End If
+    End If
+    If mDraftDays.Exists(treatment) Then mDraftDays.Remove treatment
+    If mDraftTimes.Exists(treatment) Then mDraftTimes.Remove treatment
+    If mDraftProviders.Exists(treatment) Then mDraftProviders.Remove treatment
+    mGroupEditMode(treatment) = True
+    RenderCurrentGroups treatment
+    UpdateDraftStatus
+End Sub
+
+Private Sub LoadGroupAtIndex(ByVal groupIndex As Long)
+    Dim groups As Collection
+    Dim item As Variant
+    If Len(mCurrentTreatment) = 0 Then Exit Sub
+    If Not mCurrentGroups.Exists(mCurrentTreatment) Then Exit Sub
+    Set groups = mCurrentGroups(mCurrentTreatment)
+    If groupIndex < 1 Or groupIndex > groups.Count Then Exit Sub
+    item = groups(groupIndex)
+    mLoading = True
+    cboDayPattern.Value = CStr(item(0))
+    cboTime.Value = CStr(item(1))
+    cboProvider.Value = CStr(item(2))
+    mSelectedGroupIndex = groupIndex
+    mLoading = False
+End Sub
+
+Private Sub ReplaceGroupAtIndex(ByVal groupIndex As Long, ByVal newItem As Variant)
+    Dim oldGroups As Collection
+    Dim newGroups As Collection
+    Dim item As Variant
+    Dim i As Long
+    Set oldGroups = mCurrentGroups(mCurrentTreatment)
+    Set newGroups = New Collection
+    For i = 1 To oldGroups.Count
+        If i = groupIndex Then
+            newGroups.Add newItem
+        Else
+            item = oldGroups(i)
+            newGroups.Add item
+        End If
+    Next i
+    Set mCurrentGroups(mCurrentTreatment) = newGroups
+End Sub
+
+Private Function GroupEditorValuesAreComplete() As Boolean
+    If Len(Trim$(cboDayPattern.Value)) = 0 Then Exit Function
+    If Len(Trim$(cboTime.Value)) = 0 Then Exit Function
+    If RequiresProvider(mCurrentTreatment) And Len(Trim$(cboProvider.Value)) = 0 Then Exit Function
+    GroupEditorValuesAreComplete = True
+End Function
+
+Private Sub lstGroups_Click()
+    If mLoading Or lstGroups.ListIndex < 0 Then Exit Sub
+    LoadGroupAtIndex lstGroups.ListIndex + 1
+End Sub
+
+Private Sub cmdGroupAdd_Click()
+    Dim groups As Collection
+    On Error GoTo GroupError
+    If Len(mCurrentTreatment) = 0 Then Exit Sub
+    EnsureGroupEditMode mCurrentTreatment
+    If Not GroupEditorValuesAreComplete() Then
+        MsgBox "Συμπλήρωσε ημέρες, ώρα και τον απαιτούμενο θεραπευτή.", vbExclamation, "Νέα ομάδα"
+        Exit Sub
+    End If
+    Set groups = mCurrentGroups(mCurrentTreatment)
+    groups.Add Array(Trim$(cboDayPattern.Value), Trim$(cboTime.Value), Trim$(cboProvider.Value))
+    RenderCurrentGroups mCurrentTreatment
+    mSelectedGroupIndex = groups.Count
+    RefreshTreatmentRow mCurrentTreatment
+    UpdateDraftStatus
+    lblStatus.Caption = "Η ομάδα προστέθηκε στο πρόχειρο. Δεν έχει αποθηκευτεί στο Excel."
+    Exit Sub
+GroupError:
+    MsgBox Err.Description, vbExclamation, "Νέα ομάδα"
+End Sub
+
+Private Sub cmdGroupUpdate_Click()
+    On Error GoTo GroupError
+    If Len(mCurrentTreatment) = 0 Or mSelectedGroupIndex < 1 Then Exit Sub
+    If Not GroupEditorValuesAreComplete() Then
+        MsgBox "Συμπλήρωσε ημέρες, ώρα και τον απαιτούμενο θεραπευτή.", vbExclamation, "Ενημέρωση ομάδας"
+        Exit Sub
+    End If
+    EnsureGroupEditMode mCurrentTreatment
+    ReplaceGroupAtIndex mSelectedGroupIndex, _
+        Array(Trim$(cboDayPattern.Value), Trim$(cboTime.Value), Trim$(cboProvider.Value))
+    RenderCurrentGroups mCurrentTreatment
+    RefreshTreatmentRow mCurrentTreatment
+    UpdateDraftStatus
+    lblStatus.Caption = "Η ομάδα ενημερώθηκε στο πρόχειρο. Δεν έχει αποθηκευτεί στο Excel."
+    Exit Sub
+GroupError:
+    MsgBox Err.Description, vbExclamation, "Ενημέρωση ομάδας"
+End Sub
+
+Private Sub cmdGroupRemove_Click()
+    Dim oldGroups As Collection
+    Dim newGroups As Collection
+    Dim item As Variant
+    Dim i As Long
+    If Len(mCurrentTreatment) = 0 Or mSelectedGroupIndex < 1 Then Exit Sub
+    If Not mCurrentGroups.Exists(mCurrentTreatment) Then Exit Sub
+    Set oldGroups = mCurrentGroups(mCurrentTreatment)
+    If mSelectedGroupIndex > oldGroups.Count Then Exit Sub
+    Set newGroups = New Collection
+    For i = 1 To oldGroups.Count
+        If i <> mSelectedGroupIndex Then
+            item = oldGroups(i)
+            newGroups.Add item
+        End If
+    Next i
+    Set mCurrentGroups(mCurrentTreatment) = newGroups
+    mSelectedGroupIndex = 0
+    mLoading = True
+    cboDayPattern.Value = ""
+    cboTime.Value = ""
+    cboProvider.Value = ""
+    mLoading = False
+    RenderCurrentGroups mCurrentTreatment
+    RefreshTreatmentRow mCurrentTreatment
+    UpdateDraftStatus
+    lblStatus.Caption = "Η ομάδα αφαιρέθηκε από το πρόχειρο. Δεν έχει αποθηκευτεί στο Excel."
 End Sub
 
 Private Sub cboDayPattern_Change()
@@ -910,6 +1084,10 @@ def install_patient_program_ui(vbproject, *, position_control) -> None:
         ("Forms.ComboBox.1", "cboTime", None, 620, 238, 300, 22),
         ("Forms.Label.1", "lblProvider", "Θεραπευτής / όνομα", 620, 276, 350, 18),
         ("Forms.ComboBox.1", "cboProvider", None, 620, 296, 350, 22),
+        ("Forms.ListBox.1", "lstGroups", None, 620, 144, 390, 76),
+        ("Forms.CommandButton.1", "cmdGroupAdd", "Προσθήκη ομάδας", 620, 226, 122, 26),
+        ("Forms.CommandButton.1", "cmdGroupUpdate", "Ενημέρωση", 750, 226, 105, 26),
+        ("Forms.CommandButton.1", "cmdGroupRemove", "Αφαίρεση", 863, 226, 105, 26),
         ("Forms.Label.1", "lblPreference", "", 620, 336, 390, 42),
         ("Forms.Label.1", "lblStatus", "", 620, 388, 390, 48),
         ("Forms.CommandButton.1", "cmdAutoComplete", "Αυτόματη συμπλήρωση", 620, 446, 180, 30),
