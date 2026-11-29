@@ -14,6 +14,10 @@ if str(PYTHON_ROOT) not in sys.path:
 
 from rehab_core.base_schedule import materialize_sessions_for_date  # noqa: E402
 from rehab_core.daily_state import build_daily_session_states  # noqa: E402
+from rehab_core.patient_schedule import (  # noqa: E402
+    filter_replacement_options_for_patient_schedule,
+    validate_patient_cross_specialty_time,
+)
 from rehab_core.models import (  # noqa: E402
     ReplacementAssignment,
     ReplacementProviderKind,
@@ -190,6 +194,11 @@ def main() -> int:
             requested_time=args.time,
             timeslots=settings.standard_timeslots,
         )
+        options = filter_replacement_options_for_patient_schedule(
+            options,
+            target_session=target,
+            base_entries=base_entries,
+        )
         if not options:
             print("SAFETY STOP: no feasible replacement providers/timeslots found")
             return 2
@@ -216,6 +225,12 @@ def main() -> int:
                 return 0
         choice = choose_replacement_option(visible, selected_rank)
         option = choice.option
+        validate_patient_cross_specialty_time(
+            patient_id=patient.patient_id,
+            target_date=args.date,
+            target_time=option.recommended_time,
+            base_entries=base_entries,
+        )
 
         replacement = ReplacementAssignment(
             replacement_id="guided-preview-1",
