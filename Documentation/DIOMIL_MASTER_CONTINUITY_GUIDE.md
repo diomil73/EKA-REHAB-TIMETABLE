@@ -4276,3 +4276,17 @@ This is required because the bridge test additions came after the 26-pass batch.
 7. Only then prepare a disposable XLSM from an approved preview and test native Excel save-close-reopen equality. Do not open, save or modify the currently inspected workbook, frozen workbooks, quarantined outputs or production files.
 
 No workbook was opened or modified during the above Python test runs or GitHub source edits.
+
+
+### 2026-11-29 — PC verification: grouped patient-program bridge
+
+The operator ran the focused bridge test module after syncing the branch containing `expand-vba`:
+
+- Command: `python -m pytest -q Tests/test_patient_program_bridge.py`
+- Result: **23 passed in 6.94s**.
+
+This verifies the bridge module's existing tests plus the new grouped-request parsing and SLOT emission/rejection tests in the current local environment. It does not prove VBA invocation, workbook write, transaction rollback across both representations, or native Excel save-close-reopen.
+
+The grouped bridge protocol is now PC-tested. Next engineering work remains the grouped editor and preservation of repeated CURRENT records in `frmPatientScheduling`, followed by coordinated transactional persistence to `PATIENT_PLANNER` and `PROGRAM_WEEKLY_SLOTS`.
+
+No workbook was opened or modified for this test.
