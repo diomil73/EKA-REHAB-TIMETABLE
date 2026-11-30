@@ -2472,3 +2472,11 @@ The candidate validator now includes legacy-only PATIENT_PLANNER schedules for e
 Focused transaction tests and an additional native synthetic legacy-only overlap rejection case were added. The native harness now defines eight XLSM outputs. Current branch/code-test snapshot: `ba722d602b245523951e710c98ddd5e87b174ef1`; exact-HEAD CI is pending. Last GREEN baseline is run `46441830773` at `4d240dc8e7248780994f6daa0dee5887e8375e28` (3,169 Windows/Ubuntu tests, 233 safety tests per OS). Do not reuse that run as evidence for the new changes.
 
 No native Excel execution, workbook save, or patient-data write is claimed. Grouped Save remains disabled; MASTER renderer and transaction-module native install/readback plus the eight-output synthetic native harness remain PC-only. See Master Guide §4.279.
+
+### 2026-11-30 — Grouped Patient Program legacy-only overlap guard exact-HEAD CI GREEN
+
+Code/test HEAD `a3912e1c5f0acbf60fd1c6b547fa28050b65b3f3`; GitHub Actions run `46450118539`, 4/4 SUCCESS. Windows full regression 3,176 passed / 30 warnings; Ubuntu 3,176 passed / 28 warnings; synthetic safety 233 passed on each OS.
+
+The only failure in the prior run was a stale source-contract expectation using `weeklyTreatments.Exists(legacyTreatment)`. The VBA implementation stores the normalized treatment string in `treatment`; the test was aligned to the actual loop and dictionary key. No VBA behavior changed in this correction.
+
+Status: SOURCE/PYTHON CI GREEN for exact HEAD. Native Excel install/readback and execution of all eight synthetic XLSM scenarios remain pending. Native UserForm interaction remains untested. Grouped Save remains disabled and transaction remains unwired. Cross-patient therapist capacity/overlap, all-program-empty policy and failed-Save crash durability remain unresolved. No patient-care workbook was opened or modified.
