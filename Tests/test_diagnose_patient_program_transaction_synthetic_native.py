@@ -134,3 +134,22 @@ def test_synthetic_native_clear_harness_preserves_unrelated_treatment_projection
     assert "Mixed clear did not preserve the single-group Εργο legacy mirror" in clear_block
     assert "Mixed clear did not render the replacement Εργο MASTER cell" in clear_block
     assert "_assert_other_patient_unchanged(workbook)" in clear_block
+
+def test_synthetic_native_harness_rejects_clear_then_slot_order_before_any_write():
+    source = Path(diagnostic.__file__).read_text(encoding="utf-8")
+    assert "def _clear_then_slot_same_treatment_response" in source
+    assert r'f"CLEAR\\t{PATIENT_ID}\\tΦΘ\\t{SOURCE_CELL}"' in source
+    assert r'f"SLOT\\t{PATIENT_ID}\\tΦΘ\\tΔΕ\\t09:00' in source
+    assert "Treatment cannot contain both SLOT and CLEAR records" in source
+    assert 'outputs["reject_clear_slot_order"]' in source
+    assert "def _assert_original_target_state" in source
+
+
+def test_synthetic_native_harness_rejects_overlap_with_unchanged_treatment_partition():
+    source = Path(diagnostic.__file__).read_text(encoding="utf-8")
+    assert "def _overlap_with_unchanged_treatment_response" in source
+    assert r'f"SLOT\\t{PATIENT_ID}\\tΕργο\\tΔΕ\\t08:30' in source
+    assert "Grouped patient programme contains overlapping treatment intervals" in source
+    assert 'outputs["reject_unchanged_overlap"]' in source
+    assert "incoming_vs_unchanged_partition_overlap_rejection" in source
+
