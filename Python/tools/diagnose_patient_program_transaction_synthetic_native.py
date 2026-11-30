@@ -20,10 +20,13 @@ if str(PYTHON_ROOT) not in sys.path:
     sys.path.insert(0, str(PYTHON_ROOT))
 
 from rehab_excel.patient_program_master_render_vba import (
+    MASTER_RENDER_MODULE_CODE,
     MASTER_RENDER_MODULE_NAME,
     install_patient_program_master_render_module,
 )
 from rehab_excel.patient_program_transaction_vba import (
+    PATIENT_PROGRAM_TRANSACTION_MODULE_CODE,
+    PATIENT_PROGRAM_TRANSACTION_MODULE_NAME,
     install_patient_program_transaction_module,
 )
 
@@ -225,6 +228,29 @@ def _assert_other_patient_unchanged(workbook) -> None:
     assert _cell_text(master, 3, 4) == "OLD MASTER P002"
 
 
+def _component_source(workbook, component_name: str) -> str:
+    components = workbook.VBProject.VBComponents
+    for index in range(1, int(components.Count) + 1):
+        component = components.Item(index)
+        if str(component.Name).casefold() == component_name.casefold():
+            module = component.CodeModule
+            count = int(module.CountOfLines)
+            return str(module.Lines(1, count)) if count else ""
+    raise SyntheticPatientProgramNativeError(
+        f"Expected VBA component missing after reopen: {component_name}"
+    )
+
+
+def _assert_module_source(workbook, component_name: str, expected: str) -> None:
+    actual = _component_source(workbook, component_name)
+    canonical_actual = actual.replace("\\r\\n", "\\n").replace("\\r", "\\n").rstrip("\\n")
+    canonical_expected = expected.replace("\\r\\n", "\\n").replace("\\r", "\\n").rstrip("\\n")
+    if canonical_actual != canonical_expected:
+        raise SyntheticPatientProgramNativeError(
+            f"VBA source readback mismatch after reopen: {component_name}"
+        )
+
+
 def _open_readonly(path: Path):
     app = None
     workbook = None
@@ -292,6 +318,11 @@ def _run_success_case(output: Path, *, multi_group: bool) -> dict[str, str]:
 
     app, workbook = _open_readonly(output)
     try:
+        _assert_module_source(workbook, MASTER_RENDER_MODULE_NAME, MASTER_RENDER_MODULE_CODE)
+        _assert_module_source(
+            workbook, PATIENT_PROGRAM_TRANSACTION_MODULE_NAME,
+            PATIENT_PROGRAM_TRANSACTION_MODULE_CODE,
+        )
         planner = workbook.Worksheets("PATIENT_PLANNER")
         weekly = workbook.Worksheets("PROGRAM_WEEKLY_SLOTS")
         master = workbook.Worksheets("MASTER_SCHEDULE")
@@ -402,6 +433,11 @@ def _run_rollback_case(output: Path) -> None:
 
     app, workbook = _open_readonly(output)
     try:
+        _assert_module_source(workbook, MASTER_RENDER_MODULE_NAME, ROLLBACK_RENDERER_CODE)
+        _assert_module_source(
+            workbook, PATIENT_PROGRAM_TRANSACTION_MODULE_NAME,
+            PATIENT_PROGRAM_TRANSACTION_MODULE_CODE,
+        )
         planner = workbook.Worksheets("PATIENT_PLANNER")
         weekly = workbook.Worksheets("PROGRAM_WEEKLY_SLOTS")
         master = workbook.Worksheets("MASTER_SCHEDULE")
