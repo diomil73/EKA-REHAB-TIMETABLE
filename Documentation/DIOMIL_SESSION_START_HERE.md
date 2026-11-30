@@ -501,3 +501,15 @@ Next: draft a read-only linkage proposal and crash-state transition table. Keep 
 - Test-inclusive HEAD: `876a004b901bd6784ae97079bd2b042a35f985c9`, Actions run `46514051402`. Synthetic safety jobs passed; full Windows/Ubuntu regression jobs were still running when recorded. Wait for 4/4 success.
 - **Next PC action after exact-HEAD CI GREEN:** rerun only `diagnose_patient_program_transaction_native.py` using successful MASTER disposable preview as source and a fresh output. Preserve prior outputs; macros disabled; no patient data; no transaction invocation.
 - Do not repeat MASTER native gate, 66-component inventory or 3,206-test suite. Grouped Save remains disabled; eight-output synthetic harness remains downstream. Gate 2 and Apply/Restore remain closed.
+
+
+## 2026-11-30 — Transaction lexical-comparison repair CI GREEN
+
+- Exact code/test HEAD `bca66cd6bcf54b0154f6c7d6a638f10d8b481e49`, Actions run `46514246217`: **4/4 SUCCESS**.
+- Windows regression: 3,207 passed / 29 warnings.
+- Ubuntu regression: 3,207 passed / 31 warnings.
+- Synthetic safety: 233 passed on Windows and 233 on Ubuntu.
+- The lexical VBA comparator repair in the transaction native diagnostic and its source-contract tests passed exact-HEAD CI.
+- **Next PC action:** after clean tracked worktree and branch check, pull latest branch HEAD and rerun only `Python/tools/diagnose_patient_program_transaction_native.py`. Use `H10_MASTER_FINAL_NATIVE_20261130_230549.xlsm` as source and a fresh distinct output. Macros disabled; preserve previous failed output. No patient data or transaction invocation.
+- If GREEN, proceed to the separate eight-output synthetic native transaction harness. Do not repeat MASTER native gate or full regression.
+- Grouped Save remains disabled. No native transaction/rollback acceptance, patient-care workbook, Gate 2, Apply/Restore or operational authorization.
