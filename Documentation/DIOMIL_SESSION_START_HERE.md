@@ -460,3 +460,14 @@ Next: draft a read-only linkage proposal and crash-state transition table. Keep 
 - Added full-source `casefold_equivalent=True/False` classification to the diagnostic. This does not relax exact comparison or permit Save. CI is GREEN.
 - **Next PC action:** pull exact HEAD and rerun only MASTER native diagnostic against the approved disposable H10 source with a new output name. Preserve prior outputs; macros disabled. Review casefold result. Do not repeat inventory/regression.
 - No operational workbook, grouped Save, transaction module, eight-output harness, Gate 2 or Apply/Restore authorization.
+
+
+## 2026-11-30 — Latest MASTER native diagnostic checkpoint
+
+- PC diagnostic confirmed all six unrelated VBA source differences were casefold-equivalent; no component additions/removals, source unchanged, and failed output byte-identical to source (SHA-256 `ab6071296d958fe408c6ab73659886903d2d78e75c34a3253c901325d7510676`).
+- Implemented a lexical VBA source comparator: normalize code-token casing only; preserve string literals and apostrophe/Rem comments exactly. Applied before Save and after read-only reopen. Inventory and non-case differences remain fail-closed. MASTER renderer's own source readback remains exact.
+- Tests cover code casing, strings and both comment forms.
+- Exact HEAD `676f849697d3cbc29cb282ada30b539bb6b47f99`, Actions run `46511486004`: 4/4 success. Regression 3,205 passed on Windows (30 warnings) and Ubuntu (28 warnings); synthetic safety passed both.
+- **Next PC action:** clean-worktree check, fast-forward to exact HEAD, rerun only MASTER native diagnostic against approved disposable H10 source with new output name. Preserve previous outputs; macros disabled. If GREEN, proceed to isolated PatientProgramTransaction native install/readback gate.
+- No patient-care workbook, grouped Save, eight-output harness, Gate 2, Apply/Restore or operational transaction authorization.
+- Do not repeat inventory or regression absent a new change affecting their scope.
