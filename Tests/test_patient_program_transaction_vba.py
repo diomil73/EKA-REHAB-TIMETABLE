@@ -280,7 +280,7 @@ def test_native_legacy_day_pattern_parser_covers_single_letter_and_full_weekday_
                   'Case "Π", "ΠΑ", "ΠΑΡ", "ΠΑΡΑΣΚΕΥΗ'):
         assert token in legacy
     daily = CODE.split("Private Function TxIsDailyPattern", 1)[1].split("End Function", 1)[0]
-    assert 'token = "ΚΑΘ/ΝΑ" Or token = "ΚΑΘΗΜΕΡΙΝΑ"' in daily
+    assert 'token = "ΚΑΘ/ΝΑ" Or token = "ΚΑΘΗΜΕΡΙΝΑ" Or token = "ΚΑΘΗΜΕΡΙΝΟ"' in daily
 
 
 def test_native_grouped_transaction_verifies_provider_cell_cleared_for_multi_group_mirror():
