@@ -3246,3 +3246,16 @@ Code/test HEAD: `442bac2dd5bcd7645d566476126f5827a1055342`. CI for this exact HE
 
 ### 2026-11-30 — Grouped Patient Program current continuation
 The current grouped transaction and UserForm draft-safety checkpoint is in Master Guide §4.278. Tested code/test HEAD `4d240dc8e7248780994f6daa0dee5887e8375e28`; branch tip `783f7bb242df27abb6733cdb76ef180af15764d4` is documentation-only after that head. Exact-HEAD CI run `46441830773`: 3,169 passed Windows, 3,169 passed Ubuntu, synthetic safety 233 each, 4/4 SUCCESS. Native MASTER renderer, transaction-module install/readback and seven-output synthetic Excel execution remain PC-only. Grouped Save is not wired.
+
+
+### 2026-11-30 — Legacy-only PATIENT_PLANNER overlap validation added
+
+The last exact-HEAD CI GREEN baseline remains code/test HEAD `4d240dc8e7248780994f6daa0dee5887e8375e28`, run `46441830773`: Windows 3,169 passed / 33 warnings; Ubuntu 3,169 passed / 30 warnings; synthetic safety 233 each. The newer code/test tree `0964cacb26e3536bad70ce9e0854cf4e49a3a487` is pending exact-HEAD CI verification. Do not treat the earlier run as covering the new changes.
+
+A source review found that candidate overlap validation included incoming SLOTs and unchanged PROGRAM_WEEKLY_SLOTS rows, but omitted untouched treatment programmes stored only in PATIENT_PLANNER. This is a real representation: weekly slots supersede only the matching patient+treatment planner cell; all other legacy cells remain active.
+
+Native VBA now adds every unchanged legacy-only treatment schedule to the candidate before validating overlaps. Blank day patterns and `Καθ/να` expand Monday-Friday; legacy abbreviations include single-letter Δ and Π. Missing source headers, invalid time/day values and missing required ΦΘ/robotic therapist fail closed. The 45-minute standard / 30-minute Ανακλινόμενο overlap check remains before any write.
+
+Focused source tests were added. The native synthetic harness now has eight outputs, including a new legacy-only case: a daily ΦΘ at 08:00 must reject a Tuesday Εργο at 08:30 before writes and preserve all three projections after read-only reopen. No native Excel run has occurred; no patient-care workbook was opened or modified. Grouped Save remains disabled and the transaction remains unwired.
+
+See Master Guide §4.279 for exact commits and PC sequence.
