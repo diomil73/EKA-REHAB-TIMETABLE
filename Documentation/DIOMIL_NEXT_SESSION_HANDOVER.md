@@ -3,7 +3,7 @@
 **Repository:** diomil73/EKA-REHAB-TIMETABLE  
 **Branch:** work/afternoon-medical-scope-20261115  
 **Last operator-confirmed local HEAD:** NOT YET RECONFIRMED after the latest cloud commits  
-**Last checked GitHub branch HEAD before this handover refresh:** 79502f2041bbb88a8161e53f8dc2bf2868da6c58  
+**Last checked GitHub branch HEAD before this handover refresh:** ba722d602b245523951e710c98ddd5e87b174ef1  
 **Date:** 2026-11-30
 
 ## Read first, in this order
@@ -612,7 +612,7 @@ A source review found that native candidate overlap validation covered unchanged
 
 Implemented:
 - Native VBA candidate validation now combines incoming slots, unchanged weekly partitions, and legacy-only PATIENT_PLANNER schedules for treatments with no weekly rows.
-- Blank day pattern and all Python-reader daily aliases (`Καθ/να`, `Καθημερινά`, `Καθημερινό`) expand Monday-Friday; legacy weekday aliases are normalized, including single-letter Δ and Π.
+- Blank day pattern and all Python-reader daily aliases (`Καθ/να`, `Καθημερινά`, `Καθημερινό`) expand Monday-Friday; legacy weekday aliases are normalized, including single-letter Δ and Π. The synthetic legacy-only fixture also seeds non-overlapping `Καθημερινά`, `Καθημερινό` and `Δ-Τρ-Τε-Πε-Π` schedules to exercise those parser branches natively.
 - Missing source headers, invalid time/day values and missing required ΦΘ/robotic therapist fail closed.
 - The combined 45/30-minute interval check still runs before the first workbook mutation.
 - Added focused source-contract tests and a new native synthetic rejection case: a legacy-only daily ΦΘ at 08:00 must reject an incoming Tuesday Εργο at 08:30 before writes.
@@ -628,7 +628,7 @@ Commits:
 - `755cd8aeb9958e768ad565494ba62e5d45346e12` — harness source-contract test.
 - `0964cacb26e3536bad70ce9e0854cf4e49a3a487` — assertion correction.
 
-**Next cloud/mobile action:** verify exact-HEAD CI for `344e796b...`. If it fails, fix only affected tests and do not rerun unrelated green suites.
+**Next cloud/mobile action:** verify exact-HEAD CI for `ba722d...`. If it fails, fix only affected tests and do not rerun unrelated green suites.
 
 **Next PC sequence:** unchanged in substance, but the synthetic native transaction harness now has eight outputs: (1) MASTER renderer disposable install/readback; (2) transaction-module install/readback on a separate fresh disposable; (3) run the eight-output synthetic harness from scratch. Preserve all outputs/logs and stop on SAFETY_STOP. Never run the synthetic harness against H10 or a patient-care workbook.
 
