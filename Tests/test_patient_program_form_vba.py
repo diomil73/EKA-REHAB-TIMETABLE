@@ -406,6 +406,8 @@ def test_form_tracks_original_groups_to_distinguish_explicit_clear_from_empty_ne
     assert "If groups.Count = 0 Then" in builder
     assert "If mHadCurrentGroups.Exists(treatment) And groupMode Then" in builder
     assert 'clearPayload = treatment & "|" & CStr(mSourceCells(treatment))' in builder
+    assert "slotRequestCount = 0 And clearRequestCount > 0" in builder
+    assert "πριν εγκριθεί ρητά η περίπτωση κενού προγράμματος" in builder
 
 
 def test_form_validation_counts_explicit_clear_records_without_writing_workbook():
