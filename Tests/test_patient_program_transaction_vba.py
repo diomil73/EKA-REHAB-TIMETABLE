@@ -148,7 +148,11 @@ def test_native_grouped_transaction_restores_application_event_state_on_failure(
     assert "TxRestoreSnapshot planner, plannerSnapshot" in error_block
     assert "TxRestoreSnapshot weekly, weeklySnapshot" in error_block
     assert "TxRestoreSnapshot master, masterSnapshot" in error_block
-    assert "If eventsCaptured Then Application.EnableEvents = previousEvents" in error_block
+    assert "If eventsCaptured Then" in error_block
+    assert "Application.EnableEvents = previousEvents" in error_block
+    assert "TxVerifySnapshot planner, plannerSnapshot" in error_block
+    assert "TxVerifySnapshot weekly, weeklySnapshot" in error_block
+    assert "TxVerifySnapshot master, masterSnapshot" in error_block
 
 
 def test_native_grouped_transaction_matches_canonical_duplicate_weekday_rules():
@@ -262,5 +266,23 @@ def test_native_grouped_transaction_does_not_claim_rollback_after_successful_sav
     assert "commitComplete = True" in CODE
     error_block = CODE.split("TransactionError:", 1)[1]
     assert "If writesStarted And Not commitComplete Then" in error_block
-    assert "transaction was saved; post-save cleanup failed. Do not retry:" in error_block
+    assert "If Len(cleanupFailure) = 0 Then Exit Sub" in error_block
+    assert "transaction was saved; Excel event-state cleanup failed. Do not retry:" in error_block
+
+def test_native_grouped_transaction_verifies_values_and_formats_after_snapshot_restore():
+    assert "Private Sub TxVerifySnapshot(ByVal ws As Worksheet, ByVal snapshot As Object)" in CODE
+    verifier = CODE.split("Private Sub TxVerifySnapshot", 1)[1].split("End Sub", 1)[0]
+    for marker in (
+        "target.Formula",
+        "target.NumberFormat",
+        "target.WrapText",
+        "target.HorizontalAlignment",
+        "target.VerticalAlignment",
+    ):
+        assert marker in verifier
+    error_block = CODE.split("TransactionError:", 1)[1]
+    assert "TxVerifySnapshot planner, plannerSnapshot" in error_block
+    assert "TxVerifySnapshot weekly, weeklySnapshot" in error_block
+    assert "TxVerifySnapshot master, masterSnapshot" in error_block
+    assert "rollback could not be verified; workbook state is uncertain" in error_block
 
