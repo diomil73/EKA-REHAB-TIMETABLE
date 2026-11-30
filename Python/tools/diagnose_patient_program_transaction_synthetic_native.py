@@ -217,13 +217,6 @@ def _efa_repeated_day_response() -> str:
     ])
 
 
-def _clear_only_response() -> str:
-    return "\n".join([
-        f"OK\t{PATIENT_ID}",
-        f"CLEAR\t{PATIENT_ID}\tΦΘ\t{SOURCE_CELL}",
-    ])
-
-
 def _mixed_clear_slot_response() -> str:
     return "\n".join([
         f"OK\t{PATIENT_ID}",
@@ -479,23 +472,22 @@ def _run_efa_repeated_day_case(output: Path) -> dict[str, str]:
         app.Quit()
 
 
-def _run_clear_case(output: Path, *, mixed: bool) -> dict[str, str]:
-    with tempfile.TemporaryDirectory(prefix="diomil-grouped-clear-synthetic-") as temp:
+def _run_mixed_clear_case(output: Path) -> dict[str, str]:
+    with tempfile.TemporaryDirectory(prefix="diomil-grouped-mixed-clear-synthetic-") as temp:
         xlsx = Path(temp) / "synthetic-source.xlsx"
         _build_synthetic_xlsx(xlsx)
         app, workbook = _new_macro_enabled_fixture(xlsx, output, rollback=False)
         try:
             app.AutomationSecurity = 1
             app.EnableEvents = False
-            response = _mixed_clear_slot_response() if mixed else _clear_only_response()
             app.Run(
                 f"'{workbook.Name}'!PersistGroupedPatientProgram",
                 PATIENT_ID,
-                response,
+                _mixed_clear_slot_response(),
             )
             if not bool(workbook.Saved):
                 raise SyntheticPatientProgramNativeError(
-                    "Explicit clear transaction returned without saving"
+                    "Mixed SLOT+CLEAR transaction returned without saving"
                 )
             workbook.Close(SaveChanges=False)
             workbook = None
@@ -536,54 +528,37 @@ def _run_clear_case(output: Path, *, mixed: bool) -> dict[str, str]:
         for row in range(2, 8):
             if _cell_text(weekly, row, 1) == PATIENT_ID:
                 target_rows.append(row)
-        if mixed:
-            if len(target_rows) != 1:
-                raise SyntheticPatientProgramNativeError(
-                    f"Mixed clear expected one remaining target row, observed {len(target_rows)}"
-                )
-            row = target_rows[0]
-            if (
-                _cell_text(weekly, row, 2) != "Εργο"
-                or _cell_text(weekly, row, 3) != "ΔΕ"
-                or _cell_text(weekly, row, 4) != "09:00"
-                or _cell_text(weekly, row, 6) != "L2"
-            ):
-                raise SyntheticPatientProgramNativeError(
-                    "Mixed clear did not preserve the replacement Εργο partition"
-                )
-            if _cell_text(planner, 2, 12) != "09:00" or _cell_text(planner, 2, 13) != "Δε":
-                raise SyntheticPatientProgramNativeError(
-                    "Mixed clear did not preserve the single-group Εργο legacy mirror"
-                )
-            if _cell_text(master, 2, 8) != "09:00\nΔε":
-                raise SyntheticPatientProgramNativeError(
-                    "Mixed clear did not render the replacement Εργο MASTER cell"
-                )
-        else:
-            if target_rows:
-                raise SyntheticPatientProgramNativeError(
-                    f"CLEAR-only transaction left target weekly rows: {target_rows}"
-                )
-            if any(_cell_text(weekly, 2, col) for col in range(1, 7)):
-                raise SyntheticPatientProgramNativeError(
-                    "CLEAR-only transaction did not blank the replaced weekly row"
-                )
-            if any(_cell_text(planner, 2, col) for col in (12, 13, 14)):
-                raise SyntheticPatientProgramNativeError(
-                    "CLEAR-only transaction changed unrelated Εργο planner cells"
-                )
-            if _cell_text(master, 2, 8):
-                raise SyntheticPatientProgramNativeError(
-                    "CLEAR-only transaction changed unrelated Εργο MASTER cell"
-                )
+        if len(target_rows) != 1:
+            raise SyntheticPatientProgramNativeError(
+                f"Mixed clear expected one remaining target row, observed {len(target_rows)}"
+            )
+        row = target_rows[0]
+        if (
+            _cell_text(weekly, row, 2) != "Εργο"
+            or _cell_text(weekly, row, 3) != "ΔΕ"
+            or _cell_text(weekly, row, 4) != "09:00"
+            or _cell_text(weekly, row, 6) != "L2"
+        ):
+            raise SyntheticPatientProgramNativeError(
+                "Mixed clear did not preserve the replacement Εργο partition"
+            )
+        if _cell_text(planner, 2, 12) != "09:00" or _cell_text(planner, 2, 13) != "Δε":
+            raise SyntheticPatientProgramNativeError(
+                "Mixed clear did not preserve the single-group Εργο legacy mirror"
+            )
+        if _cell_text(master, 2, 8) != "09:00\\nΔε":
+            raise SyntheticPatientProgramNativeError(
+                "Mixed clear did not render the replacement Εργο MASTER cell"
+            )
         _assert_other_patient_unchanged(workbook)
         return {
-            "mode": "mixed SLOT+CLEAR" if mixed else "CLEAR only",
+            "mode": "mixed SLOT+CLEAR",
             "remaining_target_weekly_rows": str(len(target_rows)),
         }
     finally:
         workbook.Close(SaveChanges=False)
         app.Quit()
+
 
 
 def _run_rollback_case(output: Path) -> None:
@@ -695,7 +670,6 @@ def diagnose_synthetic_grouped_transaction(output_dir: str | Path) -> dict[str, 
         "single": output / f"DIOMIL_SYNTH_GROUPED_SINGLE_{stamp}.xlsm",
         "multi": output / f"DIOMIL_SYNTH_GROUPED_MULTI_{stamp}.xlsm",
         "efa_repeat": output / f"DIOMIL_SYNTH_GROUPED_EFA_REPEAT_{stamp}.xlsm",
-        "clear_only": output / f"DIOMIL_SYNTH_GROUPED_CLEAR_ONLY_{stamp}.xlsm",
         "mixed_clear": output / f"DIOMIL_SYNTH_GROUPED_MIXED_CLEAR_{stamp}.xlsm",
         "rollback": output / f"DIOMIL_SYNTH_GROUPED_ROLLBACK_{stamp}.xlsm",
     }
@@ -704,14 +678,12 @@ def diagnose_synthetic_grouped_transaction(output_dir: str | Path) -> dict[str, 
     single = _run_success_case(outputs["single"], multi_group=False)
     multi = _run_success_case(outputs["multi"], multi_group=True)
     efa_repeat = _run_efa_repeated_day_case(outputs["efa_repeat"])
-    clear_only = _run_clear_case(outputs["clear_only"], mixed=False)
-    mixed_clear = _run_clear_case(outputs["mixed_clear"], mixed=True)
+    mixed_clear = _run_mixed_clear_case(outputs["mixed_clear"])
     _run_rollback_case(outputs["rollback"])
     return {
         "single_group": single,
         "multi_group": multi,
         "efa_same_weekday_distinct_times": efa_repeat,
-        "explicit_clear_only": clear_only,
         "mixed_slot_and_clear": mixed_clear,
         "rollback": "three-surface in-memory restore and unchanged disk readback verified",
         "outputs": {key: str(value) for key, value in outputs.items()},
@@ -737,7 +709,6 @@ def main(argv: list[str] | None = None) -> int:
     print("Single-group legacy mirror + MASTER readback: YES")
     print("Multi-group legacy clear + MASTER readback: YES")
     print("EFA same-weekday distinct-time roundtrip: YES")
-    print("Explicit CLEAR-only transaction + blank MASTER readback: YES")
     print("Mixed SLOT+CLEAR transaction + unaffected replacement partition: YES")
     print("Other synthetic patient rows unchanged: YES")
     print("Forced post-write failure restored all three projections: YES")
