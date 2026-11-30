@@ -134,7 +134,8 @@ def test_native_grouped_transaction_validates_existing_weekly_source_before_muta
 
 def test_native_grouped_transaction_preserves_existing_weekly_row_extent_across_all_columns():
     assert "For colIndex = 1 To 6" in CODE
-    assert "TxLastWeeklyRow = weekly.Cells(weekly.Rows.Count, colIndex).End(xlUp).Row" in CODE
+    assert "candidate = weekly.Cells(weekly.Rows.Count, colIndex).End(xlUp).Row" in CODE
+    assert "If candidate > TxLastWeeklyRow Then TxLastWeeklyRow = candidate" in CODE
     assert "TxSnapshotRange weekly, 1, lastWeeklyRow + slots.Count, 1, 6, weeklySnapshot" in CODE
 
 
