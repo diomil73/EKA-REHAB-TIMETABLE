@@ -1,0 +1,123 @@
+from rehab_excel.patient_program_transaction_vba import (
+    PATIENT_PROGRAM_TRANSACTION_MODULE_CODE as CODE,
+    PATIENT_PROGRAM_TRANSACTION_MODULE_NAME as MODULE_NAME,
+    install_patient_program_transaction_module,
+)
+
+
+def test_native_grouped_transaction_is_isolated_from_legacy_save():
+    assert MODULE_NAME == "PatientProgramTransaction"
+    assert "Public Sub PersistGroupedPatientProgram(ByVal patientId As String, ByVal response As String)" in CODE
+    assert "SavePatientProgramAtomic" not in CODE
+    assert "cmdSaveProgram" not in CODE
+
+
+def test_grouped_response_is_patient_bound_and_strictly_parsed():
+    assert 'Case "OK"' in CODE
+    assert 'Case "SLOT"' in CODE
+    assert 'Case "ERROR"' in CODE
+    assert "Grouped response PatientID mismatch" in CODE
+    assert "SLOT PatientID mismatch" in CODE
+    assert "Malformed SLOT record" in CODE
+    assert "Non-canonical SLOT start time" in CODE
+    assert "Duplicate grouped SLOT record" in CODE
+    assert "Invalid weekday in grouped response" in CODE
+
+
+def test_grouped_transaction_checks_treatment_source_and_required_provider():
+    assert "TxKnownTreatment" in CODE
+    assert "SLOT SourceCell does not match PATIENT_PLANNER" in CODE
+    assert "Required therapist missing from SLOT" in CODE
+    assert "Required provider column missing" in CODE
+    assert "Duplicate worksheet header" in CODE
+    assert "Duplicate PatientID row" in CODE
+
+
+def test_grouped_transaction_snapshots_and_restores_all_three_projections():
+    assert "TxSnapshotRange weekly" in CODE
+    assert "TxSnapshotCell planner" in CODE
+    assert "TxSnapshotRange master" in CODE
+    assert "TxRestoreSnapshot planner, plannerSnapshot" in CODE
+    assert "TxRestoreSnapshot weekly, weeklySnapshot" in CODE
+    assert "TxRestoreSnapshot master, masterSnapshot" in CODE
+    assert "Application.EnableEvents = previousEvents" in CODE
+
+
+def test_grouped_transaction_verifies_weekly_planner_and_master_before_save():
+    assert "TxVerifyWeekly weekly, patientId, slots, treatments" in CODE
+    assert "Legacy planner cells did not clear" in CODE
+    assert "RefreshMasterPatientProgram" in CODE
+    assert "MASTER grouped display readback mismatch" in CODE
+    assert CODE.index("TxVerifyWeekly weekly, patientId, slots, treatments") < CODE.index("ThisWorkbook.Save")
+    assert CODE.index("MASTER grouped display readback mismatch") < CODE.index("ThisWorkbook.Save")
+    assert CODE.count("ThisWorkbook.Save") == 1
+
+
+def test_grouped_transaction_reuses_old_rows_and_appends_without_shifting_other_patients():
+    assert "oldRows.Add CStr(treatment), rowsForTreatment" in CODE
+    assert "rowIndex = CLng(rowsForTreatment(rowPosition))" in CODE
+    assert "rowIndex = nextRow" in CODE
+    assert "weekly.Rows" not in CODE
+    assert "weekly.Cells(CLng(item), colIndex).ClearContents" in CODE
+
+
+def test_grouped_transaction_fails_closed_and_rolls_back_in_memory():
+    assert "On Error GoTo TransactionError" in CODE
+    assert "Grouped patient-program transaction rolled back in memory" in CODE
+    assert "PROGRAM_WEEKLY_SLOTS headers differ from contract" in CODE
+    assert "MASTER patient header row missing" in CODE
+    assert "MASTER psychology column is unavailable" in CODE
+    assert "PROGRAM_WEEKLY_SLOTS row capacity exceeded" in CODE
+
+
+def test_installer_changes_only_the_dedicated_standard_module():
+    class FakeCodeModule:
+        def __init__(self):
+            self.text = ""
+
+        @property
+        def CountOfLines(self):
+            return len(self.text.splitlines())
+
+        def DeleteLines(self, start, count):
+            self.text = ""
+
+        def AddFromString(self, value):
+            self.text = value
+
+    class FakeComponent:
+        def __init__(self, name):
+            self.Name = name
+            self.CodeModule = FakeCodeModule()
+
+    class FakeComponents:
+        def __init__(self):
+            self.items = {"Unrelated": FakeComponent("Unrelated")}
+            self.added = []
+
+        def __call__(self, name):
+            if name not in self.items:
+                raise KeyError(name)
+            return self.items[name]
+
+        def Add(self, component_type):
+            component = FakeComponent("")
+            self.added.append((component_type, component))
+            return component
+
+    class FakeProject:
+        def __init__(self):
+            self.VBComponents = FakeComponents()
+
+    project = FakeProject()
+    unrelated = project.VBComponents.items["Unrelated"]
+    unrelated.CodeModule.AddFromString("Option Explicit\nPrivate Sub Keep()\nEnd Sub")
+
+    install_patient_program_transaction_module(project)
+
+    assert len(project.VBComponents.added) == 1
+    component_type, installed = project.VBComponents.added[0]
+    assert component_type == 1
+    assert installed.Name == MODULE_NAME
+    assert installed.CodeModule.text == CODE
+    assert unrelated.CodeModule.text == "Option Explicit\nPrivate Sub Keep()\nEnd Sub"
