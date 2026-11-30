@@ -3336,3 +3336,7 @@ The proposal was strengthened after inspecting `validate_phase_verifier_report()
 - The current phase report validator rejects REPORT_ADAPTER_ONLY/NOT_IMPLEMENTED contracts, and trusted attestation always denies. No positive receipt is currently possible.
 
 Updated proposal commit: `2177337cd3874ff93039a8e7d3a311d2b5eae2a5`. Documentation only; no code/schema/VBA/workbook change.
+
+### Proposal refinement CI
+
+Exact proposal-refinement documentation HEAD `070ea2bc3206bed004aabb80618d9a3e8c68a052`; run `46464712652`, 4/4 SUCCESS: Windows 3,203 passed / 30 warnings; Ubuntu 3,203 passed / 28 warnings; synthetic safety both SUCCESS. Documentation-only; no code/test change.
