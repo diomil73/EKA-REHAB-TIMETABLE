@@ -5150,3 +5150,51 @@ This installs only the `PatientProgramTransaction` standard module, saves/closes
 ### Boundaries
 
 The transaction module remains unwired from the UserForm; grouped Save remains disabled. No native transaction execution, rollback acceptance, visual rendering acceptance, patient-care workbook modification, Gate 2, Apply/Restore or operational transaction authorization is established by the MASTER module result.
+
+
+## 4.286 — Transaction native diagnostic aligned with proven VBA lexical comparator; CI pending
+
+**Checkpoint:** 30/11/2026. **Branch:** `work/afternoon-medical-scope-20261115`. **Current code/test HEAD:** `876a004b901bd6784ae97079bd2b042a35f985c9`.
+
+### PC native result and safety boundary
+
+The first isolated `PatientProgramTransaction` installation attempt used the successful MASTER disposable preview as source and stopped before Save:
+
+- `Unrelated VBA component inventory/source changed`
+- added components: none; missing components: none
+- reported source changes: `moddailyinputaction`, `modglobalreplacementaction`, `patientprogrammasterrender`, `φύλλο1`, `φύλλο22`
+- source workbook unchanged: YES
+- failed disposable output preserved: `Excel/previews/H10_TRANSACTION_NATIVE_20261130_230944.xlsm`
+- output SHA-256: `38a70fe0025d8e3336a1f6d40e88de822a7313fe512134ecaa416e8fa6b961c3`
+
+No transaction was invoked and no patient data was written. Do not repeat this failed output or alter it.
+
+### Diagnostic repair committed
+
+The transaction diagnostic had stricter raw-source equality than the already proven MASTER native diagnostic. Reused the established lexical VBA comparator from `diagnose_patient_program_master_render_native.py` for:
+1. unrelated component comparisons immediately after installation;
+2. unrelated component comparisons after saved read-only reopen;
+3. the `PatientProgramTransaction` module's own pre-save and post-reopen source readback.
+
+Only executable VBA token casing may normalize. String literals, apostrophe comments and `Rem` comments remain exact. Component additions/removals and all non-lexical source changes remain fail-closed. Mismatch reporting remains content-safe.
+
+Updated `Tests/test_diagnose_patient_program_transaction_native.py` to enforce use of the comparator and privacy-safe mismatch signatures.
+
+### CI status
+
+- Diagnostic implementation commit: `df5e3b8d5e3e5fb3d497776c54d096cd73cec021`, run `46514018934` (superseded by the test-inclusive exact HEAD run).
+- Test-inclusive exact HEAD: `876a004b901bd6784ae97079bd2b042a35f985c9`, run `46514051402`; at checkpoint time the run is still in progress. Both synthetic safety jobs have succeeded; both full regression jobs are running. Do not call CI GREEN until all four jobs complete successfully.
+
+### Next PC action
+
+No PC rerun until exact-HEAD CI `876a004b901bd6784ae97079bd2b042a35f985c9` is 4/4 SUCCESS. Then:
+1. Fast-forward to the verified exact HEAD after confirming the correct branch and clean tracked worktree.
+2. Run ONLY `Python/tools/diagnose_patient_program_transaction_native.py`.
+3. Use source `Excel/previews/H10_MASTER_FINAL_NATIVE_20261130_230549.xlsm` and a distinct new timestamped output.
+4. Keep macros disabled; preserve both the successful MASTER source and failed transaction output. No patient data or transaction invocation.
+
+If the isolated transaction module gate becomes GREEN, proceed to the separately scoped eight-output synthetic native harness. Do not repeat MASTER installation/readback, the 66-component inventory, or the full regression without a relevant code change.
+
+### Boundaries
+
+This repair changes diagnostic comparison logic only; no production VBA transaction behavior or workbook was changed. Grouped Save remains disabled. No native transaction execution, rollback acceptance, patient-care workbook modification, Gate 2, Apply/Restore or operational transaction authorization.
