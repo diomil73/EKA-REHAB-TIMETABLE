@@ -4900,6 +4900,8 @@ Commits for this checkpoint:
 - `0964cacb26e3536bad70ce9e0854cf4e49a3a487` — correct the raw delimiter assertion.
 - `8723c2e08c13e23ea34f3e570933e1aeca27922e` — align all accepted daily aliases.
 - `344e796b97821a5b4441cdc1655b25eb98e73a91` — extend the focused daily-alias source test.
+- `dfaf439f05314609e1c958e0c56db5e65e4fa0dc` — expand native synthetic fixture to exercise all daily aliases and weekday tokens.
+- `ba722d602b245523951e710c98ddd5e87b174ef1` — assert the expanded fixture contract.
 
 ### Evidence boundary and next actions
 
