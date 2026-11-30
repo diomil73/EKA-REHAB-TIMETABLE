@@ -70,3 +70,12 @@ def test_synthetic_transaction_outputs_are_exclusive_and_never_overwritten(tmp_p
     assert "if any(path.exists() for path in outputs.values())" in source
     assert "Synthetic output collision; no overwrite" in source
     assert output.read_bytes() == b"existing"
+
+
+def test_synthetic_native_harness_reads_back_exact_vba_sources_after_reopen():
+    source = Path(diagnostic.__file__).read_text(encoding="utf-8")
+    assert "def _component_source(" in source
+    assert "def _assert_module_source(" in source
+    assert "_assert_module_source(workbook, MASTER_RENDER_MODULE_NAME, MASTER_RENDER_MODULE_CODE)" in source
+    assert "PATIENT_PROGRAM_TRANSACTION_MODULE_CODE" in source
+    assert "VBA source readback mismatch after reopen" in source
