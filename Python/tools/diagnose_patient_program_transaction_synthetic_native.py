@@ -243,8 +243,8 @@ def _component_source(workbook, component_name: str) -> str:
 
 def _assert_module_source(workbook, component_name: str, expected: str) -> None:
     actual = _component_source(workbook, component_name)
-    canonical_actual = actual.replace("\\r\\n", "\\n").replace("\\r", "\\n").rstrip("\\n")
-    canonical_expected = expected.replace("\\r\\n", "\\n").replace("\\r", "\\n").rstrip("\\n")
+    canonical_actual = actual.replace("\r\n", "\n").replace("\r", "\n").rstrip("\n")
+    canonical_expected = expected.replace("\r\n", "\n").replace("\r", "\n").rstrip("\n")
     if canonical_actual != canonical_expected:
         raise SyntheticPatientProgramNativeError(
             f"VBA source readback mismatch after reopen: {component_name}"
