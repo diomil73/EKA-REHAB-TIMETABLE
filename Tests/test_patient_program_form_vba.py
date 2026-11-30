@@ -468,3 +468,35 @@ def test_form_validation_rejects_all_program_empty_even_when_clear_records_exist
     assert "If slotCount = 0 Then" in validation
     assert "clearCount" in validation
     assert "πριν εγκριθεί ρητά η περίπτωση κενού προγράμματος" in validation
+
+def test_grouped_editor_blocks_uncommitted_changes_when_switching_group_list_item():
+    code = PATIENT_PROGRAM_FORM_CODE
+    start = code.index("Private Sub lstGroups_Click")
+    end = code.index("End Sub", start)
+    handler = code[start:end]
+    assert "GroupEditorHasUncommittedChanges()" in handler
+    assert "lstGroups.ListIndex = mSelectedGroupIndex - 1" in handler
+    assert "lstGroups.ListIndex = -1" in handler
+    assert "Πάτησε Ενημέρωση ή Προσθήκη πριν αλλάξεις ομάδα." in handler
+    assert "EnsureGroupEditMode mCurrentTreatment" in handler
+    assert "LoadGroupAtIndex requestedIndex" in handler
+    assert handler.index("GroupEditorHasUncommittedChanges()") < handler.index(
+        "EnsureGroupEditMode mCurrentTreatment"
+    ) < handler.index("LoadGroupAtIndex requestedIndex")
+
+
+def test_grouped_editor_remove_blocks_uncommitted_changes_before_mutating_collection():
+    code = PATIENT_PROGRAM_FORM_CODE
+    start = code.index("Private Sub cmdGroupRemove_Click")
+    end = code.index("End Sub", start)
+    handler = code[start:end]
+    assert "If GroupEditorHasUncommittedChanges() Then" in handler
+    assert "Πάτησε Ενημέρωση ή Προσθήκη πριν αφαιρέσεις ομάδα." in handler
+    assert handler.index("GroupEditorHasUncommittedChanges()") < handler.index(
+        "Set oldGroups = mCurrentGroups(mCurrentTreatment)"
+    )
+    assert handler.index("GroupEditorHasUncommittedChanges()") < handler.index(
+        "EnsureGroupEditMode mCurrentTreatment"
+    )
+    assert "ThisWorkbook.Save" not in handler
+
