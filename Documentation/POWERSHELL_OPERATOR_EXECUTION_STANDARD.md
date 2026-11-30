@@ -87,3 +87,14 @@ The MASTER renderer and PatientProgramTransaction source-install/readback diagno
 `python Python/tools/diagnose_patient_program_transaction_synthetic_native.py --output-dir <fresh Excel/previews folder>`
 
 This harness has no source-workbook argument. It creates eight new synthetic XLSM files from scratch with fictional IDs, installs the two VBA modules, executes the transaction only in those synthetic files, saves/closes/reopens read-only and verifies success/rejection/rollback scenarios. It may execute macros only inside those newly generated synthetic workbooks using isolated Excel instances. Never enable macros in H10 or another patient-care workbook for this task. Close all existing Excel windows before execution, preserve all eight candidates and the full log, and stop on any SAFETY STOP. The exact current command and evidence boundary are in Master Guide §4.288.
+
+
+## 2026-11-30 — Exact HEAD CI GREEN; eight-output synthetic native transaction is next
+
+Exact branch HEAD `d4ef34ee7ae889c547e7f41eedc12c39631ca244`; GitHub Actions run `46522096891`: 4/4 SUCCESS. Windows full regression 3,208 passed / 30 warnings; Ubuntu 3,208 passed / 28 warnings; synthetic safety passed on both OS.
+
+With all Excel windows closed, sync the branch fast-forward-only and run only:
+
+`python Python/tools/diagnose_patient_program_transaction_synthetic_native.py --output-dir <fresh Excel/previews folder>`
+
+Use a new timestamped directory under `Excel/previews`, capture the full transcript and native exit code, preserve all eight generated synthetic XLSM files, and stop on any `SAFETY STOP` or nonzero exit. The harness has no source-workbook argument and creates fictional-only workbooks from scratch. It may invoke macros only in those newly created synthetic candidates. Never run it against H10 or any patient-care workbook. Do not repeat either native module install/readback gate or the full regression.
