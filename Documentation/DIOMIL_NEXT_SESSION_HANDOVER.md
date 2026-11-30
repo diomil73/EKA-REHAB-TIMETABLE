@@ -3,7 +3,7 @@
 **Repository:** diomil73/EKA-REHAB-TIMETABLE  
 **Branch:** work/afternoon-medical-scope-20261115  
 **Last operator-confirmed local HEAD:** NOT YET RECONFIRMED after the latest cloud commits  
-**Last checked GitHub branch HEAD before this handover refresh:** a3912e1c5f0acbf60fd1c6b547fa28050b65b3f3  
+**Last checked GitHub branch HEAD before this handover refresh:** 88ccdc819bf37a404691e8547bc6b7d9b5f26825  
 **Date:** 2026-11-30
 
 ## Read first, in this order
