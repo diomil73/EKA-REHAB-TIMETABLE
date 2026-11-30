@@ -4859,3 +4859,52 @@ The focused source-contract tests for list selection and Remove are included in 
 
 **Next PC sequence:** (1) rerun the MASTER renderer disposable install/readback diagnostic with a fresh output and inspect the component-name delta; (2) if understood/green, install the isolated transaction module to a separate fresh disposable output and verify Save/Close/ReadOnly-Reopen; (3) run the seven-output synthetic native harness from scratch and retain all candidates/logs. Stop on any SAFETY_STOP. Only after these native gates pass may the form Save button be connected.
 
+
+
+## 4.279 — Legacy-only PATIENT_PLANNER overlap validation (source/test; native pending)
+
+**Last exact-HEAD CI GREEN baseline:** code/test HEAD `4d240dc8e7248780994f6daa0dee5887e8375e28`, run `46441830773`: Windows 3,169 passed / 33 warnings; Ubuntu 3,169 passed / 30 warnings; synthetic safety 233 passed on each OS. This baseline does NOT include the changes below.
+
+**Current code/test checkpoint:** `0964cacb26e3536bad70ce9e0854cf4e49a3a487`. Exact-HEAD CI for this newer tree has not yet been verified. Do not reuse run `46441830773` as evidence for the new legacy-only overlap guard.
+
+### Issue found during native transaction source review
+
+The candidate validator combined incoming SLOT records with unchanged rows from `PROGRAM_WEEKLY_SLOTS`, but it did not include an unchanged treatment that existed only in its legacy `PATIENT_PLANNER` time/day/provider cells. The production reader's overlay contract is explicit: a granular weekly partition replaces only the matching patient+treatment planner cell; all other legacy planner entries remain active. Therefore, a new appointment could otherwise overlap a still-active legacy-only treatment even though the weekly-row candidate check was GREEN.
+
+### Implemented source correction
+
+In `Python/rehab_excel/patient_program_transaction_vba.py`:
+
+- Candidate validation now tracks which unchanged treatment partitions have granular weekly rows.
+- For each known treatment not being replaced and with no weekly rows for that patient, it reads the corresponding legacy `PATIENT_PLANNER` time/day/provider fields and adds them to the candidate schedule.
+- Blank day patterns and the established `Καθ/να` convention expand to Monday-Friday. Legacy day tokens include single-letter `Δ` / `Π` and the established two-letter/full-word forms.
+- Invalid/missing source headers, invalid legacy time, invalid day token, or missing required ΦΘ/robotic therapist fail closed.
+- The combined candidate is checked with the same 45-minute standard / 30-minute Ανακλινόμενο interval rules before `writesStarted = True`.
+- Weekly-backed treatment partitions continue to supersede their legacy mirror. Explicitly replaced SLOT/CLEAR partitions are not double-counted.
+
+### Focused tests and native fixture
+
+Added source-contract tests in `Tests/test_patient_program_transaction_vba.py` for legacy-only fallback, daily pattern handling and weekday aliases.
+
+The from-scratch native synthetic harness `Python/tools/diagnose_patient_program_transaction_synthetic_native.py` now has **eight** exclusive XLSM outputs. The new `reject_legacy_only_overlap` case removes the synthetic patient's granular ΦΘ row but retains its legacy planner schedule as `Καθ/να`; an incoming Tuesday Εργο appointment at 08:30 must be rejected against the legacy ΦΘ appointment at 08:00. It verifies the rejection occurs before writes and that the legacy planner, weekly rows, MASTER projection and second synthetic patient remain unchanged after read-only reopen.
+
+Added the corresponding source-contract test in `Tests/test_diagnose_patient_program_transaction_synthetic_native.py`.
+
+Commits for this checkpoint:
+- `fc2c7fc5448b667ec51d14deb9a008e7f72e90c9` — native legacy-only candidate validation.
+- `f88d4a7d1f2b29ff1d92897e262b700237c7350c` — transaction source-contract tests.
+- `d5b71b8108a571b691c6a1c5300816f1d8e37e46` — synthetic legacy-only native case.
+- `54fc9743ff589d0b74fb0304155c2877cb42cb05` — correct TAB/LF fixture serialization.
+- `4fc7bd76145aa0340d2ea60fd942322d69389961` — exercise the established daily legacy pattern.
+- `755cd8aeb9958e768ad565494ba62e5d45346e12` — fixture source-contract test.
+- `0964cacb26e3536bad70ce9e0854cf4e49a3a487` — correct the raw delimiter assertion.
+
+### Evidence boundary and next actions
+
+This is source/test engineering only. No local pytest result or exact-HEAD CI result is claimed for `0964cacb...`. The native Excel harness has NOT been executed. No patient-care workbook was opened or modified. `PersistGroupedPatientProgram` remains unwired; grouped Save remains disabled.
+
+**Next cloud/mobile action:** verify exact-HEAD CI for `0964cacb...` and resolve any failures without repeating unrelated already-green suites.
+
+**Next PC sequence remains:** (1) rerun the MASTER renderer disposable install/readback diagnostic with the component-name delta; (2) install/read back the isolated transaction module on a separate fresh disposable XLSM; (3) run the **eight-output** synthetic native harness, preserving all outputs and the complete log. Do not run it against H10 or any patient-care workbook.
+
+Cross-patient therapist capacity/overlap, all-program-empty policy, failed-Save crash durability, native form interaction, and grouped Save acceptance remain unresolved. Gate 2, Apply/Restore and operational transactions remain closed.
