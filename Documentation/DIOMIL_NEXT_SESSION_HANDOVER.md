@@ -741,3 +741,14 @@ The proposal was updated at commit `2177337cd3874ff93039a8e7d3a311d2b5eae2a5`. T
 ### Proposal refinement CI confirmation
 
 Proposal-refinement exact HEAD `070ea2bc3206bed004aabb80618d9a3e8c68a052`; GitHub Actions run `46464712652`, 4/4 SUCCESS: Windows **3,203 passed / 30 warnings**, Ubuntu **3,203 passed / 28 warnings**, synthetic safety jobs both SUCCESS. The refinement changed documentation only; code/test baseline remains `b57d36f04e30579cc7464d3490eea7a56f10e7af`.
+
+
+## 2026-11-30 — Patient Program native module gates GREEN; eight-output synthetic harness next
+
+Both independent native module installation/readback gates have passed on the operator's PC. MASTER renderer output: `H10_MASTER_FINAL_NATIVE_20261130_230549.xlsm` (66 unrelated VBA components preserved; 67 after reopen). PatientProgramTransaction output: `H10_TRANSACTION_NATIVE_RETRY_20261130_231752.xlsm` (67 unrelated components preserved; 68 after reopen). Both source workbooks remained unchanged, macros were disabled during provisioning, and no patient data or grouped transaction execution occurred.
+
+Exact executable code/test HEAD `bca66cd6bcf54b0154f6c7d6a638f10d8b481e49`, Actions run `46514246217`: 4/4 SUCCESS; Windows 3,207 passed / 29 warnings; Ubuntu 3,207 passed / 31 warnings; synthetic safety 233 per OS.
+
+**Next PC action:** after closing all Excel windows and syncing the latest branch, run only `Python/tools/diagnose_patient_program_transaction_synthetic_native.py --output-dir <fresh Excel/previews folder>`. The harness builds eight synthetic XLSM candidates from scratch using fictional IDs and does not accept/open any source workbook. It executes transactions only in those isolated synthetic files, then saves/closes/reopens read-only and verifies all scenarios. Preserve all eight outputs and the complete log. Stop on any SAFETY_STOP.
+
+Grouped Save remains unwired/disabled. Do not repeat the two module install/readback gates or the full regression. No patient-care workbook transaction is authorized; UserForm interaction, cross-patient therapist capacity, all-program-empty policy and failed-Save crash durability remain open.
