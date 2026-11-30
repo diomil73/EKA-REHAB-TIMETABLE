@@ -752,3 +752,16 @@ Exact executable code/test HEAD `bca66cd6bcf54b0154f6c7d6a638f10d8b481e49`, Acti
 **Next PC action:** after closing all Excel windows and syncing the latest branch, run only `Python/tools/diagnose_patient_program_transaction_synthetic_native.py --output-dir <fresh Excel/previews folder>`. The harness builds eight synthetic XLSM candidates from scratch using fictional IDs and does not accept/open any source workbook. It executes transactions only in those isolated synthetic files, then saves/closes/reopens read-only and verifies all scenarios. Preserve all eight outputs and the complete log. Stop on any SAFETY_STOP.
 
 Grouped Save remains unwired/disabled. Do not repeat the two module install/readback gates or the full regression. No patient-care workbook transaction is authorized; UserForm interaction, cross-patient therapist capacity, all-program-empty policy and failed-Save crash durability remain open.
+
+
+## 2026-11-30 — Numeric Excel time serial correction; exact HEAD CI GREEN; synthetic native harness next
+
+Current branch HEAD: `d4ef34ee7ae889c547e7f41eedc12c39631ca244`. GitHub Actions run `46522096891` completed **4/4 SUCCESS**. Full regression: Windows 3,208 passed / 30 warnings; Ubuntu 3,208 passed / 28 warnings. Synthetic safety passed on both operating systems.
+
+The runtime investigation began after Excel exposed `PROGRAM_WEEKLY_SLOTS` time 08:00 as a numeric `Double` (`0.333333333333333`) while VBA `IsDate` returned False. `PatientProgramTransaction` already accepted numeric serials for weekly-row validation and coercion; the remaining legacy `PATIENT_PLANNER` mirror readback still used `IsDate` and raw formatting. It now uses `TxIsValidTimeValue` and `TxCoerceTimeValue`. A source-contract assertion initially failed because it matched `TimeValue(rawTime)` as a substring inside `TxIsValidTimeValue(rawTime)`; the test now uses a token-boundary regex and asserts the exact continued `Or _` condition. No patient-care workbook was opened or modified for this correction.
+
+Both native module install/readback gates remain GREEN and must not be repeated. The next PC action is the eight-output from-scratch native synthetic transaction harness:
+
+`python Python/tools/diagnose_patient_program_transaction_synthetic_native.py --output-dir <fresh Excel/previews folder>`
+
+Close every Excel window first. Use a new timestamped output folder, preserve all eight synthetic XLSM outputs and the complete log, and stop on any `SAFETY STOP` or nonzero exit. The harness creates all workbooks from scratch with fictional IDs, accepts no source workbook, and executes the transaction only in those synthetic files. It performs Save/Close/ReadOnly-Reopen verification for the success, rejection and rollback cases. Do not repeat module install/readback or full regression. Grouped Save remains unwired/disabled; no patient-care transaction, UserForm operational acceptance, Gate 2 or Apply/Restore is authorized.
