@@ -329,6 +329,10 @@ def test_group_editor_add_update_remove_handlers_mutate_only_ordered_draft_colle
     assert "ReplaceGroupAtIndex mSelectedGroupIndex" in update_handler
     assert "For i = 1 To oldGroups.Count" in remove_handler
     assert "If i <> mSelectedGroupIndex Then" in remove_handler
+    assert "EnsureGroupEditMode mCurrentTreatment" in remove_handler
+    assert remove_handler.index("EnsureGroupEditMode mCurrentTreatment") < remove_handler.index(
+        "Set oldGroups = mCurrentGroups(mCurrentTreatment)"
+    )
     assert "ThisWorkbook.Save" not in add_handler + update_handler + remove_handler
 
 
