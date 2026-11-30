@@ -47,6 +47,7 @@
 | 7 | `INTEGRATED_TEST_BASELINE_MATRIX_20261115.md` | Ακριβής αντιστοίχιση απαιτήσεων, tests, native evidence και ορίων αποδοχής. |
 | 8 | `POWERSHELL_OPERATOR_EXECUTION_STANDARD.md` | Υποχρεωτικό πρότυπο πριν δοθεί οποιαδήποτε εντολή PowerShell. |
 | 9 | Εξειδικευμένα runbooks / design docs που παραπέμπουν τα παραπάνω | Διαβάζονται πριν από την αντίστοιχη ενέργεια. |
+| 10 | `DAILY_INPUT_RECEIPT_JOURNAL_LINKAGE_AND_RECOVERY_PROPOSAL_20261130.md` | Υποχρεωτικό πριν από κάθε αλλαγή receipt/journal schema, persistence ή recovery. Είναι πρόταση, όχι εξουσιοδότηση. |
 
 Μην επιχειρείς να ανασυνθέσεις όλο το έργο μόνο από τα τελευταία μηνύματα. Τα επιμέρους αρχεία περιέχουν ιστορικό και αποδεικτικά στοιχεία που δεν χωρούν σε μία συνομιλία.
 
