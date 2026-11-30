@@ -170,9 +170,21 @@ def _install_and_save(path: Path, *, excel_factory):
         module = after.get(MASTER_RENDER_MODULE_NAME.casefold())
         if module is None:
             raise PatientProgramMasterNativeDiagnosticError("MASTER renderer module missing")
-        if _canonical_source(module) != MASTER_RENDER_MODULE_CODE.rstrip("\n"):
+        observed_master_source = _canonical_source(module)
+        expected_master_source = MASTER_RENDER_MODULE_CODE.rstrip("\\n")
+        if not _vba_source_equal_ignoring_code_case(
+            expected_master_source, observed_master_source
+        ):
             raise PatientProgramMasterNativeDiagnosticError(
-                "MASTER renderer VBA source mismatch before save"
+                "MASTER renderer VBA source mismatch before save; "
+                f"code_case_only=False; "
+                f"casefold_equivalent={expected_master_source.casefold() == observed_master_source.casefold()}; "
+                f"{_source_mismatch_summary(expected_master_source, observed_master_source)}"
+            )
+        if observed_master_source != expected_master_source:
+            print(
+                "MASTER renderer VBA code-case normalization accepted; "
+                "string literals and comments preserved exactly"
             )
 
         stage = "save disposable workbook"
@@ -245,9 +257,21 @@ def _readonly_reopen(path: Path, *, excel_factory, expected_other):
 
         stage = "read back exact MASTER renderer source"
         module = components.get(MASTER_RENDER_MODULE_NAME.casefold())
-        if module is None or _canonical_source(module) != MASTER_RENDER_MODULE_CODE.rstrip("\n"):
+        observed_master_source = _canonical_source(module) if module is not None else ""
+        expected_master_source = MASTER_RENDER_MODULE_CODE.rstrip("\\n")
+        if module is None or not _vba_source_equal_ignoring_code_case(
+            expected_master_source, observed_master_source
+        ):
             raise PatientProgramMasterNativeDiagnosticError(
-                "MASTER renderer source changed after saved workbook reopen"
+                "MASTER renderer source changed after saved workbook reopen; "
+                f"module_missing={module is None}; "
+                f"casefold_equivalent={expected_master_source.casefold() == observed_master_source.casefold()}; "
+                f"{_source_mismatch_summary(expected_master_source, observed_master_source)}"
+            )
+        if observed_master_source != expected_master_source:
+            print(
+                "MASTER renderer VBA code-case normalization accepted after reopen; "
+                "string literals and comments preserved exactly"
             )
 
         workbook.Close(SaveChanges=False)
