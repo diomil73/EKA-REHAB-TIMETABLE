@@ -293,6 +293,12 @@ def _assert_legacy_only_target_state(workbook) -> None:
     assert _cell_text(planner, 2, 2) == "08:00"
     assert _cell_text(planner, 2, 3) == "Καθ/να"
     assert _cell_text(planner, 2, 4) == "Old Synthetic Therapist"
+    assert _cell_text(planner, 2, 8) == "12:00"
+    assert _cell_text(planner, 2, 9) == "Καθημερινά"
+    assert _cell_text(planner, 2, 10) == "13:00"
+    assert _cell_text(planner, 2, 11) == "Καθημερινό"
+    assert _cell_text(planner, 2, 20) == "14:00"
+    assert _cell_text(planner, 2, 21) == "Δ-Τρ-Τε-Πε-Π"
     assert _cell_text(weekly, 2, 1) == ""
     assert _cell_text(weekly, 3, 1) == OTHER_PATIENT_ID
     assert _cell_text(master, 2, 4) == "OLD MASTER P001"
@@ -680,6 +686,12 @@ def _run_legacy_only_overlap_rejection(output: Path) -> dict[str, str]:
             for column in range(1, 7):
                 weekly_source.cell(2, column).value = None
             planner_source.cell(2, 3).value = "Καθ/να"
+            planner_source.cell(2, 8).value = time(12, 0)
+            planner_source.cell(2, 9).value = "Καθημερινά"
+            planner_source.cell(2, 10).value = time(13, 0)
+            planner_source.cell(2, 11).value = "Καθημερινό"
+            planner_source.cell(2, 20).value = time(14, 0)
+            planner_source.cell(2, 21).value = "Δ-Τρ-Τε-Πε-Π"
             source_workbook.save(xlsx)
         finally:
             source_workbook.close()
