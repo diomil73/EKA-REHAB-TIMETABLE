@@ -54,9 +54,25 @@ Introduce a canonical immutable bundle manifest, separate from the individual re
 | receipts | Ordered entries containing evidence kind, receipt ID, relative receipt locator and receipt SHA-256 |
 | bundle_sha256 | SHA-256 of canonical manifest excluding this field |
 
-The manifest must not copy mutable display data or patient names. Receipt entries remain ordered exactly as derived from the transition contract. Each receipt continues to bind its own evidence artifact and predecessor receipt digest.
+**Required receipt-v2 linkage (not present in the current receipt codec):** each success receipt must additionally bind the exact phase-report locator and `report_sha256`, plus the exact attestation-claim locator and attestation-file SHA-256. The phase report already binds evidence locator/hash, operation/revision, verifier contract and inspected scope; the attestation claim binds the exact report digest and verifier-build claim. The receipt validator must reopen and cross-check report -> evidence and attestation -> report, not trust free-standing verifier labels. This may be represented as new strict receipt-v2 fields or a manifest entry, but it must be covered by the immutable receipt/bundle digest and cannot be optional for positive authorization. Current `DailyInputTransactionReceipt` v1 has no phase-report or attestation locator/digest fields.
+
+The manifest must not copy mutable display data or patient names. Receipt entries remain ordered exactly as derived from the transition contract. Each receipt continues to bind its own evidence artifact and predecessor receipt digest, and the new report/attestation references must be exact and root-confined.
 
 The bundle digest is computed over canonical UTF-8 JSON with deterministic key order and separators. The exact canonical bytes are stored and re-read. Bundle locator is relative to a configured evidence root and must reject traversal, symlink escape and path collision.
+
+
+## 4.1 Genesis bundle for PREPARED revision 0
+
+The first PREPARED revision is a special genesis case, not an ordinary phase transition. The existing `validate_transition_receipt_bundle()` requires both a previous operation and a legal non-PREPARED transition, so it cannot validate the initial PREPARED_SNAPSHOT receipt bundle. The phase-report validator already has a distinct PREPARED rule: revision 0 requires exactly PREPARED_SNAPSHOT and no previous operation.
+
+Before any future write path, define a dedicated `validate_prepared_receipt_bundle()` (or an explicitly typed genesis mode) that:
+- accepts only PREPARED revision 0 with no previous operation;
+- requires exactly one PREPARED_SNAPSHOT receipt and its exact report/attestation references;
+- requires `previous_receipt_sha256 = null` and `previous_bundle_sha256 = null`;
+- verifies the exact saved workbook snapshot, PREPARED report, trusted attestation, receipt and bundle manifest bytes;
+- ensures the journal's initial PREPARED row points to this exact bundle before any business mutation.
+
+Do not fake a previous operation or pass PREPARED through the ordinary transition validator. The current PREPARED VBA bridge does not create or link this bundle, and the current trust boundary would deny the attestation. Therefore the operational sequence remains blocked before first business mutation.
 
 ## 5. Journal linkage options
 
@@ -99,8 +115,8 @@ All steps below are future design requirements, not an enabled workflow:
 2. Derive the legal next operation and the full ordered evidence obligations internally.
 3. Produce and retain immutable evidence artifacts. Recheck exact bytes and root containment.
 4. Run each required independent verifier over the exact saved bytes. Reopen/close requirements are phase-specific.
-5. Validate every phase report and trusted attestation. The trust provider must independently authenticate verifier build, report digest, evidence digest, operation/revision and signer authority. Until this exists, stop before receipt creation.
-6. Create individual success receipts only for authenticated `VERIFIED` reports. Preserve the existing success-only receipt invariant.
+5. Validate every phase report with `validate_phase_verifier_report()` and then authenticate its exact report digest using `require_trusted_verifier_attestation()` backed by a future independent trust provider. The trust provider must authenticate verifier build, report digest, evidence digest, operation/revision and signer authority. The current function always denies, so the current workflow stops here.
+6. Only after both report-contract validation and trusted attestation succeed may a receipt-v2 be created. It must bind the report locator/digest and attestation-claim locator/digest, and cross-check that report evidence locator/hash equals the receipt evidence locator/hash. Preserve the existing success-only receipt invariant.
 7. Create the canonical ordered bundle manifest, bind its previous-bundle/receipt-chain predecessor, write it exclusively, flush, close, reopen and verify its exact digest and every referenced receipt/artifact.
 8. Construct the candidate journal payload containing the bundle locator and digest. Validate the entire prior journal plus the exact candidate transition in memory.
 9. VBA remains the only operational XLSM journal writer. It stages exactly one row, saves once, closes the writer and does not report success merely because Save returned.
@@ -141,13 +157,14 @@ Evidence and bundle publication must be exclusive and immutable. A failed or par
 ## 10. Required implementation/test sequence after approval
 
 1. Freeze a versioned journal payload schema and strict legacy decoder; add pure codec tests only.
-2. Add bundle-manifest codec and tests for canonical digest, schema, path confinement, ordered receipt references and predecessor binding.
-3. Add a pure journal-to-bundle validator. It must read the entire journal and prove exactly one valid bundle pointer per new-schema revision.
-4. Add synthetic crash-state classification tests for every row in §8. Tests must prove no automatic delete/overwrite and no false success.
-5. Add a disposable-only persistence simulator for evidence/receipt/manifest/journal ordering and interrupted writes. No real XLSM.
-6. Update PREPARED revision 0 design and VBA bridge so the initial snapshot bundle is durably linked before business mutation. This requires a separate VBA review and PC/native test plan.
-7. Only after the trust-provider administrator decisions are resolved, design the actual receipt publisher and verifier-attestation integration.
-8. Only after pure tests, synthetic persistence tests, native Excel disposable Save/Close/ReadOnly-Reopen tests and explicit operational review may a future Apply controller be considered. Gate 2 remains separately controlled.
+2. Define receipt-v2 report/attestation pointers and a dedicated PREPARED genesis-bundle validator; add tests for exact PREPARED_SNAPSHOT-only evidence, null predecessor and no fake prior operation.
+3. Add bundle-manifest codec and tests for canonical digest, schema, path confinement, ordered receipt/report/attestation references and predecessor binding.
+4. Add a pure journal-to-bundle validator. It must read the entire journal and prove exactly one valid bundle pointer per new-schema revision.
+5. Add synthetic crash-state classification tests for every row in §8. Tests must prove no automatic delete/overwrite and no false success.
+6. Add a disposable-only persistence simulator for evidence/receipt/manifest/journal ordering and interrupted writes. No real XLSM.
+7. Update PREPARED revision 0 design and VBA bridge so the initial snapshot bundle is durably linked before business mutation. This requires a separate VBA review and PC/native test plan.
+8. Only after the trust-provider administrator decisions are resolved, design the actual receipt publisher and verifier-attestation integration.
+9. Only after pure tests, synthetic persistence tests, native Excel disposable Save/Close/ReadOnly-Reopen tests and explicit operational review may a future Apply controller be considered. Gate 2 remains separately controlled.
 
 ## 11. Explicit blockers and decisions
 
@@ -170,3 +187,14 @@ No keys have been generated, no trust provider selected, no journal schema chang
 ## 12. Current acceptance statement
 
 This proposal is a read-only architecture deliverable. It does not implement receipt persistence, journal linkage, crash recovery, trusted verifier attestation, native Excel positive verification, Apply/Restore, or Gate 2. Current code remains non-authorizing. The current exact branch HEAD and CI must be checked separately after this documentation commit.
+
+
+## 13. Review addendum — genesis and report/attestation binding gaps
+
+A second source-level review found two items that must be explicit before implementation:
+
+1. **PREPARED genesis is not covered by the ordinary bundle validator.** The current bundle function requires a previous operation and calls the non-PREPARED transition policy. The report contract separately permits PREPARED revision 0 with no previous operation and exactly PREPARED_SNAPSHOT. A dedicated genesis bundle validator is therefore required; do not emulate a previous operation.
+2. **Receipt v1 does not bind the phase report or attestation artifact.** Current receipt fields include verifier labels and the evidence artifact digest, but no phase-report digest/locator or attestation digest/locator. The phase report contains the inspected scope and evidence digest; the attestation claim is intended to authenticate the exact report digest. Future success receipt v2 must bind both and cross-check the full chain: receipt -> report -> evidence, and attestation -> exact report. The current `validate_transition_receipt_bundle()` does not call `validate_phase_verifier_report()` or `require_trusted_verifier_attestation()`; this is intentional structural-only behavior, not a positive acceptance path.
+3. **No positive receipt can be produced today.** `validate_phase_verifier_report()` rejects REPORT_ADAPTER_ONLY and NOT_IMPLEMENTED contracts; `require_trusted_verifier_attestation()` always denies. OPERATOR_RESOLUTION report remains INDETERMINATE. This proposal must not be used to bypass either boundary.
+
+These findings are design clarifications only. No code/schema/tests/VBA/workbook were changed. They are added to the implementation sequence and acceptance criteria above.
