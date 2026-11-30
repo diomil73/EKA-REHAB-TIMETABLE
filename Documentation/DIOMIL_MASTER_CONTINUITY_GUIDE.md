@@ -4912,3 +4912,40 @@ This is source/test engineering only. No local pytest result or exact-HEAD CI re
 **Next PC sequence remains:** (1) rerun the MASTER renderer disposable install/readback diagnostic with the component-name delta; (2) install/read back the isolated transaction module on a separate fresh disposable XLSM; (3) run the **eight-output** synthetic native harness, preserving all outputs and the complete log. Do not run it against H10 or any patient-care workbook.
 
 Cross-patient therapist capacity/overlap, all-program-empty policy, failed-Save crash durability, native form interaction, and grouped Save acceptance remain unresolved. Gate 2, Apply/Restore and operational transactions remain closed.
+
+## 4.280 — DAILY_INPUT receipt-to-journal linkage and crash-recovery proposal (design only)
+
+**Checkpoint date:** 30/11/2026. **Status:** READ-ONLY DESIGN DELIVERED; NOT IMPLEMENTED; NOT AUTHORIZING.
+
+### Exact current architecture inspected
+
+The receipt codec's `validate_transition_receipt_bundle()` derives all obligations from `required_evidence_for_transition(previous, candidate)`, requires one receipt per kind in canonical order, unique receipt IDs/locators, exact operation/revision binding, sequential predecessor hashes and exact evidence-artifact bytes. The OPERATOR_DECISION -> REPLACEMENTS_RESOLVED bundle order is OPERATOR_RESOLUTION then REPLACEMENTS_REOPEN.
+
+The journal remains five columns (OperationID, Revision, Phase, PayloadSHA256, Payload). Its payload has no receipt-bundle locator/digest. The native worksheet appender stages one row without saving. VBA persists PREPARED only; `DailyInputJournalApplyEnabled() = False`. The transition proposal tool emits TRANSITION_PROPOSAL_ONLY, not receipts or a write. No durable receipt store, journal pointer, receipt orchestrator or crash-recovery executor was found in the inspected code path.
+
+The bundle validator is structural only. It does not authenticate the supplied verifier registry, report/receipt producer, trusted signer or phase attestation. No positive authorization follows from it.
+
+### Delivered proposal
+
+Created `Documentation/DAILY_INPUT_RECEIPT_JOURNAL_LINKAGE_AND_RECOVERY_PROPOSAL_20261130.md`. It:
+- compares a journal-payload pointer against a separate append-only receipt index;
+- proposes a canonical immutable bundle manifest and exact journal pointer (relative locator + SHA-256);
+- covers PREPARED revision 0 and the legacy-history/migration boundary;
+- defines the persistence sequence, idempotency and uniqueness rules;
+- enumerates incomplete evidence, orphan receipt, orphan bundle, uncertain Save/readback, broken pointer, competing bundle, corrupt journal and untrusted/expired attestation crash states with fail-closed responses.
+
+Option A (journal payload schema extension with bundle locator/digest) is recommended for design review only. It is not approved. No schema, code, tests, VBA, workbook, writer, receipt store, signer or Apply/Restore behavior was changed.
+
+### Exact evidence baseline before documentation proposal
+
+Code/test HEAD `b57d36f04e30579cc7464d3490eea7a56f10e7af`; CI run `46461929505`, 4/4 SUCCESS: Windows 3,203 passed / 30 warnings; Ubuntu 3,203 passed / 28 warnings; synthetic safety 233 on each OS.
+
+Documentation/code branch HEAD before proposal: `b15c5cc037005f365e791756eacaa688dac81e10`; CI run `46462910961`, 4/4 SUCCESS: Windows 3,203 passed / 30 warnings; Ubuntu 3,203 passed / 28 warnings; both synthetic safety jobs SUCCESS.
+
+### Next safe actions
+
+Mobile/cloud: review the proposal's manifest fields, especially previous bundle pointer and receipt-chain tip consistency; confirm the PREPARED revision 0 requirement; review how old journal payloads remain readable without being silently promoted to bundle-linked history. Do not implement the schema before a separate design approval.
+
+PC/native: unchanged. MASTER renderer disposable readback, isolated PatientProgramTransaction install/save/close/read-only-reopen, then the eight-output synthetic native XLSM harness. No patient-care workbook. Grouped Save remains disabled.
+
+Trust deployment decisions remain administrator-owned: trust root/key custody, approved verifier build provenance, separation of operator/verifier/signer roles, trusted time/revocation/replay/offline policy, Windows deployment permissions and evidence retention. Do not generate keys or select a trust provider independently.
