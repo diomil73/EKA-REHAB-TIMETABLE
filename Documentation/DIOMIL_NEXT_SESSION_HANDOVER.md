@@ -737,3 +737,7 @@ A second source review identified two required design details now incorporated i
 - Current receipt v1 does not bind the phase-report digest/locator or attestation claim digest/locator. Future receipt v2 must bind both and cross-check receipt -> report -> evidence and attestation -> exact report. The current bundle validator is intentionally structural and does not call the phase-report positive validator or trusted-attestation boundary.
 
 The proposal was updated at commit `2177337cd3874ff93039a8e7d3a311d2b5eae2a5`. This remains documentation-only. No schema, code, tests, VBA, workbook or write path changed. Next mobile step: review these new requirements and confirm the genesis/receipt-v2 design before any implementation. All trust-provider and administrator decisions remain open.
+
+### Proposal refinement CI confirmation
+
+Proposal-refinement exact HEAD `070ea2bc3206bed004aabb80618d9a3e8c68a052`; GitHub Actions run `46464712652`, 4/4 SUCCESS: Windows **3,203 passed / 30 warnings**, Ubuntu **3,203 passed / 28 warnings**, synthetic safety jobs both SUCCESS. The refinement changed documentation only; code/test baseline remains `b57d36f04e30579cc7464d3490eea7a56f10e7af`.
