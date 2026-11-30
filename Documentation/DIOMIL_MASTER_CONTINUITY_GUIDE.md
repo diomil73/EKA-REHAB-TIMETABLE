@@ -4865,7 +4865,7 @@ The focused source-contract tests for list selection and Remove are included in 
 
 **Last exact-HEAD CI GREEN baseline:** code/test HEAD `4d240dc8e7248780994f6daa0dee5887e8375e28`, run `46441830773`: Windows 3,169 passed / 33 warnings; Ubuntu 3,169 passed / 30 warnings; synthetic safety 233 passed on each OS. This baseline does NOT include the changes below.
 
-**Current code/test checkpoint:** `0964cacb26e3536bad70ce9e0854cf4e49a3a487`. Exact-HEAD CI for this newer tree has not yet been verified. Do not reuse run `46441830773` as evidence for the new legacy-only overlap guard.
+**Current code/test checkpoint:** `344e796b97821a5b4441cdc1655b25eb98e73a91`. Exact-HEAD CI for this newer tree has not yet been verified. Do not reuse run `46441830773` as evidence for the new legacy-only overlap guard.
 
 ### Issue found during native transaction source review
 
@@ -4877,7 +4877,7 @@ In `Python/rehab_excel/patient_program_transaction_vba.py`:
 
 - Candidate validation now tracks which unchanged treatment partitions have granular weekly rows.
 - For each known treatment not being replaced and with no weekly rows for that patient, it reads the corresponding legacy `PATIENT_PLANNER` time/day/provider fields and adds them to the candidate schedule.
-- Blank day patterns and the established `Καθ/να` convention expand to Monday-Friday. Legacy day tokens include single-letter `Δ` / `Π` and the established two-letter/full-word forms.
+- Blank day patterns and the established daily aliases `Καθ/να`, `Καθημερινά` and `Καθημερινό` expand to Monday-Friday, matching `rehab_core.day_patterns`. Legacy day tokens include single-letter `Δ` / `Π` and the established two-letter/full-word forms.
 - Invalid/missing source headers, invalid legacy time, invalid day token, or missing required ΦΘ/robotic therapist fail closed.
 - The combined candidate is checked with the same 45-minute standard / 30-minute Ανακλινόμενο interval rules before `writesStarted = True`.
 - Weekly-backed treatment partitions continue to supersede their legacy mirror. Explicitly replaced SLOT/CLEAR partitions are not double-counted.
@@ -4888,7 +4888,7 @@ Added source-contract tests in `Tests/test_patient_program_transaction_vba.py` f
 
 The from-scratch native synthetic harness `Python/tools/diagnose_patient_program_transaction_synthetic_native.py` now has **eight** exclusive XLSM outputs. The new `reject_legacy_only_overlap` case removes the synthetic patient's granular ΦΘ row but retains its legacy planner schedule as `Καθ/να`; an incoming Tuesday Εργο appointment at 08:30 must be rejected against the legacy ΦΘ appointment at 08:00. It verifies the rejection occurs before writes and that the legacy planner, weekly rows, MASTER projection and second synthetic patient remain unchanged after read-only reopen.
 
-Added the corresponding source-contract test in `Tests/test_diagnose_patient_program_transaction_synthetic_native.py`.
+Added the corresponding source-contract test in `Tests/test_diagnose_patient_program_transaction_synthetic_native.py`. A follow-up compatibility check also aligned the VBA daily-pattern parser with all three daily aliases accepted by the Python reader (`Καθ/να`, `Καθημερινά`, `Καθημερινό`) and extended the focused source test.
 
 Commits for this checkpoint:
 - `fc2c7fc5448b667ec51d14deb9a008e7f72e90c9` — native legacy-only candidate validation.
@@ -4898,12 +4898,14 @@ Commits for this checkpoint:
 - `4fc7bd76145aa0340d2ea60fd942322d69389961` — exercise the established daily legacy pattern.
 - `755cd8aeb9958e768ad565494ba62e5d45346e12` — fixture source-contract test.
 - `0964cacb26e3536bad70ce9e0854cf4e49a3a487` — correct the raw delimiter assertion.
+- `8723c2e08c13e23ea34f3e570933e1aeca27922e` — align all accepted daily aliases.
+- `344e796b97821a5b4441cdc1655b25eb98e73a91` — extend the focused daily-alias source test.
 
 ### Evidence boundary and next actions
 
 This is source/test engineering only. No local pytest result or exact-HEAD CI result is claimed for `0964cacb...`. The native Excel harness has NOT been executed. No patient-care workbook was opened or modified. `PersistGroupedPatientProgram` remains unwired; grouped Save remains disabled.
 
-**Next cloud/mobile action:** verify exact-HEAD CI for `0964cacb...` and resolve any failures without repeating unrelated already-green suites.
+**Next cloud/mobile action:** verify exact-HEAD CI for `344e796b...` and resolve any failures without repeating unrelated already-green suites.
 
 **Next PC sequence remains:** (1) rerun the MASTER renderer disposable install/readback diagnostic with the component-name delta; (2) install/read back the isolated transaction module on a separate fresh disposable XLSM; (3) run the **eight-output** synthetic native harness, preserving all outputs and the complete log. Do not run it against H10 or any patient-care workbook.
 
