@@ -210,7 +210,7 @@ def _cell_text(worksheet, row: int, column: int) -> str:
     value = worksheet.Cells(row, column).Value
     if value is None:
         return ""
-    if isinstance(value, datetime):
+    if isinstance(value, (datetime, time)):
         return value.strftime("%H:%M")
     return str(value)
 
