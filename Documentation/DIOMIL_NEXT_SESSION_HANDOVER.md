@@ -3,7 +3,7 @@
 **Repository:** diomil73/EKA-REHAB-TIMETABLE  
 **Branch:** work/afternoon-medical-scope-20261115  
 **Last operator-confirmed local HEAD:** NOT YET RECONFIRMED after the latest cloud commits  
-**Last checked GitHub branch HEAD before this handover refresh:** f215dd4a553db3f483435fa09dde7e84b1d7a7d4  
+**Last checked GitHub branch HEAD before this handover refresh:** 151e9e2cba1d0f111e7e8319e29510051e58582a  
 **Date:** 2026-11-30
 
 ## Read first, in this order
@@ -602,3 +602,34 @@ No native MASTER renderer diagnostic, transaction-module install/readback, VBA c
 
 Next PC sequence: (1) rerun MASTER renderer disposable install/readback diagnostic and inspect the component-name delta; (2) install the isolated transaction module to a separate fresh disposable output and verify Save/Close/ReadOnly-Reopen; (3) run the seven-output from-scratch synthetic native harness. Stop on any SAFETY_STOP. Only after these native gates pass may the form Save button be connected. See Master Guide §4.278.
 
+
+
+## 2026-11-30 — Legacy-only PATIENT_PLANNER overlap guard added; CI pending
+
+**Current branch/code-test HEAD:** `0964cacb26e3536bad70ce9e0854cf4e49a3a487` before this documentation refresh. The last exact-HEAD CI GREEN baseline is `4d240dc8e7248780994f6daa0dee5887e8375e28`, run `46441830773` (Windows 3,169 passed / 33 warnings; Ubuntu 3,169 passed / 30 warnings; synthetic safety 233 each). The newer code/test tree has not yet been confirmed GREEN; do not reuse that older run as evidence.
+
+A source review found that native candidate overlap validation covered unchanged PROGRAM_WEEKLY_SLOTS rows but could omit an unchanged treatment represented only in legacy PATIENT_PLANNER cells. This matters because the production reader overlays weekly data per patient+treatment pair; other legacy treatment cells remain active.
+
+Implemented:
+- Native VBA candidate validation now combines incoming slots, unchanged weekly partitions, and legacy-only PATIENT_PLANNER schedules for treatments with no weekly rows.
+- Blank day pattern and `Καθ/να` expand Monday-Friday; legacy weekday aliases are normalized, including single-letter Δ and Π.
+- Missing source headers, invalid time/day values and missing required ΦΘ/robotic therapist fail closed.
+- The combined 45/30-minute interval check still runs before the first workbook mutation.
+- Added focused source-contract tests and a new native synthetic rejection case: a legacy-only daily ΦΘ at 08:00 must reject an incoming Tuesday Εργο at 08:30 before writes.
+
+The synthetic native harness now defines **eight** exclusive XLSM outputs (the prior seven plus legacy-only overlap rejection). It has not been run in native Excel. No patient-care workbook was opened or modified. Grouped Save remains disabled and the transaction remains unwired.
+
+Commits:
+- `fc2c7fc5448b667ec51d14deb9a008e7f72e90c9` — native guard.
+- `f88d4a7d1f2b29ff1d92897e262b700237c7350c` — transaction tests.
+- `d5b71b8108a571b691c6a1c5300816f1d8e37e46` — synthetic native scenario.
+- `54fc9743ff589d0b74fb0304155c2877cb42cb05` — fixture delimiters.
+- `4fc7bd76145aa0340d2ea60fd942322d69389961` — daily-pattern fixture.
+- `755cd8aeb9958e768ad565494ba62e5d45346e12` — harness source-contract test.
+- `0964cacb26e3536bad70ce9e0854cf4e49a3a487` — assertion correction.
+
+**Next cloud/mobile action:** verify exact-HEAD CI for `0964cacb...`. If it fails, fix only affected tests and do not rerun unrelated green suites.
+
+**Next PC sequence:** unchanged in substance, but the synthetic native transaction harness now has eight outputs: (1) MASTER renderer disposable install/readback; (2) transaction-module install/readback on a separate fresh disposable; (3) run the eight-output synthetic harness from scratch. Preserve all outputs/logs and stop on SAFETY_STOP. Never run the synthetic harness against H10 or a patient-care workbook.
+
+Cross-patient therapist capacity/overlap, all-program-empty policy, failed-Save crash durability and native UserForm interaction remain open. See Master Guide §4.279.
