@@ -3327,3 +3327,12 @@ No code, journal schema, VBA, workbook, receipt writer, trust root or Apply/Rest
 ### Proposal verification baseline
 
 The proposal/documentation HEAD `6443c4d9e0c1f67cade14c1f567e8f006152bd8e` passed run `46463880279`, 4/4 SUCCESS: Windows 3,203 passed / 30 warnings; Ubuntu 3,203 passed / 28 warnings; synthetic safety both SUCCESS. No code/test changes were made by the proposal. Code/test baseline remains `b57d36f04e30579cc7464d3490eea7a56f10e7af`.
+
+### Proposal review addendum — PREPARED genesis and receipt-v2 binding
+
+The proposal was strengthened after inspecting `validate_phase_verifier_report()` and the current receipt dataclass:
+- PREPARED revision 0 cannot use the ordinary multi-transition bundle validator; it needs a dedicated genesis bundle validator requiring exactly PREPARED_SNAPSHOT and no predecessor.
+- Receipt v1 does not bind the exact phase-report or attestation claim files. A future receipt v2 must bind their locators and digests, then cross-check receipt -> report -> evidence and attestation -> report.
+- The current phase report validator rejects REPORT_ADAPTER_ONLY/NOT_IMPLEMENTED contracts, and trusted attestation always denies. No positive receipt is currently possible.
+
+Updated proposal commit: `2177337cd3874ff93039a8e7d3a311d2b5eae2a5`. Documentation only; no code/schema/VBA/workbook change.
