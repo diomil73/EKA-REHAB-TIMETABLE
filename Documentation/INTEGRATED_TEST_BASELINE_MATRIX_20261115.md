@@ -1468,3 +1468,10 @@ Branch tip `783f7bb242df27abb6733cdb76ef180af15764d4` contains only a documentat
 | Grouped transaction legacy-only patient overlap | Candidate validation combines incoming SLOTs, unchanged weekly partitions and unchanged legacy PATIENT_PLANNER schedules where no weekly rows exist; blank days and `Καθ/να` / `Καθημερινά` / `Καθημερινό` expand Mon-Fri; legacy weekday aliases including `Δ-Τρ-Τε-Πε-Π` are parsed | Focused source-contract tests and eight-output native harness source test added; exact current code/test HEAD `ba722d602b245523951e710c98ddd5e87b174ef1` | Exact-HEAD CI pending; last GREEN baseline is run `46441830773` at `4d240dc8e7248780994f6daa0dee5887e8375e28` | Native harness not executed; no native Excel proof; grouped Save remains disabled |
 
 Current native PC gates remain: MASTER renderer disposable install/readback; isolated PatientProgramTransaction install/save/close/read-only-reopen; then execute all eight synthetic-only XLSM harness cases. Do not use H10 or patient-care workbooks for transaction execution. Cross-patient therapist capacity/overlap, all-program-empty policy and failed-Save crash durability remain unresolved. See Master Guide §4.279.
+
+## 2026-11-30 — Exact-HEAD legacy-only overlap source/CI evidence
+
+| Scope | Exact evidence | Status | Boundary |
+|---|---|---|---|
+| Legacy-only PATIENT_PLANNER candidate overlap source contract | Code/test HEAD `a3912e1c5f0acbf60fd1c6b547fa28050b65b3f3`; run `46450118539` | GREEN: Windows 3,176 passed / 30 warnings; Ubuntu 3,176 passed / 28 warnings; synthetic safety 233 passed per OS | Corrected stale test expectation only; no VBA behavior change |
+| Native grouped transaction and eight-output synthetic harness | Same code/test HEAD | PENDING PC native execution | No native VBA compile/execute or workbook transaction proof; grouped Save remains disabled |
