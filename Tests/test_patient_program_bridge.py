@@ -446,3 +446,39 @@ def test_program_bridge_parser_accepts_editor_group_expansion_command():
     )
     assert args.command == "expand-editor-vba"
     assert args.request == ["Εργο|ΔΕ|09:00||G2"]
+
+
+def test_editor_group_expansion_rejects_duration_overlap_between_different_treatments():
+    with pytest.raises(ValueError, match="overlapping appointments"):
+        bridge._emit_editor_grouped_slots(
+            "P001",
+            [
+                "ΦΘ|ΔΕ|09:00|Φυσιο 1|G2",
+                "Εργο|ΔΕ|09:30||J2",
+            ],
+        )
+
+
+def test_editor_group_expansion_uses_reclined_thirty_minute_duration():
+    with pytest.raises(ValueError, match="Ανακλινόμενο 09:30-10:00"):
+        bridge._emit_editor_grouped_slots(
+            "P001",
+            [
+                "ΦΘ|ΔΕ|09:15|Φυσιο 1|G2",
+                "Ανακλινόμενο|ΔΕ|09:30||J2",
+            ],
+        )
+
+
+def test_editor_group_expansion_allows_adjacent_duration_boundaries(capsys):
+    bridge._emit_editor_grouped_slots(
+        "P001",
+        [
+            "ΦΘ|ΔΕ|09:00|Φυσιο 1|G2",
+            "Ανακλινόμενο|ΔΕ|09:45||J2",
+        ],
+    )
+    output = capsys.readouterr().out
+    assert output.startswith("OK\\tP001\\n")
+    assert "SLOT\\tP001\\tΦΘ\\tΔΕ\\t09:00" in output
+    assert "SLOT\\tP001\\tΑνακλινόμενο\\tΔΕ\\t09:45" in output
