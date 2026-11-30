@@ -1,5 +1,6 @@
 from dataclasses import replace
 from hashlib import sha256
+import json
 
 import pytest
 
@@ -11,7 +12,8 @@ from rehab_excel.daily_input_transaction_receipt import (
     create_transaction_receipt,
     decode_transaction_receipt,
     validate_receipt_binding,
-    verify_receipt_artifact_bytes,\n    validate_transition_receipt_bundle,
+    verify_receipt_artifact_bytes,
+    validate_transition_receipt_bundle,
 )
 
 
@@ -294,7 +296,7 @@ def test_transition_receipt_bundle_rejects_reordered_or_duplicate_evidence(tmp_p
     duplicate_id = replace(
         duplicate_id,
         receipt_sha256=sha256(
-            __import__("json").dumps(
+            json.dumps(
                 unsigned, ensure_ascii=True, allow_nan=False, sort_keys=True, separators=(",", ":")
             ).encode("ascii")
         ).hexdigest(),
