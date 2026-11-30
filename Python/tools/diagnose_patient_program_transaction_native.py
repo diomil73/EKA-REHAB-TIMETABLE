@@ -91,7 +91,7 @@ def _install_and_save(path: Path, *, excel_factory):
 
         stage = "verify exact transaction-module source before save"
         module = after.get(PATIENT_PROGRAM_TRANSACTION_MODULE_NAME.casefold())
-        if module is None or _canonical_source(module) != PATIENT_PROGRAM_TRANSACTION_MODULE_CODE.rstrip("\\n"):
+        if module is None or _canonical_source(module) != PATIENT_PROGRAM_TRANSACTION_MODULE_CODE.rstrip("\n"):
             raise PatientProgramTransactionNativeDiagnosticError(
                 "PatientProgramTransaction source mismatch before save"
             )
@@ -157,7 +157,7 @@ def _readonly_reopen(path: Path, *, excel_factory, expected_other):
 
         stage = "read back exact transaction-module source"
         module = components.get(PATIENT_PROGRAM_TRANSACTION_MODULE_NAME.casefold())
-        if module is None or _canonical_source(module) != PATIENT_PROGRAM_TRANSACTION_MODULE_CODE.rstrip("\\n"):
+        if module is None or _canonical_source(module) != PATIENT_PROGRAM_TRANSACTION_MODULE_CODE.rstrip("\n"):
             raise PatientProgramTransactionNativeDiagnosticError(
                 "PatientProgramTransaction source changed after saved workbook reopen"
             )
