@@ -415,3 +415,11 @@ Exact code/test HEAD `b57d36f04e30579cc7464d3490eea7a56f10e7af`; run `4646192950
 Non-authorizing boundary remains: verifier registry trust, cryptographic attestation, OPERATOR_RESOLUTION verifier implementation, receipt persistence and journal integration are not implemented. Do not infer Apply/Restore or Gate 2 permission from this result.
 
 Next mobile-safe step: review the trusted-verifier attestation deployment design and identify the specific decisions that cannot be made without administrator input. PC-only native Excel tasks remain unchanged.
+
+## 2026-11-30 — Trusted verifier boundary review
+
+Read the current attestation design and tests. The attestation claim is untrusted metadata only; `require_trusted_verifier_attestation()` always denies. Current phase-verifier registry: 5 REPORT_ADAPTER_ONLY, 5 NOT_IMPLEMENTED, zero IMPLEMENTED. The multi-evidence receipt bundle validator is structural only and does not authenticate the verifier registry or receipt producer.
+
+Administrator decisions still needed before production trust: key custody/trust root, approved verifier build/release provenance, separation of operator/verifier/signer duties, trusted time and revocation/replay/offline policy, and Windows deployment/retention controls. Do not select or generate keys independently.
+
+Next mobile-safe audit: journal-to-receipt durable linkage and crash/recovery, read-only first. Current journal rows have no receipt-bundle digest field; do not modify the journal schema or add a writer before a separate design. PC-only native Excel tasks remain unchanged.
