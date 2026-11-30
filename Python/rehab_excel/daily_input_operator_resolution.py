@@ -10,6 +10,7 @@ identity or trusted attestation, and do not authorize a journal append or Apply.
 from __future__ import annotations
 
 from dataclasses import asdict, dataclass
+from datetime import date
 from hashlib import sha256
 import json
 import os
@@ -130,7 +131,9 @@ def build_operator_resolution_record(
         raise OperatorResolutionError("Explicit decision identity or resolution mode is invalid")
     if type(target_session_ids) is not tuple or not target_session_ids:
         raise OperatorResolutionError("Explicit non-empty target-session tuple is required")
-    if any(type(item) is not str or not _ID.fullmatch(item) for item in target_session_ids):
+    if any(type(item) is not str or not item.strip() or item != item.strip()
+           or len(item) > 256 or any(ord(char) < 33 or ord(char) == 127 for char in item)
+           for item in target_session_ids):
         raise OperatorResolutionError("Decision target-session identity is invalid")
     if len(set(target_session_ids)) != len(target_session_ids):
         raise OperatorResolutionError("Decision target-session set contains duplicates")
@@ -174,6 +177,11 @@ def validate_operator_resolution_record(record: OperatorResolutionRecord) -> Non
             or type(record.resolution_mode) is not str
             or record.resolution_mode not in _ALLOWED_MODES):
         raise OperatorResolutionError("Operator-resolution identity or mode is invalid")
+    try:
+        if date.fromisoformat(record.service_date).isoformat() != record.service_date:
+            raise ValueError("non-canonical date")
+    except ValueError as exc:
+        raise OperatorResolutionError("Operator-resolution service date is invalid") from exc
     for value in (
         record.operation_source_sha256,
         record.pending_inventory_sha256,
@@ -183,7 +191,9 @@ def validate_operator_resolution_record(record: OperatorResolutionRecord) -> Non
             raise OperatorResolutionError("Operator-resolution digest is invalid")
     if type(record.target_session_ids) is not tuple or not record.target_session_ids:
         raise OperatorResolutionError("Operator-resolution target set is empty or mutable")
-    if (any(type(item) is not str or not _ID.fullmatch(item) for item in record.target_session_ids)
+    if (any(type(item) is not str or not item.strip() or item != item.strip()
+                or len(item) > 256 or any(ord(char) < 33 or ord(char) == 127 for char in item)
+                for item in record.target_session_ids)
             or tuple(sorted(set(record.target_session_ids))) != record.target_session_ids):
         raise OperatorResolutionError("Operator-resolution target set is invalid or non-canonical")
     expected = sha256(_canonical_json(record.unsigned_dict()).encode("ascii")).hexdigest()
