@@ -848,6 +848,7 @@ Private Sub cmdGroupRemove_Click()
     Dim i As Long
     If Len(mCurrentTreatment) = 0 Or mSelectedGroupIndex < 1 Then Exit Sub
     If Not mCurrentGroups.Exists(mCurrentTreatment) Then Exit Sub
+    EnsureGroupEditMode mCurrentTreatment
     Set oldGroups = mCurrentGroups(mCurrentTreatment)
     If mSelectedGroupIndex > oldGroups.Count Then Exit Sub
     Set newGroups = New Collection
