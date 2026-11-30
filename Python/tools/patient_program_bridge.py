@@ -278,9 +278,27 @@ def _validate_grouped_slot_time_overlaps(records) -> None:
         )
 
 
-def _emit_editor_grouped_slots(patient_id: str, raw_requests: list[str]) -> None:
-    if not raw_requests:
-        raise ValueError("At least one editor group is required")
+def _parse_clear_treatment_request(raw: str) -> tuple[str, str]:
+    fields = raw.split("|", 1)
+    if len(fields) != 2:
+        raise ValueError("Clear-treatment request requires treatment and source cell")
+    treatment, source_cell = (item.strip() for item in fields)
+    supported = {"ΦΘ", "Ρομποτικό", "Ανακλινόμενο", "Πισίνα", "Εργο", "Λογο", "ΕΦΑ", "Ψυχ"}
+    if treatment not in supported or not source_cell:
+        raise ValueError("Clear-treatment request has unsupported treatment or blank source cell")
+    if any(separator in treatment + source_cell for separator in ("\\t", "\\r", "\\n")):
+        raise ValueError("Clear-treatment request contains a reserved record separator")
+    return treatment, source_cell
+
+
+def _emit_editor_grouped_slots(
+    patient_id: str,
+    raw_requests: list[str],
+    raw_clear_treatments: list[str] | None = None,
+) -> None:
+    clear_requests = raw_clear_treatments or []
+    if not raw_requests and not clear_requests:
+        raise ValueError("At least one editor group or explicit treatment clear is required")
     grouped: dict[str, list[tuple[str, str, str]]] = {}
     source_cells: dict[str, str] = {}
     for raw in raw_requests:
@@ -292,6 +310,17 @@ def _emit_editor_grouped_slots(patient_id: str, raw_requests: list[str]) -> None
         source_cells[treatment] = source_cell
         grouped.setdefault(treatment, []).append(group)
 
+    clear_partitions: list[tuple[str, str]] = []
+    clear_seen: set[str] = set()
+    for raw in clear_requests:
+        treatment, source_cell = _parse_clear_treatment_request(raw)
+        if treatment in grouped or treatment in clear_seen:
+            raise ValueError(
+                f"{treatment} cannot be both populated and explicitly cleared"
+            )
+        clear_seen.add(treatment)
+        clear_partitions.append((treatment, source_cell))
+
     programs = [
         serialize_editor_groups(
             patient_id=patient_id,
@@ -300,12 +329,12 @@ def _emit_editor_grouped_slots(patient_id: str, raw_requests: list[str]) -> None
         )
         for treatment, groups in grouped.items()
     ]
-    records = expand_grouped_program(programs, source_cells=source_cells)
+    records = expand_grouped_program(programs, source_cells=source_cells) if programs else ()
     _validate_grouped_slot_time_overlaps(records)
-    print("\t".join(("OK", _safe(patient_id))))
+    print("\\t".join(("OK", _safe(patient_id))))
     for record in records:
         print(
-            "\t".join(
+            "\\t".join(
                 (
                     "SLOT",
                     _safe(record.patient_id),
@@ -317,7 +346,8 @@ def _emit_editor_grouped_slots(patient_id: str, raw_requests: list[str]) -> None
                 )
             )
         )
-
+    for treatment, source_cell in clear_partitions:
+        print("\\t".join(("CLEAR", _safe(patient_id), _safe(treatment), _safe(source_cell))))
 
 def _parse_request(raw: str) -> AutomaticTreatmentRequest:
     fields = raw.split("|", 3)
@@ -475,6 +505,7 @@ def build_parser() -> argparse.ArgumentParser:
     parser.add_argument("workbook", type=Path)
     parser.add_argument("--patient-id", required=True)
     parser.add_argument("--request", action="append", default=[])
+    parser.add_argument("--clear-treatment", action="append", default=[])
     return parser
 
 
@@ -492,7 +523,9 @@ def main(argv: list[str] | None = None) -> int:
         elif args.command == "expand-vba":
             _emit_grouped_slots(args.patient_id, args.request)
         elif args.command == "expand-editor-vba":
-            _emit_editor_grouped_slots(args.patient_id, args.request)
+            _emit_editor_grouped_slots(
+                args.patient_id, args.request, args.clear_treatment
+            )
         return 0
     except Exception as exc:
         print("ERROR\t" + _safe(exc))
