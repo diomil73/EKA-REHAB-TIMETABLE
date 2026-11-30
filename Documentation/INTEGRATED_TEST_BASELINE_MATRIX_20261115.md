@@ -1508,3 +1508,5 @@ Current native PC gates remain: MASTER renderer disposable install/readback; iso
 |---|---|---|---|
 | Receipt-bundle structural completeness/order/chain | `validate_transition_receipt_bundle()`; exact code/test HEAD `b57d36f04e30579cc7464d3490eea7a56f10e7af`; run `46461929505` | GREEN: Windows 3,203 passed / 30 warnings; Ubuntu 3,203 passed / 28 warnings; synthetic safety 233 per OS | Structural only; no trusted verifier or journal pointer |
 | Journal-to-bundle durable pointer and crash recovery | `DAILY_INPUT_RECEIPT_JOURNAL_LINKAGE_AND_RECOVERY_PROPOSAL_20261130.md` | DESIGN ONLY / NOT IMPLEMENTED | No journal schema, VBA, writer, receipt store or recovery executor changed |
+
+| Proposal documentation exact HEAD `6443c4d9e0c1f67cade14c1f567e8f006152bd8e` | GitHub Actions `46463880279` | GREEN: Windows 3,203 passed / 30 warnings; Ubuntu 3,203 passed / 28 warnings; synthetic safety both SUCCESS | Documentation-only proposal; no implementation evidence |
