@@ -4865,7 +4865,7 @@ The focused source-contract tests for list selection and Remove are included in 
 
 **Last exact-HEAD CI GREEN baseline:** code/test HEAD `4d240dc8e7248780994f6daa0dee5887e8375e28`, run `46441830773`: Windows 3,169 passed / 33 warnings; Ubuntu 3,169 passed / 30 warnings; synthetic safety 233 passed on each OS. This baseline does NOT include the changes below.
 
-**Current code/test checkpoint:** `344e796b97821a5b4441cdc1655b25eb98e73a91`. Exact-HEAD CI for this newer tree has not yet been verified. Do not reuse run `46441830773` as evidence for the new legacy-only overlap guard.
+**Current branch/code-test snapshot:** `ba722d602b245523951e710c98ddd5e87b174ef1`. The latest snapshot includes an expanded native synthetic legacy-only fixture and source-contract assertions for all daily aliases and weekday-pattern parsing. Exact-HEAD CI for this newer tree has not yet been verified. Do not reuse run `46441830773` as evidence for the new legacy-only overlap guard.
 
 ### Issue found during native transaction source review
 
@@ -4886,7 +4886,7 @@ In `Python/rehab_excel/patient_program_transaction_vba.py`:
 
 Added source-contract tests in `Tests/test_patient_program_transaction_vba.py` for legacy-only fallback, daily pattern handling and weekday aliases.
 
-The from-scratch native synthetic harness `Python/tools/diagnose_patient_program_transaction_synthetic_native.py` now has **eight** exclusive XLSM outputs. The new `reject_legacy_only_overlap` case removes the synthetic patient's granular ΦΘ row but retains its legacy planner schedule as `Καθ/να`; an incoming Tuesday Εργο appointment at 08:30 must be rejected against the legacy ΦΘ appointment at 08:00. It verifies the rejection occurs before writes and that the legacy planner, weekly rows, MASTER projection and second synthetic patient remain unchanged after read-only reopen.
+The from-scratch native synthetic harness `Python/tools/diagnose_patient_program_transaction_synthetic_native.py` now has **eight** exclusive XLSM outputs. The new `reject_legacy_only_overlap` case removes the synthetic patient's granular ΦΘ row but retains its legacy planner schedule as `Καθ/να`; an incoming Tuesday Εργο appointment at 08:30 must be rejected against the legacy ΦΘ appointment at 08:00. The same fixture also includes non-overlapping legacy-only schedules using `Καθημερινά`, `Καθημερινό`, and `Δ-Τρ-Τε-Πε-Π` so the native candidate parser exercises all daily aliases and weekday tokens. It verifies the rejection occurs before writes and that the legacy planner, weekly rows, MASTER projection and second synthetic patient remain unchanged after read-only reopen.
 
 Added the corresponding source-contract test in `Tests/test_diagnose_patient_program_transaction_synthetic_native.py`. A follow-up compatibility check also aligned the VBA daily-pattern parser with all three daily aliases accepted by the Python reader (`Καθ/να`, `Καθημερινά`, `Καθημερινό`) and extended the focused source test.
 
@@ -4903,9 +4903,9 @@ Commits for this checkpoint:
 
 ### Evidence boundary and next actions
 
-This is source/test engineering only. No local pytest result or exact-HEAD CI result is claimed for `0964cacb...`. The native Excel harness has NOT been executed. No patient-care workbook was opened or modified. `PersistGroupedPatientProgram` remains unwired; grouped Save remains disabled.
+This is source/test engineering only. No local pytest result or exact-HEAD CI result is claimed for `ba722d...`. The native Excel harness has NOT been executed. No patient-care workbook was opened or modified. `PersistGroupedPatientProgram` remains unwired; grouped Save remains disabled.
 
-**Next cloud/mobile action:** verify exact-HEAD CI for `344e796b...` and resolve any failures without repeating unrelated already-green suites.
+**Next cloud/mobile action:** verify exact-HEAD CI for `ba722d...` and resolve any failures without repeating unrelated already-green suites.
 
 **Next PC sequence remains:** (1) rerun the MASTER renderer disposable install/readback diagnostic with the component-name delta; (2) install/read back the isolated transaction module on a separate fresh disposable XLSM; (3) run the **eight-output** synthetic native harness, preserving all outputs and the complete log. Do not run it against H10 or any patient-care workbook.
 
