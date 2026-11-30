@@ -5067,3 +5067,39 @@ If MASTER native gate passes, record that limited result and proceed to the sepa
 ### Boundaries
 
 This is still disposable native source-install/readback evidence, not operational acceptance or rendered-cell workflow proof. Grouped Patient Program Save remains unwired. No patient-care workbook is authorized. Gate 2, Apply/Restore and operational transactions remain closed.
+
+
+## 4.284 — MASTER renderer readback diagnostics repaired; exact-HEAD CI GREEN
+
+**Checkpoint:** 30/11/2026. **Branch:** `work/afternoon-medical-scope-20261115`. **Verified code/test HEAD:** `5bbc6f8c3b85ddd7ef02ad5d25cf020366d9ca06`.
+
+### Previous PC native result
+
+At local HEAD `abdbd877e69c868519bbcba0407458f31eaf80df`, the native MASTER diagnostic correctly accepted case-only normalization for the six unrelated VBA components, preserving string literals and comments exactly. It then stopped at the MASTER renderer's own source readback. The source and preserved disposable output remained unchanged; no Save occurred. This was a new failure point, not the previous unrelated-component mismatch.
+
+### Root cause found in diagnostic code
+
+Review of the actual checked-in source found the expected module string was trimmed with `rstrip("\\n")` (literal backslash and letter n) instead of `rstrip("\n")` (newline character). This caused the diagnostic to compare against the wrong expected source. Corrected both pre-save and post-reopen expected-source trimming. No VBA source or workbook was changed.
+
+A separate stale source-contract test still expected the old strict comparison expression. Updated it to assert the lexical comparator and privacy-safe mismatch reporting. The initial CI run exposed this stale assertion; the final exact-HEAD run below supersedes it.
+
+### Exact evidence
+
+GitHub Actions run `46512529232`, exact HEAD `5bbc6f8c3b85ddd7ef02ad5d25cf020366d9ca06`: **4/4 SUCCESS**.
+- Windows complete regression: 3,206 passed, 30 warnings.
+- Ubuntu complete regression: 3,206 passed, 31 warnings.
+- Synthetic safety: SUCCESS on Windows and Ubuntu.
+
+### Next PC action
+
+1. Confirm the local branch and tracked worktree are correct/clean.
+2. Fast-forward to exact HEAD `5bbc6f8c3b85ddd7ef02ad5d25cf020366d9ca06`.
+3. Rerun ONLY `Python/tools/diagnose_patient_program_master_render_native.py` against approved disposable source `Excel/previews/H10_CC_PSYCH_NAV_MASTER_OLE_RESTORED_20261129.xlsm`, using a fresh timestamped output.
+4. Keep macros disabled. Preserve previous failed outputs. Do not rerun the 66-component inventory or 3,206-test regression.
+5. The six unrelated component case-only normalizations should now pass. The MASTER renderer's own source comparison will now use the correctly trimmed expected source. If any real source mismatch remains, the diagnostic reports a safe line/hash/Unicode signature and stops. If it passes, it proceeds through Save, close and read-only reopen.
+
+Only after the MASTER native gate passes may the separately scoped PatientProgramTransaction native installation/readback gate begin. The eight-output harness remains downstream of its required gates.
+
+### Boundaries
+
+This remains disposable native source-install/readback evidence, not operational acceptance or rendered-cell workflow proof. Grouped Patient Program Save remains unwired. No patient-care workbook is authorized. Gate 2, Apply/Restore and operational transactions remain closed.
