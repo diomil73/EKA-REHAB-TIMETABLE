@@ -17,6 +17,9 @@ from rehab_excel.daily_input_operation import (
 from rehab_excel.daily_input_pending_decision_inventory import (
     build_pending_decision_inventory, write_pending_decision_inventory,
 )
+from rehab_excel.daily_input_operator_resolution import (
+    build_operator_resolution_record, write_operator_resolution_artifact,
+)
 from rehab_excel.daily_input_phase_verifier_contract import (
     PhaseVerifierNotImplementedError, validate_phase_verifier_report,
 )
@@ -48,6 +51,8 @@ def fixture(tmp_path, outcomes=("replacement", "suspension")):
     inventory_path = root / "pending-inventory.json"
     evidence_path = root / "replacements-evidence.json"
     report_path = root / "replacements-report.json"
+    operator_resolution_path = root / "operator-resolution.json"
+    operator_resolution_report_path = root / "operator-resolution-report.json"
     current_hash = sha256(workbook.read_bytes()).hexdigest()
 
     initial = DailyInputOperation("replacement-reopen-demo-001", "a" * 64, DAY.isoformat())
@@ -99,6 +104,15 @@ def fixture(tmp_path, outcomes=("replacement", "suspension")):
     )
     write_pending_decision_inventory(
         inventory, evidence_root=root, artifact_path=inventory_path,
+    )
+    operator_record = build_operator_resolution_record(
+        pending_operation, operation, inventory,
+        decision_record_id="operator-decision-001",
+        resolution_mode=operation.operator_resolution,
+        target_session_ids=tuple(item.session_id for item in inventory.targets),
+    )
+    write_operator_resolution_artifact(
+        operator_record, evidence_root=root, artifact_path=operator_resolution_path,
     )
 
     replacements = ()
@@ -174,6 +188,8 @@ def fixture(tmp_path, outcomes=("replacement", "suspension")):
     return {
         "root": root, "workbook": workbook, "inventory": inventory_path,
         "evidence": evidence_path, "report": report_path,
+        "operator_resolution": operator_resolution_path,
+        "operator_report": operator_resolution_report_path,
         "previous": pending_operation, "operation": operation,
         "preflight": preflight, "capture": capture,
     }
@@ -185,6 +201,9 @@ def create(data, **overrides):
         preflight=data["preflight"], evidence_root=data["root"],
         evidence_path=data["evidence"], report_path=data["report"],
         report_id="replacements-report-001",
+        operator_resolution_path=data["operator_resolution"],
+        operator_resolution_report_path=data["operator_report"],
+        operator_resolution_report_id="operator-resolution-report-001",
     )
     args.update(overrides)
     return create_replacements_reopen_phase_report(
@@ -212,6 +231,13 @@ def test_adapter_publishes_exact_replacement_and_suspension_partition_but_cannot
     assert report.inspected_scope == (
         "replacement_facts", "suspensions", "operation_identity", "saved_workbook_sha256",
     )
+    operator_report = __import__(
+        "rehab_excel.daily_input_phase_verifier_contract", fromlist=["decode_phase_verifier_report"]
+    ).decode_phase_verifier_report(data["operator_report"].read_text(encoding="utf-8"))
+    assert operator_report.evidence_kind == "operator_resolution_record_verified"
+    assert operator_report.verification_result == "INDETERMINATE"
+    assert operator_report.evidence_artifact == data["operator_resolution"].name
+    assert operator_report.evidence_sha256 == sha256(data["operator_resolution"].read_bytes()).hexdigest()
     with pytest.raises(PhaseVerifierNotImplementedError, match="trusted verifier attestation"):
         validate_phase_verifier_report(
             report, data["operation"], previous_operation=data["previous"],
@@ -276,6 +302,74 @@ def test_adapter_rejects_wrong_native_hash_version_or_missing_replacement_sheet(
             create(data)
         assert not data["evidence"].exists()
         assert not data["report"].exists()
+
+
+
+def test_adapter_requires_exact_bound_operator_resolution_artifact_before_native_capture(tmp_path, monkeypatch):
+    data = fixture(tmp_path)
+    data["operator_resolution"].unlink()
+    calls = []
+    monkeypatch.setattr(
+        "rehab_excel.daily_input_replacements_reopen_phase_adapter.verify_daily_input_source_native_capture_readonly",
+        lambda *a, **k: calls.append((a, k)),
+    )
+    with pytest.raises(ReplacementsReopenPhaseReportAdapterError, match="Pending inventory or final"):
+        create(data)
+    assert calls == []
+    assert not data["evidence"].exists()
+    assert not data["report"].exists()
+    assert not data["operator_report"].exists()
+
+
+def test_adapter_rejects_operator_resolution_artifact_bound_to_other_inventory(tmp_path, monkeypatch):
+    data = fixture(tmp_path)
+    from rehab_excel.daily_input_operator_resolution import (
+        read_operator_resolution_artifact, write_operator_resolution_artifact,
+    )
+    record, _ = read_operator_resolution_artifact(
+        evidence_root=data["root"], artifact_path=data["operator_resolution"],
+    )
+    data["operator_resolution"].unlink()
+    forged = replace(record, pending_inventory_sha256="f" * 64)
+    unsigned = forged.unsigned_dict()
+    forged = replace(
+        forged,
+        record_sha256=sha256(__import__("json").dumps(
+            unsigned, ensure_ascii=True, allow_nan=False, sort_keys=True, separators=(",", ":")
+        ).encode("ascii")).hexdigest(),
+    )
+    write_operator_resolution_artifact(
+        forged, evidence_root=data["root"], artifact_path=data["operator_resolution"],
+    )
+    calls = []
+    monkeypatch.setattr(
+        "rehab_excel.daily_input_replacements_reopen_phase_adapter.verify_daily_input_source_native_capture_readonly",
+        lambda *a, **k: calls.append((a, k)),
+    )
+    with pytest.raises(ReplacementsReopenPhaseReportAdapterError, match="Pending inventory or final"):
+        create(data)
+    assert calls == []
+    assert not data["evidence"].exists()
+    assert not data["report"].exists()
+    assert not data["operator_report"].exists()
+
+
+def test_adapter_rechecks_operator_artifact_digest_after_native_capture(tmp_path, monkeypatch):
+    data = fixture(tmp_path)
+    def mutate(path, **kwargs):
+        data["operator_resolution"].write_bytes(
+            data["operator_resolution"].read_bytes() + b"tampered"
+        )
+        return data["capture"]
+    monkeypatch.setattr(
+        "rehab_excel.daily_input_replacements_reopen_phase_adapter.verify_daily_input_source_native_capture_readonly",
+        mutate,
+    )
+    with pytest.raises(ReplacementsReopenPhaseReportAdapterError, match="decision evidence changed"):
+        create(data)
+    assert not data["evidence"].exists()
+    assert not data["report"].exists()
+    assert not data["operator_report"].exists()
 
 
 def test_adapter_rejects_workbook_mutation_during_native_readback(tmp_path, monkeypatch):
