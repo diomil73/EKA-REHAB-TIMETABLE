@@ -241,11 +241,10 @@ def _overlap_with_unchanged_treatment_response() -> str:
 
 
 def _legacy_only_overlap_response() -> str:
-    return "\\n".join([
-        f"OK\\t{PATIENT_ID}",
-        f"SLOT\\t{PATIENT_ID}\\tΕργο\\tΔΕ\\t08:30\\t\\tL2",
+    return "\n".join([
+        f"OK\t{PATIENT_ID}",
+        f"SLOT\t{PATIENT_ID}\tΕργο\tΔΕ\t08:30\t\tL2",
     ])
-
 
 def _cell_text(worksheet, row: int, column: int) -> str:
     value = worksheet.Cells(row, column).Value
