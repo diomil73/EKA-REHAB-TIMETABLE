@@ -27,6 +27,9 @@ def test_transaction_native_diagnostic_installs_only_the_transaction_module():
     assert "Unrelated VBA component inventory/source changed" in source
     assert "Unrelated VBA source changed after saved workbook reopen" in source
     assert "PatientProgramTransaction source changed after saved workbook reopen" in source
+    assert "_vba_source_equal_ignoring_code_case(" in source
+    assert "source_drift_details=" in source
+    assert "string literals and comments preserved exactly" in source
     assert PATIENT_PROGRAM_TRANSACTION_MODULE_NAME
     assert PATIENT_PROGRAM_TRANSACTION_MODULE_CODE
 
@@ -35,6 +38,15 @@ def test_transaction_native_diagnostic_reports_component_names_not_source_text()
     source = Path(diagnostic.__file__).read_text(encoding="utf-8")
     assert "def _component_delta(" in source
     assert "added={added}; missing={missing}; source_changed={changed}" in source
+    assert "_source_mismatch_summary(" in source
+
+
+def test_transaction_native_diagnostic_uses_lexical_vba_case_comparison():
+    source = Path(diagnostic.__file__).read_text(encoding="utf-8")
+    assert "from tools.diagnose_patient_program_master_render_native import" in source
+    assert "_vba_source_equal_ignoring_code_case(" in source
+    assert "expected_transaction_source" in source
+    assert "observed_transaction_source" in source
 
 
 def test_transaction_native_diagnostic_rejects_source_output_identity_before_copy(tmp_path):
