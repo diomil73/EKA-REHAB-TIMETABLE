@@ -342,5 +342,5 @@ def test_excel_numeric_time_serials_are_validated_and_coerced_as_clock_times():
         CODE,
     ) is None
     assert "If Not IsDate(planner.Cells(plannerRow, timeCol).Value)" not in CODE
-    assert "If Not TxIsValidTimeValue(planner.Cells(plannerRow, timeCol).Value) Then" in CODE
+    assert "If Not TxIsValidTimeValue(planner.Cells(plannerRow, timeCol).Value) Or _" in CODE
     assert 'Format$(TxCoerceTimeValue(planner.Cells(plannerRow, timeCol).Value), "hh:mm")' in CODE
