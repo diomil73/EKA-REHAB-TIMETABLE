@@ -154,3 +154,9 @@ def test_native_grouped_transaction_matches_canonical_duplicate_weekday_rules():
     assert 'If treatment = "ΕΦΑ" Then sourceKey = sourceKey & "|" & clockText' in CODE
     assert "Existing weekly source weekday duplicate" in CODE
     assert "Existing weekly patient slot collision" in CODE
+
+
+def test_native_grouped_transaction_rechecks_patient_slot_collisions_across_treatments():
+    assert "Dim patientSlots As Object" in CODE
+    assert "patientSlotKey = patientId &" in CODE
+    assert "Grouped patient slot collision" in CODE
