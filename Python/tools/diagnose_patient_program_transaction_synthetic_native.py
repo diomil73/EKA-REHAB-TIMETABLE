@@ -554,7 +554,7 @@ def _run_clear_case(output: Path, *, mixed: bool) -> dict[str, str]:
                 raise SyntheticPatientProgramNativeError(
                     "Mixed clear did not preserve the single-group Εργο legacy mirror"
                 )
-            if _cell_text(master, 2, 8) != "09:00\\nΔε":
+            if _cell_text(master, 2, 8) != "09:00\nΔε":
                 raise SyntheticPatientProgramNativeError(
                     "Mixed clear did not render the replacement Εργο MASTER cell"
                 )
