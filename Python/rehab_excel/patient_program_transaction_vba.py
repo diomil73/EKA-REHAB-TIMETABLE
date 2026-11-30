@@ -95,6 +95,40 @@ Private Function TxNormalizeCellText(ByVal valueText As String) As String
     TxNormalizeCellText = TxNormalizeLines(valueText)
 End Function
 
+Private Function TxDurationMinutes(ByVal treatment As String) As Long
+    If treatment = "Ανακλινόμενο" Then
+        TxDurationMinutes = 30
+    Else
+        TxDurationMinutes = 45
+    End If
+End Function
+
+Private Sub TxValidateSlotIntervals(ByVal slots As Collection)
+    Dim leftIndex As Long
+    Dim rightIndex As Long
+    Dim leftItem As Variant
+    Dim rightItem As Variant
+    Dim leftStart As Long
+    Dim rightStart As Long
+    Dim leftEnd As Long
+    Dim rightEnd As Long
+    For leftIndex = 1 To slots.Count
+        leftItem = slots(leftIndex)
+        leftStart = Hour(CDate(leftItem(3))) * 60 + Minute(CDate(leftItem(3)))
+        leftEnd = leftStart + TxDurationMinutes(CStr(leftItem(1)))
+        For rightIndex = leftIndex + 1 To slots.Count
+            rightItem = slots(rightIndex)
+            If StrComp(CStr(leftItem(2)), CStr(rightItem(2)), vbTextCompare) = 0 Then
+                rightStart = Hour(CDate(rightItem(3))) * 60 + Minute(CDate(rightItem(3)))
+                rightEnd = rightStart + TxDurationMinutes(CStr(rightItem(1)))
+                If leftStart < rightEnd And rightStart < leftEnd Then _
+                    Err.Raise vbObjectError + 3006, "TxValidateSlotIntervals", _
+                        "Grouped patient programme contains overlapping treatment intervals"
+            End If
+        Next rightIndex
+    Next leftIndex
+End Sub
+
 Private Sub TxParseResponse(ByVal patientId As String, ByVal response As String, _
                             ByVal slots As Collection, ByVal treatments As Object)
     Dim lines() As String
@@ -161,6 +195,7 @@ NextLine:
     Next i
     If Not sawOk Or slots.Count = 0 Then _
         Err.Raise vbObjectError + 2976, "TxParseResponse", "Grouped response contains no validated SLOT records"
+    TxValidateSlotIntervals slots
 End Sub
 
 Private Function TxLastWeeklyRow(ByVal weekly As Worksheet) As Long
