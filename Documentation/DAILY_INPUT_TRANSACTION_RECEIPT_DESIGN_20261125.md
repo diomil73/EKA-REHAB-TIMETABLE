@@ -284,3 +284,31 @@ For `PENDING_OPERATOR_DECISION -> REPLACEMENTS_RESOLVED`, the required ordered b
 Synthetic tests cover valid paired chain, missing/extra receipts, reordered/duplicate evidence, broken internal predecessor and changed artifact bytes. Exact code/test HEAD `b57d36f04e30579cc7464d3490eea7a56f10e7af`; GitHub Actions run `46461929505`, 4/4 SUCCESS: Windows **3,203 passed / 30 warnings**, Ubuntu **3,203 passed / 28 warnings**, synthetic safety **233 passed** on each OS.
 
 Important limit: this function is structural only. It does not authenticate the supplied verifier registry, verify cryptographic attestation, call `validate_phase_verifier_report`, append journal rows or authorize Apply/Restore. The OPERATOR_RESOLUTION report remains `INDETERMINATE` and its verifier contract remains `NOT_IMPLEMENTED`; the replacement report remains `REPORT_ADAPTER_ONLY`. The success-only receipt invariant is unchanged. No operational workbook or patient data was touched.
+
+
+## 13. Read-only journal-to-receipt linkage audit — 30/11/2026
+
+Inspected the current journal codec, native worksheet adapter, VBA module and transition proposal tool.
+
+Confirmed current state:
+- `daily_input_journal.py` stores the fixed five-column row: OperationID, Revision, Phase, PayloadSHA256, Payload. Its canonical payload contains operation/source/date/phase/revision/failure/operator-resolution/rollback fields, but **no receipt ID, receipt digest or receipt-bundle digest**.
+- `daily_input_journal_sheet.py::append_native_operation_revision()` stages one validated row in memory and deliberately does not save. Its docstring requires a larger rollback-aware transaction and independent Save/Close/Reopen verification.
+- `daily_input_journal_vba.py` contains only the isolated PREPARED bridge. It writes PREPARED and independently reopens it; `DailyInputJournalApplyEnabled()` remains False. No receipt is created or linked.
+- `prepare_daily_input_journal_transition.py` creates a read-only `TRANSITION_PROPOSAL_ONLY` artifact containing the required evidence-kind list and proposed journal row. It does not accept receipts or write a journal phase.
+- The receipt codec/bundle validator remains standalone. No orchestrator, durable receipt store, receipt-to-journal pointer or crash-recovery executor was found in the inspected path.
+
+Therefore a structurally valid receipt bundle can currently be checked against an operation/revision, but the durable journal row itself does not identify which exact bundle was committed for that revision. Do not describe the receipt chain as journal-integrated or durable operational proof.
+
+### Design choices before any linkage implementation
+
+A future design must choose and test one explicit journal-to-bundle binding:
+1. Extend the canonical journal payload/schema with a receipt-bundle digest (and update all Python/VBA/readback contracts), or
+2. Create a separately protected append-only receipt index/store and define an equally strong, independently verified binding from each journal revision to exactly one complete bundle.
+
+A sidecar receipt file with only matching operation ID/revision is insufficient by itself: it can be orphaned, replaced or duplicated without the journal pointing to its exact digest. Any schema/store option must preserve old-history readback, migration rules, crash recovery, idempotent retries and the PREPARED-before-mutation invariant. No option is selected and no code/schema/VBA write was made.
+
+### Crash-window status
+
+The design already identifies four ambiguous states: evidence without receipt; receipt without journal append; journal append without completed readback; journal phase present while evidence is missing/changed. All must fail closed. A future recovery protocol must determine which exact artifacts are retained, which operation revision remains authoritative, how a retry is proven idempotent, and how a possibly durable journal append is handled without deleting or rewriting prior history. No recovery executor currently implements these rules.
+
+Safe next step: produce a detailed, non-mutating receipt-store/journal-linkage proposal and crash-state transition table. Keep journal schema, VBA and Apply gate unchanged until the proposal is reviewed and a separate implementation boundary is agreed.
