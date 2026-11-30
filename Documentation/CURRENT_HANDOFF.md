@@ -3228,3 +3228,18 @@ Exact-HEAD CI run `46421724036` at code/test HEAD `9fd49327e098c76c34c3461650c3f
 The full Master Continuity Guide was restored from the intact prior version and re-verified at 4,772 lines after adding §4.276. The complete historical chapters and §4.275 synthetic-harness checkpoint remain present.
 
 Next PC gates: rerun MASTER renderer diagnostic using component-name delta; run isolated transaction-module install/readback; then run the five-output synthetic native harness. Only after all native gates pass may the Save button be wired. Grouped Save remains disabled. See Master Guide §4.276.
+
+
+### 2026-11-30 — Grouped editor draft-selection safety correction
+
+Source review found that the UserForm's shared `mSelectedGroupIndex` was not reset when switching treatments. This could carry a selected group position into another treatment and let a later Update target the wrong collection position. The form could also discard uncommitted group-control values when switching treatments or pressing New.
+
+Implemented in `Python/rehab_excel/patient_program_form_vba.py`:
+- Added `GroupEditorHasUncommittedChanges()` to detect changed selected-group values and unadded group values.
+- Added `RestoreTreatmentSelection()` to return the treatment list to the current editor when switching is blocked.
+- Treatment switching now requires Update/Add before leaving an uncommitted group, preserves the single-row legacy draft save, and resets `mSelectedGroupIndex` before loading a different treatment.
+- The New action now blocks if visible group values have not been committed.
+
+Added `test_grouped_editor_switch_resets_selection_and_blocks_uncommitted_changes` to `Tests/test_patient_program_form_vba.py`.
+
+Code/test HEAD: `442bac2dd5bcd7645d566476126f5827a1055342`. CI for this exact HEAD is pending. The previous run `46421724036` at `9fd49327e098c76c34c3461650c3f5760dbcd250` remains valid only for the earlier code. No local pytest, native Excel compile/interaction, workbook save, or patient-data write is claimed. Grouped Save remains disabled; PC native gates remain those in Master Guide §4.276.
