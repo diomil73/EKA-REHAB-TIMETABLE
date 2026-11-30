@@ -107,15 +107,15 @@ def test_native_master_diagnostic_reports_only_component_names_for_inventory_dri
 
 def test_vba_code_case_normalization_preserves_string_literals_and_comments():
     expected = (
-        'Private Sub UpdatePatient()\\n'
-        '    Dim patientName As String \' Keep COMMENT\\n'
-        '    patientName = "Mixed Case"\\n'
+        'Private Sub UpdatePatient()\n'
+        '    Dim patientName As String \' Keep COMMENT\n'
+        '    patientName = "Mixed Case"\n'
         'End Sub'
     )
     case_changed_code = (
-        'PRIVATE SUB UPDATEPATIENT()\\n'
-        '    DIM PATIENTNAME AS STRING \' Keep COMMENT\\n'
-        '    PATIENTNAME = "Mixed Case"\\n'
+        'PRIVATE SUB UPDATEPATIENT()\n'
+        '    DIM PATIENTNAME AS STRING \' Keep COMMENT\n'
+        '    PATIENTNAME = "Mixed Case"\n'
         'END SUB'
     )
     changed_string_literal = case_changed_code.replace('"Mixed Case"', '"mixed case"')
@@ -127,9 +127,9 @@ def test_vba_code_case_normalization_preserves_string_literals_and_comments():
 
 
 def test_vba_rem_comment_is_preserved_exactly_during_code_case_normalization():
-    expected = "Private Sub Work()\\n    Rem Preserve This Comment\\nEnd Sub"
-    changed_code = "PRIVATE SUB WORK()\\n    Rem Preserve This Comment\\nEND SUB"
-    changed_comment = "PRIVATE SUB WORK()\\n    Rem preserve This Comment\\nEND SUB"
+    expected = "Private Sub Work()\n    Rem Preserve This Comment\nEnd Sub"
+    changed_code = "PRIVATE SUB WORK()\n    Rem Preserve This Comment\nEND SUB"
+    changed_comment = "PRIVATE SUB WORK()\n    Rem preserve This Comment\nEND SUB"
 
     assert diagnostic._vba_source_equal_ignoring_code_case(expected, changed_code)
     assert not diagnostic._vba_source_equal_ignoring_code_case(expected, changed_comment)
