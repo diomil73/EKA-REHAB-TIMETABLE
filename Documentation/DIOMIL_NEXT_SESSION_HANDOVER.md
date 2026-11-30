@@ -606,7 +606,7 @@ Next PC sequence: (1) rerun MASTER renderer disposable install/readback diagnost
 
 ## 2026-11-30 — Legacy-only PATIENT_PLANNER overlap guard added; CI pending
 
-**Current code/test HEAD:** `344e796b97821a5b4441cdc1655b25eb98e73a91` before this documentation refresh. The last exact-HEAD CI GREEN baseline is `4d240dc8e7248780994f6daa0dee5887e8375e28`, run `46441830773` (Windows 3,169 passed / 33 warnings; Ubuntu 3,169 passed / 30 warnings; synthetic safety 233 each). The newer code/test tree has not yet been confirmed GREEN; do not reuse that older run as evidence.
+**Current code/test HEAD:** `ba722d602b245523951e710c98ddd5e87b174ef1` before this documentation refresh. The last exact-HEAD CI GREEN baseline is `4d240dc8e7248780994f6daa0dee5887e8375e28`, run `46441830773` (Windows 3,169 passed / 33 warnings; Ubuntu 3,169 passed / 30 warnings; synthetic safety 233 each). The newer code/test tree has not yet been confirmed GREEN; do not reuse that older run as evidence.
 
 A source review found that native candidate overlap validation covered unchanged PROGRAM_WEEKLY_SLOTS rows but could omit an unchanged treatment represented only in legacy PATIENT_PLANNER cells. This matters because the production reader overlays weekly data per patient+treatment pair; other legacy treatment cells remain active.
 
@@ -627,6 +627,10 @@ Commits:
 - `4fc7bd76145aa0340d2ea60fd942322d69389961` — daily-pattern fixture.
 - `755cd8aeb9958e768ad565494ba62e5d45346e12` — harness source-contract test.
 - `0964cacb26e3536bad70ce9e0854cf4e49a3a487` — assertion correction.
+- `8723c2e08c13e23ea34f3e570933e1aeca27922e` — align all accepted daily aliases.
+- `344e796b97821a5b4441cdc1655b25eb98e73a91` — extend the focused daily-alias source test.
+- `dfaf439f05314609e1c958e0c56db5e65e4fa0dc` — expand native synthetic fixture to exercise all daily aliases and weekday tokens.
+- `ba722d602b245523951e710c98ddd5e87b174ef1` — assert the expanded fixture contract.
 
 **Next cloud/mobile action:** verify exact-HEAD CI for `ba722d...`. If it fails, fix only affected tests and do not rerun unrelated green suites.
 
