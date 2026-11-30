@@ -498,12 +498,9 @@ def test_program_bridge_parser_accepts_explicit_treatment_clear_requests():
     assert args.clear_treatment == ["Εργο|G2"]
 
 
-def test_editor_group_expansion_emits_explicit_clear_record_without_slot_rows(capsys):
-    bridge._emit_editor_grouped_slots("P001", [], ["Εργο|G2"])
-    assert capsys.readouterr().out.splitlines() == [
-        "OK\tP001",
-        "CLEAR\tP001\tΕργο\tG2",
-    ]
+def test_editor_group_expansion_blocks_clear_only_all_program_empty_request():
+    with pytest.raises(ValueError, match="CLEAR-only grouped programme is blocked"):
+        bridge._emit_editor_grouped_slots("P001", [], ["Εργο|G2"])
 
 
 def test_editor_group_expansion_emits_slots_and_explicit_clear_partitions(capsys):
