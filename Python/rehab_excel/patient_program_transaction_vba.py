@@ -121,7 +121,7 @@ Private Function TxIsDailyPattern(ByVal valueText As String) As Boolean
     token = Replace(token, "Ό", "Ο")
     token = Replace(token, "Ύ", "Υ")
     token = Replace(token, "Ώ", "Ω")
-    TxIsDailyPattern = (token = "ΚΑΘ/ΝΑ" Or token = "ΚΑΘΗΜΕΡΙΝΑ")
+    TxIsDailyPattern = (token = "ΚΑΘ/ΝΑ" Or token = "ΚΑΘΗΜΕΡΙΝΑ" Or token = "ΚΑΘΗΜΕΡΙΝΟ")
 End Function
 
 Private Function TxNormalizeLines(ByVal valueText As String) As String
