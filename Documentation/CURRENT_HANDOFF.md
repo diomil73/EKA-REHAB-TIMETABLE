@@ -3267,3 +3267,11 @@ The stale source-contract assertion in `Tests/test_patient_program_transaction_v
 Exact code/test HEAD: `a3912e1c5f0acbf60fd1c6b547fa28050b65b3f3`. GitHub Actions run `46450118539`, 4/4 SUCCESS: Windows 3,176 passed / 30 warnings; Ubuntu 3,176 passed / 28 warnings; synthetic safety 233 passed on each OS.
 
 Evidence is Python/source-contract CI only. Native Excel install/readback, native VBA execution, the eight-output synthetic native harness, and native UserForm interaction remain pending. Grouped Save remains disabled; no patient-care workbook or patient data was modified. PC-only next sequence: MASTER renderer disposable install/readback; isolated PatientProgramTransaction install/save/close/read-only-reopen; execute all eight synthetic-only harness outputs. Do not use H10 or a patient-care workbook. Local PC HEAD is not confirmed.
+
+## 2026-11-30 — OPERATOR_RESOLUTION evidence artifact/reader (source CI GREEN)
+
+Added `daily_input_operator_resolution.py` and focused tests. The artifact requires an explicit decision-record ID, resolution mode, and exact target-session set, and binds these to the exact pending inventory digest and operation identity. Added canonical decoder, exclusive evidence-root writer, readback, and `validate_operator_resolution_binding` to recheck a reopened artifact against the exact transition and inventory. The phase-verifier contract scope now names the pending inventory digest, resolution mode and exact target set.
+
+Exact code/test HEAD `88ccdc819bf37a404691e8547bc6b7d9b5f26825`; run `46452119076`, 4/4 SUCCESS: Windows 3,193 passed / 31 warnings; Ubuntu 3,193 passed / 28 warnings; synthetic safety 233 passed on each OS.
+
+Boundary: artifact hash/canonical readback proves integrity and binding only, not operator identity/authenticity or trusted attestation. `OPERATOR_RESOLUTION` remains NOT_IMPLEMENTED. The existing `REPLACEMENTS_REOPEN` adapter has not yet been changed to require/read this separate artifact; integration of both distinct evidence obligations is the next mobile-safe step. No journal append, Apply/Restore, Gate 2, native Excel, or production workbook mutation is authorized or claimed.
