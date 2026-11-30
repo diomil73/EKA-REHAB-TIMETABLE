@@ -133,3 +133,13 @@ def test_vba_rem_comment_is_preserved_exactly_during_code_case_normalization():
 
     assert diagnostic._vba_source_equal_ignoring_code_case(expected, changed_code)
     assert not diagnostic._vba_source_equal_ignoring_code_case(expected, changed_comment)
+
+
+
+def test_master_renderer_readback_mismatch_reports_safe_source_signature():
+    source = Path(diagnostic.__file__).read_text(encoding="utf-8")
+    assert "MASTER renderer VBA source mismatch before save;" in source
+    assert "code_case_only=False;" in source
+    assert "casefold_equivalent=" in source
+    assert "_source_mismatch_summary(expected_master_source, observed_master_source)" in source
+    assert "MASTER renderer source changed after saved workbook reopen;" in source
