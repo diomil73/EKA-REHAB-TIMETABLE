@@ -1979,3 +1979,12 @@ The isolated `PatientProgramTransaction` now validates incoming appointments aga
 
 All evidence above is Python/source-contract CI. Native MASTER renderer, transaction-module install/readback, VBA execution and seven-output synthetic Excel run remain pending. The form Save button remains disconnected. See Master Guide §4.278.
 
+
+
+### 2026-11-30 — Legacy-only PATIENT_PLANNER overlap guard
+
+A native transaction source review identified that unchanged appointments stored only in legacy PATIENT_PLANNER cells were not included in the candidate overlap check. This could matter when the same patient+treatment had no granular PROGRAM_WEEKLY_SLOTS rows, because the production reader keeps that legacy treatment pair active.
+
+The transaction now builds the candidate from incoming slots, unchanged weekly partitions, and legacy-only planner schedules for all other known treatments. Blank days and `Καθ/να` represent Monday-Friday; legacy weekday abbreviations are parsed; malformed source data and missing required providers fail closed. The combined schedule is checked for 45/30-minute interval overlaps before the first write.
+
+Added focused source-contract tests and a new native synthetic rejection case for a daily legacy ΦΘ at 08:00 versus incoming Tuesday Εργο at 08:30. The harness now creates eight exclusive synthetic XLSM outputs. This is source/test engineering only. Exact-HEAD CI for `0964cacb26e3536bad70ce9e0854cf4e49a3a487` is pending; the previous GREEN run `46441830773` at `4d240dc8e7248780994f6daa0dee5887e8375e28` predates this change. Native Excel execution and grouped Save acceptance remain pending. See Master Guide §4.279.
