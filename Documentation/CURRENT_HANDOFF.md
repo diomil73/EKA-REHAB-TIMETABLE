@@ -3283,3 +3283,11 @@ The REPLACEMENTS_REOPEN adapter now requires and reads the separate operator-res
 Exact code/test HEAD `740875cd34d1ea8cebf9a0cf7dee426a9d4079a8`; run `46455405424`, 4/4 SUCCESS: Windows 3,197 passed / 29 warnings; Ubuntu 3,197 passed / 31 warnings; synthetic safety 233 per OS.
 
 Boundary: source/synthetic CI only, native capture mocked. OPERATOR_RESOLUTION remains NOT_IMPLEMENTED and REPLACEMENTS_REOPEN remains REPORT_ADAPTER_ONLY; neither report is accepted as positive phase authorization. No journal append, Apply/Restore, Gate 2 or production workbook mutation.
+
+## 2026-11-30 — Receipt codec rejects INDETERMINATE operator evidence
+
+Added a regression proving that an OPERATOR_RESOLUTION evidence item marked `INDETERMINATE` cannot be encoded as a successful transaction receipt. The receipt schema remains success-only (`VERIFIED`). This prevents the report-only operator artifact from being promoted into phase authorization.
+
+Exact code/test HEAD `f890a0d312c1686beb24e36da5edc0b76fba3982`; run `46456086835`, 4/4 SUCCESS: Windows 3,198 passed / 29 warnings; Ubuntu 3,198 passed / 31 warnings; synthetic safety 233 per OS.
+
+Next: inspect receipt-chain orchestration and trusted verifier-registry provenance without changing receipt authorization rules.
