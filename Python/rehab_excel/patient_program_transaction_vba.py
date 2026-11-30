@@ -340,7 +340,6 @@ Public Sub PersistGroupedPatientProgram(ByVal patientId As String, ByVal respons
     Dim colIndex As Long
     Dim item As Variant
     Dim treatment As Variant
-    Dim rowItem As Variant
     Dim rowsForTreatment As Collection
     Dim rowPosition As Long
     Dim timeCol As Long
@@ -377,6 +376,19 @@ Public Sub PersistGroupedPatientProgram(ByVal patientId As String, ByVal respons
     If plannerRow = 0 Or patientsRow = 0 Then _
         Err.Raise vbObjectError + 2986, "PersistGroupedPatientProgram", "PatientID missing from planner or registry"
     masterRow = TxFindMasterRow(patients, master, patientsRow)
+    For Each treatment In treatments.Keys
+        If CStr(treatment) = "Ψυχ" Then
+            If StrComp(Trim$(CStr(master.Cells(1, 11).Value)), "ΨΥΧΟΛΟΓΟΙ", vbTextCompare) <> 0 Then
+                Dim txHeaderRow As Long
+                For txHeaderRow = 1 To 10
+                    If StrComp(Trim$(CStr(master.Cells(txHeaderRow, 2).Value)), "Θάλαμος", vbTextCompare) = 0 _
+                       And StrComp(Trim$(CStr(master.Cells(txHeaderRow, 3).Value)), "Ασθενής", vbTextCompare) = 0 Then Exit For
+                Next txHeaderRow
+                If txHeaderRow > 10 Or StrComp(Trim$(CStr(master.Cells(txHeaderRow, 11).Value)), "ΨΥΧΟΛΟΓΟΙ", vbTextCompare) <> 0 Then _
+                    Err.Raise vbObjectError + 2996, "PersistGroupedPatientProgram", "MASTER psychology column is unavailable"
+            End If
+        End If
+    Next treatment
 
     Set oldRows = CreateObject("Scripting.Dictionary")
     Set usedCounts = CreateObject("Scripting.Dictionary")
@@ -418,6 +430,8 @@ Public Sub PersistGroupedPatientProgram(ByVal patientId As String, ByVal respons
     Next treatment
 
     lastWeeklyRow = weekly.Cells(weekly.Rows.Count, 1).End(xlUp).Row
+    If lastWeeklyRow + slots.Count > weekly.Rows.Count Then _
+        Err.Raise vbObjectError + 2995, "PersistGroupedPatientProgram", "PROGRAM_WEEKLY_SLOTS row capacity exceeded"
     nextRow = lastWeeklyRow + 1
     Set plannerSnapshot = CreateObject("Scripting.Dictionary")
     Set weeklySnapshot = CreateObject("Scripting.Dictionary")
