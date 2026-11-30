@@ -371,15 +371,16 @@
 
 1. Το ενεργό engineering θέμα είναι η ασφαλής ολοκλήρωση της αποθήκευσης grouped Patient Program.
 2. Το source/code snapshot `ba722d602b245523951e710c98ddd5e87b174ef1` περιλαμβάνει το legacy-only PATIENT_PLANNER overlap guard και το οκταπλό synthetic native harness.
-3. Ο stale source-contract test διορθώθηκε στο code/test HEAD `a3912e1c5f0acbf60fd1c6b547fa28050b65b3f3` χωρίς αλλαγή VBA implementation.
-4. Exact-HEAD CI run `46450118539`: 4/4 SUCCESS; Windows 3,176 passed / 30 warnings; Ubuntu 3,176 passed / 28 warnings; synthetic safety 233 passed ανά OS.
+3. Ο stale source-contract test διορθώθηκε στο code/test HEAD `a3912e1c5f0acbf60fd1c6b547fa28050b65b3f3` χωρίς αλλαγή VBA implementation. Exact-HEAD CI run `46450118539`: 4/4 SUCCESS; Windows 3,176 passed / 30 warnings; Ubuntu 3,176 passed / 28 warnings; synthetic safety 233 ανά OS.
+4. Δημιουργήθηκε το OPERATOR_RESOLUTION artifact/reader στο code/test HEAD `88ccdc819bf37a404691e8547bc6b7d9b5f26825`. Exact-HEAD CI run `46452119076`: 4/4 SUCCESS; Windows 3,193 passed / 31 warnings; Ubuntu 3,193 passed / 28 warnings; synthetic safety 233 ανά OS.
 5. Το τρέχον branch έχει επιπλέον documentation-only commits μετά το code/test HEAD. Επιβεβαίωσε live branch HEAD στην αρχή της επόμενης συνεδρίας.
 6. Το grouped transaction παραμένει εκτός του κουμπιού Save.
 7. Δεν έχει ολοκληρωθεί η native Excel εκτέλεση των τριών PC gates.
 8. Τοπικό PC HEAD δεν έχει επιβεβαιωθεί μετά τα νεότερα cloud commits.
-9. Δεν έχει γίνει παραγωγική εγγραφή ή αλλαγή σε πραγματικά δεδομένα ασθενών από αυτό το grouped transaction workstream.
-10. Η επόμενη ενέργεια από κινητό είναι focused source review χωρίς επανάληψη της GREEN full suite.
-11. Η επόμενη αλυσίδα από PC είναι MASTER renderer disposable readback, isolated transaction module install/readback και μετά το οκταπλό synthetic native harness.
+9. Δεν έχει γίνει παραγωγική εγγραφή ή αλλαγή σε πραγματικά δεδομένα ασθενών από το grouped transaction workstream.
+10. OPERATOR_RESOLUTION έχει artifact/reader και ακριβή binding, αλλά όχι actor authentication/trusted attestation και δεν έχει ακόμη ενσωματωθεί στο REPLACEMENTS_REOPEN adapter.
+11. Η επόμενη ενέργεια από κινητό είναι η ενσωμάτωση του OPERATOR_RESOLUTION artifact/reader με το REPLACEMENTS_REOPEN evidence flow, κρατώντας τις δύο αποδείξεις χωριστές και μη εξουσιοδοτικές.
+12. Η επόμενη αλυσίδα από PC παραμένει MASTER renderer disposable readback, isolated transaction module install/readback και μετά το οκταπλό synthetic native harness.
 
 Αυτά είναι ιστορικά στοιχεία του checkpoint, όχι αιώνια τρέχουσα κατάσταση. Πριν από κάθε συνέχιση πρέπει να επιβεβαιώνονται ξανά στο GitHub και στα νεότερα handover files.
 
