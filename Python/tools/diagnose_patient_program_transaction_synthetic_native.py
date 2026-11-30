@@ -217,17 +217,17 @@ def _efa_repeated_day_response() -> str:
 
 
 def _clear_only_response() -> str:
-    return "\\n".join([
-        f"OK\\t{PATIENT_ID}",
-        f"CLEAR\\t{PATIENT_ID}\\tΦΘ\\t{SOURCE_CELL}",
+    return "\n".join([
+        f"OK\t{PATIENT_ID}",
+        f"CLEAR\t{PATIENT_ID}\tΦΘ\t{SOURCE_CELL}",
     ])
 
 
 def _mixed_clear_slot_response() -> str:
-    return "\\n".join([
-        f"OK\\t{PATIENT_ID}",
-        f"SLOT\\t{PATIENT_ID}\\tΕργο\\tΔΕ\\t09:00\\t\\tL2",
-        f"CLEAR\\t{PATIENT_ID}\\tΦΘ\\t{SOURCE_CELL}",
+    return "\n".join([
+        f"OK\t{PATIENT_ID}",
+        f"SLOT\t{PATIENT_ID}\tΕργο\tΔΕ\t09:00\t\tL2",
+        f"CLEAR\t{PATIENT_ID}\tΦΘ\t{SOURCE_CELL}",
     ])
 
 
