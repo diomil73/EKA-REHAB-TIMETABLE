@@ -209,10 +209,10 @@ def _response(*, multi_group: bool) -> str:
 
 
 def _efa_repeated_day_response() -> str:
-    return "\\n".join([
-        f"OK\\t{PATIENT_ID}",
-        f"SLOT\\t{PATIENT_ID}\\tΕΦΑ\\tΔΕ\\t09:00\\t\\t{EFA_SOURCE_CELL}",
-        f"SLOT\\t{PATIENT_ID}\\tΕΦΑ\\tΔΕ\\t10:00\\t\\t{EFA_SOURCE_CELL}",
+    return "\n".join([
+        f"OK\t{PATIENT_ID}",
+        f"SLOT\t{PATIENT_ID}\tΕΦΑ\tΔΕ\t09:00\t\t{EFA_SOURCE_CELL}",
+        f"SLOT\t{PATIENT_ID}\tΕΦΑ\tΔΕ\t10:00\t\t{EFA_SOURCE_CELL}",
     ])
 
 
@@ -426,8 +426,8 @@ def _run_efa_repeated_day_case(output: Path) -> dict[str, str]:
         planner = workbook.Worksheets("PATIENT_PLANNER")
         weekly = workbook.Worksheets("PROGRAM_WEEKLY_SLOTS")
         master = workbook.Worksheets("MASTER_SCHEDULE")
-        expected = "09:00\\nΔε\\n\\n10:00\\nΔε"
-        observed = _cell_text(master, 2, 10).replace("\\r\\n", "\\n").replace("\\r", "\\n")
+        expected = "09:00\nΔε\n\n10:00\nΔε"
+        observed = _cell_text(master, 2, 10).replace("\r\n", "\n").replace("\r", "\n")
         if observed != expected:
             raise SyntheticPatientProgramNativeError(
                 f"EFA repeated-weekday MASTER readback mismatch: {observed!r}"
