@@ -3,7 +3,7 @@
 
 **Repository:** `diomil73/EKA-REHAB-TIMETABLE`  
 **Κύριο branch:** `work/afternoon-medical-scope-20261115`  
-**Ημερομηνία σύνταξης:** 2026-11-30 (checkpoint refreshed after exact-HEAD CI run 46450118539)  
+**Ημερομηνία σύνταξης:** 2026-11-30 (checkpoint refreshed after both native module install/readback gates)  
 **Σκοπός:** Αυτό είναι το πρώτο αρχείο που δίνεται σε κάθε νέα συνομιλία DIOMIL. Είναι οδηγός πλοήγησης και ακριβούς επανεκκίνησης, όχι υποκατάστατο των πρωτογενών τεχνικών αναφορών, των tests ή των native logs.
 
 ---
@@ -39,7 +39,7 @@
 | Σειρά | Αρχείο | Γιατί διαβάζεται |
 |---|---|---|
 | 1 | `DIOMIL_SESSION_START_HERE.md` | Αυτό το αρχείο. Γρήγορη, πλήρης εκκίνηση και τρέχουσα κατεύθυνση. |
-| 2 | `DIOMIL_MASTER_CONTINUITY_GUIDE.md` | Κύρια αναλυτική ιστορία, αποφάσεις, απαιτήσεις, checkpoints και παραπομπές. Συνέχιση από την τελευταία ενότητα, κατά το checkpoint §4.279 της 30/11/2026. |
+| 2 | `DIOMIL_MASTER_CONTINUITY_GUIDE.md` | Κύρια αναλυτική ιστορία, αποφάσεις, απαιτήσεις, checkpoints και παραπομπές. Συνέχιση από την τελευταία ενότητα, κατά το checkpoint §4.288 της 30/11/2026. |
 | 3 | `DIOMIL_NEXT_SESSION_HANDOVER.md` | Το πιο πρόσφατο συγκεκριμένο handover: τι έγινε, τι απομένει και ακριβής επόμενη ενέργεια. |
 | 4 | `CURRENT_HANDOFF.md` | Αναλυτική τρέχουσα τεχνική κατάσταση και επιμέρους workstreams. |
 | 5 | `PROJECT_STATUS.md` | Συνοπτική κατάσταση έργου και πρόσφατα status checkpoints. |
@@ -125,27 +125,26 @@
 
 ### Τελευταία ακριβής source/CI βάση
 
-- Προηγούμενο ακριβές CI GREEN: run `46441830773`, code/test HEAD `4d240dc8e7248780994f6daa0dee5887e8375e28`.
-- Αποτελέσματα: Windows 3.169 passed / 33 warnings, Ubuntu 3.169 passed / 30 warnings, synthetic safety 233 passed σε κάθε OS, 4/4 jobs SUCCESS.
-- Αυτή η εκτέλεση προηγήθηκε της νεότερης αλλαγής legacy-only overlap guard και **δεν** αποδεικνύει ότι το νέο HEAD είναι GREEN.
-
-### Νεότερο code/test checkpoint
-
-- Code/test HEAD: `ba722d602b245523951e710c98ddd5e87b174ef1`.
-- Προστέθηκε έλεγχος για legacy-only PATIENT_PLANNER schedules και διευρύνθηκε το synthetic harness σε οκτώ ξεχωριστά XLSM outputs.
-- Στο τελευταίο ελεγμένο σημείο δεν υπήρχε συνδεδεμένο ακριβές CI run ή combined status για αυτό το SHA. Άρα η κατάσταση είναι **CI PENDING / NOT VERIFIED**, όχι GREEN και όχι FAILED.
-- Το branch περιλαμβάνει documentation refresh commit `ab4f220cefb81b9315d5eb4d0a5613f9fda4abd8`. Το πραγματικό live branch HEAD πρέπει να επανελέγχεται στην αρχή κάθε συνεδρίας.
-- Τοπικό PC HEAD: δεν έχει επιβεβαιωθεί μετά τα cloud commits.
+- Exact executable code/test HEAD: `bca66cd6bcf54b0154f6c7d6a638f10d8b481e49`.
+- GitHub Actions run `46514246217`, 4/4 SUCCESS.
+- Windows regression: **3,207 passed / 29 warnings**.
+- Ubuntu regression: **3,207 passed / 31 warnings**.
+- Synthetic safety: **233 passed σε Windows και 233 σε Ubuntu**.
+- Branch HEAD πριν από το τρέχον documentation refresh: `a60b6540522f07eedd8ecf0a0e868061e54b49cd`, documentation-only μετά το executable code/test HEAD.
 
 ### Native Excel / UserForm
 
-Δεν έχει αποδειχθεί ακόμη:
-- native MASTER renderer install/readback στο κατάλληλο disposable workbook,
-- isolated PatientProgramTransaction install, Save/Close και read-only reopen,
-- native compile/execute της νέας transaction σε synthetic-only workbook,
-- επιτυχής εκτέλεση και των οκτώ synthetic native σεναρίων,
-- native αλληλεπίδραση της UserForm,
-- πλήρης λειτουργική αποδοχή από τον χρήστη.
+**GREEN, σε ξεχωριστά disposable workbooks:**
+- MASTER renderer native install/save/close/read-only-reopen: 66 unrelated components preserved, 67 μετά το reopen. Output: `H10_MASTER_FINAL_NATIVE_20261130_230549.xlsm`.
+- PatientProgramTransaction native install/save/close/read-only-reopen: 67 unrelated components preserved, 68 μετά το reopen. Output: `H10_TRANSACTION_NATIVE_RETRY_20261130_231752.xlsm`.
+- Και στις δύο δοκιμές το source workbook έμεινε αμετάβλητο, macros disabled κατά το provisioning και δεν γράφτηκαν patient data. Η transaction δεν εκτελέστηκε στο δεύτερο gate.
+
+**PENDING:**
+- Οκταπλό native synthetic transaction harness.
+- Native UserForm interaction.
+- Πλήρης λειτουργική αποδοχή από τον χρήστη.
+
+Το οκταπλό harness εκτελεί συναλλαγές μόνο σε φρέσκα synthetic XLSM με fictional IDs. Δεν δέχεται source workbook και δεν πρέπει να εκτελεστεί σε H10 ή άλλο patient-care workbook.
 
 **Το κουμπί Save παραμένει μη συνδεδεμένο με το νέο transaction. Το grouped Save παραμένει απενεργοποιημένο.** Μην το ενεργοποιήσεις επειδή πέρασαν source tests ή επειδή υπάρχει ο κώδικας.
 
@@ -162,21 +161,13 @@
 
 ### Από τον υπολογιστή του χρήστη
 
-Αφού συγχρονιστεί το PC με το επιβεβαιωμένο branch HEAD και κλείσουν τα σχετικά Excel instances, η καταγεγραμμένη σειρά είναι:
+Τα δύο module install/readback gates είναι ήδη GREEN και **δεν πρέπει να επαναληφθούν**. Με κλειστά όλα τα Excel instances:
 
-1. MASTER renderer disposable install/readback diagnostic, σε νέο διακριτό output, με έλεγχο component-name delta.
-2. Isolated `PatientProgramTransaction` install/readback σε διαφορετικό fresh disposable XLSM, με Save/Close/ReadOnly-Reopen.
-3. Εκτέλεση του native synthetic transaction harness από την αρχή. Δημιουργεί οκτώ synthetic XLSM outputs:
-   - single-group legacy mirror,
-   - multi-group legacy mirror clear,
-   - ΕΦΑ ίδια ημέρα / διαφορετικές ώρες,
-   - mixed SLOT+CLEAR,
-   - απόρριψη CLEAR-then-SLOT,
-   - απόρριψη overlap με unchanged weekly partition,
-   - απόρριψη overlap με legacy-only PATIENT_PLANNER partition,
-   - forced post-write rollback.
-4. Διατήρηση όλων των outputs και του πλήρους log. STOP σε οποιοδήποτε SAFETY_STOP ή missing readback.
-5. Μόνο όταν περάσουν όλα τα απαιτούμενα native gates, να εξεταστεί η σύνδεση του κουμπιού Save.
+1. Επιβεβαίωσε branch `work/afternoon-medical-scope-20261115`, clean tracked worktree και fast-forward στο live documentation HEAD.
+2. Εκτέλεσε μόνο `Python/tools/diagnose_patient_program_transaction_synthetic_native.py --output-dir <fresh Excel/previews folder>`.
+3. Το harness δημιουργεί από το μηδέν οκτώ synthetic XLSM outputs με fictional IDs, εκτελεί grouped transactions μόνο σε αυτά, κάνει Save/Close/ReadOnly-Reopen και ελέγχει τις τρεις προβολές και το rollback.
+4. Διατήρησε όλα τα οκτώ outputs και το πλήρες log. STOP σε οποιοδήποτε SAFETY_STOP ή missing readback.
+5. Μόνο μετά από GREEN και review όλων των οκτώ αποτελεσμάτων μπορεί να εξεταστεί η σύνδεση του Save button. Το grouped Save παραμένει disabled μέχρι τότε.
 
 Το synthetic harness δεν δέχεται source workbook και δεν πρέπει ποτέ να εκτελεστεί πάνω σε H10 ή σε workbook με πραγματικά στοιχεία ασθενών.
 
@@ -513,3 +504,12 @@ Next: draft a read-only linkage proposal and crash-state transition table. Keep 
 - **Next PC action:** after clean tracked worktree and branch check, pull latest branch HEAD and rerun only `Python/tools/diagnose_patient_program_transaction_native.py`. Use `H10_MASTER_FINAL_NATIVE_20261130_230549.xlsm` as source and a fresh distinct output. Macros disabled; preserve previous failed output. No patient data or transaction invocation.
 - If GREEN, proceed to the separate eight-output synthetic native transaction harness. Do not repeat MASTER native gate or full regression.
 - Grouped Save remains disabled. No native transaction/rollback acceptance, patient-care workbook, Gate 2, Apply/Restore or operational authorization.
+
+
+## 2026-11-30 — Both native module install/readback gates GREEN
+
+- Exact code/test HEAD `bca66cd6bcf54b0154f6c7d6a638f10d8b481e49`, Actions run `46514246217`: 4/4 SUCCESS. Windows 3,207 passed / 29 warnings; Ubuntu 3,207 passed / 31 warnings; synthetic safety 233 per OS.
+- MASTER renderer native install/readback GREEN: 66 unrelated VBA components preserved, 67 after reopen; source unchanged; macros disabled; no patient data; renderer not invoked. Output `H10_MASTER_FINAL_NATIVE_20261130_230549.xlsm`.
+- PatientProgramTransaction native install/readback GREEN: 67 unrelated components preserved, 68 after reopen; source unchanged; macros disabled; no patient data; grouped transaction not invoked. Output `H10_TRANSACTION_NATIVE_RETRY_20261130_231752.xlsm`.
+- **Next PC action:** with all Excel windows closed, run only the eight-output from-scratch synthetic native harness `Python/tools/diagnose_patient_program_transaction_synthetic_native.py --output-dir <fresh Excel/previews folder>`. It does not accept a source workbook; it creates eight XLSM candidates with fictional patients and invokes the transaction only in those candidates. Preserve all outputs/logs; stop on any failure.
+- Do not repeat either native module install/readback gate or the full regression. Grouped Save remains unwired/disabled. Native UserForm acceptance, cross-patient therapist capacity, all-program-empty policy and failed-Save crash durability remain unresolved.
