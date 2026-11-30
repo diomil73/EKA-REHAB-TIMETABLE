@@ -329,7 +329,11 @@ def _emit_editor_grouped_slots(
         )
         for treatment, groups in grouped.items()
     ]
-    records = expand_grouped_program(programs, source_cells=source_cells) if programs else ()
+    if not programs:
+        raise ValueError(
+            "CLEAR-only grouped programme is blocked until all-program-empty policy is approved"
+        )
+    records = expand_grouped_program(programs, source_cells=source_cells)
     _validate_grouped_slot_time_overlaps(records)
     print("\t".join(("OK", _safe(patient_id))))
     for record in records:
