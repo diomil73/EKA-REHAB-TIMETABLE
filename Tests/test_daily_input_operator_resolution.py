@@ -239,7 +239,7 @@ def test_record_rejects_noncanonical_service_date_and_control_character_target()
     with pytest.raises(OperatorResolutionError, match="service date is invalid"):
         validate_operator_resolution_record(replace(record, service_date="2026-2-1"))
     with pytest.raises(OperatorResolutionError, match="target-session"):
-        build(pending, resolved, inventory, target_session_ids=("SESSION-001\\n", "SESSION-002"))
+        build(pending, resolved, inventory, target_session_ids=("SESSION-001" + chr(10), "SESSION-002"))
 
 
 def test_artifact_integrity_does_not_claim_trusted_operator_authentication():
