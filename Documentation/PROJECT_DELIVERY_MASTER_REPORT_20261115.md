@@ -1955,3 +1955,18 @@ Exact-HEAD CI run `46421724036` at code/test HEAD `9fd49327e098c76c34c3461650c3f
 The full Master Continuity Guide was restored from the intact prior version and re-verified at 4,772 lines after adding §4.276. The complete historical chapters and §4.275 synthetic-harness checkpoint remain present.
 
 Next PC gates: rerun MASTER renderer diagnostic using component-name delta; run isolated transaction-module install/readback; then run the five-output synthetic native harness. Only after all native gates pass may the Save button be wired. Grouped Save remains disabled. See Master Guide §4.276.
+
+
+### 2026-11-30 — Draft-only grouped editor selection safety
+
+During source review of the grouped UserForm, a state-management defect was found: `mSelectedGroupIndex` could survive a treatment switch, so a later Update might act on an unintended index in another treatment's collection. The form could also discard uncommitted group-control values when switching treatments or starting a new group.
+
+The form source now:
+- detects uncommitted selected-group changes and unadded group values;
+- blocks treatment switching until the user presses Update/Add and restores the previous list selection;
+- resets the selected-group index before loading another treatment;
+- blocks the New action while values remain uncommitted.
+
+Added a source-contract regression test. Commits: `7f593cdc874f8af3829dbb226fdb78ff25685738`, `1e4236a58e6f08e9d768657bf5468c84c8a829b8`, `63efbd2c8baf99990183c6c650f1f3495fad0723`, `442bac2dd5bcd7645d566476126f5827a1055342`.
+
+**Evidence boundary:** code/test HEAD `442bac2dd5bcd7645d566476126f5827a1055342`; exact-HEAD CI pending. This is not a native UserForm interaction test and does not authorize or wire grouped persistence. No workbook or patient data was changed. Grouped Save remains disabled pending the §4.276 native sequence.
