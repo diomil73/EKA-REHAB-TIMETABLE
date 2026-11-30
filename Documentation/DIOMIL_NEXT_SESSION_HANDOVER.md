@@ -491,3 +491,33 @@ The module has not been installed, compiled or executed in native Excel. The new
 5. Only after these gates pass may the form Save button be wired to the new module. Keep grouped Save disabled until then.
 
 See Master Guide §4.274 for the full source and acceptance boundary.
+
+## 2026-11-30 — Synthetic native transaction harness is ready
+
+**Tested executable/test HEAD:** `90ba39ad596568ef2e1a0c43bdc75a121faf6dab`. Exact-HEAD GitHub Actions run `46416168595`: Windows full regression 3,142 passed / 32 warnings; Ubuntu 3,142 passed / 32 warnings; synthetic safety 233 passed on both OS; 4/4 jobs GREEN. Subsequent changes in this handover are documentation-only.
+
+New script: `Python/tools/diagnose_patient_program_transaction_synthetic_native.py`; tests: `Tests/test_diagnose_patient_program_transaction_synthetic_native.py`. It creates fresh synthetic-only workbooks from scratch and exercises:
+- one group across multiple weekdays, preserving a faithful PATIENT_PLANNER legacy mirror;
+- multiple clock groups, clearing the legacy single-value cells and rendering separate MASTER blocks;
+- the canonical ΕΦΑ same-weekday/different-clock case;
+- a forced post-write renderer failure with a partial MASTER write, then verifies rollback of PATIENT_PLANNER, PROGRAM_WEEKLY_SLOTS and MASTER, prior event state, no appended weekly row, and unchanged disk after read-only reopen;
+- exact VBA source readback and preservation of a second synthetic patient.
+
+It does not accept a source workbook and never opens a patient-care workbook. It creates four synthetic XLSM outputs under the chosen output directory. Macro security is set low only in a separate DispatchEx Excel instance for the newly generated macro-enabled synthetic workbook; source-only installation diagnostics keep macros disabled.
+
+### Next PC-only sequence
+
+1. Fast-forward only to the live branch tip with `git pull --ff-only origin work/afternoon-medical-scope-20261115`; close existing Excel instances first.
+2. Rerun `Python/tools/diagnose_patient_program_master_render_native.py` against the approved disposable H10 preview and a fresh distinct output. If it stops, inspect the added/missing/source_changed component-name delta; do not bypass or rename components.
+3. Run `Python/tools/diagnose_patient_program_transaction_native.py` against the approved disposable source with another distinct output. It installs only the transaction module and performs source readback after Save/Close/ReadOnly-Reopen; it does not invoke the transaction.
+4. Run the synthetic execution harness (the only diagnostic in this sequence that intentionally executes macros, and only in newly created synthetic workbooks):
+
+```powershell
+python Python/tools/diagnose_patient_program_transaction_synthetic_native.py --output-dir (Join-Path "$PWD\\Excel\\previews" "SYNTHETIC_GROUPED_TRANSACTION")
+$syntheticExit = $LASTEXITCODE
+"SYNTHETIC_GROUPED_TRANSACTION_EXIT_CODE=$syntheticExit"
+```
+
+Preserve all four synthetic XLSM outputs and the complete log. Stop on any SAFETY_STOP or missing readback. Do not run this script against the H10 workbook; it has no `--source` argument by design.
+
+**Still not accepted:** no native run of the new harness yet; no form wiring; grouped Save remains disabled. The transaction's rollback is in-memory on pre-save failure, not failed-Save crash durability. Explicit all-group removal and therapist-capacity/cross-patient therapist conflicts remain separate. Current parser permits same weekday at distinct clocks only for ΕΦΑ; preserve this source rule unless the shared parser/reader contract is deliberately revised.
