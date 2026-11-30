@@ -1,6 +1,6 @@
 # DIOMIL | ΕΝΙΑΙΟΣ ΟΔΗΓΟΣ ΑΚΡΙΒΟΥΣ ΣΥΝΕΧΕΙΑΣ
 
-> **ΤΡΕΧΟΥΣΑ ΣΥΝΕΧΕΙΑ 30/11/2026:** Ενεργός κλάδος `work/afternoon-medical-scope-20261115`. Νέο code/test HEAD `442bac2dd5bcd7645d566476126f5827a1055342`: διορθώνει draft-only ομαδοποιημένη φόρμα ώστε να μη μεταφέρεται παλιός δείκτης επιλεγμένης ομάδας σε άλλη θεραπεία και να μη χάνονται μη οριστικοποιημένες τιμές κατά την εναλλαγή/έναρξη νέας ομάδας. **CI για το νέο HEAD: PENDING**, δεν υπάρχει ακόμη νέο GREEN. Προηγούμενη βάση `9fd49327e098c76c34c3461650c3f5760dbcd250`, Actions [46421724036](https://github.com/diomil73/EKA-REHAB-TIMETABLE/actions/runs/46421724036), 4/4 SUCCESS (Windows 3,159 / Ubuntu 3,159 / synthetic safety 233 ανά OS) παραμένει ιστορικά έγκυρη μόνο για εκείνο το HEAD. **Τρέχουσα εργασία PC:** επανάληψη native MASTER renderer diagnostic με component-name delta, transaction module native install/readback και πενταπλό synthetic native transaction harness. Πλήρης acceptance sequence στο §4.276. Το workbook H10 παραμένει ιδιωτικό/πιθανώς πραγματικό, όχι synthetic.
+> **ΤΡΕΧΟΥΣΑ ΣΥΝΕΧΕΙΑ 30/11/2026:** Ενεργός κλάδος `work/afternoon-medical-scope-20261115`. Τελευταίο code/test HEAD `bca66cd6bcf54b0154f6c7d6a638f10d8b481e49`, exact-HEAD Actions run `46514246217`: 4/4 SUCCESS (Windows 3,207 passed / 29 warnings, Ubuntu 3,207 passed / 31 warnings, synthetic safety 233 ανά OS). Branch HEAD πριν από το παρόν documentation refresh: `a60b6540522f07eedd8ecf0a0e868061e54b49cd` (documentation-only commits μετά το code/test HEAD). PC native gates: MASTER renderer install/readback GREEN και PatientProgramTransaction install/readback GREEN, σε ξεχωριστά disposable XLSM. **Επόμενο PC βήμα:** οκταπλό from-scratch synthetic native transaction harness, αποκλειστικά σε φρέσκα synthetic workbooks. Grouped Save παραμένει unwired/disabled· κανένα patient-care workbook δεν χρησιμοποιείται για transaction execution.
 
 
 > **ΕΝΕΡΓΗ ΟΔΗΓΙΑ ΧΕΙΡΙΣΤΗ 22/11/2026, §4.105:** Πρώτα πλήρως λειτουργικό πραγματικό Excel με **όλες** τις συμφωνημένες βασικές δυνατότητες. Μόνο τα **έξι ρητά αναβλητέα** του §4.104 εξαιρούνται, με την αρχική σειρά τους. **Επιταχύνουμε χωρίς άσκοπες επαναλήψεις και ενημερώνουμε τον ίδιο οδηγό μετά από κάθε πραγματική εργασία.** Software CI ≠ native/clinical acceptance.
@@ -5229,3 +5229,68 @@ If the native transaction module install/readback gate passes, the next separate
 ### Boundaries
 
 CI success is not PC native Excel acceptance. Grouped Save remains disabled. No native transaction execution, rollback acceptance, patient-care workbook modification, Gate 2, Apply/Restore or operational transaction authorization.
+
+
+## 4.288 — Both native module installation/readback gates GREEN; eight-output synthetic transaction harness next
+
+**Checkpoint:** 30/11/2026. **Branch:** `work/afternoon-medical-scope-20261115`. **Exact executable code/test HEAD:** `bca66cd6bcf54b0154f6c7d6a638f10d8b481e49`. **Exact-HEAD GitHub Actions:** run `46514246217`, 4/4 SUCCESS. Branch HEAD before this documentation refresh: `a60b6540522f07eedd8ecf0a0e868061e54b49cd`; intervening changes are documentation-only.
+
+### Exact-HEAD CI evidence
+
+- Windows complete regression: **3,207 passed, 29 warnings**.
+- Ubuntu complete regression: **3,207 passed, 31 warnings**.
+- Windows synthetic safety: **233 passed**.
+- Ubuntu synthetic safety: **233 passed**.
+
+No need to rerun this regression absent a relevant executable-code change.
+
+### PC native evidence — MASTER renderer
+
+Operator ran `diagnose_patient_program_master_render_native.py` against the approved disposable H10 source. Result:
+- `PATIENT PROGRAM MASTER RENDERER NATIVE INSTALL + READBACK GREEN`.
+- 66 unrelated VBA components preserved; 67 components after reopen.
+- Source workbook unchanged; macros disabled during provisioning.
+- No patient data written; MASTER renderer not invoked.
+- Output: `Excel/previews/H10_MASTER_FINAL_NATIVE_20261130_230549.xlsm`.
+
+This proves module install/save/close/read-only-reopen only. It does not prove rendered cells or grouped workflow.
+
+### PC native evidence — PatientProgramTransaction
+
+Operator used the successful MASTER disposable output as source. Result:
+- Unrelated VBA code-case normalization accepted with strings/comments preserved.
+- `PatientProgramTransaction` code-case normalization accepted before save and after reopen.
+- `PATIENT PROGRAM TRANSACTION MODULE NATIVE INSTALL + READBACK GREEN`.
+- 67 unrelated components preserved; 68 components after reopen.
+- Source workbook unchanged; macros disabled during provisioning.
+- No patient data written; grouped transaction not invoked.
+- Output: `Excel/previews/H10_TRANSACTION_NATIVE_RETRY_20261130_231752.xlsm`.
+
+This proves isolated module install/save/close/read-only-reopen only. It does not prove native transaction execution or rollback.
+
+### Next PC action — eight-output synthetic native transaction harness
+
+The next diagnostic is `Python/tools/diagnose_patient_program_transaction_synthetic_native.py`. It accepts **only** `--output-dir`; it does not accept or open a source workbook. It builds each workbook from scratch with fictional IDs `SYNTH-P001` and `SYNTH-P002`, installs the actual MASTER renderer and transaction modules, invokes grouped transactions only inside those newly generated synthetic XLSM files, saves/closes/reopens read-only, and retains all eight output candidates.
+
+The eight scenarios are:
+1. Single-group legacy mirror + MASTER readback.
+2. Multi-group legacy clear + MASTER readback.
+3. ΕΦΑ same-weekday / distinct-time roundtrip.
+4. Mixed SLOT+CLEAR while preserving the replacement treatment partition.
+5. Reject CLEAR-then-SLOT for the same treatment before writes.
+6. Reject incoming overlap against an unchanged weekly partition.
+7. Reject incoming overlap against a legacy-only PATIENT_PLANNER partition.
+8. Forced post-write failure and in-memory restoration of PATIENT_PLANNER, PROGRAM_WEEKLY_SLOTS and MASTER, followed by read-only disk verification that the saved workbook remains unchanged.
+
+Before running: close all Excel windows; verify expected branch and clean tracked worktree; fast-forward to the live documentation HEAD; choose a fresh, non-existing output directory under `Excel/previews`. Run only the harness. Preserve all eight XLSM candidates and the complete console log. On any SAFETY STOP or missing readback, stop and retain all candidates. Do not rerun MASTER/transaction module install gates or the full regression.
+
+The harness deliberately creates and executes macros only in its newly generated synthetic-only workbooks using isolated Excel instances. This exception does not authorize enabling macros in H10 or another patient-care workbook.
+
+### Acceptance boundary / remaining work
+
+- Both module installation/readback gates are GREEN.
+- The eight-output native harness is **PENDING PC execution**.
+- Grouped Save remains unwired/disabled; no UserForm integration or native UserForm interaction has been accepted.
+- The rollback scenario proves pre-save/in-memory restoration plus unchanged disk readback for the synthetic fixture. It does not prove failed-Save crash durability.
+- Cross-patient therapist capacity/overlap and all-program-empty policy remain separate unresolved acceptance items.
+- No patient-care workbook was used for transaction execution. Gate 2 and Apply/Restore remain closed.
