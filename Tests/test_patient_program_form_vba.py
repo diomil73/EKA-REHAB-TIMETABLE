@@ -279,6 +279,15 @@ def test_grouped_editor_switch_resets_selection_and_blocks_uncommitted_changes()
     )
     assert "SaveCurrentDraft" in selection
 
+    new_start = code.index("Private Sub cmdGroupNew_Click")
+    new_end = code.index("Private Sub cmdGroupAdd_Click", new_start)
+    new_handler = code[new_start:new_end]
+    assert "If GroupEditorHasUncommittedChanges() Then" in new_handler
+    assert "Πάτησε Ενημέρωση ή Προσθήκη πριν ξεκινήσεις νέα ομάδα." in new_handler
+    assert new_handler.index("GroupEditorHasUncommittedChanges()") < new_handler.index(
+        "mSelectedGroupIndex = 0"
+    )
+
 
 
 def test_program_form_has_lossless_draft_group_editor_controls():
