@@ -4919,7 +4919,7 @@ Cross-patient therapist capacity/overlap, all-program-empty policy, failed-Save 
 
 ### Exact current architecture inspected
 
-The receipt codec's `validate_transition_receipt_bundle()` derives all obligations from `required_evidence_for_transition(previous, candidate)`, requires one receipt per kind in canonical order, unique receipt IDs/locators, exact operation/revision binding, sequential predecessor hashes and exact evidence-artifact bytes. The OPERATOR_DECISION -> REPLACEMENTS_RESOLVED bundle order is OPERATOR_RESOLUTION then REPLACEMENTS_REOPEN.
+The receipt codec's `validate_transition_receipt_bundle()` derives all obligations from `required_evidence_for_transition(previous, candidate)`, requires one receipt per kind in canonical order, unique receipt IDs/locators, exact operation/revision binding, sequential predecessor hashes and exact evidence-artifact bytes. The PENDING_OPERATOR_DECISION -> REPLACEMENTS_RESOLVED bundle order is OPERATOR_RESOLUTION then REPLACEMENTS_REOPEN.
 
 The journal remains five columns (OperationID, Revision, Phase, PayloadSHA256, Payload). Its payload has no receipt-bundle locator/digest. The native worksheet appender stages one row without saving. VBA persists PREPARED only; `DailyInputJournalApplyEnabled() = False`. The transition proposal tool emits TRANSITION_PROPOSAL_ONLY, not receipts or a write. No durable receipt store, journal pointer, receipt orchestrator or crash-recovery executor was found in the inspected code path.
 
