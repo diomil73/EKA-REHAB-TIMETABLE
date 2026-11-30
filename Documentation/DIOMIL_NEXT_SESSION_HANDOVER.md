@@ -535,3 +535,15 @@ The prior gap was that the in-memory coordinator supported explicit `clear_treat
 Intermediate CI failures were stale test expectations/tab escaping in new tests and were corrected; final exact-HEAD CI is GREEN. No native Excel run has occurred for these changes.
 
 **Next PC sequence:** (1) rerun the MASTER renderer disposable diagnostic using the added/missing/source_changed component-name delta; (2) run the transaction-module disposable install/save/close/read-only-reopen diagnostic; (3) build a separate synthetic native workbook and invoke transaction tests for one/multiple groups, explicit clear-only, mixed SLOT+CLEAR, row reuse/append, MASTER rendering, forced failure rollback of planner+weekly+MASTER, then Save/Close/Reopen. Do not use the private H10 workbook for transaction execution. Do not wire Save or enable grouped persistence until all native gates pass. Cross-patient therapist capacity and all-program-empty policy remain separate unresolved issues. See Master Guide §4.276.
+
+### 2026-11-30 — CLEAR safety refinement; all-program-empty remains blocked
+
+The explicit CLEAR protocol is now deliberately restricted to a mixed SLOT+CLEAR response. The form builder, Python bridge and native VBA parser all reject CLEAR-only responses with zero SLOT records until the all-program-empty policy is explicitly approved. The form also tracks prior CURRENT groups and enters group-edit mode before removing a final single legacy group, preventing stale draft values from re-creating it. The native transaction rejects CLEAR when that patient+treatment has neither existing weekly rows nor a nonblank legacy planner schedule.
+
+The synthetic native harness now covers mixed SLOT+CLEAR (clear synthetic ΦΘ while replacing with Εργο), in addition to single-group mirror, multi-group clear, ΕΦΑ repeated weekday/distinct clock and forced rollback. It retains five synthetic XLSM outputs and does not open a patient-care workbook.
+
+Exact-HEAD CI run `46421724036` at code/test HEAD `9fd49327e098c76c34c3461650c3f5760dbcd250`: Windows full regression 3,159 passed / 32 warnings; Ubuntu 3,159 passed / 28 warnings; synthetic safety 233 passed on each OS; 4/4 SUCCESS. Native Excel execution remains pending.
+
+The full Master Continuity Guide was restored from the intact prior version and re-verified at 4,772 lines after adding §4.276. The complete historical chapters and §4.275 synthetic-harness checkpoint remain present.
+
+Next PC gates: rerun MASTER renderer diagnostic using component-name delta; run isolated transaction-module install/readback; then run the five-output synthetic native harness. Only after all native gates pass may the Save button be wired. Grouped Save remains disabled. See Master Guide §4.276.
