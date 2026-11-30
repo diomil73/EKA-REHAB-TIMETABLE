@@ -16,6 +16,10 @@ from .daily_input_operation import DailyInputOperation, DailyInputOperationPhase
 from .daily_input_pending_decision_inventory import (
     PendingDecisionInventoryError, read_pending_decision_inventory_artifact,
 )
+from .daily_input_operator_resolution import (
+    OperatorResolutionError, read_operator_resolution_artifact,
+    validate_operator_resolution_binding,
+)
 from .daily_input_phase_evidence import (
     EvidenceKind, PhaseEvidenceContractError, required_evidence_for_transition,
 )
@@ -50,6 +54,9 @@ def create_replacements_reopen_phase_report(
     evidence_path: str | Path,
     report_path: str | Path,
     report_id: str,
+    operator_resolution_path: str | Path,
+    operator_resolution_report_path: str | Path,
+    operator_resolution_report_id: str,
     source_excel_factory=None,
 ) -> DailyInputPhaseVerifierReport:
     """Reopen replacement/suspension source facts and publish one report-only report.
@@ -60,7 +67,10 @@ def create_replacements_reopen_phase_report(
     treatment suspension. Native Excel reopens the exact final XLSM with macros
     disabled and ReadOnly=True; the existing source capture compares every
     populated DAILY_INPUT and DAILY_REPLACEMENT_FACTS cell with OOXML literals.
-    No workbook, VBA, journal or receipt is modified.
+    A separate operator-resolution artifact is read and rebound to the same exact
+    pending inventory. Its report is deliberately INDETERMINATE because trusted
+    operator authentication/attestation is not implemented. Both reports are
+    non-authorizing. No workbook, VBA, journal or receipt is modified.
     """
     if (type(previous_operation) is not DailyInputOperation
             or type(operation) is not DailyInputOperation
@@ -87,26 +97,33 @@ def create_replacements_reopen_phase_report(
         root = Path(evidence_root).resolve(strict=True)
         workbook = Path(workbook_path).resolve(strict=True)
         inventory_file = Path(pending_inventory_path).resolve(strict=True)
+        operator_resolution_file = Path(operator_resolution_path).resolve(strict=True)
         evidence_output = Path(evidence_path).resolve(strict=False)
         report_output = Path(report_path).resolve(strict=False)
+        operator_report_output = Path(operator_resolution_report_path).resolve(strict=False)
         workbook_locator = workbook.relative_to(root).as_posix()
         inventory_file.relative_to(root)
+        operator_resolution_file.relative_to(root)
         evidence_output.relative_to(root)
         report_output.relative_to(root)
+        operator_report_output.relative_to(root)
     except (OSError, ValueError) as exc:
         raise ReplacementsReopenPhaseReportAdapterError(
             "Workbook and all evidence/report paths must remain within evidence root"
         ) from exc
     if (not root.is_dir() or not workbook.is_file()
             or workbook.suffix.casefold() != ".xlsm"
-            or not inventory_file.is_file() or not workbook_locator
-            or workbook_locator == "."):
+            or not inventory_file.is_file() or not operator_resolution_file.is_file()
+            or not workbook_locator or workbook_locator == "."):
         raise ReplacementsReopenPhaseReportAdapterError("Existing saved XLSM and pending inventory required")
     if (workbook == inventory_file
-            or evidence_output in {workbook, inventory_file}
-            or report_output in {workbook, inventory_file, evidence_output}
-            or evidence_output.exists() or report_output.exists()
-            or not evidence_output.parent.is_dir() or not report_output.parent.is_dir()):
+            or operator_resolution_file in {workbook, inventory_file}
+            or evidence_output in {workbook, inventory_file, operator_resolution_file}
+            or report_output in {workbook, inventory_file, operator_resolution_file, evidence_output}
+            or operator_report_output in {workbook, inventory_file, operator_resolution_file, evidence_output, report_output}
+            or evidence_output.exists() or report_output.exists() or operator_report_output.exists()
+            or not evidence_output.parent.is_dir() or not report_output.parent.is_dir()
+            or not operator_report_output.parent.is_dir()):
         raise ReplacementsReopenPhaseReportAdapterError("Evidence/report overlap or output already exists")
 
     initial_workbook_hash = file_sha256(workbook)
@@ -118,10 +135,16 @@ def create_replacements_reopen_phase_report(
                 or inventory.operation_source_sha256 != previous_operation.source_sha256
                 or inventory.service_date != previous_operation.service_date):
             raise ReplacementsReopenError("Prior inventory does not bind to preceding operation")
+        operator_record, operator_artifact = read_operator_resolution_artifact(
+            evidence_root=root, artifact_path=operator_resolution_file,
+        )
+        validate_operator_resolution_binding(
+            operator_record, previous_operation, operation, inventory,
+        )
         evidence = build_replacements_reopen_evidence(
             previous_operation, operation, preflight, inventory,
         )
-    except (PendingDecisionInventoryError, ReplacementsReopenError) as exc:
+    except (PendingDecisionInventoryError, OperatorResolutionError, ReplacementsReopenError) as exc:
         raise ReplacementsReopenPhaseReportAdapterError(
             "Pending inventory or final replacement/suspension facts rejected"
         ) from exc
@@ -160,6 +183,7 @@ def create_replacements_reopen_phase_report(
 
     artifact = None
     report_created = False
+    operator_report_created = False
     completed = False
     try:
         artifact = write_replacements_reopen_artifact(
@@ -171,8 +195,43 @@ def create_replacements_reopen_phase_report(
         if reopened != evidence or persisted_artifact != artifact:
             raise ReplacementsReopenPhaseReportAdapterError("Replacement evidence artifact readback mismatch")
         if (file_sha256(workbook) != initial_workbook_hash
-                or file_sha256(inventory_file) != inventory_artifact.artifact_sha256):
-            raise ReplacementsReopenPhaseReportAdapterError("Workbook or pending inventory changed during native verification")
+                or file_sha256(inventory_file) != inventory_artifact.artifact_sha256
+                or file_sha256(operator_resolution_file) != operator_artifact.artifact_sha256):
+            raise ReplacementsReopenPhaseReportAdapterError("Workbook or decision evidence changed during native verification")
+
+        operator_contract = VERIFIER_CONTRACTS[EvidenceKind.OPERATOR_RESOLUTION]
+        timestamp = datetime.now(timezone.utc).replace(microsecond=0).isoformat().replace("+00:00", "Z")
+        operator_report = create_phase_verifier_report(
+            report_id=operator_resolution_report_id,
+            operation_id=operation.operation_id,
+            source_workbook_sha256=operation.source_sha256,
+            service_date=operation.service_date,
+            journal_revision=operation.revision,
+            journal_phase=operation.phase.value,
+            evidence_kind=EvidenceKind.OPERATOR_RESOLUTION.value,
+            verifier_id=operator_contract.verifier_id,
+            contract_version=operator_contract.contract_version,
+            verification_method=operator_contract.verification_method,
+            verification_result="INDETERMINATE",
+            evidence_artifact=operator_artifact.artifact_locator,
+            evidence_sha256=operator_artifact.artifact_sha256,
+            inspected_scope=list(operator_contract.required_scope),
+            native_excel_version=None,
+            package_audit_sha256=None,
+            prepared_snapshot_sha256=None,
+            verified_at_utc=timestamp,
+        )
+        with operator_report_output.open("x", encoding="utf-8", newline="\\n") as handle:
+            operator_report_created = True
+            handle.write(operator_report.to_json())
+            handle.write("\\n")
+            handle.flush()
+            os.fsync(handle.fileno())
+        persisted_operator_report = decode_phase_verifier_report(
+            operator_report_output.read_text(encoding="utf-8").strip()
+        )
+        if persisted_operator_report != operator_report:
+            raise ReplacementsReopenPhaseReportAdapterError("Operator-resolution report readback mismatch")
 
         contract = VERIFIER_CONTRACTS[EvidenceKind.REPLACEMENTS_REOPEN]
         timestamp = datetime.now(timezone.utc).replace(microsecond=0).isoformat().replace("+00:00", "Z")
@@ -217,6 +276,11 @@ def create_replacements_reopen_phase_report(
             if report_created:
                 try:
                     report_output.unlink(missing_ok=True)
+                except OSError:
+                    pass
+            if operator_report_created:
+                try:
+                    operator_report_output.unlink(missing_ok=True)
                 except OSError:
                     pass
             if artifact is not None:
