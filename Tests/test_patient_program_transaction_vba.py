@@ -20,7 +20,7 @@ def test_grouped_response_is_patient_bound_and_strictly_parsed():
     assert "SLOT PatientID mismatch" in CODE
     assert "Malformed SLOT record" in CODE
     assert "Non-canonical SLOT start time" in CODE
-    assert "Duplicate grouped SLOT record" in CODE
+    assert "Duplicate grouped SLOT source weekday" in CODE
     assert "Invalid weekday in grouped response" in CODE
 
 
