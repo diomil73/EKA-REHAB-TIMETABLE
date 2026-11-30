@@ -416,6 +416,18 @@ def test_form_validation_counts_explicit_clear_records_without_writing_workbook(
     ]
     assert "Dim clearCount As Long" in validation
     assert 'ElseIf fields(0) = "CLEAR" Then' in validation
-    assert "slotCount = 0 And clearCount = 0" in validation
+    assert "If slotCount = 0 Then" in validation
+    assert "Δεν επιτρέπεται η αφαίρεση όλων των ενεργών θεραπειών" in validation
     assert "ρητές αφαιρέσεις θεραπειών" in validation
     assert "ThisWorkbook.Save" not in validation
+
+
+def test_form_validation_rejects_all_program_empty_even_when_clear_records_exist():
+    code = PATIENT_PROGRAM_FORM_CODE
+    validation = code[
+        code.index("Private Sub cmdValidateGroups_Click"):
+        code.index("Private Sub cmdGroupNew_Click")
+    ]
+    assert "If slotCount = 0 Then" in validation
+    assert "clearCount" in validation
+    assert "πριν εγκριθεί ρητά η περίπτωση κενού προγράμματος" in validation
