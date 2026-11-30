@@ -2461,3 +2461,14 @@ Code/test HEAD: `442bac2dd5bcd7645d566476126f5827a1055342`. Exact-HEAD CI is pen
 
 ### 2026-11-30 — Grouped Patient Program current continuation
 The current grouped transaction and UserForm draft-safety checkpoint is in Master Guide §4.278. Tested code/test HEAD `4d240dc8e7248780994f6daa0dee5887e8375e28`; branch tip `783f7bb242df27abb6733cdb76ef180af15764d4` is documentation-only after that head. Exact-HEAD CI run `46441830773`: 3,169 passed Windows, 3,169 passed Ubuntu, synthetic safety 233 each, 4/4 SUCCESS. Native MASTER renderer, transaction-module install/readback and seven-output synthetic Excel execution remain PC-only. Grouped Save is not wired.
+
+
+### 2026-11-30 — Legacy-only grouped patient overlap guard (source/test; CI pending)
+
+The native grouped transaction previously compared incoming SLOT records with unchanged weekly rows but could miss an unchanged treatment represented only in legacy PATIENT_PLANNER. The production overlay contract preserves those legacy treatment pairs unless their own granular weekly partition exists.
+
+The candidate validator now includes legacy-only PATIENT_PLANNER schedules for every unchanged treatment without weekly rows. Blank day patterns and `Καθ/να` expand Monday-Friday; accepted legacy weekday aliases are normalized. Missing headers, invalid time/day values and missing required ΦΘ/robotic therapist fail closed. All candidate intervals are checked before workbook writes.
+
+Focused transaction tests and an additional native synthetic legacy-only overlap rejection case were added. The native harness now defines eight XLSM outputs. Exact current code/test HEAD: `0964cacb26e3536bad70ce9e0854cf4e49a3a487`; exact-HEAD CI is pending. Last GREEN baseline is run `46441830773` at `4d240dc8e7248780994f6daa0dee5887e8375e28` (3,169 Windows/Ubuntu tests, 233 safety tests per OS). Do not reuse that run as evidence for the new changes.
+
+No native Excel execution, workbook save, or patient-data write is claimed. Grouped Save remains disabled; MASTER renderer and transaction-module native install/readback plus the eight-output synthetic native harness remain PC-only. See Master Guide §4.279.
