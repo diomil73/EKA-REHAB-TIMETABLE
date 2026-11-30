@@ -3,7 +3,7 @@
 
 **Repository:** `diomil73/EKA-REHAB-TIMETABLE`  
 **Κύριο branch:** `work/afternoon-medical-scope-20261115`  
-**Ημερομηνία σύνταξης:** 2026-11-30  
+**Ημερομηνία σύνταξης:** 2026-11-30 (checkpoint refreshed after exact-HEAD CI run 46450118539)  
 **Σκοπός:** Αυτό είναι το πρώτο αρχείο που δίνεται σε κάθε νέα συνομιλία DIOMIL. Είναι οδηγός πλοήγησης και ακριβούς επανεκκίνησης, όχι υποκατάστατο των πρωτογενών τεχνικών αναφορών, των tests ή των native logs.
 
 ---
@@ -370,15 +370,16 @@
 Στο checkpoint που οδήγησε στη δημιουργία αυτού του αρχείου:
 
 1. Το ενεργό engineering θέμα είναι η ασφαλής ολοκλήρωση της αποθήκευσης grouped Patient Program.
-2. Το code/test snapshot `ba722d602b245523951e710c98ddd5e87b174ef1` περιλαμβάνει το legacy-only PATIENT_PLANNER overlap guard και το οκταπλό synthetic native harness.
-3. Το τελευταίο αποδεδειγμένο CI GREEN είναι παλαιότερο, στο `4d240dc8e7248780994f6daa0dee5887e8375e28`, run `46441830773`. Δεν καλύπτει το νεότερο code/test snapshot.
-4. Η ακριβής CI κατάσταση για `ba722d...` δεν είχε επιβεβαιωθεί κατά τη σύνταξη.
-5. Το grouped transaction παραμένει εκτός του κουμπιού Save.
-6. Δεν έχει ολοκληρωθεί η native Excel εκτέλεση των τριών PC gates.
-7. Τοπικό PC HEAD δεν έχει επιβεβαιωθεί μετά τα νεότερα cloud commits.
-8. Δεν έχει γίνει παραγωγική εγγραφή ή αλλαγή σε πραγματικά δεδομένα ασθενών από αυτό το grouped transaction workstream.
-9. Η επόμενη ενέργεια από κινητό είναι exact-HEAD CI verification και source-level review.
-10. Η επόμενη αλυσίδα από PC είναι MASTER renderer disposable readback, isolated transaction module install/readback και μετά το οκταπλό synthetic native harness.
+2. Το source/code snapshot `ba722d602b245523951e710c98ddd5e87b174ef1` περιλαμβάνει το legacy-only PATIENT_PLANNER overlap guard και το οκταπλό synthetic native harness.
+3. Ο stale source-contract test διορθώθηκε στο code/test HEAD `a3912e1c5f0acbf60fd1c6b547fa28050b65b3f3` χωρίς αλλαγή VBA implementation.
+4. Exact-HEAD CI run `46450118539`: 4/4 SUCCESS; Windows 3,176 passed / 30 warnings; Ubuntu 3,176 passed / 28 warnings; synthetic safety 233 passed ανά OS.
+5. Το τρέχον branch έχει επιπλέον documentation-only commits μετά το code/test HEAD. Επιβεβαίωσε live branch HEAD στην αρχή της επόμενης συνεδρίας.
+6. Το grouped transaction παραμένει εκτός του κουμπιού Save.
+7. Δεν έχει ολοκληρωθεί η native Excel εκτέλεση των τριών PC gates.
+8. Τοπικό PC HEAD δεν έχει επιβεβαιωθεί μετά τα νεότερα cloud commits.
+9. Δεν έχει γίνει παραγωγική εγγραφή ή αλλαγή σε πραγματικά δεδομένα ασθενών από αυτό το grouped transaction workstream.
+10. Η επόμενη ενέργεια από κινητό είναι focused source review χωρίς επανάληψη της GREEN full suite.
+11. Η επόμενη αλυσίδα από PC είναι MASTER renderer disposable readback, isolated transaction module install/readback και μετά το οκταπλό synthetic native harness.
 
 Αυτά είναι ιστορικά στοιχεία του checkpoint, όχι αιώνια τρέχουσα κατάσταση. Πριν από κάθε συνέχιση πρέπει να επιβεβαιώνονται ξανά στο GitHub και στα νεότερα handover files.
 
