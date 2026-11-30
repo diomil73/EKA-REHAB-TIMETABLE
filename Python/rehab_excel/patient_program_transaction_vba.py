@@ -362,6 +362,26 @@ Private Sub TxRestoreSnapshot(ByVal ws As Worksheet, ByVal snapshot As Object)
     Next key
 End Sub
 
+Private Sub TxVerifySnapshot(ByVal ws As Worksheet, ByVal snapshot As Object)
+    Dim key As Variant
+    Dim parts() As String
+    Dim state As Variant
+    Dim target As Range
+    For Each key In snapshot.Keys
+        parts = Split(CStr(key), "|")
+        state = snapshot(key)
+        Set target = ws.Cells(CLng(parts(0)), CLng(parts(1)))
+        If CStr(target.Formula) <> CStr(state(0)) Or _
+           CStr(target.NumberFormat) <> CStr(state(1)) Or _
+           CStr(target.WrapText) <> CStr(state(2)) Or _
+           CStr(target.HorizontalAlignment) <> CStr(state(3)) Or _
+           CStr(target.VerticalAlignment) <> CStr(state(4)) Then
+            Err.Raise vbObjectError + 3020, "TxVerifySnapshot", _
+                "Snapshot readback mismatch in " & ws.Name & "!" & target.Address(False, False)
+        End If
+    Next key
+End Sub
+
 Private Function TxFindMasterRow(ByVal patients As Worksheet, ByVal master As Worksheet, _
                                  ByVal patientsRow As Long) As Long
     Dim headerRow As Long
@@ -558,6 +578,8 @@ Public Sub PersistGroupedPatientProgram(ByVal patientId As String, ByVal respons
     Dim writesStarted As Boolean
     Dim commitComplete As Boolean
     Dim errorText As String
+    Dim rollbackFailure As String
+    Dim cleanupFailure As String
     Dim expectedDisplay As String
     Dim txHeaderRow As Long
     Dim legacyStartTime As Date
@@ -775,19 +797,64 @@ TransactionError:
     errorText = Err.Description
     On Error Resume Next
     If writesStarted And Not commitComplete Then
+        Err.Clear
         Application.EnableEvents = False
+        If Err.Number <> 0 Then rollbackFailure = "Could not disable events for rollback: " & Err.Description
+
+        Err.Clear
         TxRestoreSnapshot planner, plannerSnapshot
+        If Err.Number <> 0 Then rollbackFailure = rollbackFailure & "; PATIENT_PLANNER restore: " & Err.Description
+
+        Err.Clear
         TxRestoreSnapshot weekly, weeklySnapshot
+        If Err.Number <> 0 Then rollbackFailure = rollbackFailure & "; PROGRAM_WEEKLY_SLOTS restore: " & Err.Description
+
+        Err.Clear
         TxRestoreSnapshot master, masterSnapshot
+        If Err.Number <> 0 Then rollbackFailure = rollbackFailure & "; MASTER restore: " & Err.Description
+
+        Err.Clear
+        TxVerifySnapshot planner, plannerSnapshot
+        If Err.Number <> 0 Then rollbackFailure = rollbackFailure & "; PATIENT_PLANNER readback: " & Err.Description
+
+        Err.Clear
+        TxVerifySnapshot weekly, weeklySnapshot
+        If Err.Number <> 0 Then rollbackFailure = rollbackFailure & "; PROGRAM_WEEKLY_SLOTS readback: " & Err.Description
+
+        Err.Clear
+        TxVerifySnapshot master, masterSnapshot
+        If Err.Number <> 0 Then rollbackFailure = rollbackFailure & "; MASTER readback: " & Err.Description
     End If
-    If eventsCaptured Then Application.EnableEvents = previousEvents
+
+    If eventsCaptured Then
+        Err.Clear
+        Application.EnableEvents = previousEvents
+        If Err.Number = 0 Then
+            eventsCaptured = False
+        Else
+            cleanupFailure = "Application.EnableEvents restore: " & Err.Description
+        End If
+    End If
     On Error GoTo 0
+
     If commitComplete Then
+        If Len(cleanupFailure) = 0 Then Exit Sub
         Err.Raise vbObjectError + 3019, "PersistGroupedPatientProgram", _
-            "Grouped patient-program transaction was saved; post-save cleanup failed. Do not retry: " & errorText
-    Else
+            "Grouped patient-program transaction was saved; Excel event-state cleanup failed. Do not retry: " & cleanupFailure
+    ElseIf Not writesStarted Then
+        If Len(cleanupFailure) = 0 Then
+            Err.Raise vbObjectError + 3021, "PersistGroupedPatientProgram", _
+                "Grouped patient-program transaction was rejected before workbook writes: " & errorText
+        End If
+        Err.Raise vbObjectError + 3022, "PersistGroupedPatientProgram", _
+            "Grouped patient-program transaction was rejected before writes, but Excel event-state cleanup failed: " & cleanupFailure
+    ElseIf Len(rollbackFailure) = 0 And Len(cleanupFailure) = 0 Then
         Err.Raise vbObjectError + 2993, "PersistGroupedPatientProgram", _
-            "Grouped patient-program transaction rolled back in memory: " & errorText
+            "Grouped patient-program transaction rolled back in memory and all affected snapshots were read back: " & errorText
+    Else
+        Err.Raise vbObjectError + 3023, "PersistGroupedPatientProgram", _
+            "Grouped patient-program rollback could not be verified; workbook state is uncertain. Original failure: " & _
+            errorText & "; rollback: " & rollbackFailure & "; cleanup: " & cleanupFailure
     End If
 End Sub
 
