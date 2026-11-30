@@ -99,5 +99,6 @@ def test_native_master_diagnostic_reports_only_component_names_for_inventory_dri
     assert 'f"source_changed={changed_names}; "' in source
     assert "_source_mismatch_summary" in source
     assert "source_drift_details=" in source
+    assert "casefold_equivalent=" in source
     assert "Never emit VBA source text or line contents" in source
     assert "Unrelated VBA component inventory/source changed" in source
