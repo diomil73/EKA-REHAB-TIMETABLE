@@ -2480,3 +2480,11 @@ Code/test HEAD `a3912e1c5f0acbf60fd1c6b547fa28050b65b3f3`; GitHub Actions run `4
 The only failure in the prior run was a stale source-contract expectation using `weeklyTreatments.Exists(legacyTreatment)`. The VBA implementation stores the normalized treatment string in `treatment`; the test was aligned to the actual loop and dictionary key. No VBA behavior changed in this correction.
 
 Status: SOURCE/PYTHON CI GREEN for exact HEAD. Native Excel install/readback and execution of all eight synthetic XLSM scenarios remain pending. Native UserForm interaction remains untested. Grouped Save remains disabled and transaction remains unwired. Cross-patient therapist capacity/overlap, all-program-empty policy and failed-Save crash durability remain unresolved. No patient-care workbook was opened or modified.
+
+### 2026-11-30 — OPERATOR_RESOLUTION evidence artifact/reader source CI GREEN
+
+Added `Python/rehab_excel/daily_input_operator_resolution.py` with an explicit record builder, strict canonical decoder, caller-record validator, exact operation/inventory binding validator, exclusive evidence-root writer and readback. The builder requires an explicit decision-record ID, resolution mode and exact target-session set; it does not treat the lifecycle enum as proof of operator review. `OPERATOR_RESOLUTION` verifier contract scope now includes operation ID linkage, pending inventory SHA-256, resolution mode and exact pending target set.
+
+Exact code/test HEAD `88ccdc819bf37a404691e8547bc6b7d9b5f26825`; GitHub Actions run `46452119076`, 4/4 SUCCESS: Windows 3,193 passed / 31 warnings; Ubuntu 3,193 passed / 28 warnings; synthetic safety 233 per OS.
+
+Status remains **artifact/reader source GREEN; trusted operator authentication NOT IMPLEMENTED**. The self-digest is not a signature. The `REPLACEMENTS_REOPEN` adapter still needs integration with this artifact, and both phase evidence obligations must remain distinct. No journal, Apply/Restore, Gate 2 or production workbook action is enabled.
