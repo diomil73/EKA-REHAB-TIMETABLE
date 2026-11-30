@@ -87,6 +87,43 @@ Private Function TxWeekday(ByVal valueText As String) As String
     End Select
 End Function
 
+Private Function TxLegacyWeekday(ByVal valueText As String) As String
+    Dim token As String
+    token = UCase$(Replace(Replace(Trim$(valueText), ".", ""), " ", ""))
+    token = Replace(token, "Ά", "Α")
+    token = Replace(token, "Έ", "Ε")
+    token = Replace(token, "Ή", "Η")
+    token = Replace(token, "Ί", "Ι")
+    token = Replace(token, "Ό", "Ο")
+    token = Replace(token, "Ύ", "Υ")
+    token = Replace(token, "Ώ", "Ω")
+    token = Replace(token, "Ϊ", "Ι")
+    token = Replace(token, "Ϋ", "Υ")
+    Select Case token
+        Case "Δ", "ΔΕ", "ΔΕΥ", "ΔΕΥΤΕΡΑ": TxLegacyWeekday = "ΔΕ"
+        Case "ΤΡ", "ΤΡΙ", "ΤΡΙΤΗ": TxLegacyWeekday = "ΤΡ"
+        Case "ΤΕ", "ΤΕΤ", "ΤΕΤΑΡΤΗ": TxLegacyWeekday = "ΤΕ"
+        Case "ΠΕ", "ΠΕΜ", "ΠΕΜΠΤΗ": TxLegacyWeekday = "ΠΕ"
+        Case "Π", "ΠΑ", "ΠΑΡ", "ΠΑΡΑΣΚΕΥΗ": TxLegacyWeekday = "ΠΑ"
+        Case Else
+            Err.Raise vbObjectError + 3024, "TxLegacyWeekday", _
+                "Invalid legacy PATIENT_PLANNER weekday token"
+    End Select
+End Function
+
+Private Function TxIsDailyPattern(ByVal valueText As String) As Boolean
+    Dim token As String
+    token = UCase$(Replace(Trim$(valueText), " ", ""))
+    token = Replace(token, "Ά", "Α")
+    token = Replace(token, "Έ", "Ε")
+    token = Replace(token, "Ή", "Η")
+    token = Replace(token, "Ί", "Ι")
+    token = Replace(token, "Ό", "Ο")
+    token = Replace(token, "Ύ", "Υ")
+    token = Replace(token, "Ώ", "Ω")
+    TxIsDailyPattern = (token = "ΚΑΘ/ΝΑ" Or token = "ΚΑΘΗΜΕΡΙΝΑ")
+End Function
+
 Private Function TxNormalizeLines(ByVal valueText As String) As String
     TxNormalizeLines = Replace(Replace(valueText, vbCrLf, vbLf), vbCr, vbLf)
 End Function
@@ -293,20 +330,42 @@ Private Sub TxValidateExistingWeeklyRows(ByVal weekly As Worksheet, ByVal planne
     If existingSlots.Count > 1 Then TxValidateSlotIntervals existingSlots
 End Sub
 
-Private Sub TxValidateCandidatePatientSlots(ByVal weekly As Worksheet, ByVal patientId As String, _
+Private Sub TxValidateCandidatePatientSlots(ByVal weekly As Worksheet, ByVal planner As Worksheet, _
+                                            ByVal plannerRow As Long, ByVal patientId As String, _
                                             ByVal slots As Collection, ByVal replacingTreatments As Object, _
                                             ByVal lastRow As Long)
     Dim candidateSlots As Collection
+    Dim weeklyTreatments As Object
     Dim rowIndex As Long
     Dim treatment As String
     Dim item As Variant
-    Set candidateSlots = New Collection
+    Dim legacyTreatment As Variant
+    Dim knownTreatments As Variant
+    Dim timeCol As Long
+    Dim daysCol As Long
+    Dim providerCol As Long
+    Dim providerHeader As String
+    Dim sourceCell As String
+    Dim rawTime As Variant
+    Dim dayPattern As String
+    Dim normalizedPattern As String
+    Dim dayTokens() As String
+    Dim dayToken As Variant
+    Dim weekdayCode As String
+    Dim therapist As String
+    Dim daySeen As Object
+    Dim dayItem As Variant
 
-    ' Preserve unaffected treatment partitions and validate them together with the incoming draft.
+    Set candidateSlots = New Collection
+    Set weeklyTreatments = CreateObject("Scripting.Dictionary")
+
+    ' Granular rows supersede the corresponding legacy planner cell.
+    ' Keep every unaffected weekly partition in the candidate schedule.
     For rowIndex = 2 To lastRow
         If StrComp(Trim$(CStr(weekly.Cells(rowIndex, 1).Value)), patientId, vbTextCompare) = 0 Then
             treatment = Trim$(CStr(weekly.Cells(rowIndex, 2).Value))
             If Not replacingTreatments.Exists(treatment) Then
+                weeklyTreatments(treatment) = True
                 candidateSlots.Add Array( _
                     patientId, treatment, UCase$(Trim$(CStr(weekly.Cells(rowIndex, 3).Value))), _
                     TimeValue(weekly.Cells(rowIndex, 4).Value), _
@@ -319,6 +378,58 @@ Private Sub TxValidateCandidatePatientSlots(ByVal weekly As Worksheet, ByVal pat
     For Each item In slots
         candidateSlots.Add item
     Next item
+
+    ' A treatment without granular rows is still represented by its legacy
+    ' PATIENT_PLANNER time/day/provider cells. Do not silently omit it from
+    ' cross-treatment patient-overlap validation.
+    knownTreatments = Array("ΦΘ", "Ρομποτικό", "Ανακλινόμενο", "Πισίνα", _
+                            "Εργο", "Λογο", "ΕΦΑ", "Ψυχ")
+    For Each legacyTreatment In knownTreatments
+        treatment = CStr(legacyTreatment)
+        If Not replacingTreatments.Exists(treatment) And _
+           Not weeklyTreatments.Exists(treatment) Then
+            timeCol = TxHeaderColumn(planner, treatment & "_Ώρα")
+            daysCol = TxHeaderColumn(planner, treatment & "_Ημέρες")
+            If timeCol = 0 Or daysCol = 0 Then _
+                Err.Raise vbObjectError + 3025, "TxValidateCandidatePatientSlots", _
+                    "Legacy PATIENT_PLANNER source headers are incomplete"
+            rawTime = planner.Cells(plannerRow, timeCol).Value
+            If Len(Trim$(CStr(rawTime))) > 0 Then
+                If Not IsDate(rawTime) Then _
+                    Err.Raise vbObjectError + 3026, "TxValidateCandidatePatientSlots", _
+                        "Legacy PATIENT_PLANNER time is invalid"
+                providerHeader = TxProviderHeader(treatment)
+                providerCol = 0
+                If Len(providerHeader) > 0 Then providerCol = TxHeaderColumn(planner, providerHeader)
+                therapist = ""
+                If providerCol > 0 Then therapist = Trim$(CStr(planner.Cells(plannerRow, providerCol).Value))
+                If TxRequiredProvider(treatment) And Len(therapist) = 0 Then _
+                    Err.Raise vbObjectError + 3027, "TxValidateCandidatePatientSlots", _
+                        "Legacy PATIENT_PLANNER required therapist is missing"
+                sourceCell = UCase$(planner.Cells(plannerRow, timeCol).Address(False, False))
+                dayPattern = Trim$(CStr(planner.Cells(plannerRow, daysCol).Value))
+                Set daySeen = CreateObject("Scripting.Dictionary")
+
+                If Len(dayPattern) = 0 Or TxIsDailyPattern(dayPattern) Then
+                    For Each dayItem In Array("ΔΕ", "ΤΡ", "ΤΕ", "ΠΕ", "ΠΑ")
+                        candidateSlots.Add Array( _
+                            patientId, treatment, CStr(dayItem), TimeValue(rawTime), therapist, sourceCell)
+                    Next dayItem
+                Else
+                    normalizedPattern = Replace(Replace(dayPattern, "–", "-"), "—", "-")
+                    dayTokens = Split(normalizedPattern, "-")
+                    For Each dayToken In dayTokens
+                        weekdayCode = TxLegacyWeekday(CStr(dayToken))
+                        If Not daySeen.Exists(weekdayCode) Then
+                            daySeen.Add weekdayCode, True
+                            candidateSlots.Add Array( _
+                                patientId, treatment, weekdayCode, TimeValue(rawTime), therapist, sourceCell)
+                        End If
+                    Next dayToken
+                End If
+            End If
+        End If
+    Next legacyTreatment
 
     If candidateSlots.Count > 1 Then TxValidateSlotIntervals candidateSlots
 End Sub
@@ -614,7 +725,7 @@ Public Sub PersistGroupedPatientProgram(ByVal patientId As String, ByVal respons
     masterRow = TxFindMasterRow(patients, master, patientsRow)
     lastWeeklyRow = TxLastWeeklyRow(weekly)
     TxValidateExistingWeeklyRows weekly, planner, patients, lastWeeklyRow
-    TxValidateCandidatePatientSlots weekly, patientId, slots, treatments, lastWeeklyRow
+    TxValidateCandidatePatientSlots weekly, planner, plannerRow, patientId, slots, treatments, lastWeeklyRow
     For Each treatment In treatments.Keys
         If CStr(treatment) = "Ψυχ" Then
             For txHeaderRow = 1 To 10
