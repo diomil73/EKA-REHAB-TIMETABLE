@@ -1482,3 +1482,10 @@ Current native PC gates remain: MASTER renderer disposable install/readback; iso
 |---|---|---|---|
 | Explicit OPERATOR_RESOLUTION record builder, canonical decoder, evidence-root exclusive writer/readback and exact operation/inventory binding | Code/test HEAD `88ccdc819bf37a404691e8547bc6b7d9b5f26825`; run `46452119076` | GREEN: Windows 3,193 passed / 31 warnings; Ubuntu 3,193 passed / 28 warnings; synthetic safety 233 per OS | Self-digest is integrity only; no actor authentication or trusted attestation |
 | OPERATOR_RESOLUTION trusted verifier and REPLACEMENTS_REOPEN phase integration | Same code/test HEAD | NOT IMPLEMENTED / NEXT MOBILE WORK | No journal append, Apply/Restore or Gate 2 authorization |
+
+## 2026-11-30 — Paired OPERATOR_RESOLUTION / REPLACEMENTS_REOPEN adapter evidence
+
+| Scope | Exact evidence | Status | Boundary |
+|---|---|---|---|
+| Paired artifact read/binding, post-capture digest recheck, separate OPERATOR_RESOLUTION INDETERMINATE report and REPLACEMENTS_REOPEN report; failure/collision cases | Code/test HEAD `740875cd34d1ea8cebf9a0cf7dee426a9d4079a8`; run `46455405424` | GREEN: Windows 3,197 passed / 29 warnings; Ubuntu 3,197 passed / 31 warnings; synthetic safety 233 per OS | Native capture mocked; both verifier statuses remain non-authorizing |
+| Trusted operator identity/authentication and trusted phase verifier receipt/journal integration | Same code/test HEAD | NOT IMPLEMENTED | No phase append, Apply/Restore or Gate 2 authorization |
