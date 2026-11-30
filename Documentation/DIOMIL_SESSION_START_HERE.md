@@ -381,8 +381,9 @@
 10. OPERATOR_RESOLUTION artifact/reader έχει ενσωματωθεί στο REPLACEMENTS_REOPEN adapter. Το adapter ελέγχει exact operation/inventory binding και rechecks SHA-256 μετά το native capture, και αποθηκεύει ξεχωριστό OPERATOR_RESOLUTION report με `INDETERMINATE` δίπλα στο REPLACEMENTS_REOPEN report.
 11. Code/test HEAD `740875cd34d1ea8cebf9a0cf7dee426a9d4079a8`; CI run `46455405424`, 4/4 SUCCESS: Windows 3,197 passed / 29 warnings, Ubuntu 3,197 passed / 31 warnings, synthetic safety 233 ανά OS.
 12. Τα δύο reports παραμένουν μη εξουσιοδοτικά: OPERATOR_RESOLUTION `NOT_IMPLEMENTED`, REPLACEMENTS_REOPEN `REPORT_ADAPTER_ONLY`. Οι synthetic tests κάνουν mock το native capture. Δεν έχει γίνει native Excel acceptance, phase receipt/journal integration, Apply/Restore ή Gate 2.
-13. Επόμενο mobile-safe βήμα: review του full phase receipt/lifecycle handoff ώστε και τα δύο reports να μεταφέρονται χωριστά και το INDETERMINATE να μη μετατρέπεται σε VERIFIED.
-14. Η επόμενη αλυσίδα από PC παραμένει MASTER renderer disposable readback, isolated PatientProgramTransaction install/save/close/read-only-reopen και μετά το οκταπλό synthetic native harness.
+13. Το receipt codec δέχεται μόνο `VERIFIED` success receipts. Προστέθηκε test ότι OPERATOR_RESOLUTION `INDETERMINATE` δεν μπορεί να προαχθεί σε success receipt. Code/test HEAD `f890a0d312c1686beb24e36da5edc0b76fba3982`; run `46456086835`, 4/4 SUCCESS: Windows 3,198 passed / 29 warnings, Ubuntu 3,198 passed / 31 warnings, synthetic safety 233 ανά OS.
+14. Επόμενο mobile-safe βήμα: read-only audit της αλυσίδας πολλαπλών receipts για μία μετάβαση και της προέλευσης του trusted verifier registry/attestation. Μην αλλάξεις το success-only receipt invariant και μην μετατρέψεις το INDETERMINATE σε VERIFIED.
+15. Η επόμενη αλυσίδα από PC παραμένει MASTER renderer disposable readback, isolated PatientProgramTransaction install/save/close/read-only-reopen και μετά το οκταπλό synthetic native harness.
 
 Αυτά είναι ιστορικά στοιχεία του checkpoint, όχι αιώνια τρέχουσα κατάσταση. Πριν από κάθε συνέχιση πρέπει να επιβεβαιώνονται ξανά στο GitHub και στα νεότερα handover files.
 
