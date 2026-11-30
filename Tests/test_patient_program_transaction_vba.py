@@ -121,3 +121,26 @@ def test_installer_changes_only_the_dedicated_standard_module():
     assert installed.Name == MODULE_NAME
     assert installed.CodeModule.text == CODE
     assert unrelated.CodeModule.text == "Option Explicit\nPrivate Sub Keep()\nEnd Sub"
+
+
+def test_native_grouped_transaction_validates_existing_weekly_source_before_mutation():
+    assert "TxValidateExistingWeeklyRows weekly, planner, patients, lastWeeklyRow" in CODE
+    assert "TxLastWeeklyRow(weekly)" in CODE
+    assert "Malformed existing weekly source row" in CODE
+    assert "Existing weekly SourceCell does not match PATIENT_PLANNER" in CODE
+    assert "Existing weekly patient slot collision" in CODE
+    assert "Existing weekly row has no registered planner patient" in CODE
+
+
+def test_native_grouped_transaction_preserves_existing_weekly_row_extent_across_all_columns():
+    assert "For colIndex = 1 To 6" in CODE
+    assert "TxLastWeeklyRow = weekly.Cells(weekly.Rows.Count, colIndex).End(xlUp).Row" in CODE
+    assert "TxSnapshotRange weekly, 1, lastWeeklyRow + slots.Count, 1, 6, weeklySnapshot" in CODE
+
+
+def test_native_grouped_transaction_restores_application_event_state_on_failure():
+    error_block = CODE.split("TransactionError:", 1)[1]
+    assert "TxRestoreSnapshot planner, plannerSnapshot" in error_block
+    assert "TxRestoreSnapshot weekly, weeklySnapshot" in error_block
+    assert "TxRestoreSnapshot master, masterSnapshot" in error_block
+    assert "If eventsCaptured Then Application.EnableEvents = previousEvents" in error_block
