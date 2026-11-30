@@ -729,3 +729,11 @@ Next mobile-safe step: review the proposal's bundle manifest and journal payload
 ### Documentation proposal verification
 
 Proposal/documentation branch HEAD `6443c4d9e0c1f67cade14c1f567e8f006152bd8e`; GitHub Actions run `46463880279`, 4/4 SUCCESS: Windows **3,203 passed / 30 warnings**, Ubuntu **3,203 passed / 28 warnings**, synthetic safety jobs both SUCCESS. The code/test baseline remains `b57d36f04e30579cc7464d3490eea7a56f10e7af`; the proposal added documentation only.
+
+### 2026-11-30 proposal review addendum
+
+A second source review identified two required design details now incorporated into the proposal:
+- PREPARED revision 0 is a genesis case. The ordinary transition bundle validator requires a previous operation and cannot validate PREPARED; a dedicated PREPARED_SNAPSHOT-only bundle validator is required, with null prior receipt/bundle links.
+- Current receipt v1 does not bind the phase-report digest/locator or attestation claim digest/locator. Future receipt v2 must bind both and cross-check receipt -> report -> evidence and attestation -> exact report. The current bundle validator is intentionally structural and does not call the phase-report positive validator or trusted-attestation boundary.
+
+The proposal was updated at commit `2177337cd3874ff93039a8e7d3a311d2b5eae2a5`. This remains documentation-only. No schema, code, tests, VBA, workbook or write path changed. Next mobile step: review these new requirements and confirm the genesis/receipt-v2 design before any implementation. All trust-provider and administrator decisions remain open.
