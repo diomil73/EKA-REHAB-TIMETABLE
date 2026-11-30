@@ -3216,3 +3216,15 @@ The harness is prepared, NOT yet executed on the PC. No native transaction accep
 Closed the source-level gap where removing the final group of a previously scheduled treatment could not be represented. New bridge flag `--clear-treatment "Treatment|SourceCell"` emits a strict CLEAR record. The form tracks whether a treatment had CURRENT rows and only emits CLEAR when the user explicitly enters group-edit mode and removes all those pre-existing groups. A new empty treatment remains invalid. The native transaction accepts CLEAR-only or mixed SLOT+CLEAR responses, validates patient/treatment/source-cell, clears only the selected patient+treatment partition, clears legacy planner cells, and verifies empty weekly and MASTER readback before its one Save.
 
 Focused bridge, native transaction and form tests added. Exact-HEAD run `46419692577` at `fcac94ce2fb4b7b00a54d649b2c6886d8fe9c6a9`: Windows and Ubuntu full suites each 3,155 passed / 31 warnings; synthetic safety 233 passed on each OS; 4/4 jobs SUCCESS. This is source/CI evidence, not native Excel execution. Native MASTER component-delta diagnostic remains pending; transaction native install/readback and synthetic execution remain pending. Save button remains fail-closed. See Master Guide §4.276.
+
+### 2026-11-30 — CLEAR safety refinement; all-program-empty remains blocked
+
+The explicit CLEAR protocol is now deliberately restricted to a mixed SLOT+CLEAR response. The form builder, Python bridge and native VBA parser all reject CLEAR-only responses with zero SLOT records until the all-program-empty policy is explicitly approved. The form also tracks prior CURRENT groups and enters group-edit mode before removing a final single legacy group, preventing stale draft values from re-creating it. The native transaction rejects CLEAR when that patient+treatment has neither existing weekly rows nor a nonblank legacy planner schedule.
+
+The synthetic native harness now covers mixed SLOT+CLEAR (clear synthetic ΦΘ while replacing with Εργο), in addition to single-group mirror, multi-group clear, ΕΦΑ repeated weekday/distinct clock and forced rollback. It retains five synthetic XLSM outputs and does not open a patient-care workbook.
+
+Exact-HEAD CI run `46421724036` at code/test HEAD `9fd49327e098c76c34c3461650c3f5760dbcd250`: Windows full regression 3,159 passed / 32 warnings; Ubuntu 3,159 passed / 28 warnings; synthetic safety 233 passed on each OS; 4/4 SUCCESS. Native Excel execution remains pending.
+
+The full Master Continuity Guide was restored from the intact prior version and re-verified at 4,772 lines after adding §4.276. The complete historical chapters and §4.275 synthetic-harness checkpoint remain present.
+
+Next PC gates: rerun MASTER renderer diagnostic using component-name delta; run isolated transaction-module install/readback; then run the five-output synthetic native harness. Only after all native gates pass may the Save button be wired. Grouped Save remains disabled. See Master Guide §4.276.
