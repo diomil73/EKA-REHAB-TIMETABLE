@@ -389,6 +389,7 @@
 17. Τελευταίο code/test baseline πριν την πρόταση: `b57d36f04e30579cc7464d3490eea7a56f10e7af`, run `46461929505`, 4/4 SUCCESS, Windows/Ubuntu 3,203 passed, synthetic safety 233 ανά OS. Branch HEAD πριν την πρόταση: `b15c5cc037005f365e791756eacaa688dac81e10`, run `46462910961`, 4/4 SUCCESS, Windows/Ubuntu 3,203 passed.
 18. Η πρόταση/τεκμηρίωση ελέγχθηκε στο exact HEAD `6443c4d9e0c1f67cade14c1f567e8f006152bd8e`, run `46463880279`, 4/4 SUCCESS: Windows 3,203 passed / 30 warnings, Ubuntu 3,203 passed / 28 warnings, synthetic safety και στα δύο OS. Οι αλλαγές ήταν documentation-only.
 19. Επόμενο mobile βήμα: review του bundle manifest, pointer fields, PREPARED revision 0 και legacy history. Καμία υλοποίηση schema πριν από ξεχωριστή έγκριση σχεδιασμού. Η trust-root/key custody απόφαση παραμένει στον διαχειριστή.
+20. Η δεύτερη ανασκόπηση της πρότασης βρήκε δύο επιπλέον κενά που καταγράφηκαν στο proposal commit `2177337cd3874ff93039a8e7d3a311d2b5eae2a5`: (α) PREPARED revision 0 χρειάζεται ξεχωριστό genesis bundle validator, (β) receipt v1 δεν δένει phase report και attestation. Μελλοντικό receipt v2 πρέπει να δένει report locator/hash και attestation locator/hash. Ο σημερινός validator παραμένει structural-only και δεν επιτρέπει θετική απόδειξη.
 
 Αυτά είναι ιστορικά στοιχεία του checkpoint, όχι αιώνια τρέχουσα κατάσταση. Πριν από κάθε συνέχιση πρέπει να επιβεβαιώνονται ξανά στο GitHub και στα νεότερα handover files.
 
