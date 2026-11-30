@@ -5024,3 +5024,46 @@ Exact HEAD CI run `46510737213`: **4/4 SUCCESS**.
 5. If all six report `casefold_equivalent=True`, inspect a safe, case-insensitive comparison result before deciding on a narrowly scoped canonicalization policy. Do not simply make the gate case-insensitive without separately preserving all non-case differences and proving the policy is appropriate. If any report False, investigate that component specifically.
 
 Grouped Patient Program Save remains unwired. Isolated transaction module and eight-output native harness remain pending. Gate 2, Apply/Restore and operational transactions remain closed. No patient-care workbook is authorized.
+
+
+## 4.283 — MASTER VBA code-case normalization policy implemented; exact-HEAD CI GREEN
+
+**Checkpoint:** 30/11/2026. **Branch:** `work/afternoon-medical-scope-20261115`. **Verified HEAD before documentation update:** `676f849697d3cbc29cb282ada30b539bb6b47f99`.
+
+### PC evidence from preceding attempt
+
+The MASTER native diagnostic was run against the approved disposable H10 source. Six existing unrelated components had `casefold_equivalent=True`; the first mismatch in each was `t` (U+0074) versus `T` (U+0054). No components were added or missing. Source remained unchanged and the failed disposable output remained byte-identical to source (SHA-256 `ab6071296d958fe408c6ab73659886903d2d78e75c34a3253c901325d7510676`). This confirms whole-source case-insensitive equivalence for those six observed differences, but simple casefolding alone was not adopted as the policy.
+
+### Narrow lexical comparator
+
+The MASTER native diagnostic now uses a VBA-aware comparator for unrelated component source:
+- Normalizes line endings.
+- Ignores casing only in executable VBA code text.
+- Preserves double-quoted string literals exactly, including doubled quote escaping.
+- Preserves apostrophe comments exactly.
+- Preserves `Rem` statement comments exactly.
+- Applies both before Save and after saved workbook read-only reopen.
+- Inventory additions/removals and all non-case differences still fail closed.
+- The MASTER renderer's own source readback remains exact.
+- No production VBA source, workbook, patient data or operational transaction was changed.
+
+Tests cover code-token case changes, string literal changes, apostrophe-comment changes and `Rem` comment changes.
+
+### Exact evidence
+
+GitHub Actions run `46511486004`, exact HEAD `676f849697d3cbc29cb282ada30b539bb6b47f99`: **4/4 SUCCESS**.
+- Ubuntu complete regression: 3,205 passed, 28 warnings.
+- Windows complete regression: 3,205 passed, 30 warnings.
+- Synthetic safety: SUCCESS on both OS.
+
+The preceding intermediate run `46511478843` failed while newline handling/test fixtures were being corrected and is superseded by the exact-HEAD GREEN run above.
+
+### Next PC action — rerun the first native gate
+
+After checking clean tracked worktree and expected branch, fast-forward to `676f849697d3cbc29cb282ada30b539bb6b47f99`. Rerun ONLY `Python/tools/diagnose_patient_program_master_render_native.py` against `Excel/previews/H10_CC_PSYCH_NAV_MASTER_OLE_RESTORED_20261129.xlsm` with a fresh timestamped output. Preserve all earlier disposable outputs; macros disabled. The diagnostic should report case-only code normalization accepted for the six unrelated components and continue to exact MASTER renderer readback, Save, close and read-only reopen. If any string/comment or other source change exists, it must still stop. Do not rerun the 66-component inventory or 3,205-test regression.
+
+If MASTER native gate passes, record that limited result and proceed to the separately scoped PatientProgramTransaction native installation/readback gate. Do not run the eight-output harness before its required gates.
+
+### Boundaries
+
+This is still disposable native source-install/readback evidence, not operational acceptance or rendered-cell workflow proof. Grouped Patient Program Save remains unwired. No patient-care workbook is authorized. Gate 2, Apply/Restore and operational transactions remain closed.
