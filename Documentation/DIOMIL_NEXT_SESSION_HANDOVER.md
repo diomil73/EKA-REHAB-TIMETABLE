@@ -673,3 +673,11 @@ Exact code/test HEAD `740875cd34d1ea8cebf9a0cf7dee426a9d4079a8`; GitHub Actions 
 Acceptance boundary: this is Python/source CI with native-capture mocked by synthetic tests. It is not native Excel execution, trusted operator authentication, phase receipt/journal integration, or permission to append a phase, Apply/Restore, or open Gate 2. No patient-care workbook or production data was opened or modified. Grouped Patient Program remains separate: grouped Save disabled and its eight-output native Excel harness remains PC-only.
 
 Next mobile-safe review: inspect the full phase receipt/lifecycle handoff to confirm both separate reports are carried forward without collapsing INDETERMINATE into VERIFIED. PC-only work remains unchanged: MASTER renderer disposable readback, isolated PatientProgramTransaction install/save/close/read-only-reopen, then all eight synthetic-only native XLSM scenarios. Local PC HEAD is unconfirmed.
+
+## 2026-11-30 — Receipt guard: INDETERMINATE cannot become a success receipt
+
+Added a focused regression in `Tests/test_daily_input_transaction_receipt.py`: an OPERATOR_RESOLUTION evidence item marked `INDETERMINATE` is rejected by `create_transaction_receipt` with `Only VERIFIED evidence can have a success receipt`. This preserves the existing receipt invariant. Do not loosen the receipt codec or translate an INDETERMINATE operator report into VERIFIED merely to satisfy the two-obligation transition.
+
+Exact code/test HEAD `f890a0d312c1686beb24e36da5edc0b76fba3982`; GitHub Actions run `46456086835`, 4/4 SUCCESS: Windows **3,198 passed / 29 warnings**, Ubuntu **3,198 passed / 31 warnings**, synthetic safety **233 passed** on each OS.
+
+The next mobile-safe step is a read-only review of the transaction receipt/lifecycle handoff: establish how multiple evidence receipts for the same transition are chained and where the trusted verifier registry/attestation is sourced. Keep OPERATOR_RESOLUTION non-authorizing until a real trusted verifier exists. No receipt is being minted for the current INDETERMINATE report. No journal append, Apply/Restore, Gate 2 or production workbook changes.
