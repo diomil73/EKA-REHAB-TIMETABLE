@@ -3309,3 +3309,9 @@ The attestation claim decoder validates syntax/identity only. `require_trusted_v
 Production trust decisions still need administrator input: trust root/key custody, signed verifier release/build pinning, separation of duties, trusted time/revocation/replay/offline policy, and Windows deployment/retention controls. No key or signer was created.
 
 Next: read-only audit of journal-to-receipt linkage and crash recovery. Current journal row payload has no receipt-bundle digest; no schema/write change has been made.
+
+## 2026-11-30 — Journal/receipt persistence gap confirmed
+
+The read-only audit of journal codec, sheet adapter, VBA bridge and transition proposal tool confirms no durable journal-to-receipt linkage. The journal's five-column row/payload contains no receipt bundle digest; the native appender stages only and does not save; VBA only persists PREPARED; transition tooling remains proposal-only. No receipt orchestrator or crash recovery executor exists in the inspected path.
+
+Do not treat the standalone receipt bundle validator as journal-integrated proof. Next: design the exact journal-to-bundle pointer and crash recovery states without changing journal schema, VBA or write paths.
