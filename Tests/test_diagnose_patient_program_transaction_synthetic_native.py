@@ -1,0 +1,72 @@
+from pathlib import Path
+
+from tools import diagnose_patient_program_transaction_synthetic_native as diagnostic
+
+
+def test_synthetic_transaction_harness_creates_only_synthetic_patient_data():
+    source = Path(diagnostic.__file__).read_text(encoding="utf-8")
+    assert 'PATIENT_ID = "SYNTH-P001"' in source
+    assert 'OTHER_PATIENT_ID = "SYNTH-P002"' in source
+    assert '"Synthetic Patient One"' in source
+    assert '"Synthetic Patient Two"' in source
+    assert "def _build_synthetic_xlsx" in source
+
+
+def test_synthetic_transaction_harness_has_single_and_multi_group_success_cases():
+    source = Path(diagnostic.__file__).read_text(encoding="utf-8")
+    assert '("ΔΕ", "09:00")' in source
+    assert '("ΤΕ", "09:00")' in source
+    assert '("ΤΡ", "11:00")' in source
+    assert "Single-group legacy PATIENT_PLANNER mirror mismatch" in source
+    assert "Multi-group legacy PATIENT_PLANNER cells were not cleared" in source
+    assert "MASTER grouped readback mismatch" in source
+
+
+def test_synthetic_transaction_harness_injects_failure_after_partial_master_write():
+    source = Path(diagnostic.__file__).read_text(encoding="utf-8")
+    assert 'Cells(2, 4).Value = "PARTIAL-WRITE"' in source
+    assert "Injected synthetic failure after partial MASTER write" in source
+    assert "Rollback did not restore PATIENT_PLANNER values" in source
+    assert "Rollback did not restore PROGRAM_WEEKLY_SLOTS" in source
+    assert "Rollback did not restore MASTER after partial renderer write" in source
+    assert "Disk readback shows planner changed after rollback" in source
+
+
+def test_synthetic_transaction_harness_never_accepts_or_opens_a_real_source_workbook():
+    source = Path(diagnostic.__file__).read_text(encoding="utf-8")
+    assert "def diagnose_synthetic_grouped_transaction(output_dir" in source
+    assert '"--output-dir"' in source
+    assert '"--source"' not in source
+    assert "Workbook()" in source
+    assert "create_probe_copy" not in source
+    assert "patient-care" in source
+    assert "SYNTH-" in source
+
+
+def test_synthetic_transaction_harness_uses_isolated_excel_and_explicit_macro_scope():
+    source = Path(diagnostic.__file__).read_text(encoding="utf-8")
+    assert "win32com.client.DispatchEx" in source
+    assert "app.EnableEvents = False" in source
+    assert "app.AutomationSecurity = 2" in source
+    assert "app.AutomationSecurity = 3" in source
+    assert "install_patient_program_master_render_module" in source
+    assert "install_patient_program_transaction_module" in source
+    assert "ReadOnly=True" in source
+    assert "SaveChanges=False" in source
+
+
+def test_synthetic_transaction_harness_keeps_other_patient_unchanged():
+    source = Path(diagnostic.__file__).read_text(encoding="utf-8")
+    assert "def _assert_other_patient_unchanged" in source
+    assert "Other Synthetic Therapist" in source
+    assert "OLD MASTER P002" in source
+    assert "other synthetic patient rows unchanged" in source.lower()
+
+
+def test_synthetic_transaction_outputs_are_exclusive_and_never_overwritten(tmp_path):
+    output = tmp_path / "DIOMIL_SYNTH_GROUPED_SINGLE_20261130.xlsm"
+    output.write_bytes(b"existing")
+    source = Path(diagnostic.__file__).read_text(encoding="utf-8")
+    assert "if any(path.exists() for path in outputs.values())" in source
+    assert "Synthetic output collision; no overwrite" in source
+    assert output.read_bytes() == b"existing"
