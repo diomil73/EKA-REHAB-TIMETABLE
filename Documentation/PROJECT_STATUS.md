@@ -2522,3 +2522,9 @@ Reviewed the attestation threat model and current code. The untrusted claim pars
 Documented the required administrator decisions: trust-root/key custody, approved verifier build provenance, separation of duties, trusted time/revocation/replay/offline policy, and Windows deployment/evidence retention. No key generation or signer implementation.
 
 Next safe work: read-only review of durable journal-to-receipt linkage and crash recovery. Current journal payload does not contain a receipt-bundle digest; schema and write paths remain untouched.
+
+### 2026-11-30 — Journal-to-receipt linkage gap documented
+
+Read-only audit confirms current journal rows have no receipt-bundle digest/pointer. The native sheet appender stages a row without saving; VBA supports only PREPARED persistence/readback; non-PREPARED transition tooling is proposal-only. No receipt orchestrator, durable receipt store or crash-recovery executor was found in the inspected code path.
+
+The receipt bundle validator remains structural and standalone. Next safe work is a non-mutating linkage proposal and crash-state table. No journal schema, VBA, workbook or Apply-gate change.
