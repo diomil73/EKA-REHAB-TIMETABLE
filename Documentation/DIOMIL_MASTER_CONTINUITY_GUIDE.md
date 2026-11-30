@@ -1,6 +1,6 @@
 # DIOMIL | ΕΝΙΑΙΟΣ ΟΔΗΓΟΣ ΑΚΡΙΒΟΥΣ ΣΥΝΕΧΕΙΑΣ
 
-> **ΤΡΕΧΟΥΣΑ ΣΥΝΕΧΕΙΑ 29/11/2026:** Live branch HEAD πριν από την παρούσα ενημέρωση `9b71800d6df939a93aedf7d4c7519a1030c33afe`. Τελευταίο code/test CI: run [46272846380](https://github.com/diomil73/EKA-REHAB-TIMETABLE/actions/runs/46272846380), code/test HEAD `68f2fd8beb00ddc2f97e836d85b9adccf2c1e2d7`, 4/4 SUCCESS, Windows 3.012 passed και Ubuntu 3.012 passed. **Επόμενη εργασία PC:** read-only inventory του SETTINGS/PATIENT_PLANNER/PROGRAM_WEEKLY_SLOTS στο `H10_CC_PSYCH_NAV_MASTER_OLE_RESTORED_20261129.xlsm`. Πλήρες πρακτικό σχέδιο, σκοπός, εντολή και acceptance sequence στην τελευταία ενότητα του Κεφαλαίου 4. Το τοπικό PC HEAD δεν έχει ακόμη επιβεβαιωθεί. Το workbook περιέχει πιθανώς πραγματικά δεδομένα και δεν χαρακτηρίζεται fictional-only.
+> **ΤΡΕΧΟΥΣΑ ΣΥΝΕΧΕΙΑ 30/11/2026:** Ενεργός κλάδος `work/afternoon-medical-scope-20261115`. Τελευταίο επιβεβαιωμένο code/test HEAD `9fd49327e098c76c34c3461650c3f5760dbcd250`, GitHub Actions run [46421724036](https://github.com/diomil73/EKA-REHAB-TIMETABLE/actions/runs/46421724036), 4/4 SUCCESS: Windows **3,159 passed / 32 warnings**, Ubuntu **3,159 passed / 28 warnings**, synthetic safety **233 passed** σε κάθε OS. Οι νεότερες αλλαγές μετά από αυτό το HEAD είναι μόνο τεκμηρίωση. **Τρέχουσα εργασία PC:** επανάληψη native MASTER renderer diagnostic με component-name delta, transaction module native install/readback και πενταπλό synthetic native transaction harness. Πλήρης acceptance sequence στο §4.276. Το workbook H10 παραμένει ιδιωτικό/πιθανώς πραγματικό, όχι synthetic.
 
 
 > **ΕΝΕΡΓΗ ΟΔΗΓΙΑ ΧΕΙΡΙΣΤΗ 22/11/2026, §4.105:** Πρώτα πλήρως λειτουργικό πραγματικό Excel με **όλες** τις συμφωνημένες βασικές δυνατότητες. Μόνο τα **έξι ρητά αναβλητέα** του §4.104 εξαιρούνται, με την αρχική σειρά τους. **Επιταχύνουμε χωρίς άσκοπες επαναλήψεις και ενημερώνουμε τον ίδιο οδηγό μετά από κάθε πραγματική εργασία.** Software CI ≠ native/clinical acceptance.
@@ -4723,30 +4723,49 @@ After fast-forward to the live branch tip:
 
 The transaction module still is not wired to the form; its rollback guarantee is in-memory restoration on pre-save failure, not crash-safe or failed-Save durability. Explicit all-groups removal and therapist-capacity/cross-patient therapist conflict validation remain separate acceptance items.
 
-## 4.276 — Explicit removal of all groups for a treatment is now represented losslessly — 30/11/2026
+## 4.276 — Explicit treatment-group removal with all-program-empty protection — 30/11/2026
 
-### Gap identified from the latest handover/source review
-The in-memory Python coordinator already supported an explicitly authorized empty treatment partition via `clear_treatments`, but the native VBA grouped transaction accepted only SLOT records and rejected an empty grouped response. The form's group-expansion builder explicitly stopped when the last existing group was removed. Thus there was no end-to-end native protocol for intentionally removing every weekly appointment of one treatment.
+### Gap identified
+The in-memory Python coordinator already supported explicitly authorized empty treatment partitions via `clear_treatments`, but the native VBA grouped transaction, bridge and form did not have a complete lossless removal protocol. The form also needed to distinguish a removed final group from an empty new draft, and removing a single legacy group had to enter group-edit mode first so stale one-row draft fields could not silently re-create it.
 
-### Implemented source changes
-- Added bridge CLI argument `--clear-treatment "Treatment|SourceCell"` for explicit clear partitions.
-- The grouped bridge emits `CLEAR\tPatientID\tTreatment\tSourceCell` records alongside normal SLOT records. A CLEAR-only response is valid; a response with neither SLOT nor CLEAR is still rejected.
-- The bridge rejects unsupported treatment names, blank/record-separator source cells, duplicate clear requests, and a treatment requested both as populated SLOTs and as CLEAR.
-- The UserForm now tracks which treatments had CURRENT rows when loaded (`mHadCurrentGroups`). If the user enters group-edit mode and deliberately removes every group from a treatment that previously had CURRENT rows, the form emits an explicit `--clear-treatment` request. An empty new treatment with no prior CURRENT rows is still rejected and requires at least one group. No implicit empty-to-delete behavior is introduced.
-- Read-only validation now counts CLEAR records separately from SLOT records and reports both; it still does not save the workbook.
-- The native VBA transaction parser accepts strict CLEAR records, verifies PatientID, supported treatment and nonblank SourceCell, rejects SLOT/CLEAR overlap or duplicates, and requires at least one SLOT or explicit CLEAR partition. It checks CLEAR SourceCell against the exact PATIENT_PLANNER treatment time cell before mutation.
-- CLEAR treatment keys enter the same existing snapshot/row-reuse/append/rollback flow. The previous rows for that patient+treatment are cleared, the corresponding legacy planner time/day/provider cells are cleared, weekly readback must confirm no remaining rows for that partition, and MASTER readback must equal the empty expected display. Other treatments and other patients remain outside the selected treatment partition.
+### Implemented source behavior
+- Added bridge CLI argument `--clear-treatment "Treatment|SourceCell"`. The grouped bridge emits patient-bound `CLEAR\tPatientID\tTreatment\tSourceCell` records alongside normal SLOT records.
+- The UserForm tracks which treatments had CURRENT rows when loaded (`mHadCurrentGroups`). Removing the last group of a previously existing treatment enters group-edit mode first and emits an explicit CLEAR request. This prevents a stale legacy one-row draft from being re-added after the final group is removed.
+- A new treatment with no prior CURRENT rows cannot be cleared as an empty draft.
+- **All-program-empty is deliberately blocked.** The form builder, Python bridge and native VBA parser all reject a response containing CLEAR records but zero SLOT records. At least one active treatment must remain until the user explicitly approves the separate all-program-empty policy. This is not an implicit deletion path.
+- The native VBA transaction validates CLEAR PatientID, treatment, nonblank SourceCell, rejects duplicate CLEAR or SLOT/CLEAR overlap, checks the exact PATIENT_PLANNER source-cell address, and requires that the target treatment has an existing weekly row or a nonblank legacy planner schedule before it may be cleared.
+- A valid mixed SLOT+CLEAR transaction snapshots all affected PATIENT_PLANNER, PROGRAM_WEEKLY_SLOTS and MASTER projections, removes only the explicitly cleared patient+treatment partition, writes the replacement SLOT partitions, clears the corresponding legacy planner cells, verifies weekly and MASTER readback, and saves once. Other treatments and other patients remain protected.
+- Read-only validation counts SLOT and CLEAR records separately; it never saves the workbook.
+
+### Synthetic native harness extended
+The existing from-scratch synthetic native harness was extended to include a mixed SLOT+CLEAR transaction: clear the synthetic patient's old ΦΘ partition while replacing it with one Εργο appointment. It verifies the ΦΘ planner and MASTER cells clear, the Εργο weekly row/legacy mirror/MASTER display remain correct, and the second synthetic patient remains unchanged. The all-program-empty case is a negative source/bridge/transaction test and is intentionally not invoked as a successful native scenario.
+
+The harness now retains five synthetic XLSM outputs: single-group mirror, multi-group clear, ΕΦΑ same-weekday/distinct-clock, mixed SLOT+CLEAR, and forced three-surface rollback. It still uses fictional IDs/names only, creates workbooks from scratch, uses isolated Excel instances, and verifies source/data after read-only reopen. No patient-care workbook is opened by this harness.
+
+### Additional safety checks
+- A CLEAR record is rejected if the target patient+treatment has neither existing PROGRAM_WEEKLY_SLOTS rows nor a nonblank legacy time/day/provider projection.
+- Removing the final existing single legacy group now calls `EnsureGroupEditMode` before collection mutation; its stale single-row draft is retired before request serialization.
+- The continuity guide was restored from the intact full version at code/test HEAD `fcac94ce2fb4b7b00a54d649b2c6886d8fe9c6a9` before this update. The restored guide was independently re-read and verified at **4,753 lines**, retaining §4.275 and the complete historical chapters. This replaces the truncated 30-line excerpt that had briefly been written by the previous file-read operation; no historical sections are intentionally discarded.
 
 ### Focused tests and exact-HEAD CI
-Added bridge tests for CLEAR-only and mixed SLOT+CLEAR responses, command-line parsing, duplicate/overlap/unsupported/blank/separator rejection; native transaction source-contract tests for strict CLEAR parsing, clear-only authorization, exact SourceCell check and partition removal; and UserForm tests for distinguishing an intentionally cleared pre-existing treatment from a new empty draft.
+Added/updated tests for explicit CLEAR protocol, mixed SLOT+CLEAR, duplicate/overlap/unsupported/blank source rejection, all-program-empty fail-closed behavior, no-existing-schedule rejection, single-group removal transition, and synthetic native mixed-clear fixture.
 
-An intermediate CI attempt exposed stale test expectations and escaped-tab literals in the new tests; those test issues were corrected. No production guard was weakened.
+An intermediate CI attempt exposed stale source-contract expectations and tab/newline escaping in newly added tests; those were corrected. No production safety guard was weakened.
 
-GitHub Actions run `46419692577` matches exact executable/test HEAD `fcac94ce2fb4b7b00a54d649b2c6886d8fe9c6a9`, conclusion SUCCESS, 4/4 jobs:
-- Windows complete regression: **3,155 passed, 31 warnings**.
-- Ubuntu complete regression: **3,155 passed, 31 warnings**.
+GitHub Actions run `46421724036` matches exact executable/test HEAD `9fd49327e098c76c34c3461650c3f5760dbcd250`, conclusion SUCCESS, 4/4 jobs:
+- Windows complete regression: **3,159 passed, 32 warnings**.
+- Ubuntu complete regression: **3,159 passed, 28 warnings**.
 - Windows synthetic safety: **233 passed**.
 - Ubuntu synthetic safety: **233 passed**.
 
-### Acceptance boundary / next steps
-This is source-level and CI evidence only. The native transaction module has not been installed/compiled/invoked in Excel. The previous native MASTER renderer diagnostic still needs rerun with the component-name delta. The transaction diagnostic still proves only isolated module install/save/close/read-only-reopen source readback. A separate synthetic native workbook must exercise populated replacement, explicit clear-only, mixed SLOT+CLEAR, row reuse/append, MASTER rendering, forced failure restoring all three projections, and Save/Close/Reopen before wiring the form Save button. Grouped Save remains disabled. Cross-patient therapist capacity/overlap and explicit all-program-empty policy remain separate design/acceptance items; do not infer them solved by this CLEAR protocol.
+This is Python CI and source-contract evidence only. The mixed-clear synthetic native harness has **not yet been run on the operator's PC**. No native VBA compile/execute, durable transaction, or Save/Close/Reopen acceptance is claimed.
+
+### Next PC sequence
+1. Fast-forward only to the current branch tip after the documentation checkpoint. Close Excel before native diagnostics.
+2. Rerun the MASTER renderer disposable install/readback diagnostic using the component-name delta (`added`, `missing`, `source_changed`). Do not rename or bypass components.
+3. Run the isolated `PatientProgramTransaction` module install/save/close/read-only-reopen diagnostic on a separate fresh disposable output.
+4. Run `diagnose_patient_program_transaction_synthetic_native.py --output-dir <fresh Excel/previews folder>`. It creates and retains five synthetic XLSM candidates. Stop on any failure and preserve all candidates/logs.
+5. The native harness must pass single-group mirror, multi-group clear, ΕΦΑ repeated weekday/distinct time, mixed SLOT+CLEAR, and forced three-surface rollback plus read-only disk verification.
+6. Only after these native gates pass may the form Save button be wired to the transaction. Grouped Save remains disabled.
+
+Cross-patient therapist capacity/overlap and the all-program-empty policy remain separate unresolved design/acceptance items. Do not infer them solved by this CLEAR protocol.
