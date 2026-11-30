@@ -638,3 +638,14 @@ Commits:
 **Next PC sequence:** unchanged in substance, but the synthetic native transaction harness now has eight outputs: (1) MASTER renderer disposable install/readback; (2) transaction-module install/readback on a separate fresh disposable; (3) run the eight-output synthetic harness from scratch. Preserve all outputs/logs and stop on SAFETY_STOP. Never run the synthetic harness against H10 or a patient-care workbook.
 
 Cross-patient therapist capacity/overlap, all-program-empty policy, failed-Save crash durability and native UserForm interaction remain open. See Master Guide §4.279.
+
+## 2026-11-30 — Legacy-only overlap test contract corrected; exact-HEAD CI GREEN
+
+The first exact-HEAD run for the eight-output legacy-only overlap addition exposed one stale source-contract assertion in `Tests/test_patient_program_transaction_vba.py`: it expected `weeklyTreatments.Exists(legacyTreatment)`, while the VBA loop intentionally normalizes the loop item into `treatment` and keys the dictionary by `treatment`. The native VBA implementation itself was not changed in this correction. The test now asserts the actual loop (`For Each legacyTreatment In knownTreatments`) and the dictionary lookup (`Not weeklyTreatments.Exists(treatment)`).
+
+Correction commit / exact code-test HEAD: `a3912e1c5f0acbf60fd1c6b547fa28050b65b3f3`.
+GitHub Actions run `46450118539`: **4/4 SUCCESS**. Windows full regression: **3,176 passed / 30 warnings**. Ubuntu full regression: **3,176 passed / 28 warnings**. Synthetic safety: **233 passed** on Windows and **233 passed** on Ubuntu.
+
+This GREEN result covers source/Python contracts and synthetic safety only. It does NOT run the eight-output native Excel harness, compile/execute the VBA transaction in native Excel, test native UserForm interaction, or authorize grouped Save. Grouped Save remains disabled and `PatientProgramTransaction` remains unwired. No patient-care workbook or patient data was opened or modified by this CI run.
+
+The branch HEAD at this checkpoint is `a3912e1c5f0acbf60fd1c6b547fa28050b65b3f3`. Local PC HEAD remains unconfirmed. The next mobile-safe action is a focused source review of the transaction/parser and native harness contracts without rerunning the full GREEN suite. The next PC sequence remains: MASTER renderer disposable install/readback; isolated transaction-module install/save/close/read-only-reopen; then all eight synthetic-only native XLSM scenarios. Preserve outputs and stop on SAFETY_STOP. See Master Guide §4.279.
