@@ -530,7 +530,7 @@ The prior gap was that the in-memory coordinator supported explicit `clear_treat
 - bridge accepts `--clear-treatment "Treatment|SourceCell"` and emits `CLEAR\tPatientID\tTreatment\tSourceCell`;
 - form tracks `mHadCurrentGroups` from CURRENT rows and emits CLEAR only after explicit group-edit/removal of all previously existing groups; new empty treatment drafts remain blocked;
 - validation counts CLEAR and SLOT separately and still does not save;
-- native VBA transaction strictly parses CLEAR-only or mixed responses, verifies PatientID/treatment/SourceCell, includes the selected treatment partition in row clearing and snapshots, clears the corresponding legacy planner cells, and verifies zero weekly rows plus blank MASTER display before Save.
+- native VBA transaction strictly parses mixed SLOT+CLEAR responses and blocks CLEAR-only all-program-empty requests, verifies PatientID/treatment/SourceCell, includes the selected treatment partition in row clearing and snapshots, clears the corresponding legacy planner cells, and verifies zero weekly rows plus blank MASTER display before Save.
 
 Intermediate CI failures were stale test expectations/tab escaping in new tests and were corrected; final exact-HEAD CI is GREEN. No native Excel run has occurred for these changes.
 
