@@ -20,13 +20,10 @@ if str(PYTHON_ROOT) not in sys.path:
     sys.path.insert(0, str(PYTHON_ROOT))
 
 from rehab_excel.patient_program_master_render_vba import (
-    MASTER_RENDER_MODULE_CODE,
     MASTER_RENDER_MODULE_NAME,
     install_patient_program_master_render_module,
 )
 from rehab_excel.patient_program_transaction_vba import (
-    PATIENT_PROGRAM_TRANSACTION_MODULE_CODE,
-    PATIENT_PROGRAM_TRANSACTION_MODULE_NAME,
     install_patient_program_transaction_module,
 )
 
