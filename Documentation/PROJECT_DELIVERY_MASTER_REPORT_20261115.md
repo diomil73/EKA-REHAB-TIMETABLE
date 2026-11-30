@@ -1988,3 +1988,11 @@ A native transaction source review identified that unchanged appointments stored
 The transaction now builds the candidate from incoming slots, unchanged weekly partitions, and legacy-only planner schedules for all other known treatments. Blank days and all Python-reader daily aliases (`Καθ/να`, `Καθημερινά`, `Καθημερινό`) represent Monday-Friday; legacy weekday abbreviations are parsed; malformed source data and missing required providers fail closed. The native fixture also exercises the `Δ-Τρ-Τε-Πε-Π` pattern. The combined schedule is checked for 45/30-minute interval overlaps before the first write.
 
 Added focused source-contract tests and a new native synthetic rejection case for a daily legacy ΦΘ at 08:00 versus incoming Tuesday Εργο at 08:30. The harness now creates eight exclusive synthetic XLSM outputs. This is source/test engineering only. Exact-HEAD CI for branch/code-test snapshot `ba722d602b245523951e710c98ddd5e87b174ef1` is pending; the previous GREEN run `46441830773` at `4d240dc8e7248780994f6daa0dee5887e8375e28` predates this change. Native Excel execution and grouped Save acceptance remain pending. See Master Guide §4.279.
+
+## 2026-11-30 — Legacy-only patient overlap guard source-contract correction and CI acceptance
+
+The source-contract test for the legacy-only candidate schedule was stale: it expected the dictionary lookup to use `legacyTreatment`, while the VBA loop assigns the current loop value to the normalized `treatment` variable before checking `weeklyTreatments`. Updated the test to assert the loop and the actual dictionary key. The VBA transaction source was not changed in this correction.
+
+Exact code/test HEAD `a3912e1c5f0acbf60fd1c6b547fa28050b65b3f3`; GitHub Actions run `46450118539` completed 4/4 SUCCESS: Windows 3,176 passed / 30 warnings; Ubuntu 3,176 passed / 28 warnings; synthetic safety 233 passed on both OSes.
+
+Acceptance boundary: source/Python CI GREEN only. No native Excel execution, no eight-output native harness execution, no native UserForm interaction, and no operational acceptance. Grouped Save remains disconnected/disabled. No patient-care workbook or patient data was touched.
