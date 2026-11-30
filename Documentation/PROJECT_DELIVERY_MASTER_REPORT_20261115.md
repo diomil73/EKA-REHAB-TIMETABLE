@@ -2004,3 +2004,11 @@ Delivered source module `Python/rehab_excel/daily_input_operator_resolution.py` 
 Exact code/test HEAD `88ccdc819bf37a404691e8547bc6b7d9b5f26825`; run `46452119076` 4/4 SUCCESS: Windows 3,193 passed / 31 warnings; Ubuntu 3,193 passed / 28 warnings; synthetic safety 233 passed on each OS.
 
 **Not delivered:** trusted operator identity/authentication, verifier attestation, journal integration, Apply/Restore, Gate 2, or integration into the existing REPLACEMENTS_REOPEN adapter. The artifact's self-digest proves integrity only. No native Excel or production workbook mutation.
+
+## 2026-11-30 — Paired operator decision and replacement reopen evidence reports
+
+Integrated the OPERATOR_RESOLUTION artifact reader/binding verifier into `daily_input_replacements_reopen_phase_adapter.py`. The adapter requires the existing decision artifact, validates exact operation and pending inventory linkage, rechecks the artifact digest after native capture, and persists two distinct reports. OPERATOR_RESOLUTION is explicitly `INDETERMINATE`; REPLACEMENTS_REOPEN retains its existing report-only `VERIFIED` envelope. Both are rejected as positive phase evidence by the current phase validator because their verifier implementation statuses are NOT_IMPLEMENTED / REPORT_ADAPTER_ONLY. No journal append or Apply authority is created.
+
+Exact code/test HEAD `740875cd34d1ea8cebf9a0cf7dee426a9d4079a8`; run `46455405424`, 4/4 SUCCESS: Windows 3,197 passed / 29 warnings; Ubuntu 3,197 passed / 31 warnings; synthetic safety 233 on each OS.
+
+Evidence is Python/source CI with native capture mocked, not native Excel acceptance. No production workbook or patient data touched.
