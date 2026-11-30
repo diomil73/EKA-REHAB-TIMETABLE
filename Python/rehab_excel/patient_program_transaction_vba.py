@@ -444,7 +444,7 @@ Private Sub TxValidateCandidatePatientSlots(ByVal weekly As Worksheet, ByVal pla
                         If Not daySeen.Exists(weekdayCode) Then
                             daySeen.Add weekdayCode, True
                             candidateSlots.Add Array( _
-                                patientId, treatment, weekdayCode, TimeValue(rawTime), therapist, sourceCell)
+                                patientId, treatment, weekdayCode, TxCoerceTimeValue(rawTime), therapist, sourceCell)
                         End If
                     Next dayToken
                 End If
@@ -658,7 +658,7 @@ Private Sub TxVerifyWeekly(ByVal weekly As Worksheet, ByVal patientId As String,
             treatment = Trim$(CStr(weekly.Cells(rowIndex, 2).Value))
             If treatments.Exists(CStr(treatment)) Then
                 key = CStr(treatment) & "|" & UCase$(Trim$(CStr(weekly.Cells(rowIndex, 3).Value))) & "|" & _
-                      Format$(TimeValue(weekly.Cells(rowIndex, 4).Value), "hh:mm") & "|" & _
+                      Format$(TxCoerceTimeValue(weekly.Cells(rowIndex, 4).Value), "hh:mm") & "|" & _
                       Trim$(CStr(weekly.Cells(rowIndex, 5).Value)) & "|" & _
                       UCase$(Trim$(CStr(weekly.Cells(rowIndex, 6).Value)))
                 If observed.Exists(key) Then _
