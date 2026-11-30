@@ -4951,3 +4951,9 @@ Mobile/cloud: review the proposal's manifest fields, especially previous bundle 
 PC/native: unchanged. MASTER renderer disposable readback, isolated PatientProgramTransaction install/save/close/read-only-reopen, then the eight-output synthetic native XLSM harness. No patient-care workbook. Grouped Save remains disabled.
 
 Trust deployment decisions remain administrator-owned: trust root/key custody, approved verifier build provenance, separation of operator/verifier/signer roles, trusted time/revocation/replay/offline policy, Windows deployment permissions and evidence retention. Do not generate keys or select a trust provider independently.
+
+### Proposal review refinement — PREPARED genesis and report/attestation binding
+
+The proposal was further reviewed against `daily_input_phase_verifier_contract.py` and the current receipt dataclass. The ordinary `validate_transition_receipt_bundle()` cannot validate PREPARED revision 0 because it requires a previous operation and a legal non-PREPARED transition. A separate genesis validator must require exactly PREPARED_SNAPSHOT with no prior receipt/bundle link. Current receipt v1 also lacks phase-report and attestation claim locators/digests. Future receipt v2 must bind both and cross-check receipt -> report -> evidence and attestation -> exact report. The phase report validator still rejects REPORT_ADAPTER_ONLY/NOT_IMPLEMENTED contracts and trusted attestation always denies. No positive receipt is possible today.
+
+Proposal refinement commit `2177337cd3874ff93039a8e7d3a311d2b5eae2a5`; documentation only. No schema/code/test/VBA/workbook change.
