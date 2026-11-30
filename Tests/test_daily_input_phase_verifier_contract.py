@@ -116,6 +116,18 @@ def test_first_five_phase_kinds_have_report_adapters_only_and_no_authorizing_ver
     )
 
 
+def test_operator_resolution_contract_requires_exact_inventory_mode_and_target_set():
+    contract = VERIFIER_CONTRACTS[EvidenceKind.OPERATOR_RESOLUTION]
+    assert contract.required_scope == (
+        "operator_decision_record",
+        "operation_id_linkage",
+        "pending_inventory_sha256",
+        "resolution_mode",
+        "exact_pending_target_set",
+    )
+    assert contract.implementation_status == VerifierImplementationStatus.NOT_IMPLEMENTED
+
+
 def test_registry_is_immutable():
     with pytest.raises(TypeError):
         VERIFIER_CONTRACTS[EvidenceKind.INPUT_AND_LEDGER_REOPEN] = None
