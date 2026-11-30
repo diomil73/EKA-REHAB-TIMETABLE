@@ -1,6 +1,6 @@
 # DIOMIL | ΕΝΙΑΙΟΣ ΟΔΗΓΟΣ ΑΚΡΙΒΟΥΣ ΣΥΝΕΧΕΙΑΣ
 
-> **ΤΡΕΧΟΥΣΑ ΣΥΝΕΧΕΙΑ 30/11/2026:** Ενεργός κλάδος `work/afternoon-medical-scope-20261115`. Τελευταίο επιβεβαιωμένο code/test HEAD `9fd49327e098c76c34c3461650c3f5760dbcd250`, GitHub Actions run [46421724036](https://github.com/diomil73/EKA-REHAB-TIMETABLE/actions/runs/46421724036), 4/4 SUCCESS: Windows **3,159 passed / 32 warnings**, Ubuntu **3,159 passed / 28 warnings**, synthetic safety **233 passed** σε κάθε OS. Οι νεότερες αλλαγές μετά από αυτό το HEAD είναι μόνο τεκμηρίωση. **Τρέχουσα εργασία PC:** επανάληψη native MASTER renderer diagnostic με component-name delta, transaction module native install/readback και πενταπλό synthetic native transaction harness. Πλήρης acceptance sequence στο §4.276. Το workbook H10 παραμένει ιδιωτικό/πιθανώς πραγματικό, όχι synthetic.
+> **ΤΡΕΧΟΥΣΑ ΣΥΝΕΧΕΙΑ 30/11/2026:** Ενεργός κλάδος `work/afternoon-medical-scope-20261115`. Νέο code/test HEAD `442bac2dd5bcd7645d566476126f5827a1055342`: διορθώνει draft-only ομαδοποιημένη φόρμα ώστε να μη μεταφέρεται παλιός δείκτης επιλεγμένης ομάδας σε άλλη θεραπεία και να μη χάνονται μη οριστικοποιημένες τιμές κατά την εναλλαγή/έναρξη νέας ομάδας. **CI για το νέο HEAD: PENDING**, δεν υπάρχει ακόμη νέο GREEN. Προηγούμενη βάση `9fd49327e098c76c34c3461650c3f5760dbcd250`, Actions [46421724036](https://github.com/diomil73/EKA-REHAB-TIMETABLE/actions/runs/46421724036), 4/4 SUCCESS (Windows 3,159 / Ubuntu 3,159 / synthetic safety 233 ανά OS) παραμένει ιστορικά έγκυρη μόνο για εκείνο το HEAD. **Τρέχουσα εργασία PC:** επανάληψη native MASTER renderer diagnostic με component-name delta, transaction module native install/readback και πενταπλό synthetic native transaction harness. Πλήρης acceptance sequence στο §4.276. Το workbook H10 παραμένει ιδιωτικό/πιθανώς πραγματικό, όχι synthetic.
 
 
 > **ΕΝΕΡΓΗ ΟΔΗΓΙΑ ΧΕΙΡΙΣΤΗ 22/11/2026, §4.105:** Πρώτα πλήρως λειτουργικό πραγματικό Excel με **όλες** τις συμφωνημένες βασικές δυνατότητες. Μόνο τα **έξι ρητά αναβλητέα** του §4.104 εξαιρούνται, με την αρχική σειρά τους. **Επιταχύνουμε χωρίς άσκοπες επαναλήψεις και ενημερώνουμε τον ίδιο οδηγό μετά από κάθε πραγματική εργασία.** Software CI ≠ native/clinical acceptance.
@@ -4769,3 +4769,30 @@ This is Python CI and source-contract evidence only. The mixed-clear synthetic n
 6. Only after these native gates pass may the form Save button be wired to the transaction. Grouped Save remains disabled.
 
 Cross-patient therapist capacity/overlap and the all-program-empty policy remain separate unresolved design/acceptance items. Do not infer them solved by this CLEAR protocol.
+
+
+## 4.277 — Draft-only grouped editor selection and unsaved-value safety
+
+**Code/test HEAD:** `442bac2dd5bcd7645d566476126f5827a1055342`. This is a new source/test checkpoint after §4.276. **No CI result has yet been confirmed for this HEAD.** The previous run `46421724036` is not evidence for these later changes.
+
+### Issue found during source review
+The UserForm used one module-level `mSelectedGroupIndex` for whichever treatment was currently displayed. Switching from a treatment with a selected group to another treatment did not reset that index. A later Update action could therefore target an invalid or unintended position in the newly selected treatment's ordered group collection. In addition, editing the selected group's controls or typing a new group and then switching treatments or pressing New could silently discard the uncommitted values.
+
+### Implemented source correction
+- Added `GroupEditorHasUncommittedChanges()` to compare the visible controls with the selected group's stored values, or detect unadded values when no group is selected.
+- Added `RestoreTreatmentSelection()` so a blocked treatment switch returns the list selection to the treatment whose draft is still being edited.
+- The treatment-selection handler now blocks switching while the current group has uncommitted values, requires the operator to press Update/Add, preserves the existing single-row draft save behavior, and resets `mSelectedGroupIndex = 0` before loading a different treatment.
+- `cmdGroupNew_Click` now blocks starting a new group while visible values have not first been committed with Update/Add.
+- No grouped transaction call was added. `PersistGroupedPatientProgram` remains unwired, and the legacy Save path still rejects multiple CURRENT groups.
+
+### Tests
+Added `test_grouped_editor_switch_resets_selection_and_blocks_uncommitted_changes` in `Tests/test_patient_program_form_vba.py`. It checks selected-group value comparison, uncommitted new-group detection, list-selection restoration, selection-index reset ordering, and the New-action guard.
+
+Commits:
+- `7f593cdc874f8af3829dbb226fdb78ff25685738` — grouped treatment-switch guard and index reset.
+- `1e4236a58e6f08e9d768657bf5468c84c8a829b8` — Greek prompt text correction.
+- `63efbd2c8baf99990183c6c650f1f3495fad0723` — guard the New action against discarding uncommitted values.
+- `442bac2dd5bcd7645d566476126f5827a1055342` — source-contract regression test.
+
+### Evidence boundary and next action
+This is source-level engineering only. No local pytest, GitHub Actions result, native VBA compile, native UserForm interaction, workbook save, or patient-data write is claimed. Do not repeat unrelated already-green suites. Next cloud/mobile step is to verify the exact-HEAD CI result and review any failures. The next PC work remains the three gates in §4.276. Grouped Save remains disabled; Gate 2, Apply/Restore and operational transactions remain closed.
