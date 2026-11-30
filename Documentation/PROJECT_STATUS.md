@@ -2425,3 +2425,9 @@ Added isolated VBA transaction module `PatientProgramTransaction`, installer, so
 Exact-HEAD CI run `46413466606`: Windows and Ubuntu each 3,128 passed; synthetic safety 233 passed on each OS; 4/4 GREEN.
 
 The module is not installed/executed natively, not wired to the form, and does not enable grouped Save. No native Save/Close/Reopen or durable rollback proof. Explicit group removal and therapist-capacity/cross-patient conflicts remain separate. Next PC gates: MASTER renderer install/readback, transaction module install/readback, then a separate synthetic native transaction fixture. See §4.274.
+
+### 2026-11-30 — Synthetic native transaction harness prepared; CI GREEN
+
+A from-scratch synthetic XLSM harness now covers single-group legacy mirror, multi-group legacy clear, ΕΦΑ same-weekday/different-time roundtrip, second-patient preservation, and forced post-write rollback across PATIENT_PLANNER, PROGRAM_WEEKLY_SLOTS and MASTER. It checks exact VBA source after Save/Close/ReadOnly-Reopen and does not accept or open any patient-care workbook.
+
+Exact-HEAD CI run `46416168595`: Windows and Ubuntu each 3,142 passed; synthetic safety 233 on each OS; all four jobs GREEN. Native harness still needs execution on the PC. The grouped transaction is not wired to the form and Save remains fail-closed. See §4.275.
