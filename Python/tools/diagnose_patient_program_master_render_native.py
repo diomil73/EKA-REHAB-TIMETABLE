@@ -31,6 +31,61 @@ from tools.diagnose_patient_program_form_native import (
 from tools.prepare_native_probe_copy import create_probe_copy
 
 
+
+def _vba_code_casefold_preserving_literals_and_comments(source: str) -> str:
+    """Normalize VBA code-token casing while preserving strings and comments exactly."""
+    normalized = source.replace("\\r\\n", "\\n").replace("\\r", "\\n")
+    output_lines = []
+    for line in normalized.split("\\n"):
+        output = []
+        index = 0
+        in_string = False
+        while index < len(line):
+            char = line[index]
+            if in_string:
+                output.append(char)
+                if char == '"':
+                    if index + 1 < len(line) and line[index + 1] == '"':
+                        output.append('"')
+                        index += 2
+                        continue
+                    in_string = False
+                index += 1
+                continue
+            if char == '"':
+                in_string = True
+                output.append(char)
+                index += 1
+                continue
+            if char == "'":
+                output.append(line[index:])
+                break
+            # A Rem statement comment is case-insensitive VBA syntax. Preserve
+            # its text exactly, just like apostrophe comments.
+            previous = line[index - 1] if index else " "
+            rem_token = line[index:index + 3]
+            following = line[index + 3] if index + 3 < len(line) else ""
+            if (
+                rem_token.casefold() == "rem"
+                and (previous.isspace() or previous == ":")
+                and (not following or following.isspace())
+            ):
+                output.append(line[index:])
+                break
+            output.append(char.casefold())
+            index += 1
+        output_lines.append("".join(output))
+    return "\\n".join(output_lines)
+
+
+def _vba_source_equal_ignoring_code_case(expected: str, actual: str) -> bool:
+    """Allow VBA editor casing of code tokens, never string/comment changes."""
+    return (
+        _vba_code_casefold_preserving_literals_and_comments(expected)
+        == _vba_code_casefold_preserving_literals_and_comments(actual)
+    )
+
+
 class PatientProgramMasterNativeDiagnosticError(RuntimeError):
     """Disposable MASTER renderer installation or readback failed."""
 
@@ -73,19 +128,28 @@ def _install_and_save(path: Path, *, excel_factory):
             for name, component in after.items()
             if name != MASTER_RENDER_MODULE_NAME.casefold()
         }
-        if before_other != after_other:
-            before_names = set(before_other)
-            after_names = set(after_other)
-            added_names = sorted(after_names - before_names)
-            missing_names = sorted(before_names - after_names)
-            changed_names = sorted(
-                name for name in before_names & after_names
-                if before_other[name] != after_other[name]
-            )
+        before_names = set(before_other)
+        after_names = set(after_other)
+        added_names = sorted(after_names - before_names)
+        missing_names = sorted(before_names - after_names)
+        common_names = before_names & after_names
+        case_only_names = sorted(
+            name for name in common_names
+            if before_other[name] != after_other[name]
+            and _vba_source_equal_ignoring_code_case(before_other[name], after_other[name])
+        )
+        changed_names = sorted(
+            name for name in common_names
+            if not _vba_source_equal_ignoring_code_case(before_other[name], after_other[name])
+        )
+        # String literals and both comment forms remain exact. Only casing in
+        # executable VBA code tokens may be normalized by the native editor.
+        if added_names or missing_names or changed_names:
             # Report only non-content metadata and Unicode-safe mismatch
             # signatures. Never emit VBA source text or line contents.
             changed_details = [
                 f"{name}: casefold_equivalent={before_other[name].casefold() == after_other[name].casefold()}; "
+                f"code_case_only={_vba_source_equal_ignoring_code_case(before_other[name], after_other[name])}; "
                 f"{_source_mismatch_summary(before_other[name], after_other[name])}"
                 for name in changed_names
             ]
@@ -94,6 +158,12 @@ def _install_and_save(path: Path, *, excel_factory):
                 f"added={added_names}; missing={missing_names}; "
                 f"source_changed={changed_names}; "
                 f"source_drift_details={changed_details}"
+            )
+        if case_only_names:
+            print(
+                "UNRELATED VBA CODE CASE NORMALIZATION ACCEPTED; "
+                "string literals and comments preserved exactly: "
+                f"{case_only_names}"
             )
 
         stage = "verify exact MASTER renderer source before save"
@@ -158,9 +228,19 @@ def _readonly_reopen(path: Path, *, excel_factory, expected_other):
             for name, component in components.items()
             if name != MASTER_RENDER_MODULE_NAME.casefold()
         }
-        if observed_other != expected_other:
+        missing_names = sorted(set(expected_other) - set(observed_other))
+        added_names = sorted(set(observed_other) - set(expected_other))
+        changed_names = sorted(
+            name for name in set(expected_other) & set(observed_other)
+            if not _vba_source_equal_ignoring_code_case(
+                expected_other[name], observed_other[name]
+            )
+        )
+        if missing_names or added_names or changed_names:
             raise PatientProgramMasterNativeDiagnosticError(
-                "Unrelated VBA source changed after saved workbook reopen"
+                "Unrelated VBA source changed after saved workbook reopen; "
+                f"added={added_names}; missing={missing_names}; "
+                f"source_changed={changed_names}"
             )
 
         stage = "read back exact MASTER renderer source"
