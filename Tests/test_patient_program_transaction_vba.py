@@ -45,7 +45,8 @@ def test_grouped_transaction_snapshots_and_restores_all_three_projections():
 
 def test_grouped_transaction_verifies_weekly_planner_and_master_before_save():
     assert "TxVerifyWeekly weekly, patientId, slots, treatments" in CODE
-    assert "Legacy planner cells did not clear" in CODE
+    assert "Legacy planner single-group mirror readback mismatch" in CODE
+    assert "Legacy planner multi-group cells did not clear" in CODE
     assert "RefreshMasterPatientProgram" in CODE
     assert "MASTER grouped display readback mismatch" in CODE
     assert CODE.index("TxVerifyWeekly weekly, patientId, slots, treatments") < CODE.index("ThisWorkbook.Save")
@@ -169,3 +170,13 @@ def test_native_grouped_transaction_rechecks_real_treatment_durations():
     assert "TxValidateSlotIntervals slots" in CODE
     assert "Grouped patient programme contains overlapping treatment intervals" in CODE
     assert "leftStart < rightEnd And rightStart < leftEnd" in CODE
+
+
+def test_native_grouped_transaction_preserves_legacy_mirror_only_when_lossless():
+    assert "Private Function TxSingleLegacyGroup" in CODE
+    assert "groupKey = Format$(item(3), \"hh:mm\") & Chr$(30) & CStr(item(4))" in CODE
+    assert "planner.Cells(plannerRow, timeCol).Value = legacyStartTime" in CODE
+    assert "planner.Cells(plannerRow, daysCol).Value = legacyDayPattern" in CODE
+    assert "planner.Cells(plannerRow, timeCol).ClearContents" in CODE
+    assert "planner.Cells(plannerRow, daysCol).ClearContents" in CODE
+    assert "Legacy planner provider mirror readback mismatch" in CODE
