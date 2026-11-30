@@ -188,3 +188,10 @@ def test_new_transaction_is_not_wired_and_grouped_save_remains_fail_closed():
     save_handler = PATIENT_PROGRAM_FORM_CODE.split("Private Sub cmdSaveProgram_Click()", 1)[1].split("End Sub", 1)[0]
     assert "SavePatientProgramAtomic" in save_handler
     assert "PersistGroupedPatientProgram" not in PATIENT_PROGRAM_FORM_CODE
+
+
+def test_native_grouped_transaction_rejects_preexisting_patient_interval_overlaps_before_mutation():
+    assert "Dim existingSlots As Collection" in CODE
+    assert "existingSlots.Add Array(patientId, treatment, weekdayText" in CODE
+    assert "If existingSlots.Count > 1 Then TxValidateSlotIntervals existingSlots" in CODE
+    assert "StrComp(CStr(leftItem(0)), CStr(rightItem(0)), vbTextCompare) = 0" in CODE
