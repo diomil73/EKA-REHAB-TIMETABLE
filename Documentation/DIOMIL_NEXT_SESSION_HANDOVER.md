@@ -3,8 +3,8 @@
 **Repository:** diomil73/EKA-REHAB-TIMETABLE  
 **Branch:** work/afternoon-medical-scope-20261115  
 **Last operator-confirmed local HEAD:** NOT YET RECONFIRMED after the latest cloud commits  
-**Last checked GitHub branch HEAD before this handover refresh:** 0c423bf352c4993ba776fd445e475e67026b06c3  
-**Date:** 2026-11-29
+**Last checked GitHub branch HEAD before this handover refresh:** 4cb0e493b7df65c7b6e943be542f432633a44fe1  
+**Date:** 2026-11-30
 
 ## Read first, in this order
 
@@ -197,7 +197,6 @@ The local disposable `Excel/previews/H10_CC_PSYCH_SCHEMA_DISPOSABLE_20261128.xls
 Operator supplied three actual Windows Excel screenshots of `H10_CC_PSYCH_SCHEMA_DISPOSABLE_20261128.xlsm`: (1) MASTER_SCHEDULE overview, (2) left PATIENT_PLANNER treatment fields, (3) right PATIENT_PLANNER columns including psychology. Observations only, not proof of functional data propagation: main MASTER layout, coloured treatment groups and top navigation buttons are visible; MASTER K `ΨΥΧΟΛΟΓΟΙ` and L `ΑΠΟΓΕΥΜΑΤΙΝΟ ΠΡΟΓΡΑΜΜΑ` visible and blank in displayed rows; PATIENT_PLANNER trailing psychology headers `Ψυχ_Ώρα`, `Ψυχ_Ημέρες`, `Ψυχ_Ψυχολόγος` visible. The new header for psychologist is visually blue while preceding psychology header cells are peach, with narrow/cropped adjacent older headers. Existing visible patient data should not be reproduced into public logs. Do not assert that blank K is a code defect without a synthetic populated source. PM L remains deliberately deferred pending approved layout. Previous native VBA semantic/OLE evidence GREEN stands and should not be rerun absent changed path.
 
 Next: use the existing psychology VBA renderer and MASTER K bulk projection contract to design one disposable fictional populated source-to-MASTER K test, and a separate minimal visual-format adjustment when warranted; no real patient edit, frozen source modification, automatic approval, Gate 2 or operational transaction. The displayed workbook is not final clinical acceptance.
-
 
 ## 2026-11-28 — Unmocked fictional psychology source-to-MASTER K preview regression
 
@@ -397,7 +396,6 @@ This is source-level verification only. A real multi-group editor, VBA invocatio
 ### 2026-11-29 — PC verification: VBA form repeated-CURRENT safety tests GREEN
 
 The operator ran `python -m pytest -q Tests/test_patient_program_form_vba.py` after pulling the corrected source-contract assertion.
-
 Result: **25 passed in 2.24s**.
 
 The form source tests now pass with the stricter save-button condition that disables the legacy single-row save when repeated weekly rows exist. This verifies source-level safety logic only. It does not establish an interactive multi-group editor, grouped bridge invocation from VBA, two-sheet transactional persistence, or native Excel save-close-reopen.
@@ -547,3 +545,30 @@ Exact-HEAD CI run `46421724036` at code/test HEAD `9fd49327e098c76c34c3461650c3f
 The full Master Continuity Guide was restored from the intact prior version and re-verified at 4,772 lines after adding §4.276. The complete historical chapters and §4.275 synthetic-harness checkpoint remain present.
 
 Next PC gates: rerun MASTER renderer diagnostic using component-name delta; run isolated transaction-module install/readback; then run the five-output synthetic native harness. Only after all native gates pass may the Save button be wired. Grouped Save remains disabled. See Master Guide §4.276.
+
+
+## 2026-11-30 — Grouped editor draft-selection safety correction
+
+**Code/test HEAD:** `442bac2dd5bcd7645d566476126f5827a1055342`. The current branch's latest documentation checkpoint is `4cb0e493b7df65c7b6e943be542f432633a44fe1`. Exact-HEAD CI for the new code/test HEAD is **PENDING**; do not reuse the previous run `46421724036` as evidence for these changes.
+
+Source review found that the form's module-level `mSelectedGroupIndex` was not reset when switching treatments. This could carry a selection from one treatment into another and allow a subsequent Update to address the wrong group position. It also allowed uncommitted group-control values to be discarded when switching treatments or pressing New.
+
+Implemented in `Python/rehab_excel/patient_program_form_vba.py`:
+- `GroupEditorHasUncommittedChanges()` detects edits to a selected group and unadded values.
+- `RestoreTreatmentSelection()` returns the list selection to the current treatment when switching is blocked.
+- `lstTreatments_Click` now blocks switching until Update/Add, preserves the single-row legacy draft save, and resets `mSelectedGroupIndex` before loading a different treatment.
+- `cmdGroupNew_Click` blocks starting a new group while visible values remain uncommitted.
+
+Added a source-contract regression test in `Tests/test_patient_program_form_vba.py` covering the comparison, selection restoration, index-reset ordering and New-action guard.
+
+Commits:
+- `7f593cdc874f8af3829dbb226fdb78ff25685738` — source guard and selection reset.
+- `1e4236a58e6f08e9d768657bf5468c84c8a829b8` — Greek prompt correction.
+- `63efbd2c8baf99990183c6c650f1f3495fad0723` — New-action guard.
+- `442bac2dd5bcd7645d566476126f5827a1055342` — regression test.
+
+This is source-level engineering only. No local pytest, new GitHub Actions result, native VBA compile, native UserForm interaction, workbook save, or patient-data write is claimed. The grouped transaction is still unwired and grouped Save remains disabled.
+
+**Next mobile/cloud action:** verify exact-HEAD CI for `442bac2dd5bcd7645d566476126f5827a1055342`; then continue the transaction source review without repeating unrelated green tests.
+
+**PC-only sequence remains unchanged:** after syncing the latest branch, (1) rerun the MASTER renderer disposable diagnostic using component-name delta; (2) run the isolated transaction-module install/save/close/read-only-reopen diagnostic; (3) run the five-output synthetic native transaction harness. Do not run the synthetic harness against H10. Only after all native gates pass may the form Save button be wired.
