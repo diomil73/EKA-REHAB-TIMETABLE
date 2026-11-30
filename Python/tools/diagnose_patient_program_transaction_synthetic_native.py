@@ -226,17 +226,17 @@ def _mixed_clear_slot_response() -> str:
 
 
 def _clear_then_slot_same_treatment_response() -> str:
-    return "\\n".join([
-        f"OK\\t{PATIENT_ID}",
-        f"CLEAR\\t{PATIENT_ID}\\tΦΘ\\t{SOURCE_CELL}",
-        f"SLOT\\t{PATIENT_ID}\\tΦΘ\\tΔΕ\\t09:00\\tNew Synthetic Therapist\\t{SOURCE_CELL}",
+    return "\n".join([
+        f"OK\t{PATIENT_ID}",
+        f"CLEAR\t{PATIENT_ID}\tΦΘ\t{SOURCE_CELL}",
+        f"SLOT\t{PATIENT_ID}\tΦΘ\tΔΕ\t09:00\tNew Synthetic Therapist\t{SOURCE_CELL}",
     ])
 
 
 def _overlap_with_unchanged_treatment_response() -> str:
-    return "\\n".join([
-        f"OK\\t{PATIENT_ID}",
-        f"SLOT\\t{PATIENT_ID}\\tΕργο\\tΔΕ\\t08:30\\t\\tL2",
+    return "\n".join([
+        f"OK\t{PATIENT_ID}",
+        f"SLOT\t{PATIENT_ID}\tΕργο\tΔΕ\t08:30\t\tL2",
     ])
 
 
