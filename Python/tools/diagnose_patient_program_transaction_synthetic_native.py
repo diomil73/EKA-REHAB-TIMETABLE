@@ -1,7 +1,8 @@
 """Exercise grouped patient-program transactions in wholly synthetic native XLSM fixtures.
 
 The script builds each workbook from scratch, injects only the renderer/transaction
-VBA modules, and tests one-group, multi-group, and forced-failure rollback paths.
+VBA modules, and tests one-group, multi-group, explicit-clear, mixed-clear,
+EFA repeated-clock, and forced-failure rollback paths.
 It never opens a patient-care workbook or accepts a source-workbook argument.
 """
 from __future__ import annotations
