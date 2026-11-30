@@ -26,6 +26,7 @@ from tools.diagnose_patient_program_form_native import (
     _excel_factory,
     _failure_signature,
     _sha256,
+    _source_mismatch_summary,
 )
 from tools.prepare_native_probe_copy import create_probe_copy
 
@@ -81,10 +82,17 @@ def _install_and_save(path: Path, *, excel_factory):
                 name for name in before_names & after_names
                 if before_other[name] != after_other[name]
             )
+            # Report only non-content metadata and Unicode-safe mismatch
+            # signatures. Never emit VBA source text or line contents.
+            changed_details = [
+                f"{name}: {_source_mismatch_summary(before_other[name], after_other[name])}"
+                for name in changed_names
+            ]
             raise PatientProgramMasterNativeDiagnosticError(
                 "Unrelated VBA component inventory/source changed; "
                 f"added={added_names}; missing={missing_names}; "
-                f"source_changed={changed_names}"
+                f"source_changed={changed_names}; "
+                f"source_drift_details={changed_details}"
             )
 
         stage = "verify exact MASTER renderer source before save"
