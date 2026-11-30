@@ -97,7 +97,7 @@ def create_replacements_reopen_phase_report(
         root = Path(evidence_root).resolve(strict=True)
         workbook = Path(workbook_path).resolve(strict=True)
         inventory_file = Path(pending_inventory_path).resolve(strict=True)
-        operator_resolution_file = Path(operator_resolution_path).resolve(strict=True)
+        operator_resolution_file = Path(operator_resolution_path).resolve(strict=False)
         evidence_output = Path(evidence_path).resolve(strict=False)
         report_output = Path(report_path).resolve(strict=False)
         operator_report_output = Path(operator_resolution_report_path).resolve(strict=False)
@@ -115,7 +115,7 @@ def create_replacements_reopen_phase_report(
             or workbook.suffix.casefold() != ".xlsm"
             or not inventory_file.is_file() or not operator_resolution_file.is_file()
             or not workbook_locator or workbook_locator == "."):
-        raise ReplacementsReopenPhaseReportAdapterError("Existing saved XLSM and pending inventory required")
+        raise ReplacementsReopenPhaseReportAdapterError("Existing saved XLSM, pending inventory and operator-resolution artifact required")
     if (workbook == inventory_file
             or operator_resolution_file in {workbook, inventory_file}
             or evidence_output in {workbook, inventory_file, operator_resolution_file}
@@ -180,6 +180,8 @@ def create_replacements_reopen_phase_report(
             or not REQUIRED_SOURCE_SHEETS.issubset(set(sheet_names))
             or ("DAILY_REPLACEMENT_FACTS" not in sheet_names and evidence.replacement_count > 0)):
         raise ReplacementsReopenPhaseReportAdapterError("Native source readback omitted required replacement/suspension scope")
+    if file_sha256(operator_resolution_file) != operator_artifact.artifact_sha256:
+        raise ReplacementsReopenPhaseReportAdapterError("Operator decision evidence changed during native verification")
 
     artifact = None
     report_created = False
@@ -195,9 +197,8 @@ def create_replacements_reopen_phase_report(
         if reopened != evidence or persisted_artifact != artifact:
             raise ReplacementsReopenPhaseReportAdapterError("Replacement evidence artifact readback mismatch")
         if (file_sha256(workbook) != initial_workbook_hash
-                or file_sha256(inventory_file) != inventory_artifact.artifact_sha256
-                or file_sha256(operator_resolution_file) != operator_artifact.artifact_sha256):
-            raise ReplacementsReopenPhaseReportAdapterError("Workbook or decision evidence changed during native verification")
+                or file_sha256(inventory_file) != inventory_artifact.artifact_sha256):
+            raise ReplacementsReopenPhaseReportAdapterError("Workbook or pending inventory changed during native verification")
 
         operator_contract = VERIFIER_CONTRACTS[EvidenceKind.OPERATOR_RESOLUTION]
         timestamp = datetime.now(timezone.utc).replace(microsecond=0).isoformat().replace("+00:00", "Z")
