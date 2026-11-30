@@ -289,7 +289,8 @@ def _run_success_case(output: Path, *, multi_group: bool) -> dict[str, str]:
             xlsx, output, rollback=False,
         )
         try:
-            app.AutomationSecurity = 2
+            # Low macro security is scoped to this newly generated, macro-only synthetic fixture.
+            app.AutomationSecurity = 1
             app.EnableEvents = False
             app.Run(
                 f"'{workbook.Name}'!PersistGroupedPatientProgram",
@@ -380,7 +381,8 @@ def _run_rollback_case(output: Path) -> None:
             xlsx, output, rollback=True,
         )
         try:
-            app.AutomationSecurity = 2
+            # Low macro security is scoped to this newly generated, macro-only synthetic fixture.
+            app.AutomationSecurity = 1
             app.EnableEvents = False
             try:
                 app.Run(
