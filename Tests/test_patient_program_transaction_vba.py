@@ -249,8 +249,11 @@ def test_native_grouped_transaction_checks_candidate_against_unchanged_patient_p
     assert "If Not replacingTreatments.Exists(treatment) Then" in candidate_validator
     assert "candidateSlots.Add item" in candidate_validator
     assert "TxValidateSlotIntervals candidateSlots" in candidate_validator
+    assert "If Not weeklyTreatments.Exists(legacyTreatment) Then" in candidate_validator
+    assert "TxLegacyWeekday" in candidate_validator
+    assert "TxIsDailyPattern" in candidate_validator
     assert CODE.index(
-        "TxValidateCandidatePatientSlots weekly, patientId, slots, treatments, lastWeeklyRow"
+        "TxValidateCandidatePatientSlots weekly, planner, plannerRow, patientId, slots, treatments, lastWeeklyRow"
     ) < CODE.index("writesStarted = True")
 
 
