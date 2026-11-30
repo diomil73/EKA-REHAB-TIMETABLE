@@ -481,3 +481,14 @@ Next: draft a read-only linkage proposal and crash-state transition table. Keep 
 - Code inspection found the expected source was trimmed with `rstrip("\\n")` (literal backslash+n) rather than `rstrip("\n")` (newline). Corrected both pre-save and post-reopen checks. Updated stale source-contract test. No production VBA or workbook change.
 - **Next PC action:** clean tracked worktree, fast-forward to `5bbc6f8c3b85ddd7ef02ad5d25cf020366d9ca06`, rerun only MASTER native diagnostic against approved disposable H10 source with a new output filename. Macros disabled; preserve previous outputs. Do not repeat inventory or 3,206 regression.
 - If MASTER gate passes, proceed to isolated PatientProgramTransaction native install/readback. No eight-output harness before prerequisites; no operational workbook, grouped Save, Gate 2 or Apply/Restore authorization.
+
+
+## 2026-11-30 — MASTER renderer native install/readback GREEN
+
+- PC native MASTER diagnostic passed: unrelated VBA code-case normalization accepted with strings/comments preserved; MASTER renderer source readback passed before save and after read-only reopen.
+- Preserved unrelated VBA components: 66; components after reopen: 67.
+- Original source unchanged; macros disabled during provisioning; no patient data written; renderer not invoked.
+- Successful disposable source: `Excel/previews/H10_MASTER_FINAL_NATIVE_20261130_230549.xlsm`.
+- Exact code/test HEAD `5bbc6f8c3b85ddd7ef02ad5d25cf020366d9ca06`, Actions run `46512529232`: 4/4 success. Windows 3,206 passed / 30 warnings; Ubuntu 3,206 passed / 31 warnings; synthetic safety passed both OS.
+- **Next PC action:** use the successful MASTER disposable output as source for the isolated `Python/tools/diagnose_patient_program_transaction_native.py`, writing to a distinct fresh timestamped output. This installs only `PatientProgramTransaction`, saves/closes/reopens read-only and does not invoke it or write patient data. Macros disabled. Preserve all prior outputs. Do not run the synthetic eight-output harness until this gate passes.
+- Grouped Save remains disabled. No native transaction/rollback, visual render or operational acceptance; Gate 2 and Apply/Restore remain closed.
