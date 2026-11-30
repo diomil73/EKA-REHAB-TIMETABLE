@@ -2496,3 +2496,11 @@ The replacements-reopen phase adapter now requires an operator-resolution artifa
 Exact code/test HEAD `740875cd34d1ea8cebf9a0cf7dee426a9d4079a8`; run `46455405424`, 4/4 SUCCESS: Windows 3,197 passed / 29 warnings; Ubuntu 3,197 passed / 31 warnings; synthetic safety 233 per OS.
 
 Status: paired artifact/report source path GREEN only. Native Excel capture was mocked in synthetic tests; no trusted operator authentication, phase receipt/journal integration, Apply/Restore, Gate 2 or operational acceptance. No production workbook touched.
+
+### 2026-11-30 — INDETERMINATE-to-receipt promotion guard GREEN
+
+Added a focused transaction-receipt regression. An OPERATOR_RESOLUTION report marked `INDETERMINATE` cannot be converted into a success receipt; the receipt codec continues to accept only `VERIFIED` evidence. No weakening of receipt or phase authorization rules.
+
+Exact code/test HEAD `f890a0d312c1686beb24e36da5edc0b76fba3982`; run `46456086835`, 4/4 SUCCESS: Windows 3,198 passed / 29 warnings; Ubuntu 3,198 passed / 31 warnings; synthetic safety 233 per OS.
+
+Next mobile-safe work: read-only audit of multiple-evidence receipt chaining and trusted verifier-registry/attestation provenance. No journal append, Apply/Restore or Gate 2.
