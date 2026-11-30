@@ -629,6 +629,8 @@ Private Function BuildGroupedExpansionRequestArguments() As String
     Dim item As Variant
     Dim payload As String
     Dim clearPayload As String
+    Dim slotRequestCount As Long
+    Dim clearRequestCount As Long
     Dim groupMode As Boolean
     Dim useCurrentGroups As Boolean
 
@@ -658,6 +660,7 @@ Private Function BuildGroupedExpansionRequestArguments() As String
                             BuildGroupedExpansionRequestArguments & _
                             " --clear-treatment " & Chr$(34) & _
                             Replace(clearPayload, Chr$(34), "") & Chr$(34)
+                        clearRequestCount = clearRequestCount + 1
                     Else
                         Err.Raise vbObjectError + 2942, "BuildGroupedExpansionRequestArguments", _
                             "Δεν υπάρχουν ομάδες για αποθήκευση. Για νέα θεραπεία πρόσθεσε τουλάχιστον μία ομάδα."
@@ -687,6 +690,7 @@ Private Function BuildGroupedExpansionRequestArguments() As String
                         BuildGroupedExpansionRequestArguments = _
                             BuildGroupedExpansionRequestArguments & _
                             " --request " & Chr$(34) & Replace(payload, Chr$(34), "") & Chr$(34)
+                        slotRequestCount = slotRequestCount + 1
                     Next item
                 End If
             Else
@@ -706,6 +710,7 @@ Private Function BuildGroupedExpansionRequestArguments() As String
                     BuildGroupedExpansionRequestArguments = _
                         BuildGroupedExpansionRequestArguments & _
                         " --request " & Chr$(34) & Replace(payload, Chr$(34), "") & Chr$(34)
+                    slotRequestCount = slotRequestCount + 1
                 Next item
             End If
         End If
@@ -714,6 +719,10 @@ Private Function BuildGroupedExpansionRequestArguments() As String
     If Len(BuildGroupedExpansionRequestArguments) = 0 Then
         Err.Raise vbObjectError + 2946, "BuildGroupedExpansionRequestArguments", _
             "Δεν υπάρχουν επιλεγμένες θεραπείες για έλεγχο."
+    End If
+    If slotRequestCount = 0 And clearRequestCount > 0 Then
+        Err.Raise vbObjectError + 2949, "BuildGroupedExpansionRequestArguments", _
+            "Δεν επιτρέπεται η αφαίρεση όλων των ενεργών θεραπειών πριν εγκριθεί ρητά η περίπτωση κενού προγράμματος."
     End If
 End Function
 
