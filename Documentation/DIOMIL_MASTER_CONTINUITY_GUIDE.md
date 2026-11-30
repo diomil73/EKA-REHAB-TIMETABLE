@@ -4998,3 +4998,29 @@ The new run should expose the six component-specific signatures if the same in-m
 ### Boundaries
 
 This remains a disposable native diagnostic, not operational acceptance. No patient-care workbook was opened or modified. Grouped Patient Program Save remains unwired/disabled. The isolated transaction module gate and eight-output synthetic native harness remain pending. Gate 2, Apply/Restore and operational transactions remain closed.
+
+
+## 4.282 — MASTER case-only drift classification (CI GREEN; native rerun next)
+
+**Checkpoint:** 30/11/2026. **Branch:** `work/afternoon-medical-scope-20261115`. **Verified HEAD:** `53f8969c60f4dea226fe23e5515556014f65bc3a`.
+
+The improved PC diagnostic was run against the approved disposable H10 source and stopped before Save. It reported six unrelated existing components, no additions/removals, identical line counts and identical line lengths at each first-difference point. In every component the first difference was lowercase `t` (U+0074) versus uppercase `T` (U+0054). The disposable output was preserved and had the same SHA-256 as the source: `ab6071296d958fe408c6ab73659886903d2d78e75c34a3253c901325d7510676`; source_unchanged=YES.
+
+This pattern strongly suggests case-only source normalization by the VBA editor/COM readback, but the prior output did not compare the complete sources case-insensitively. Do not claim cause confirmed. Do not weaken the exact-source gate.
+
+Diagnostic refinement: the per-component drift details now include `casefold_equivalent=True/False`, which compares the complete canonical source case-insensitively while retaining the exact equality gate. No VBA code, workbook, patient data or save behavior was changed.
+
+Exact HEAD CI run `46510737213`: **4/4 SUCCESS**.
+- Windows complete regression: 3,203 passed, 31 warnings.
+- Ubuntu complete regression: 3,203 passed, 28 warnings.
+- Synthetic safety: 233 passed on each OS.
+
+### Next PC action
+
+1. Confirm clean tracked worktree and expected branch.
+2. Fast-forward to `53f8969c60f4dea226fe23e5515556014f65bc3a`.
+3. Rerun ONLY `Python/tools/diagnose_patient_program_master_render_native.py` against `Excel/previews/H10_CC_PSYCH_NAV_MASTER_OLE_RESTORED_20261129.xlsm`, using a fresh timestamped output.
+4. Preserve both prior disposable outputs. Macros disabled. Do not rerun inventory/regression.
+5. If all six report `casefold_equivalent=True`, inspect a safe, case-insensitive comparison result before deciding on a narrowly scoped canonicalization policy. Do not simply make the gate case-insensitive without separately preserving all non-case differences and proving the policy is appropriate. If any report False, investigate that component specifically.
+
+Grouped Patient Program Save remains unwired. Isolated transaction module and eight-output native harness remain pending. Gate 2, Apply/Restore and operational transactions remain closed. No patient-care workbook is authorized.
