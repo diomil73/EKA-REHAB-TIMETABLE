@@ -2417,3 +2417,11 @@ Exact-HEAD CI run `46316572070` at `f1ab4ffbe8a1b07d40351f69e1ec797ba35f22b9`: W
 ### 2026-11-30 — Native MASTER install diagnostic stopped; safe diagnosis improved
 
 The PC native diagnostic stopped on unrelated VBA component inventory/source comparison (exit 2). The disposable output is deleted on failure; the final source-hash comparison was not reached. New diagnostic output identifies added/missing/changed component names only, without revealing VBA source or patient data. Exact-HEAD CI run `46317178297` at `cfe48548230fa1aa474bc229fe0e0a08d9a87e06`: 3,104 full regression tests passed on Windows and Ubuntu; synthetic safety 233 passed on both; 4/4 jobs GREEN. Rerun native diagnostic after syncing current HEAD to identify the exact component drift. No native MASTER render or grouped-save acceptance yet. See §4.273.
+
+### 2026-11-30 — Grouped transaction module source and CI GREEN
+
+Added isolated VBA transaction module `PatientProgramTransaction`, installer, source-only native install/readback diagnostic, and focused tests. The staged transaction validates SLOT response, existing weekly source, source-cell mapping, 45/30-minute patient interval overlaps, and writes weekly rows without shifting other patients. It preserves PATIENT_PLANNER only when one legacy clock/provider group is faithful; multi-group cells are cleared. It snapshots and verifies PATIENT_PLANNER, PROGRAM_WEEKLY_SLOTS and MASTER, saves once, and restores in-memory snapshots on failure.
+
+Exact-HEAD CI run `46413466606`: Windows and Ubuntu each 3,128 passed; synthetic safety 233 passed on each OS; 4/4 GREEN.
+
+The module is not installed/executed natively, not wired to the form, and does not enable grouped Save. No native Save/Close/Reopen or durable rollback proof. Explicit group removal and therapist-capacity/cross-patient conflicts remain separate. Next PC gates: MASTER renderer install/readback, transaction module install/readback, then a separate synthetic native transaction fixture. See §4.274.
