@@ -335,3 +335,6 @@ def test_excel_numeric_time_serials_are_validated_and_coerced_as_clock_times():
     assert "TxCoerceTimeValue(rawTime)" in CODE
     assert "If Not IsDate(weekly.Cells(rowIndex, 4).Value) Then" not in CODE
     assert "If Not IsDate(rawTime) Then" not in CODE
+    assert "TimeValue(rawTime)" not in CODE
+    assert "TimeValue(weekly.Cells(rowIndex, 4).Value)" not in CODE
+    assert "If Not IsDate(planner.Cells(plannerRow, timeCol).Value)" not in CODE
