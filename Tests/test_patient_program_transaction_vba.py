@@ -1,3 +1,4 @@
+from rehab_excel.patient_program_form_vba import PATIENT_PROGRAM_FORM_CODE
 from rehab_excel.patient_program_transaction_vba import (
     PATIENT_PROGRAM_TRANSACTION_MODULE_CODE as CODE,
     PATIENT_PROGRAM_TRANSACTION_MODULE_NAME as MODULE_NAME,
@@ -180,3 +181,10 @@ def test_native_grouped_transaction_preserves_legacy_mirror_only_when_lossless()
     assert "planner.Cells(plannerRow, timeCol).ClearContents" in CODE
     assert "planner.Cells(plannerRow, daysCol).ClearContents" in CODE
     assert "Legacy planner provider mirror readback mismatch" in CODE
+
+
+def test_new_transaction_is_not_wired_and_grouped_save_remains_fail_closed():
+    assert "cmdSaveProgram.Enabled = (DraftIsComplete() And Not HasMultipleCurrentGroups())" in PATIENT_PROGRAM_FORM_CODE
+    save_handler = PATIENT_PROGRAM_FORM_CODE.split("Private Sub cmdSaveProgram_Click()", 1)[1].split("End Sub", 1)[0]
+    assert "SavePatientProgramAtomic" in save_handler
+    assert "PersistGroupedPatientProgram" not in PATIENT_PROGRAM_FORM_CODE
