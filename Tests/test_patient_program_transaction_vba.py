@@ -207,9 +207,9 @@ def test_native_grouped_transaction_accepts_explicit_clear_records_only_for_know
     assert "clearTreatments.Add treatment, UCase$(Trim$(fields(3)))" in CODE
 
 
-def test_native_grouped_transaction_allows_clear_only_response_but_not_implicit_empty_response():
-    assert "slots.Count = 0 And clearTreatments.Count = 0" in CODE
-    assert "no SLOT or explicit CLEAR records" in CODE
+def test_native_grouped_transaction_blocks_clear_only_all_program_empty_response():
+    assert "If slots.Count = 0 Then" in CODE
+    assert "CLEAR-only grouped programme is blocked until all-program-empty policy is approved" in CODE
     assert "TxParseResponse patientId, response, slots, treatments, clearTreatments, clearSourceCells" in CODE
 
 
@@ -221,3 +221,10 @@ def test_native_grouped_transaction_verifies_clear_source_and_removes_only_that_
     assert "TxVerifyWeekly weekly, patientId, slots, treatments" in CODE
     assert "expectedDisplay = TxExpectedDisplay(CStr(treatment), slots)" in CODE
     assert "Legacy planner multi-group cells did not clear" in CODE
+
+
+def test_native_grouped_transaction_accepts_clear_only_partition_only_when_other_slot_remains():
+    parser = CODE.split('Case "CLEAR"', 1)[1].split("Case Else", 1)[0]
+    assert "clearTreatments.Add treatment" in parser
+    assert "If slots.Count = 0 Then" in CODE
+    assert "TxVerifyWeekly weekly, patientId, slots, treatments" in CODE
