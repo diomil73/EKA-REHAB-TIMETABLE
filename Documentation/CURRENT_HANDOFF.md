@@ -3323,3 +3323,7 @@ Read-only audit confirmed that the multi-evidence receipt bundle validator exist
 Created `Documentation/DAILY_INPUT_RECEIPT_JOURNAL_LINKAGE_AND_RECOVERY_PROPOSAL_20261130.md`. It compares two storage/linkage choices, proposes an immutable ordered bundle manifest plus journal payload pointer (locator + SHA-256), explicitly handles PREPARED revision 0 and legacy history, defines persistence order and a crash-state recovery table. Option A is a recommendation for review only, not an approved schema choice.
 
 No code, journal schema, VBA, workbook, receipt writer, trust root or Apply/Restore path changed. Exact branch HEAD before this documentation commit: `b15c5cc037005f365e791756eacaa688dac81e10`; run `46462910961` 4/4 SUCCESS: Windows 3,203 passed / 30 warnings; Ubuntu 3,203 passed / 28 warnings; synthetic safety both SUCCESS. New documentation-only HEAD CI must be checked separately.
+
+### Proposal verification baseline
+
+The proposal/documentation HEAD `6443c4d9e0c1f67cade14c1f567e8f006152bd8e` passed run `46463880279`, 4/4 SUCCESS: Windows 3,203 passed / 30 warnings; Ubuntu 3,203 passed / 28 warnings; synthetic safety both SUCCESS. No code/test changes were made by the proposal. Code/test baseline remains `b57d36f04e30579cc7464d3490eea7a56f10e7af`.
