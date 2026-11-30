@@ -130,7 +130,7 @@ def test_builder_rejects_wrong_operation_inventory_or_transition():
             resolution_mode="manual_completed",
             target_session_ids=tuple(item.session_id for item in inventory.targets),
         )
-    with pytest.raises(OperatorResolutionError, match="prior operation"):
+    with pytest.raises(OperatorResolutionError, match="transition or pending inventory"):
         build_operator_resolution_record(
             replace(pending, operation_id="OTHER-OP"), resolved, inventory,
             decision_record_id="decision-001",
@@ -248,4 +248,4 @@ def test_artifact_integrity_does_not_claim_trusted_operator_authentication():
 
     source = inspect.getsource(module).lower()
     assert "not an authenticated signature" in source
-    assert "does not authorize a journal append or apply" in source
+    assert "do not authorize a journal append or apply" in source
