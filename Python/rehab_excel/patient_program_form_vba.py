@@ -389,7 +389,7 @@ Private Sub lstTreatments_Click()
     If Len(mCurrentTreatment) > 0 Then
         If GroupEditorHasUncommittedChanges() Then
             RestoreTreatmentSelection mCurrentTreatment
-            MsgBox "Πάτησε Ενημέρωση ή Πρόσθηκη για να διατηρηθούν οι αλλαγές της τρέχουσας ομάδας πριν αλλάξεις θεραπεία.", _
+            MsgBox "Πάτησε Ενημέρωση ή Προσθήκη για να διατηρηθούν οι αλλαγές της τρέχουσας ομάδας πριν αλλάξεις θεραπεία.", _
                 vbExclamation, "Ομάδες εβδομάδας"
             Exit Sub
         End If
