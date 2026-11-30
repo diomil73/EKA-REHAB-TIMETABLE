@@ -11,7 +11,7 @@ from rehab_excel.daily_input_transaction_receipt import (
     create_transaction_receipt,
     decode_transaction_receipt,
     validate_receipt_binding,
-    verify_receipt_artifact_bytes,
+    verify_receipt_artifact_bytes,\n    validate_transition_receipt_bundle,
 )
 
 
@@ -200,6 +200,131 @@ def test_binding_rejects_unpinned_verifier_and_wrong_predecessor():
             receipt, operation(), previous_operation=previous_operation(),
             expected_previous_receipt_sha256="c" * 64,
             verifier_registry={"native-reopen-verifier": "v1"},
+        )
+
+
+
+def replacement_transition_bundle(tmp_path, *, second_predecessor=None):
+    previous = DailyInputOperation(
+        "op-20261125-001", "a" * 64, "2026-11-25",
+        phase=Phase.PENDING_OPERATOR_DECISION, revision=3,
+    )
+    candidate = DailyInputOperation(
+        "op-20261125-001", "a" * 64, "2026-11-25",
+        phase=Phase.REPLACEMENTS_RESOLVED, revision=4,
+        operator_resolution="manual_completed",
+    )
+    root = tmp_path / "bundle-evidence"
+    operation_dir = root / candidate.operation_id
+    operation_dir.mkdir(parents=True)
+    operator_bytes = b"fictional operator decision evidence"
+    replacement_bytes = b"fictional replacement reopen evidence"
+    operator_path = operation_dir / "operator.json"
+    replacement_path = operation_dir / "replacements.json"
+    operator_path.write_bytes(operator_bytes)
+    replacement_path.write_bytes(replacement_bytes)
+    first = create_transaction_receipt(**receipt_fields(
+        receipt_id="receipt-operator-004",
+        journal_revision=4,
+        journal_phase=Phase.REPLACEMENTS_RESOLVED.value,
+        evidence_kind=EvidenceKind.OPERATOR_RESOLUTION.value,
+        evidence_artifact=f"{candidate.operation_id}/operator.json",
+        evidence_sha256=sha256(operator_bytes).hexdigest(),
+        verifier_id="operator-decision-verifier",
+        verifier_version="v1",
+        verification_method="independent_operator_decision_audit",
+        previous_receipt_sha256="b" * 64,
+    ))
+    second = create_transaction_receipt(**receipt_fields(
+        receipt_id="receipt-replacements-004",
+        journal_revision=4,
+        journal_phase=Phase.REPLACEMENTS_RESOLVED.value,
+        evidence_kind=EvidenceKind.REPLACEMENTS_REOPEN.value,
+        evidence_artifact=f"{candidate.operation_id}/replacements.json",
+        evidence_sha256=sha256(replacement_bytes).hexdigest(),
+        verifier_id="replacement-reopen-verifier",
+        verifier_version="v1",
+        verification_method="native_excel_readonly_reopen",
+        previous_receipt_sha256=(
+            first.receipt_sha256 if second_predecessor is None else second_predecessor
+        ),
+    ))
+    registry = {
+        "operator-decision-verifier": "v1",
+        "replacement-reopen-verifier": "v1",
+    }
+    return previous, candidate, root, (first, second), registry
+
+
+def test_transition_receipt_bundle_requires_complete_ordered_artifact_bound_chain(tmp_path):
+    previous, candidate, root, receipts, registry = replacement_transition_bundle(tmp_path)
+    validated = validate_transition_receipt_bundle(
+        receipts, candidate, previous_operation=previous,
+        expected_previous_receipt_sha256="b" * 64,
+        verifier_registry=registry, evidence_root=root,
+    )
+    assert validated == receipts
+    assert receipts[1].previous_receipt_sha256 == receipts[0].receipt_sha256
+
+
+def test_transition_receipt_bundle_rejects_missing_or_extra_evidence(tmp_path):
+    previous, candidate, root, receipts, registry = replacement_transition_bundle(tmp_path)
+    args = dict(
+        previous_operation=previous,
+        expected_previous_receipt_sha256="b" * 64,
+        verifier_registry=registry, evidence_root=root,
+    )
+    with pytest.raises(TransactionReceiptError, match="incomplete or contains extra"):
+        validate_transition_receipt_bundle(receipts[:1], candidate, **args)
+    with pytest.raises(TransactionReceiptError, match="incomplete or contains extra"):
+        validate_transition_receipt_bundle(receipts + (receipts[1],), candidate, **args)
+
+
+def test_transition_receipt_bundle_rejects_reordered_or_duplicate_evidence(tmp_path):
+    previous, candidate, root, receipts, registry = replacement_transition_bundle(tmp_path)
+    args = dict(
+        previous_operation=previous,
+        expected_previous_receipt_sha256="b" * 64,
+        verifier_registry=registry, evidence_root=root,
+    )
+    with pytest.raises(TransactionReceiptError, match="missing, duplicated or out of order"):
+        validate_transition_receipt_bundle(tuple(reversed(receipts)), candidate, **args)
+    duplicate_id = replace(receipts[1], receipt_id=receipts[0].receipt_id)
+    unsigned = duplicate_id.unsigned_dict()
+    duplicate_id = replace(
+        duplicate_id,
+        receipt_sha256=sha256(
+            __import__("json").dumps(
+                unsigned, ensure_ascii=True, allow_nan=False, sort_keys=True, separators=(",", ":")
+            ).encode("ascii")
+        ).hexdigest(),
+    )
+    with pytest.raises(TransactionReceiptError, match="duplicate receipt IDs"):
+        validate_transition_receipt_bundle((receipts[0], duplicate_id), candidate, **args)
+
+
+def test_transition_receipt_bundle_rejects_broken_internal_predecessor_link(tmp_path):
+    previous, candidate, root, _, registry = replacement_transition_bundle(tmp_path)
+    _, _, _, receipts, _ = replacement_transition_bundle(
+        tmp_path / "second", second_predecessor="c" * 64,
+    )
+    with pytest.raises(TransactionReceiptError, match="predecessor"):
+        validate_transition_receipt_bundle(
+            receipts, candidate, previous_operation=previous,
+            expected_previous_receipt_sha256="b" * 64,
+            verifier_registry=registry, evidence_root=tmp_path / "second" / "bundle-evidence",
+        )
+
+
+def test_transition_receipt_bundle_rejects_evidence_artifact_byte_change(tmp_path):
+    previous, candidate, root, receipts, registry = replacement_transition_bundle(tmp_path)
+    artifact = root / candidate.operation_id / "replacements.json"
+    artifact.write_bytes(b"tampered evidence")
+    with pytest.raises(TransactionReceiptError, match="SHA-256 mismatch"):
+        validate_transition_receipt_bundle(
+            receipts, candidate, previous_operation=previous,
+            expected_previous_receipt_sha256="b" * 64,
+            verifier_registry=registry, evidence_root=root,
         )
 
 
