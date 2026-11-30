@@ -3291,3 +3291,13 @@ Added a regression proving that an OPERATOR_RESOLUTION evidence item marked `IND
 Exact code/test HEAD `f890a0d312c1686beb24e36da5edc0b76fba3982`; run `46456086835`, 4/4 SUCCESS: Windows 3,198 passed / 29 warnings; Ubuntu 3,198 passed / 31 warnings; synthetic safety 233 per OS.
 
 Next: inspect receipt-chain orchestration and trusted verifier-registry provenance without changing receipt authorization rules.
+
+## 2026-11-30 — Multi-evidence receipt bundle validation
+
+The transaction receipt module now has `validate_transition_receipt_bundle()`. It derives the complete required evidence sequence from the legal operation transition, requires exactly one receipt per evidence kind in canonical order, enforces unique receipt IDs/artifact locators, validates the predecessor hash chain across the bundle, and verifies each artifact's exact bytes under the evidence root.
+
+The PENDING_OPERATOR_DECISION -> REPLACEMENTS_RESOLVED transition is explicitly ordered OPERATOR_RESOLUTION then REPLACEMENTS_REOPEN. Missing/extra/reordered/duplicate receipts, chain breaks and changed artifacts fail closed.
+
+Exact code/test HEAD `b57d36f04e30579cc7464d3490eea7a56f10e7af`; run `46461929505`, 4/4 SUCCESS: Windows 3,203 passed / 30 warnings; Ubuntu 3,203 passed / 28 warnings; synthetic safety 233 per OS.
+
+This is non-authorizing structural validation only. Trusted registry provenance, cryptographic attestation, phase receipt persistence and journal integration remain unresolved. No workbook or real patient data touched.
