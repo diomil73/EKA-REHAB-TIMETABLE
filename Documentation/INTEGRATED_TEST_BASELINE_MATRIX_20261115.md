@@ -1463,3 +1463,8 @@ Do not repeat the prior 25-pass form test result as evidence for the newer group
 
 Branch tip `783f7bb242df27abb6733cdb76ef180af15764d4` contains only a documentation-only commit after tested code/test HEAD `4d240dc8...`. See Master Guide §4.278.
 
+
+
+| Grouped transaction legacy-only patient overlap | Candidate validation now combines incoming SLOTs, unchanged weekly partitions and unchanged legacy PATIENT_PLANNER schedules where no weekly rows exist; blank/Καθ/να days expand Mon-Fri | Focused source-contract tests and eight-output native harness source test added; exact current code/test HEAD 0964cacb26e3536bad70ce9e0854cf4e49a3a487 | Exact-HEAD CI pending; last GREEN baseline is run 46441830773 at 4d240dc8e7248780994f6daa0dee5887e8375e28 | Native harness not executed; no native Excel proof; grouped Save remains disabled |
+
+Current native PC gates remain: MASTER renderer disposable install/readback; isolated PatientProgramTransaction install/save/close/read-only-reopen; then execute all eight synthetic-only XLSM harness cases. Do not use H10 or patient-care workbooks for transaction execution. Cross-patient therapist capacity/overlap, all-program-empty policy and failed-Save crash durability remain unresolved. See Master Guide §4.279.
