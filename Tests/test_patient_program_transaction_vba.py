@@ -217,6 +217,8 @@ def test_native_grouped_transaction_verifies_clear_source_and_removes_only_that_
     assert "If clearTreatments.Exists(CStr(treatment)) Then" in CODE
     assert "CLEAR SourceCell does not match PATIENT_PLANNER" in CODE
     assert "oldRows.Add CStr(treatment), rowsForTreatment" in CODE
+    assert "CLEAR target treatment has no existing weekly or legacy schedule" in CODE
+    assert "If clearTreatments.Exists(CStr(treatment)) And rowsForTreatment.Count = 0 Then" in CODE
     assert "weekly.Cells(CLng(item), colIndex).ClearContents" in CODE
     assert "TxVerifyWeekly weekly, patientId, slots, treatments" in CODE
     assert "expectedDisplay = TxExpectedDisplay(CStr(treatment), slots)" in CODE
