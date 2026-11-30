@@ -131,7 +131,7 @@ def test_synthetic_native_harness_rejects_overlap_with_legacy_only_planner_parti
     assert "def _run_legacy_only_overlap_rejection" in source
     assert "weekly_source.cell(2, column).value = None" in source
     assert 'planner_source.cell(2, 3).value = "Καθ/να"' in source
-    assert r'f"SLOT\\t{PATIENT_ID}\\tΕργο\\tΤΡ\\t08:30' in source
+    assert r'f"SLOT\t{PATIENT_ID}\tΕργο\tΤΡ\t08:30' in source
     assert "legacy-only patient schedule overlap" in source
     assert 'outputs["reject_legacy_only_overlap"]' in source
     assert "incoming_vs_legacy_only_partition_overlap_rejection" in source
