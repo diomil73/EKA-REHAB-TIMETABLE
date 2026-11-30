@@ -2542,3 +2542,5 @@ Status remains NOT IMPLEMENTED: no durable receipt-bundle store, journal pointer
 The linkage proposal now explicitly requires a dedicated PREPARED revision-0 genesis-bundle validator and receipt-v2 fields binding exact phase-report and attestation locators/digests. The complete chain must be receipt -> report -> evidence and attestation -> exact report. The existing bundle validator is structural only; current report contract statuses and unconditional attestation denial prevent any positive receipt today.
 
 Proposal refinement commit `2177337cd3874ff93039a8e7d3a311d2b5eae2a5`. Design only; no code/schema/VBA/workbook changes.
+
+**Proposal refinement CI:** exact documentation HEAD `070ea2bc3206bed004aabb80618d9a3e8c68a052`, run `46464712652`, 4/4 SUCCESS: Windows 3,203 passed / 30 warnings; Ubuntu 3,203 passed / 28 warnings; synthetic safety both SUCCESS. Refinement was documentation-only.
