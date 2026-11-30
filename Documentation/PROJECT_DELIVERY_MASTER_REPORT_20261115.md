@@ -2012,3 +2012,9 @@ Integrated the OPERATOR_RESOLUTION artifact reader/binding verifier into `daily_
 Exact code/test HEAD `740875cd34d1ea8cebf9a0cf7dee426a9d4079a8`; run `46455405424`, 4/4 SUCCESS: Windows 3,197 passed / 29 warnings; Ubuntu 3,197 passed / 31 warnings; synthetic safety 233 on each OS.
 
 Evidence is Python/source CI with native capture mocked, not native Excel acceptance. No production workbook or patient data touched.
+
+## 2026-11-30 — Explicit non-promotion of INDETERMINATE operator report
+
+Added a regression to `Tests/test_daily_input_transaction_receipt.py` proving that an OPERATOR_RESOLUTION item marked `INDETERMINATE` is rejected by the success-only transaction receipt codec. This preserves the distinction between an integrity-checked operator decision artifact and a trusted verifier receipt.
+
+Exact code/test HEAD `f890a0d312c1686beb24e36da5edc0b76fba3982`; run `46456086835`, 4/4 SUCCESS: Windows 3,198 passed / 29 warnings; Ubuntu 3,198 passed / 31 warnings; synthetic safety 233 per OS.
