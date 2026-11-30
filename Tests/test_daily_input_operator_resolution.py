@@ -16,6 +16,7 @@ from rehab_excel.daily_input_operator_resolution import (
     build_operator_resolution_record,
     decode_operator_resolution_record,
     read_operator_resolution_artifact,
+    validate_operator_resolution_binding,
     validate_operator_resolution_record,
     write_operator_resolution_artifact,
 )
@@ -157,6 +158,25 @@ def test_record_decoder_rejects_tampering_noncanonical_json_and_extra_fields():
 
     with pytest.raises(OperatorResolutionError, match="not canonical"):
         decode_operator_resolution_record(json.dumps(record.to_dict(), indent=2))
+
+
+
+def test_reader_record_binding_rechecks_exact_operation_inventory_and_target_set():
+    pending, resolved, inventory = fixture()
+    record = build(pending, resolved, inventory)
+    validate_operator_resolution_binding(record, pending, resolved, inventory)
+
+    forged_unsigned = record.unsigned_dict()
+    forged_unsigned["pending_inventory_sha256"] = "f" * 64
+    forged_digest = sha256(
+        json.dumps(forged_unsigned, ensure_ascii=True, allow_nan=False,
+                   sort_keys=True, separators=(",", ":")).encode("ascii")
+    ).hexdigest()
+    forged = replace(
+        record, pending_inventory_sha256="f" * 64, record_sha256=forged_digest,
+    )
+    with pytest.raises(OperatorResolutionError, match="does not bind"):
+        validate_operator_resolution_binding(forged, pending, resolved, inventory)
 
 
 def test_writer_is_exclusive_and_reader_verifies_exact_artifact_bytes(tmp_path):
