@@ -405,3 +405,13 @@
 - και αναφέρει καθαρά τι προχώρησε και τι παραμένει ανοιχτό.
 
 **Δεν δηλώνουμε πρόοδο επειδή γράψαμε κώδικα. Δηλώνουμε πρόοδο όταν υπάρχει συγκεκριμένο, επαληθεύσιμο αποτέλεσμα και ξέρουμε ακριβώς ποιο είναι το επόμενο βήμα.**
+
+## 2026-11-30 — Multi-evidence receipt chain checkpoint
+
+The transaction receipt codec now includes `validate_transition_receipt_bundle()`. It derives the complete evidence obligations from the legal transition and requires exact one-to-one coverage in canonical order. It rejects missing/extra/reordered/duplicate receipts, duplicate artifact locators, broken predecessor links and modified evidence bytes. For PENDING_OPERATOR_DECISION -> REPLACEMENTS_RESOLVED, the order is OPERATOR_RESOLUTION then REPLACEMENTS_REOPEN.
+
+Exact code/test HEAD `b57d36f04e30579cc7464d3490eea7a56f10e7af`; run `46461929505`, 4/4 SUCCESS: Windows 3,203 passed / 30 warnings; Ubuntu 3,203 passed / 28 warnings; synthetic safety 233 per OS.
+
+Non-authorizing boundary remains: verifier registry trust, cryptographic attestation, OPERATOR_RESOLUTION verifier implementation, receipt persistence and journal integration are not implemented. Do not infer Apply/Restore or Gate 2 permission from this result.
+
+Next mobile-safe step: review the trusted-verifier attestation deployment design and identify the specific decisions that cannot be made without administrator input. PC-only native Excel tasks remain unchanged.
