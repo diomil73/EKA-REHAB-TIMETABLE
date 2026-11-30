@@ -145,3 +145,10 @@ def test_native_grouped_transaction_restores_application_event_state_on_failure(
     assert "TxRestoreSnapshot weekly, weeklySnapshot" in error_block
     assert "TxRestoreSnapshot master, masterSnapshot" in error_block
     assert "If eventsCaptured Then Application.EnableEvents = previousEvents" in error_block
+
+
+def test_native_grouped_transaction_matches_canonical_duplicate_weekday_rules():
+    assert 'If treatment = "ΕΦΑ" Then slotKey = slotKey & "|" & fields(4)' in CODE
+    assert 'If treatment = "ΕΦΑ" Then sourceKey = sourceKey & "|" & clockText' in CODE
+    assert "Existing weekly source weekday duplicate" in CODE
+    assert "Existing weekly patient slot collision" in CODE
