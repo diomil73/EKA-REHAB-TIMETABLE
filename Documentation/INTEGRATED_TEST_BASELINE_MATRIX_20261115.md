@@ -1495,3 +1495,9 @@ Current native PC gates remain: MASTER renderer disposable install/readback; iso
 | Scope | Exact evidence | Status | Boundary |
 |---|---|---|---|
 | Receipt codec rejects OPERATOR_RESOLUTION `INDETERMINATE` as success receipt | Code/test HEAD `f890a0d312c1686beb24e36da5edc0b76fba3982`; run `46456086835` | GREEN: Windows 3,198 passed / 29 warnings; Ubuntu 3,198 passed / 31 warnings; synthetic safety 233 per OS | Preserves success-only receipt invariant; no phase authorization |
+
+## 2026-11-30 — Complete ordered receipt bundle validator
+
+| Scope | Exact evidence | Status | Boundary |
+|---|---|---|---|
+| Complete transition evidence sequence; one receipt per required kind; canonical order; unique IDs/locators; predecessor digest chain; exact artifact-byte verification; missing/extra/reordered/duplicate/tamper negative cases | Code/test HEAD `b57d36f04e30579cc7464d3490eea7a56f10e7af`; run `46461929505` | GREEN: Windows 3,203 passed / 30 warnings; Ubuntu 3,203 passed / 28 warnings; synthetic safety 233 per OS | Structural only; no trusted verifier authenticity or phase/journal/Apply authorization |
