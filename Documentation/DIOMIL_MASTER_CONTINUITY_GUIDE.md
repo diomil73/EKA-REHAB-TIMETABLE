@@ -5103,3 +5103,50 @@ Only after the MASTER native gate passes may the separately scoped PatientProgra
 ### Boundaries
 
 This remains disposable native source-install/readback evidence, not operational acceptance or rendered-cell workflow proof. Grouped Patient Program Save remains unwired. No patient-care workbook is authorized. Gate 2, Apply/Restore and operational transactions remain closed.
+
+
+## 4.285 — MASTER renderer native install/readback GREEN; transaction-module native install is next
+
+**Checkpoint:** 30/11/2026. **Branch:** `work/afternoon-medical-scope-20261115`. **Code/test HEAD:** `5bbc6f8c3b85ddd7ef02ad5d25cf020366d9ca06`. **Documentation base HEAD:** `a92083bcb90b07e38ad79151a84cc3106405f629`.
+
+### PC native evidence
+
+The operator ran `Python/tools/diagnose_patient_program_master_render_native.py` against the approved disposable H10 source and obtained:
+
+```
+UNRELATED VBA CODE CASE NORMALIZATION ACCEPTED; string literals and comments preserved exactly
+MASTER renderer VBA code-case normalization accepted; string literals and comments preserved exactly
+MASTER renderer VBA code-case normalization accepted after reopen; string literals and comments preserved exactly
+PATIENT PROGRAM MASTER RENDERER NATIVE INSTALL + READBACK GREEN
+Preserved unrelated VBA components: 66
+VBA components after reopen: 67
+Source workbook unchanged: YES
+Macros enabled during provisioning: NO
+Patient data written: NO
+MASTER renderer invoked: NO
+MASTER_FINAL_NATIVE_EXIT_CODE=0
+MASTER_NATIVE_GATE=GREEN
+```
+
+Disposable result: `Excel/previews/H10_MASTER_FINAL_NATIVE_20261130_230549.xlsm`. The original source was unchanged. The diagnostic installed/read back the renderer module, saved, closed and reopened read-only. It did not invoke the renderer or write patient data. This is native module installation/readback evidence only, not rendering or grouped transaction acceptance.
+
+### Exact-HEAD CI
+
+GitHub Actions run `46512529232`, code/test HEAD `5bbc6f8c3b85ddd7ef02ad5d25cf020366d9ca06`: **4/4 SUCCESS**.
+- Windows complete regression: 3,206 passed, 30 warnings.
+- Ubuntu complete regression: 3,206 passed, 31 warnings.
+- Synthetic safety: SUCCESS on Windows and Ubuntu.
+
+### Next PC action — isolated transaction module install/readback
+
+Use the successful disposable MASTER output above as the **source** so the next disposable output retains the installed MASTER renderer. Do not use the original patient workbook, and do not overwrite the MASTER output.
+
+After confirming the expected branch and clean tracked worktree, fast-forward to the latest documentation HEAD. Run ONLY `Python/tools/diagnose_patient_program_transaction_native.py` with:
+- `--source Excel/previews/H10_MASTER_FINAL_NATIVE_20261130_230549.xlsm`
+- a distinct fresh timestamped `--output` under `Excel/previews`.
+
+This installs only the `PatientProgramTransaction` standard module, saves/closes/reopens read-only and verifies source. It must not invoke the transaction or write patient data; macros stay disabled. Preserve the successful MASTER source and all previous outputs. Do not run the synthetic eight-output harness until this isolated module gate is GREEN.
+
+### Boundaries
+
+The transaction module remains unwired from the UserForm; grouped Save remains disabled. No native transaction execution, rollback acceptance, visual rendering acceptance, patient-care workbook modification, Gate 2, Apply/Restore or operational transaction authorization is established by the MASTER module result.
