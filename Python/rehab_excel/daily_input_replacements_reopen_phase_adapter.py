@@ -90,8 +90,11 @@ def create_replacements_reopen_phase_report(
     except ValueError as exc:
         raise ReplacementsReopenPhaseReportAdapterError("Invalid operation service date") from exc
     if (type(preflight.service_date) is not date or preflight.service_date != day
-            or type(report_id) is not str or not report_id.strip()):
-        raise ReplacementsReopenPhaseReportAdapterError("Preflight/operation identity mismatch")
+            or type(report_id) is not str or not report_id.strip()
+            or type(operator_resolution_report_id) is not str
+            or not operator_resolution_report_id.strip()
+            or operator_resolution_report_id == report_id):
+        raise ReplacementsReopenPhaseReportAdapterError("Preflight/operation/report identity mismatch")
 
     try:
         root = Path(evidence_root).resolve(strict=True)
