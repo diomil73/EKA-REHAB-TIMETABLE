@@ -4636,3 +4636,53 @@ This confirms the instrumentation/test changes but cannot explain the user's nat
 Fast-forward to the current branch HEAD after this documentation update, then rerun the same native MASTER diagnostic using the same approved disposable source and a new distinct output filename. The improved diagnostic should identify whether the drift is an added component, missing component, or changed pre-existing component, without exposing source text. Do not alter or rename components manually. If it reports changed/missing pre-existing components, stop and investigate the exact component in a separate disposable copy before any further installation. If it reports only an unexpected newly added component name, inspect why Excel did not retain the requested `PatientProgramMasterRender` name before changing installer logic.
 
 The MASTER renderer has not been accepted natively. No actual MASTER cell render, grouped-save transaction, or operational workbook acceptance is claimed. Keep grouped Save disabled.
+
+## 4.274 — Native grouped transaction module staged; duration overlap and legacy mirror guards added — 30/11/2026
+
+### Source implementation
+
+New isolated module source: `Python/rehab_excel/patient_program_transaction_vba.py`, VBA module name `PatientProgramTransaction`. Its installer changes only that dedicated standard module. New source-only native installer diagnostic: `Python/tools/diagnose_patient_program_transaction_native.py`; focused tests:
+- `Tests/test_patient_program_transaction_vba.py`
+- `Tests/test_diagnose_patient_program_transaction_native.py`
+
+The native procedure `PersistGroupedPatientProgram(patientId, response)` is intentionally NOT wired to `frmPatientScheduling` or the Save button. The existing multi-group Save guard remains closed.
+
+The staged procedure:
+- Strictly parses the existing bridge `OK` and `SLOT` protocol, binds every row to the requested PatientID, canonical treatment/day/time, required therapist and exact source cell.
+- Revalidates the complete existing `PROGRAM_WEEKLY_SLOTS` source before mutation: six canonical headers, registered PatientID, planner source-cell mapping, valid weekdays/times, required therapist, duplicate source-weekday rules and patient same-start collisions.
+- Rechecks treatment-duration overlaps inside the complete grouped draft: 45 minutes standard, 30 minutes for Ανακλινόμενο; adjacent intervals are allowed. The Python bridge applies the same check before emitting SLOT records.
+- Reuses the target patient's existing rows, appends only when needed, clears obsolete target partition rows without shifting any other patient's rows.
+- Preserves a faithful `PATIENT_PLANNER` mirror only when all slots for a treatment reduce to one unique clock/provider group. Multi-clock or provider-split groups clear the legacy single-value cells; `PROGRAM_WEEKLY_SLOTS` remains authoritative and MASTER reads it first.
+- Snapshots affected planner cells, the weekly source range and MASTER D:K; disables events; writes; independently reads back weekly rows, the legacy mirror/cleared multi-group cells and rendered MASTER values; then calls `ThisWorkbook.Save` exactly once.
+- On pre-commit failure restores all three in-memory projections and the prior Excel event state. This is **in-memory rollback**, not yet proof of crash-safe/durable rollback after a failed native Save.
+
+### Important source-contract boundary
+
+The existing shared parser `make_weekly_entries` currently permits a repeated weekday at different clocks only for `ΕΦΑ` (`allow_distinct_same_day=treatment == "ΕΦΑ"`). The native SLOT parser and existing-row validator intentionally mirror that current rule. Do not silently broaden other specialties until the clinical/source rule is explicitly resolved and the shared parser, reader and tests are changed together.
+
+### Exact-HEAD CI
+
+GitHub Actions run `46413466606` matches exact code/test HEAD `0b5e2fa115234ce59d02d6b352401c18700b7ba5`; all 4 jobs succeeded:
+- Windows full regression: **3,128 passed, 30 warnings**.
+- Ubuntu full regression: **3,128 passed, 32 warnings**.
+- Windows synthetic safety: **233 passed**.
+- Ubuntu synthetic safety: **233 passed**.
+
+This CI covers Python source-contract tests, the isolated fake-VBProject installer test, and disposable-diagnostic safety contract tests. It does **not** compile/execute the VBA transaction in native Excel, run a workbook transaction, or prove Save/Close/Reopen.
+
+### Still blocked / not claimed
+
+- No native installation/readback of the new transaction module yet.
+- No VBA compile or execution proof for `PersistGroupedPatientProgram`.
+- No wiring from the form's Validate/Save controls; multi-group Save remains disabled.
+- No native synthetic transaction with forced-failure rollback, one-group legacy mirror, multi-group clear, MASTER refresh, or Save/Close/Reopen.
+- No explicit all-groups removal/deactivation semantics.
+- This transaction validates the target patient's appointments and duration overlaps; it does not replace separate therapist-capacity / cross-patient therapist-overlap checks or the full operational conflict workflow.
+
+### Next PC sequence
+
+1. Fast-forward to the latest branch HEAD recorded in the current handover.
+2. Rerun the isolated MASTER renderer native diagnostic on the approved disposable source with a fresh output path. If it stops, use the added component-name delta; do not bypass or rename components.
+3. Once that gate is understood/green, run `Python/tools/diagnose_patient_program_transaction_native.py` with the same approved disposable source and a distinct fresh output path. It installs only the transaction standard module, checks unrelated components, saves/closes and reopens read-only for exact source readback. It does not invoke the transaction or write patient data.
+4. Build/use a separate clearly synthetic native workbook fixture to execute the transaction procedure and test both success and forced-failure rollback. Do not execute it against the existing private workbook.
+5. Only after those native gates pass may the form be wired to call the module; then run full native grouped Save/Close/Reopen acceptance. Keep the Save button disabled until then.
