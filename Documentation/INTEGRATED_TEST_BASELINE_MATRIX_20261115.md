@@ -1512,3 +1512,5 @@ Current native PC gates remain: MASTER renderer disposable install/readback; iso
 | Proposal documentation exact HEAD `6443c4d9e0c1f67cade14c1f567e8f006152bd8e` | GitHub Actions `46463880279` | GREEN: Windows 3,203 passed / 30 warnings; Ubuntu 3,203 passed / 28 warnings; synthetic safety both SUCCESS | Documentation-only proposal; no implementation evidence |
 
 | PREPARED genesis and receipt-v2 report/attestation linkage refinement | Proposal commit `2177337cd3874ff93039a8e7d3a311d2b5eae2a5` | DESIGN ONLY | No implementation or tests; ordinary transition bundle validator cannot handle PREPARED revision 0; current receipt v1 lacks report/attestation pointers |
+
+| Proposal refinement exact HEAD `070ea2bc3206bed004aabb80618d9a3e8c68a052` | GitHub Actions `46464712652` | GREEN: Windows 3,203 passed / 30 warnings; Ubuntu 3,203 passed / 28 warnings; synthetic safety both SUCCESS | Documentation-only; no new implementation coverage |
