@@ -2504,3 +2504,13 @@ Added a focused transaction-receipt regression. An OPERATOR_RESOLUTION report ma
 Exact code/test HEAD `f890a0d312c1686beb24e36da5edc0b76fba3982`; run `46456086835`, 4/4 SUCCESS: Windows 3,198 passed / 29 warnings; Ubuntu 3,198 passed / 31 warnings; synthetic safety 233 per OS.
 
 Next mobile-safe work: read-only audit of multiple-evidence receipt chaining and trusted verifier-registry/attestation provenance. No journal append, Apply/Restore or Gate 2.
+
+### 2026-11-30 — Complete ordered receipt bundle structural validation GREEN
+
+Implemented `validate_transition_receipt_bundle()` to enforce the complete evidence obligations for a single journal transition. The function derives required evidence internally, checks exact count/order, unique receipt IDs and evidence locators, validates the per-receipt operation/verifier binding, chains predecessor digests across receipts, and verifies exact artifact bytes within the evidence root. The pending-decision resolution transition requires OPERATOR_RESOLUTION then REPLACEMENTS_REOPEN.
+
+Synthetic coverage includes valid paired bundle, missing/extra evidence, reordered/duplicate receipts, broken predecessor link and artifact tampering.
+
+Exact code/test HEAD `b57d36f04e30579cc7464d3490eea7a56f10e7af`; run `46461929505`, 4/4 SUCCESS: Windows 3,203 passed / 30 warnings; Ubuntu 3,203 passed / 28 warnings; synthetic safety 233 per OS.
+
+Status remains non-authorizing: verifier registry provenance is not authenticated; OPERATOR_RESOLUTION is INDETERMINATE / NOT_IMPLEMENTED; REPLACEMENTS_REOPEN is REPORT_ADAPTER_ONLY. No journal append, Apply/Restore, Gate 2 or production workbook mutation.
