@@ -209,8 +209,11 @@ Private Sub TxParseResponse(ByVal patientId As String, ByVal response As String,
         End Select
 NextLine:
     Next i
-    If Not sawOk Or (slots.Count = 0 And clearTreatments.Count = 0) Then _
-        Err.Raise vbObjectError + 2976, "TxParseResponse", "Grouped response contains no SLOT or explicit CLEAR records"
+    If Not sawOk Then _
+        Err.Raise vbObjectError + 2976, "TxParseResponse", "Grouped response is missing OK header"
+    If slots.Count = 0 Then _
+        Err.Raise vbObjectError + 3015, "TxParseResponse", _
+            "CLEAR-only grouped programme is blocked until all-program-empty policy is approved"
     TxValidateSlotIntervals slots
 End Sub
 
