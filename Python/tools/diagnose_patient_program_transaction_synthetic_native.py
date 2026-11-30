@@ -208,7 +208,11 @@ def _response(*, multi_group: bool) -> str:
 
 def _cell_text(worksheet, row: int, column: int) -> str:
     value = worksheet.Cells(row, column).Value
-    return "" if value is None else str(value)
+    if value is None:
+        return ""
+    if isinstance(value, datetime):
+        return value.strftime("%H:%M")
+    return str(value)
 
 
 def _assert_other_patient_unchanged(workbook) -> None:
