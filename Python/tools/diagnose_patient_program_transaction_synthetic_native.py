@@ -412,6 +412,14 @@ def _run_rollback_case(output: Path) -> None:
                 raise SyntheticPatientProgramNativeError(
                     "Rollback did not restore PROGRAM_WEEKLY_SLOTS"
                 )
+            if _cell_text(weekly, 4, 1):
+                raise SyntheticPatientProgramNativeError(
+                    "Rollback left an appended weekly row behind"
+                )
+            if bool(app.EnableEvents):
+                raise SyntheticPatientProgramNativeError(
+                    "Rollback did not restore the prior disabled event state"
+                )
             if _cell_text(master, 2, 4) != "OLD MASTER P001":
                 raise SyntheticPatientProgramNativeError(
                     "Rollback did not restore MASTER after partial renderer write"
@@ -447,6 +455,8 @@ def _run_rollback_case(output: Path) -> None:
             raise SyntheticPatientProgramNativeError("Disk readback shows planner changed after rollback")
         if _cell_text(weekly, 2, 4) != "08:00" or _cell_text(weekly, 2, 1) != PATIENT_ID:
             raise SyntheticPatientProgramNativeError("Disk readback shows weekly source changed after rollback")
+        if _cell_text(weekly, 4, 1):
+            raise SyntheticPatientProgramNativeError("Disk readback shows appended row after rollback")
         if _cell_text(master, 2, 4) != "OLD MASTER P001":
             raise SyntheticPatientProgramNativeError("Disk readback shows MASTER changed after rollback")
         _assert_other_patient_unchanged(workbook)
