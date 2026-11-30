@@ -24,6 +24,8 @@ def test_transaction_native_diagnostic_uses_disposable_copy_and_keeps_macros_dis
 def test_transaction_native_diagnostic_installs_only_the_transaction_module():
     source = Path(diagnostic.__file__).read_text(encoding="utf-8")
     assert "install_patient_program_transaction_module(workbook.VBProject)" in source
+    assert "PatientProgramTransactionModuleReady" in source
+    assert 'app.Run(f"\'{workbook.Name}\'!PatientProgramTransactionModuleReady")' in source
     assert "Unrelated VBA component inventory/source changed" in source
     assert "Unrelated VBA source changed after saved workbook reopen" in source
     assert "PatientProgramTransaction source changed after saved workbook reopen" in source
