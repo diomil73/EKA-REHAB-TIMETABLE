@@ -25,6 +25,10 @@ from tools.diagnose_patient_program_form_native import (
     _excel_factory,
     _failure_signature,
     _sha256,
+    _source_mismatch_summary,
+)
+from tools.diagnose_patient_program_master_render_native import (
+    _vba_source_equal_ignoring_code_case,
 )
 from tools.prepare_native_probe_copy import create_probe_copy
 
@@ -40,7 +44,7 @@ def _component_delta(before: dict[str, str], after: dict[str, str]) -> str:
     missing = sorted(before_names - after_names)
     changed = sorted(
         name for name in before_names & after_names
-        if before[name] != after[name]
+        if not _vba_source_equal_ignoring_code_case(before[name], after[name])
     )
     return f"added={added}; missing={missing}; source_changed={changed}"
 
@@ -83,17 +87,52 @@ def _install_and_save(path: Path, *, excel_factory):
             for name, component in after.items()
             if name != PATIENT_PROGRAM_TRANSACTION_MODULE_NAME.casefold()
         }
-        if before_other != after_other:
+        before_names = set(before_other)
+        after_names = set(after_other)
+        case_only_names = sorted(
+            name for name in before_names & after_names
+            if before_other[name] != after_other[name]
+            and _vba_source_equal_ignoring_code_case(before_other[name], after_other[name])
+        )
+        changed_names = sorted(
+            name for name in before_names & after_names
+            if not _vba_source_equal_ignoring_code_case(before_other[name], after_other[name])
+        )
+        added_names = sorted(after_names - before_names)
+        missing_names = sorted(before_names - after_names)
+        if added_names or missing_names or changed_names:
+            changed_details = [
+                f"{name}: {_source_mismatch_summary(before_other[name], after_other[name])}"
+                for name in changed_names
+            ]
             raise PatientProgramTransactionNativeDiagnosticError(
                 "Unrelated VBA component inventory/source changed; "
-                + _component_delta(before_other, after_other)
+                f"added={added_names}; missing={missing_names}; "
+                f"source_changed={changed_names}; source_drift_details={changed_details}"
+            )
+        if case_only_names:
+            print(
+                "UNRELATED VBA CODE CASE NORMALIZATION ACCEPTED; "
+                "string literals and comments preserved exactly: "
+                f"{case_only_names}"
             )
 
-        stage = "verify exact transaction-module source before save"
+        stage = "verify transaction-module source before save"
         module = after.get(PATIENT_PROGRAM_TRANSACTION_MODULE_NAME.casefold())
-        if module is None or _canonical_source(module) != PATIENT_PROGRAM_TRANSACTION_MODULE_CODE.rstrip("\n"):
+        observed_transaction_source = _canonical_source(module) if module is not None else ""
+        expected_transaction_source = PATIENT_PROGRAM_TRANSACTION_MODULE_CODE.rstrip("\n")
+        if module is None or not _vba_source_equal_ignoring_code_case(
+            expected_transaction_source, observed_transaction_source
+        ):
             raise PatientProgramTransactionNativeDiagnosticError(
-                "PatientProgramTransaction source mismatch before save"
+                "PatientProgramTransaction source mismatch before save; "
+                f"casefold_equivalent={expected_transaction_source.casefold() == observed_transaction_source.casefold()}; "
+                f"{_source_mismatch_summary(expected_transaction_source, observed_transaction_source)}"
+            )
+        if observed_transaction_source != expected_transaction_source:
+            print(
+                "PatientProgramTransaction VBA code-case normalization accepted; "
+                "string literals and comments preserved exactly"
             )
 
         stage = "save disposable workbook"
@@ -149,17 +188,53 @@ def _readonly_reopen(path: Path, *, excel_factory, expected_other):
             for name, component in components.items()
             if name != PATIENT_PROGRAM_TRANSACTION_MODULE_NAME.casefold()
         }
-        if observed_other != expected_other:
+        expected_names = set(expected_other)
+        observed_names = set(observed_other)
+        case_only_names = sorted(
+            name for name in expected_names & observed_names
+            if expected_other[name] != observed_other[name]
+            and _vba_source_equal_ignoring_code_case(expected_other[name], observed_other[name])
+        )
+        changed_names = sorted(
+            name for name in expected_names & observed_names
+            if not _vba_source_equal_ignoring_code_case(expected_other[name], observed_other[name])
+        )
+        added_names = sorted(observed_names - expected_names)
+        missing_names = sorted(expected_names - observed_names)
+        if added_names or missing_names or changed_names:
+            changed_details = [
+                f"{name}: {_source_mismatch_summary(expected_other[name], observed_other[name])}"
+                for name in changed_names
+            ]
             raise PatientProgramTransactionNativeDiagnosticError(
                 "Unrelated VBA source changed after saved workbook reopen; "
-                + _component_delta(expected_other, observed_other)
+                f"added={added_names}; missing={missing_names}; "
+                f"source_changed={changed_names}; source_drift_details={changed_details}"
+            )
+        if case_only_names:
+            print(
+                "Unrelated VBA code-case normalization accepted after reopen; "
+                "string literals and comments preserved exactly: "
+                f"{case_only_names}"
             )
 
-        stage = "read back exact transaction-module source"
+        stage = "read back transaction-module source"
         module = components.get(PATIENT_PROGRAM_TRANSACTION_MODULE_NAME.casefold())
-        if module is None or _canonical_source(module) != PATIENT_PROGRAM_TRANSACTION_MODULE_CODE.rstrip("\n"):
+        observed_transaction_source = _canonical_source(module) if module is not None else ""
+        expected_transaction_source = PATIENT_PROGRAM_TRANSACTION_MODULE_CODE.rstrip("\n")
+        if module is None or not _vba_source_equal_ignoring_code_case(
+            expected_transaction_source, observed_transaction_source
+        ):
             raise PatientProgramTransactionNativeDiagnosticError(
-                "PatientProgramTransaction source changed after saved workbook reopen"
+                "PatientProgramTransaction source changed after saved workbook reopen; "
+                f"module_missing={module is None}; "
+                f"casefold_equivalent={expected_transaction_source.casefold() == observed_transaction_source.casefold()}; "
+                f"{_source_mismatch_summary(expected_transaction_source, observed_transaction_source)}"
+            )
+        if observed_transaction_source != expected_transaction_source:
+            print(
+                "PatientProgramTransaction VBA code-case normalization accepted after reopen; "
+                "string literals and comments preserved exactly"
             )
 
         workbook.Close(SaveChanges=False)
