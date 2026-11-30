@@ -521,3 +521,17 @@ $syntheticExit = $LASTEXITCODE
 Preserve all four synthetic XLSM outputs and the complete log. Stop on any SAFETY_STOP or missing readback. Do not run this script against the H10 workbook; it has no `--source` argument by design.
 
 **Still not accepted:** no native run of the new harness yet; no form wiring; grouped Save remains disabled. The transaction's rollback is in-memory on pre-save failure, not failed-Save crash durability. Explicit all-group removal and therapist-capacity/cross-patient therapist conflicts remain separate. Current parser permits same weekday at distinct clocks only for ΕΦΑ; preserve this source rule unless the shared parser/reader contract is deliberately revised.
+
+## 2026-11-30 — Explicit treatment CLEAR protocol added; native proof still required
+
+Exact tested code/test HEAD: `fcac94ce2fb4b7b00a54d649b2c6886d8fe9c6a9`. GitHub Actions run `46419692577` SUCCESS 4/4: Windows full suite 3,155 passed / 31 warnings; Ubuntu full suite 3,155 passed / 31 warnings; synthetic safety 233 passed on each OS.
+
+The prior gap was that the in-memory coordinator supported explicit `clear_treatments`, but native VBA/bridge/form had no lossless representation for removing every group of a treatment. Now:
+- bridge accepts `--clear-treatment "Treatment|SourceCell"` and emits `CLEAR\tPatientID\tTreatment\tSourceCell`;
+- form tracks `mHadCurrentGroups` from CURRENT rows and emits CLEAR only after explicit group-edit/removal of all previously existing groups; new empty treatment drafts remain blocked;
+- validation counts CLEAR and SLOT separately and still does not save;
+- native VBA transaction strictly parses CLEAR-only or mixed responses, verifies PatientID/treatment/SourceCell, includes the selected treatment partition in row clearing and snapshots, clears the corresponding legacy planner cells, and verifies zero weekly rows plus blank MASTER display before Save.
+
+Intermediate CI failures were stale test expectations/tab escaping in new tests and were corrected; final exact-HEAD CI is GREEN. No native Excel run has occurred for these changes.
+
+**Next PC sequence:** (1) rerun the MASTER renderer disposable diagnostic using the added/missing/source_changed component-name delta; (2) run the transaction-module disposable install/save/close/read-only-reopen diagnostic; (3) build a separate synthetic native workbook and invoke transaction tests for one/multiple groups, explicit clear-only, mixed SLOT+CLEAR, row reuse/append, MASTER rendering, forced failure rollback of planner+weekly+MASTER, then Save/Close/Reopen. Do not use the private H10 workbook for transaction execution. Do not wire Save or enable grouped persistence until all native gates pass. Cross-patient therapist capacity and all-program-empty policy remain separate unresolved issues. See Master Guide §4.275.
