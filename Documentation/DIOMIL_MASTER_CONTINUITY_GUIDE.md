@@ -4686,3 +4686,39 @@ This CI covers Python source-contract tests, the isolated fake-VBProject install
 3. Once that gate is understood/green, run `Python/tools/diagnose_patient_program_transaction_native.py` with the same approved disposable source and a distinct fresh output path. It installs only the transaction standard module, checks unrelated components, saves/closes and reopens read-only for exact source readback. It does not invoke the transaction or write patient data.
 4. Build/use a separate clearly synthetic native workbook fixture to execute the transaction procedure and test both success and forced-failure rollback. Do not execute it against the existing private workbook.
 5. Only after those native gates pass may the form be wired to call the module; then run full native grouped Save/Close/Reopen acceptance. Keep the Save button disabled until then.
+
+## 4.275 — Synthetic native grouped transaction harness prepared; exact-HEAD CI GREEN — 30/11/2026
+
+### Additional source implementation
+
+New native diagnostic: `Python/tools/diagnose_patient_program_transaction_synthetic_native.py`; tests: `Tests/test_diagnose_patient_program_transaction_synthetic_native.py`.
+
+This diagnostic does **not** accept a source workbook. It builds four-sheet workbooks from scratch using only fictional IDs/names (`SYNTH-P001`, `SYNTH-P002`), converts each fresh XLSX to XLSM with native Excel, installs the actual `PatientProgramMasterRender` and `PatientProgramTransaction` modules, invokes the transaction only inside that isolated synthetic workbook, saves/closes/reopens read-only, and checks exact VBA source readback and workbook data.
+
+Planned native scenarios:
+1. One unique clock/provider group across multiple weekdays: verify canonical weekly rows, faithful legacy mirror, MASTER display and unaffected second synthetic patient.
+2. Multiple clock groups for one treatment: verify the legacy single-value planner cells clear, all grouped blocks appear in MASTER, and the other synthetic patient remains unchanged.
+3. The historically permitted `ΕΦΑ` same-weekday/different-clock case: verify both distinct times round-trip, the legacy mirror is cleared, and unrelated ΦΘ planner/MASTER projections remain intact.
+4. Forced post-write failure: a synthetic-only renderer shim performs a partial MASTER write and raises. A separate test marker proves the failure was reached; the transaction must restore PATIENT_PLANNER, PROGRAM_WEEKLY_SLOTS and MASTER in memory, restore the prior event state, leave the appended row blank, and leave the saved workbook unchanged after read-only reopen.
+
+The harness uses an isolated `DispatchEx` Excel instance, disables events, and sets low automation macro security **only for the newly generated synthetic XLSM containing the test modules**. It never opens a patient-care workbook. The source-only diagnostics for actual disposable workbook module installation continue to keep macros disabled.
+
+### Exact-HEAD CI
+
+GitHub Actions run `46416168595` matches exact code/test HEAD `90ba39ad596568ef2e1a0c43bdc75a121faf6dab`; all 4 jobs succeeded:
+- Windows full regression: **3,142 passed, 32 warnings**.
+- Ubuntu full regression: **3,142 passed, 32 warnings**.
+- Windows synthetic safety: **233 passed**.
+- Ubuntu synthetic safety: **233 passed**.
+
+This is Python CI and source-contract evidence only. The new synthetic native harness has **not yet been run on the operator's PC**. Therefore no VBA runtime, native Save/Close/Reopen, real transaction, or rollback acceptance is claimed.
+
+### Next PC-only execution
+
+After fast-forward to the live branch tip:
+1. Rerun the MASTER renderer source-install/readback diagnostic on the approved disposable source with a fresh output path. Investigate any added/missing/changed component-name delta; never bypass it.
+2. Run the isolated transaction-module source-install/readback diagnostic on a separate fresh disposable output.
+3. Run `diagnose_patient_program_transaction_synthetic_native.py --output-dir <fresh Excel/previews folder>`. It creates and retains four synthetic XLSM outputs. Stop on any failure and preserve all candidates/logs.
+4. Only after all native scenarios pass may the form be wired to the transaction module. Keep multi-group Save disabled until then.
+
+The transaction module still is not wired to the form; its rollback guarantee is in-memory restoration on pre-save failure, not crash-safe or failed-Save durability. Explicit all-groups removal and therapist-capacity/cross-patient therapist conflict validation remain separate acceptance items.
