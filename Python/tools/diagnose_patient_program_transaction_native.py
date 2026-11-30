@@ -76,6 +76,13 @@ def _install_and_save(path: Path, *, excel_factory):
         stage = "install only PatientProgramTransaction standard module"
         install_patient_program_transaction_module(workbook.VBProject)
 
+        stage = "invoke non-mutating transaction-module readiness probe"
+        ready = app.Run("'" & workbook.Name & "'!PatientProgramTransactionModuleReady")
+        if ready is not True and ready != 1:
+            raise PatientProgramTransactionNativeDiagnosticError(
+                "Transaction module readiness probe did not return True"
+            )
+
         stage = "verify unrelated VBA components remain unchanged"
         after = _component_map(workbook)
         after_other = {
