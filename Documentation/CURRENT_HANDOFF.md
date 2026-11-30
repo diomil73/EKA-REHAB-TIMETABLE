@@ -3210,3 +3210,9 @@ Added `Python/tools/diagnose_patient_program_transaction_synthetic_native.py` an
 Exact-HEAD CI run `46416168595` at code/test HEAD `90ba39ad596568ef2e1a0c43bdc75a121faf6dab`: Windows and Ubuntu full suites each 3,142 passed (32 warnings); synthetic safety 233 passed on both OS; 4/4 GREEN.
 
 The harness is prepared, NOT yet executed on the PC. No native transaction acceptance or VBA execution is claimed. The transaction module remains unwired; grouped Save remains disabled. See Master Guide §4.275.
+
+### 2026-11-30 — Explicit treatment-group removal protocol added
+
+Closed the source-level gap where removing the final group of a previously scheduled treatment could not be represented. New bridge flag `--clear-treatment "Treatment|SourceCell"` emits a strict CLEAR record. The form tracks whether a treatment had CURRENT rows and only emits CLEAR when the user explicitly enters group-edit mode and removes all those pre-existing groups. A new empty treatment remains invalid. The native transaction accepts CLEAR-only or mixed SLOT+CLEAR responses, validates patient/treatment/source-cell, clears only the selected patient+treatment partition, clears legacy planner cells, and verifies empty weekly and MASTER readback before its one Save.
+
+Focused bridge, native transaction and form tests added. Exact-HEAD run `46419692577` at `fcac94ce2fb4b7b00a54d649b2c6886d8fe9c6a9`: Windows and Ubuntu full suites each 3,155 passed / 31 warnings; synthetic safety 233 passed on each OS; 4/4 jobs SUCCESS. This is source/CI evidence, not native Excel execution. Native MASTER component-delta diagnostic remains pending; transaction native install/readback and synthetic execution remain pending. Save button remains fail-closed. See Master Guide §4.275.
