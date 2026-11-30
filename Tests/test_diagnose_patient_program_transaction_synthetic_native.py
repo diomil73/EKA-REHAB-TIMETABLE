@@ -87,3 +87,10 @@ def test_synthetic_rollback_checks_appended_row_and_event_state_restore():
     assert "Rollback left an appended weekly row behind" in source
     assert "Disk readback shows appended row after rollback" in source
     assert "Rollback did not restore the prior disabled event state" in source
+
+
+def test_synthetic_rollback_proves_injected_failure_was_reached_after_partial_write():
+    source = Path(diagnostic.__file__).read_text(encoding="utf-8")
+    assert 'Cells(2, 12).Value = "INJECTED-FAILURE-SEEN"' in source
+    assert "Injected renderer failure was not reached after partial MASTER write" in source
+    assert "Test-only injected failure marker was persisted" in source
