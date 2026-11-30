@@ -2534,3 +2534,5 @@ The receipt bundle validator remains structural and standalone. Next safe work i
 Completed a read-only architecture proposal at `Documentation/DAILY_INPUT_RECEIPT_JOURNAL_LINKAGE_AND_RECOVERY_PROPOSAL_20261130.md`. It covers immutable bundle manifest design, journal payload pointer alternatives, PREPARED revision 0, legacy history/migration, persistence ordering, idempotency and crash-state recovery. Option A (journal payload stores bundle locator + digest) is recommended for review only and is not approved.
 
 Status remains NOT IMPLEMENTED: no durable receipt-bundle store, journal pointer, receipt publisher, crash-recovery executor, trusted signer or phase orchestrator. No schema/VBA/workbook/Apply/Restore change. The proposal is non-authorizing and does not change Gate 2.
+
+**Documentation CI confirmation:** proposal/documentation HEAD `6443c4d9e0c1f67cade14c1f567e8f006152bd8e`, run `46463880279`, 4/4 SUCCESS (Windows 3,203 passed / 30 warnings; Ubuntu 3,203 passed / 28 warnings; synthetic safety both SUCCESS). Code/test baseline remains `b57d36f04e30579cc7464d3490eea7a56f10e7af`.
