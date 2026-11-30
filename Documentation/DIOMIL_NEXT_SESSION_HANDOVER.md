@@ -715,3 +715,13 @@ A receipt bundle can now be structurally validated against the candidate operati
 Future design must choose either a journal payload/schema extension containing the receipt-bundle digest, or a separately protected append-only receipt index with an equally strong binding from each journal revision to one exact bundle. A sidecar with only matching operation ID/revision is insufficient. Crash windows (evidence/no receipt; receipt/no journal; journal/no completed readback; journal phase/evidence missing or changed) remain design-only and must fail closed. No schema, VBA, workbook, writer or Apply gate change was made.
 
 Next mobile-safe step: draft the non-mutating linkage proposal and crash-state transition table, then review the consequences before any schema change. Production trust/key decisions remain separate administrator gates.
+
+## 2026-11-30 — Receipt-to-journal linkage and crash recovery proposal completed (design only)
+
+Created `Documentation/DAILY_INPUT_RECEIPT_JOURNAL_LINKAGE_AND_RECOVERY_PROPOSAL_20261130.md`. It records the inspected current architecture, compares journal-payload pointer vs separate receipt-index options, proposes a bundle manifest and journal pointer fields, defines legacy-history/migration boundaries, gives the persistence order, and enumerates crash states with fail-closed recovery actions.
+
+No journal schema, VBA, receipt writer/store, signer, workbook or Apply/Restore path was changed. The document recommends Option A (journal payload containing bundle locator + digest) for design review only; it is NOT approved or implemented. PREPARED revision 0 must also be covered before any future business mutation.
+
+Exact code/test baseline before the proposal: `b57d36f04e30579cc7464d3490eea7a56f10e7af`; exact CI run `46461929505`, 4/4 SUCCESS: Windows 3,203 passed / 30 warnings; Ubuntu 3,203 passed / 28 warnings; synthetic safety 233 per OS. Current documentation/code branch HEAD before this proposal was `b15c5cc037005f365e791756eacaa688dac81e10`, run `46462910961`, 4/4 SUCCESS: Windows 3,203 passed / 30 warnings; Ubuntu 3,203 passed / 28 warnings; synthetic safety jobs both SUCCESS. The proposal itself is documentation-only; verify its exact HEAD workflow before using it as current CI evidence.
+
+Next mobile-safe step: review the proposal's bundle manifest and journal payload v2 fields for completeness, especially PREPARED revision 0, legacy history and competing/orphan bundles. Do not implement the schema or select a production trust root without the explicit design/deployment decisions listed in the proposal. PC-only native Excel tasks remain unchanged.
