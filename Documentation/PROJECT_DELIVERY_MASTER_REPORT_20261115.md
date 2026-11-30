@@ -2028,3 +2028,9 @@ The multi-obligation PENDING_OPERATOR_DECISION -> REPLACEMENTS_RESOLVED transiti
 Exact code/test HEAD `b57d36f04e30579cc7464d3490eea7a56f10e7af`; CI run `46461929505`, 4/4 SUCCESS: Windows 3,203 passed / 30 warnings; Ubuntu 3,203 passed / 28 warnings; synthetic safety 233 per OS.
 
 No authorization is added. Registry trust, cryptographic attestation, native phase verifier acceptance, receipt persistence and journal orchestration remain open. No operational workbook touched.
+
+## 2026-11-30 — Receipt-to-journal linkage and crash recovery proposal delivered
+
+Delivered the read-only design proposal `DAILY_INPUT_RECEIPT_JOURNAL_LINKAGE_AND_RECOVERY_PROPOSAL_20261130.md`. It documents the current gap between the structurally validated multi-evidence receipt bundle and the five-column journal; compares journal-payload and separate-index architectures; proposes bundle-manifest fields and an exact journal pointer; covers PREPARED revision 0 and legacy-history migration; and maps evidence/report/receipt/bundle/journal crash windows to fail-closed recovery actions.
+
+This is documentation only. No journal schema, VBA, receipt store/writer, signing trust root, recovery executor, workbook or Apply/Restore path was changed. Option A is a review recommendation only, not an approved implementation decision.
