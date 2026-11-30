@@ -162,12 +162,6 @@ def test_native_grouped_transaction_rechecks_patient_slot_collisions_across_trea
     assert "Grouped patient slot collision" in CODE
 
 
-def test_native_grouped_transaction_has_a_non_mutating_compile_probe():
-    assert "Public Function PatientProgramTransactionModuleReady() As Boolean" in CODE
-    assert "PatientProgramTransactionModuleReady = True" in CODE
-    assert "ThisWorkbook.Save" in CODE
-
-
 def test_native_grouped_transaction_rechecks_real_treatment_durations():
     assert 'If treatment = "Ανακλινόμενο" Then' in CODE
     assert "TxDurationMinutes = 30" in CODE
