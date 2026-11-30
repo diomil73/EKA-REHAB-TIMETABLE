@@ -167,6 +167,33 @@ def build_operator_resolution_record(
     )
 
 
+def validate_operator_resolution_binding(
+    record: OperatorResolutionRecord,
+    previous_operation: DailyInputOperation,
+    operation: DailyInputOperation,
+    pending_inventory: PendingDecisionInventory,
+) -> None:
+    """Verify that a reopened record binds to this exact operation and inventory.
+
+    This checks the explicit decision artifact against the legal transition and
+    exact pending target inventory. It still does not authenticate the actor or
+    provide trusted verifier attestation.
+    """
+    validate_operator_resolution_record(record)
+    expected = build_operator_resolution_record(
+        previous_operation,
+        operation,
+        pending_inventory,
+        decision_record_id=record.decision_record_id,
+        resolution_mode=record.resolution_mode,
+        target_session_ids=record.target_session_ids,
+    )
+    if record != expected:
+        raise OperatorResolutionError(
+            "Operator-resolution record does not bind to exact operation and pending inventory"
+        )
+
+
 def validate_operator_resolution_record(record: OperatorResolutionRecord) -> None:
     """Validate a caller-constructed record and its self-digest."""
     if type(record) is not OperatorResolutionRecord or record.schema != SCHEMA:
