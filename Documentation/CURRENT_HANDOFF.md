@@ -3315,3 +3315,11 @@ Next: read-only audit of journal-to-receipt linkage and crash recovery. Current 
 The read-only audit of journal codec, sheet adapter, VBA bridge and transition proposal tool confirms no durable journal-to-receipt linkage. The journal's five-column row/payload contains no receipt bundle digest; the native appender stages only and does not save; VBA only persists PREPARED; transition tooling remains proposal-only. No receipt orchestrator or crash recovery executor exists in the inspected path.
 
 Do not treat the standalone receipt bundle validator as journal-integrated proof. Next: design the exact journal-to-bundle pointer and crash recovery states without changing journal schema, VBA or write paths.
+
+## 2026-11-30 — Receipt/journal linkage and crash recovery design proposal
+
+Read-only audit confirmed that the multi-evidence receipt bundle validator exists, but the five-column journal payload still contains no receipt-bundle locator/digest. The native worksheet appender stages one row without saving; VBA persists PREPARED only; the transition tool remains `TRANSITION_PROPOSAL_ONLY`. No durable receipt store, bundle pointer or recovery executor was found in the inspected code path.
+
+Created `Documentation/DAILY_INPUT_RECEIPT_JOURNAL_LINKAGE_AND_RECOVERY_PROPOSAL_20261130.md`. It compares two storage/linkage choices, proposes an immutable ordered bundle manifest plus journal payload pointer (locator + SHA-256), explicitly handles PREPARED revision 0 and legacy history, defines persistence order and a crash-state recovery table. Option A is a recommendation for review only, not an approved schema choice.
+
+No code, journal schema, VBA, workbook, receipt writer, trust root or Apply/Restore path changed. Exact branch HEAD before this documentation commit: `b15c5cc037005f365e791756eacaa688dac81e10`; run `46462910961` 4/4 SUCCESS: Windows 3,203 passed / 30 warnings; Ubuntu 3,203 passed / 28 warnings; synthetic safety both SUCCESS. New documentation-only HEAD CI must be checked separately.
