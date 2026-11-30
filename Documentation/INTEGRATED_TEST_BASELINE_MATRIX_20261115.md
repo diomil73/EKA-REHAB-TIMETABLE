@@ -1501,3 +1501,10 @@ Current native PC gates remain: MASTER renderer disposable install/readback; iso
 | Scope | Exact evidence | Status | Boundary |
 |---|---|---|---|
 | Complete transition evidence sequence; one receipt per required kind; canonical order; unique IDs/locators; predecessor digest chain; exact artifact-byte verification; missing/extra/reordered/duplicate/tamper negative cases | Code/test HEAD `b57d36f04e30579cc7464d3490eea7a56f10e7af`; run `46461929505` | GREEN: Windows 3,203 passed / 30 warnings; Ubuntu 3,203 passed / 28 warnings; synthetic safety 233 per OS | Structural only; no trusted verifier authenticity or phase/journal/Apply authorization |
+
+## 2026-11-30 — Receipt/journal linkage proposal
+
+| Scope | Evidence | Status | Boundary |
+|---|---|---|---|
+| Receipt-bundle structural completeness/order/chain | `validate_transition_receipt_bundle()`; exact code/test HEAD `b57d36f04e30579cc7464d3490eea7a56f10e7af`; run `46461929505` | GREEN: Windows 3,203 passed / 30 warnings; Ubuntu 3,203 passed / 28 warnings; synthetic safety 233 per OS | Structural only; no trusted verifier or journal pointer |
+| Journal-to-bundle durable pointer and crash recovery | `DAILY_INPUT_RECEIPT_JOURNAL_LINKAGE_AND_RECOVERY_PROPOSAL_20261130.md` | DESIGN ONLY / NOT IMPLEMENTED | No journal schema, VBA, writer, receipt store or recovery executor changed |
