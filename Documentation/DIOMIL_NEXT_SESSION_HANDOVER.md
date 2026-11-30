@@ -467,7 +467,7 @@ Next: sync current branch HEAD, rerun on same approved disposable source with a 
 
 ## 2026-11-30 — Latest grouped transaction handover
 
-**Latest branch HEAD before this handover update:** `64ad79fb80198cace6453e3602221961647e0df3`. Tested code/test HEAD: `0b5e2fa115234ce59d02d6b352401c18700b7ba5`. Later commits in this sequence are documentation-only.
+**Tested code/test HEAD:** `0b5e2fa115234ce59d02d6b352401c18700b7ba5`. A direct compare of the live branch tip against this tested code HEAD showed only documentation-file changes after the tested code; no executable source or tests changed. On the next PC session, fast-forward to the live branch tip with `git pull --ff-only` and verify `git status` before running diagnostics; do not use an old pinned SHA.
 
 Exact-HEAD CI run `46413466606`: 4/4 jobs SUCCESS. Windows full regression 3,128 passed / 30 warnings; Ubuntu 3,128 passed / 32 warnings; synthetic safety 233 passed on each OS.
 
