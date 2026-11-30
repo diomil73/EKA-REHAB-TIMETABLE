@@ -221,10 +221,10 @@ def create_replacements_reopen_phase_report(
             prepared_snapshot_sha256=None,
             verified_at_utc=timestamp,
         )
-        with operator_report_output.open("x", encoding="utf-8", newline="\\n") as handle:
+        with operator_report_output.open("x", encoding="utf-8", newline="\n") as handle:
             operator_report_created = True
             handle.write(operator_report.to_json())
-            handle.write("\\n")
+            handle.write("\n")
             handle.flush()
             os.fsync(handle.fileno())
         persisted_operator_report = decode_phase_verifier_report(
