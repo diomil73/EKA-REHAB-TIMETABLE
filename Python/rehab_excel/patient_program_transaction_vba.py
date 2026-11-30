@@ -611,6 +611,13 @@ Public Sub PersistGroupedPatientProgram(ByVal patientId As String, ByVal respons
             End If
         Next rowIndex
         oldRows.Add CStr(treatment), rowsForTreatment
+        If clearTreatments.Exists(CStr(treatment)) And rowsForTreatment.Count = 0 Then
+            If Len(Trim$(CStr(planner.Cells(plannerRow, timeCol).Value))) = 0 And _
+               Len(Trim$(CStr(planner.Cells(plannerRow, daysCol).Value))) = 0 And _
+               (providerCol = 0 Or Len(Trim$(CStr(planner.Cells(plannerRow, providerCol).Value))) = 0) Then _
+                Err.Raise vbObjectError + 3016, "PersistGroupedPatientProgram", _
+                    "CLEAR target treatment has no existing weekly or legacy schedule"
+        End If
     Next treatment
 
     lastWeeklyRow = weekly.Cells(weekly.Rows.Count, 1).End(xlUp).Row
