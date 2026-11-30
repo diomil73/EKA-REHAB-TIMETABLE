@@ -242,7 +242,7 @@ def test_native_grouped_transaction_rejects_slot_after_clear_for_same_treatment(
 
 
 def test_native_grouped_transaction_checks_candidate_against_unchanged_patient_partitions():
-    assert "TxValidateCandidatePatientSlots weekly, patientId, slots, treatments, lastWeeklyRow" in CODE
+    assert "TxValidateCandidatePatientSlots weekly, planner, plannerRow, patientId, slots, treatments, lastWeeklyRow" in CODE
     candidate_validator = CODE.split(
         "Private Sub TxValidateCandidatePatientSlots", 1
     )[1].split("End Sub", 1)[0]
@@ -252,6 +252,32 @@ def test_native_grouped_transaction_checks_candidate_against_unchanged_patient_p
     assert CODE.index(
         "TxValidateCandidatePatientSlots weekly, patientId, slots, treatments, lastWeeklyRow"
     ) < CODE.index("writesStarted = True")
+
+
+
+def test_native_grouped_transaction_checks_legacy_only_patient_partitions():
+    assert "Private Function TxLegacyWeekday" in CODE
+    assert "Private Function TxIsDailyPattern" in CODE
+    assert "knownTreatments = Array(" in CODE
+    assert "If Not replacingTreatments.Exists(treatment) And _" in CODE
+    assert "Not weeklyTreatments.Exists(treatment)" in CODE
+    assert "Legacy PATIENT_PLANNER source headers are incomplete" in CODE
+    assert "Legacy PATIENT_PLANNER time is invalid" in CODE
+    assert "Legacy PATIENT_PLANNER required therapist is missing" in CODE
+    assert "TxLegacyWeekday(CStr(dayToken))" in CODE
+    assert 'For Each dayItem In Array("ΔΕ", "ΤΡ", "ΤΕ", "ΠΕ", "ΠΑ")' in CODE
+    assert "candidateSlots.Add Array(" in CODE
+    assert CODE.index("TxValidateCandidatePatientSlots weekly, planner, plannerRow") < CODE.index("writesStarted = True")
+
+
+def test_native_legacy_day_pattern_parser_covers_single_letter_and_full_weekday_tokens():
+    legacy = CODE.split("Private Function TxLegacyWeekday", 1)[1].split("End Function", 1)[0]
+    for token in ('Case "Δ", "ΔΕ", "ΔΕΥ", "ΔΕΥΤΕΡΑ', 'Case "ΤΡ", "ΤΡΙ", "ΤΡΙΤΗ',
+                  'Case "ΤΕ", "ΤΕΤ", "ΤΕΤΑΡΤΗ', 'Case "ΠΕ", "ΠΕΜ", "ΠΕΜΠΤΗ',
+                  'Case "Π", "ΠΑ", "ΠΑΡ", "ΠΑΡΑΣΚΕΥΗ'):
+        assert token in legacy
+    daily = CODE.split("Private Function TxIsDailyPattern", 1)[1].split("End Function", 1)[0]
+    assert 'token = "ΚΑΘ/ΝΑ" Or token = "ΚΑΘΗΜΕΡΙΝΑ"' in daily
 
 
 def test_native_grouped_transaction_verifies_provider_cell_cleared_for_multi_group_mirror():
