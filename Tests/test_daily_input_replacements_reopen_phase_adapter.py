@@ -318,7 +318,7 @@ def test_adapter_requires_exact_bound_operator_resolution_artifact_before_native
         "rehab_excel.daily_input_replacements_reopen_phase_adapter.verify_daily_input_source_native_capture_readonly",
         lambda *a, **k: calls.append((a, k)),
     )
-    with pytest.raises(ReplacementsReopenPhaseReportAdapterError, match="Pending inventory or final"):
+    with pytest.raises(ReplacementsReopenPhaseReportAdapterError, match="operator-resolution artifact required"):
         create(data)
     assert calls == []
     assert not data["evidence"].exists()
