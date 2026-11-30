@@ -450,3 +450,13 @@ Next: draft a read-only linkage proposal and crash-state transition table. Keep 
 - **Next PC action:** clean-worktree check, fast-forward to the exact HEAD above, rerun only the MASTER native diagnostic against the approved disposable H10 source with a new output filename. Keep macros disabled and preserve both source and previous failed output.
 - Do not proceed to the isolated PatientProgramTransaction install or eight-output native harness until the MASTER gate is resolved. No operational workbook, Gate 2, Apply/Restore or grouped Save authorization.
 - Do not repeat the read-only 66-component inventory or the 3,203-test regression suite absent a new code change affecting their scope.
+
+
+## 2026-11-30 — Latest MASTER drift classification checkpoint
+
+- Verified exact branch HEAD `53f8969c60f4dea226fe23e5515556014f65bc3a`; CI run `46510737213` 4/4 success.
+- Windows and Ubuntu full regression each 3,203 passed (31 and 28 warnings respectively); synthetic safety 233 passed on each OS.
+- PC diagnostic found six unchanged-inventory VBA components with same line counts/line lengths; first mismatch in each was lowercase t (U+0074) versus uppercase T (U+0054). Source unchanged; preserved output byte-identical to source (SHA-256 `ab6071296d958fe408c6ab73659886903d2d78e75c34a3253c901325d7510676`).
+- Added full-source `casefold_equivalent=True/False` classification to the diagnostic. This does not relax exact comparison or permit Save. CI is GREEN.
+- **Next PC action:** pull exact HEAD and rerun only MASTER native diagnostic against the approved disposable H10 source with a new output name. Preserve prior outputs; macros disabled. Review casefold result. Do not repeat inventory/regression.
+- No operational workbook, grouped Save, transaction module, eight-output harness, Gate 2 or Apply/Restore authorization.
