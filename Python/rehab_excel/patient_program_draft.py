@@ -19,10 +19,11 @@ def _normalize(value: str) -> str:
     return value.strip().casefold()
 
 
-# Provider/name support in the patient-program editor is intentionally split
-# from scheduling ownership. Only physiotherapy *requires* a provider for the
-# solver. Robotic / Ergo / Logo / Psych may carry an optional manually entered
-# name that is persisted to PATIENT_PLANNER but does not constrain automation.
+# This draft's requires_provider flag describes the automatic solver's provider
+# ownership only. The persisted PROGRAM_WEEKLY_SLOTS contract separately requires
+# named providers for ΦΘ and Ρομποτικό; the editor bridge derives its UI-completeness
+# flags from weekly_slots_source.REQUIRES_PROVIDER rather than this solver flag.
+# Optional names for Ergo / Logo / Psych remain display metadata.
 _PROVIDER_BY_TREATMENT = {
     _normalize("ΦΘ"): PROVIDER_PHYSIOTHERAPIST,
     _normalize("Ρομποτικό"): PROVIDER_PHYSIOTHERAPIST,
