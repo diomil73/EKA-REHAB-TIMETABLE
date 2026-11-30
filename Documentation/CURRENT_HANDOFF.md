@@ -3301,3 +3301,11 @@ The PENDING_OPERATOR_DECISION -> REPLACEMENTS_RESOLVED transition is explicitly 
 Exact code/test HEAD `b57d36f04e30579cc7464d3490eea7a56f10e7af`; run `46461929505`, 4/4 SUCCESS: Windows 3,203 passed / 30 warnings; Ubuntu 3,203 passed / 28 warnings; synthetic safety 233 per OS.
 
 This is non-authorizing structural validation only. Trusted registry provenance, cryptographic attestation, phase receipt persistence and journal integration remain unresolved. No workbook or real patient data touched.
+
+## 2026-11-30 — Attestation trust boundary review
+
+The attestation claim decoder validates syntax/identity only. `require_trusted_verifier_attestation()` remains unconditional fail-closed. Registry status is 5 REPORT_ADAPTER_ONLY / 5 NOT_IMPLEMENTED / 0 IMPLEMENTED. The multi-evidence receipt bundle validator checks structural coverage and hash chaining, not authenticity.
+
+Production trust decisions still need administrator input: trust root/key custody, signed verifier release/build pinning, separation of duties, trusted time/revocation/replay/offline policy, and Windows deployment/retention controls. No key or signer was created.
+
+Next: read-only audit of journal-to-receipt linkage and crash recovery. Current journal row payload has no receipt-bundle digest; no schema/write change has been made.
