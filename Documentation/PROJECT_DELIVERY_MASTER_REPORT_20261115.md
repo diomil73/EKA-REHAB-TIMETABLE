@@ -2038,3 +2038,9 @@ This is documentation only. No journal schema, VBA, receipt store/writer, signin
 ### Proposal CI confirmation
 
 Proposal/documentation HEAD `6443c4d9e0c1f67cade14c1f567e8f006152bd8e`; run `46463880279`, 4/4 SUCCESS: Windows 3,203 passed / 30 warnings; Ubuntu 3,203 passed / 28 warnings; synthetic safety both SUCCESS. The proposal commit sequence changed documentation only; code/test baseline remains `b57d36f04e30579cc7464d3490eea7a56f10e7af`.
+
+### Proposal review refinement — genesis and receipt-v2 linkage
+
+The linkage/recovery proposal was refined to cover the PREPARED revision-0 genesis case separately from ordinary transitions and to require receipt-v2 references to the exact phase report and attestation claim. Future validation must check receipt -> report -> evidence and attestation -> report. The current code intentionally cannot create positive receipts: phase contracts are not IMPLEMENTED and trusted attestation always denies.
+
+Proposal refinement commit `2177337cd3874ff93039a8e7d3a311d2b5eae2a5`; documentation only.
