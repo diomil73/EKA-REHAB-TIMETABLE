@@ -606,13 +606,13 @@ Next PC sequence: (1) rerun MASTER renderer disposable install/readback diagnost
 
 ## 2026-11-30 — Legacy-only PATIENT_PLANNER overlap guard added; CI pending
 
-**Current branch/code-test HEAD:** `0964cacb26e3536bad70ce9e0854cf4e49a3a487` before this documentation refresh. The last exact-HEAD CI GREEN baseline is `4d240dc8e7248780994f6daa0dee5887e8375e28`, run `46441830773` (Windows 3,169 passed / 33 warnings; Ubuntu 3,169 passed / 30 warnings; synthetic safety 233 each). The newer code/test tree has not yet been confirmed GREEN; do not reuse that older run as evidence.
+**Current code/test HEAD:** `344e796b97821a5b4441cdc1655b25eb98e73a91` before this documentation refresh. The last exact-HEAD CI GREEN baseline is `4d240dc8e7248780994f6daa0dee5887e8375e28`, run `46441830773` (Windows 3,169 passed / 33 warnings; Ubuntu 3,169 passed / 30 warnings; synthetic safety 233 each). The newer code/test tree has not yet been confirmed GREEN; do not reuse that older run as evidence.
 
 A source review found that native candidate overlap validation covered unchanged PROGRAM_WEEKLY_SLOTS rows but could omit an unchanged treatment represented only in legacy PATIENT_PLANNER cells. This matters because the production reader overlays weekly data per patient+treatment pair; other legacy treatment cells remain active.
 
 Implemented:
 - Native VBA candidate validation now combines incoming slots, unchanged weekly partitions, and legacy-only PATIENT_PLANNER schedules for treatments with no weekly rows.
-- Blank day pattern and `Καθ/να` expand Monday-Friday; legacy weekday aliases are normalized, including single-letter Δ and Π.
+- Blank day pattern and all Python-reader daily aliases (`Καθ/να`, `Καθημερινά`, `Καθημερινό`) expand Monday-Friday; legacy weekday aliases are normalized, including single-letter Δ and Π.
 - Missing source headers, invalid time/day values and missing required ΦΘ/robotic therapist fail closed.
 - The combined 45/30-minute interval check still runs before the first workbook mutation.
 - Added focused source-contract tests and a new native synthetic rejection case: a legacy-only daily ΦΘ at 08:00 must reject an incoming Tuesday Εργο at 08:30 before writes.
@@ -628,7 +628,7 @@ Commits:
 - `755cd8aeb9958e768ad565494ba62e5d45346e12` — harness source-contract test.
 - `0964cacb26e3536bad70ce9e0854cf4e49a3a487` — assertion correction.
 
-**Next cloud/mobile action:** verify exact-HEAD CI for `0964cacb...`. If it fails, fix only affected tests and do not rerun unrelated green suites.
+**Next cloud/mobile action:** verify exact-HEAD CI for `344e796b...`. If it fails, fix only affected tests and do not rerun unrelated green suites.
 
 **Next PC sequence:** unchanged in substance, but the synthetic native transaction harness now has eight outputs: (1) MASTER renderer disposable install/readback; (2) transaction-module install/readback on a separate fresh disposable; (3) run the eight-output synthetic harness from scratch. Preserve all outputs/logs and stop on SAFETY_STOP. Never run the synthetic harness against H10 or a patient-care workbook.
 
