@@ -95,3 +95,28 @@ The workflow uses `--disable-warnings`; warning details are suppressed but warni
 The first three evidence kinds now have report-only adapters: PREPARED_SNAPSHOT, INPUT_AND_LEDGER_REOPEN and PROJECTIONS_REOPEN. The projection adapter composes native source capture, input/ledger, MASTER and full therapist-grid readbacks, then publishes an operation/date/source-bound report. Its synthetic tests do not authenticate the verifier or execute a user's real Excel workbook.
 
 The current registry therefore contains **3 REPORT_ADAPTER_ONLY** and **7 NOT_IMPLEMENTED** kinds. No kind is `IMPLEMENTED`; trusted signer/build provenance remains unresolved and all positive report validation remains fail-closed. The report distinguishes original `operation.source_sha256` from the current post-commit `evidence_sha256`. Gate 2 remains closed.
+
+
+## 2026-11-30 — Trust-boundary status review after multi-evidence receipt bundle validator
+
+Current verifier registry status is **5 REPORT_ADAPTER_ONLY** (PREPARED_SNAPSHOT, INPUT_AND_LEDGER_REOPEN, PROJECTIONS_REOPEN, PENDING_DECISION_INVENTORY, REPLACEMENTS_REOPEN) and **5 NOT_IMPLEMENTED** (OPERATOR_RESOLUTION, APPLIED_ARCHIVE_REOPEN, FINAL_WORKBOOK_REOPEN, FAILURE_DIAGNOSTIC, FULL_WORKBOOK_ROLLBACK). No evidence kind is IMPLEMENTED for positive phase authorization.
+
+The transaction receipt codec now has a structural complete-bundle validator. It enforces all transition evidence kinds in canonical order, one receipt per kind, unique IDs/locators, sequential receipt predecessor hashes and exact evidence artifact bytes. It does not authenticate the supplied verifier registry or any receipt/report producer. It does not close the trust gap described in this threat model.
+
+### Decisions that require administrator/operator deployment input
+
+1. **Trust root and key custody:** choose between a separately installed Windows CNG/TPM-backed non-exportable signing key/service and an independently administered signing service. No option is selected. Do not generate keys or write signing code against a self-selected trust root.
+2. **Verifier release provenance:** identify who approves releases, how the verifier executable/build hash is signed and pinned outside the workbook/reports, and how upgrades/downgrades are controlled.
+3. **Separation of duties:** define who may create an operator decision, who may execute a verifier, who may authorize/sign its attestation, and whether these identities must be distinct. The OPERATOR_RESOLUTION verifier must independently establish the decision record and actor/operation linkage; the operation enum alone is not proof.
+4. **Lifecycle controls:** decide trusted clock source, attestation expiry, key revocation/rotation, replay protection, offline operation and recovery after service/key unavailability.
+5. **Deployment and retention:** confirm Windows/Excel environment permissions, service availability, evidence retention, access auditing and minimum patient-data exposure.
+
+These are not questions to answer by assumption. They require a documented deployment owner and operational constraints before a production trust design is selected. Until then, keep `require_trusted_verifier_attestation()` unconditionally fail-closed and keep every phase report/receipt non-authorizing.
+
+### Safe work that remains possible without those decisions
+
+- Continue pure structural validation, deterministic negative tests and documentation.
+- Design crash/recovery and journal-to-receipt linkage without persisting or accepting trusted receipts.
+- Keep native Excel tests restricted to disposable synthetic XLSM copies and separate them from Python fake-COM CI.
+
+Exact latest receipt-bundle code/test HEAD: `b57d36f04e30579cc7464d3490eea7a56f10e7af`; CI run `46461929505`: Windows 3,203 passed / 30 warnings; Ubuntu 3,203 passed / 28 warnings; synthetic safety 233 passed per OS. This is source/synthetic CI only, not a trusted attestation or native operational transaction.
