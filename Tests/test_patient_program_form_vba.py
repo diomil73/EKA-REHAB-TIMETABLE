@@ -362,14 +362,16 @@ def test_program_form_exposes_read_only_grouped_expansion_validation():
     assert "ThisWorkbook.Save" not in validation
 
 
-def test_grouped_expansion_builder_blocks_uncommitted_editor_values_and_empty_clear():
+def test_grouped_expansion_builder_blocks_uncommitted_values_and_requires_explicit_existing_treatment_clear():
     code = PATIENT_PROGRAM_FORM_CODE
     start = code.index("Private Function BuildGroupedExpansionRequestArguments")
     end = code.index("Private Sub cmdValidateGroups_Click", start)
     builder = code[start:end]
     assert "Πάτησε Ενημέρωση πριν από τον έλεγχο" in builder
     assert "Πάτησε Προσθήκη πριν από τον έλεγχο" in builder
-    assert "Η αφαίρεση όλων των ομάδων δεν υποστηρίζεται ακόμη" in builder
+    assert "mHadCurrentGroups.Exists(treatment) And groupMode" in builder
+    assert '" --clear-treatment "' in builder
+    assert "Για νέα θεραπεία πρόσθεσε τουλάχιστον μία ομάδα." in builder
     assert "Δεν βρέθηκε έγκυρο κελί προέλευσης" in builder
 
 
@@ -390,3 +392,30 @@ def test_runtime_bridge_path_literals_use_stable_lowercase_windows_directory():
     assert r'"\..\python\tools\patient_program_bridge.py"' in runtime
     assert r'"\..\..\python\tools\patient_program_bridge.py"' in runtime
     assert r'"\Python\tools\patient_program_bridge.py"' not in runtime
+
+
+def test_form_tracks_original_groups_to_distinguish_explicit_clear_from_empty_new_draft():
+    code = PATIENT_PROGRAM_FORM_CODE
+    assert "Private mHadCurrentGroups As Object" in code
+    assert 'Set mHadCurrentGroups = CreateObject("Scripting.Dictionary")' in code
+    assert 'mHadCurrentGroups(treatment) = True' in code
+    builder = code[
+        code.index("Private Function BuildGroupedExpansionRequestArguments"):
+        code.index("Private Sub cmdValidateGroups_Click")
+    ]
+    assert "If groups.Count = 0 Then" in builder
+    assert "If mHadCurrentGroups.Exists(treatment) And groupMode Then" in builder
+    assert "clearPayload = treatment & "|" & CStr(mSourceCells(treatment))" in builder
+
+
+def test_form_validation_counts_explicit_clear_records_without_writing_workbook():
+    code = PATIENT_PROGRAM_FORM_CODE
+    validation = code[
+        code.index("Private Sub cmdValidateGroups_Click"):
+        code.index("Private Sub cmdGroupNew_Click")
+    ]
+    assert "Dim clearCount As Long" in validation
+    assert 'ElseIf fields(0) = "CLEAR" Then' in validation
+    assert "slotCount = 0 And clearCount = 0" in validation
+    assert "ρητές αφαιρέσεις θεραπειών" in validation
+    assert "ThisWorkbook.Save" not in validation
