@@ -21,7 +21,8 @@ from rehab_excel.daily_input_operator_resolution import (
     build_operator_resolution_record, write_operator_resolution_artifact,
 )
 from rehab_excel.daily_input_phase_verifier_contract import (
-    PhaseVerifierContractError, PhaseVerifierNotImplementedError,\n    decode_phase_verifier_report, validate_phase_verifier_report,
+    PhaseVerifierContractError, PhaseVerifierNotImplementedError,
+    decode_phase_verifier_report, validate_phase_verifier_report,
 )
 from rehab_excel.daily_input_projection_preflight import DailyInputProjectionPreflight
 from rehab_excel.daily_input_replacements_reopen_phase_adapter import (
