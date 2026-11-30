@@ -13,7 +13,7 @@ from pathlib import Path
 import sys
 import tempfile
 
-from openpyxl import Workbook
+from openpyxl import Workbook, load_workbook
 
 REPO_ROOT = Path(__file__).resolve().parents[2]
 PYTHON_ROOT = REPO_ROOT / "Python"
@@ -240,6 +240,13 @@ def _overlap_with_unchanged_treatment_response() -> str:
     ])
 
 
+def _legacy_only_overlap_response() -> str:
+    return "\\n".join([
+        f"OK\\t{PATIENT_ID}",
+        f"SLOT\\t{PATIENT_ID}\\tΕργο\\tΔΕ\\t08:30\\t\\tL2",
+    ])
+
+
 def _cell_text(worksheet, row: int, column: int) -> str:
     value = worksheet.Cells(row, column).Value
     if value is None:
@@ -275,6 +282,20 @@ def _assert_original_target_state(workbook) -> None:
     assert _cell_text(weekly, 2, 4) == "08:00"
     assert _cell_text(weekly, 2, 6) == SOURCE_CELL
     assert _cell_text(weekly, 4, 1) == ""
+    assert _cell_text(master, 2, 4) == "OLD MASTER P001"
+    assert _cell_text(master, 2, 8) == ""
+    _assert_other_patient_unchanged(workbook)
+
+
+def _assert_legacy_only_target_state(workbook) -> None:
+    planner = workbook.Worksheets("PATIENT_PLANNER")
+    weekly = workbook.Worksheets("PROGRAM_WEEKLY_SLOTS")
+    master = workbook.Worksheets("MASTER_SCHEDULE")
+    assert _cell_text(planner, 2, 2) == "08:00"
+    assert _cell_text(planner, 2, 3) == "Δε"
+    assert _cell_text(planner, 2, 4) == "Old Synthetic Therapist"
+    assert _cell_text(weekly, 2, 1) == ""
+    assert _cell_text(weekly, 3, 1) == OTHER_PATIENT_ID
     assert _cell_text(master, 2, 4) == "OLD MASTER P001"
     assert _cell_text(master, 2, 8) == ""
     _assert_other_patient_unchanged(workbook)
@@ -649,6 +670,79 @@ def _run_rejection_case(output: Path, response: str, expected_error: str) -> dic
     return {"rejected_before_write": "YES", "expected_error": expected_error}
 
 
+def _run_legacy_only_overlap_rejection(output: Path) -> dict[str, str]:
+    with tempfile.TemporaryDirectory(prefix="diomil-legacy-only-overlap-") as temp:
+        xlsx = Path(temp) / "synthetic-source.xlsx"
+        _build_synthetic_xlsx(xlsx)
+        source_workbook = load_workbook(xlsx)
+        try:
+            weekly_source = source_workbook["PROGRAM_WEEKLY_SLOTS"]
+            for column in range(1, 7):
+                weekly_source.cell(2, column).value = None
+            source_workbook.save(xlsx)
+        finally:
+            source_workbook.close()
+
+        app, workbook = _new_macro_enabled_fixture(xlsx, output, rollback=False)
+        try:
+            app.AutomationSecurity = 1
+            app.EnableEvents = False
+            caught_error = ""
+            try:
+                app.Run(
+                    f"'{workbook.Name}'!PersistGroupedPatientProgram",
+                    PATIENT_ID,
+                    _legacy_only_overlap_response(),
+                )
+            except Exception as exc:
+                caught_error = " ".join((str(exc), *(str(item) for item in getattr(exc, "args", ()))))
+            expected_error = "Grouped patient programme contains overlapping treatment intervals"
+            if not caught_error:
+                raise SyntheticPatientProgramNativeError(
+                    "Incoming slot was accepted despite a legacy-only patient schedule overlap"
+                )
+            if expected_error.casefold() not in caught_error.casefold():
+                raise SyntheticPatientProgramNativeError(
+                    "Legacy-only overlap was rejected for an unexpected reason"
+                )
+            if not bool(workbook.Saved):
+                raise SyntheticPatientProgramNativeError(
+                    "Legacy-only overlap rejection changed the synthetic workbook"
+                )
+            _assert_legacy_only_target_state(workbook)
+            workbook.Close(SaveChanges=False)
+            workbook = None
+            app.Quit()
+            app = None
+        finally:
+            if workbook is not None:
+                try:
+                    workbook.Close(SaveChanges=False)
+                except Exception:
+                    pass
+            if app is not None:
+                try:
+                    app.Quit()
+                except Exception:
+                    pass
+
+    app, workbook = _open_readonly(output)
+    try:
+        _assert_module_source(workbook, MASTER_RENDER_MODULE_NAME, MASTER_RENDER_MODULE_CODE)
+        _assert_module_source(
+            workbook, PATIENT_PROGRAM_TRANSACTION_MODULE_NAME,
+            PATIENT_PROGRAM_TRANSACTION_MODULE_CODE,
+        )
+        _assert_legacy_only_target_state(workbook)
+    finally:
+        workbook.Close(SaveChanges=False)
+        app.Quit()
+    return {
+        "rejected_before_write": "YES",
+        "expected_error": "legacy-only PATIENT_PLANNER overlap",
+    }
+
+
 def _run_rollback_case(output: Path) -> None:
     with tempfile.TemporaryDirectory(prefix="diomil-grouped-rollback-") as temp:
         xlsx = Path(temp) / "synthetic-source.xlsx"
@@ -761,6 +855,7 @@ def diagnose_synthetic_grouped_transaction(output_dir: str | Path) -> dict[str, 
         "mixed_clear": output / f"DIOMIL_SYNTH_GROUPED_MIXED_CLEAR_{stamp}.xlsm",
         "reject_clear_slot_order": output / f"DIOMIL_SYNTH_GROUPED_REJECT_CLEAR_SLOT_{stamp}.xlsm",
         "reject_unchanged_overlap": output / f"DIOMIL_SYNTH_GROUPED_REJECT_UNCHANGED_OVERLAP_{stamp}.xlsm",
+        "reject_legacy_only_overlap": output / f"DIOMIL_SYNTH_GROUPED_REJECT_LEGACY_ONLY_OVERLAP_{stamp}.xlsm",
         "rollback": output / f"DIOMIL_SYNTH_GROUPED_ROLLBACK_{stamp}.xlsm",
     }
     if any(path.exists() for path in outputs.values()):
@@ -779,6 +874,9 @@ def diagnose_synthetic_grouped_transaction(output_dir: str | Path) -> dict[str, 
         _overlap_with_unchanged_treatment_response(),
         "Grouped patient programme contains overlapping treatment intervals",
     )
+    legacy_only_overlap_rejection = _run_legacy_only_overlap_rejection(
+        outputs["reject_legacy_only_overlap"],
+    )
     _run_rollback_case(outputs["rollback"])
     return {
         "single_group": single,
@@ -787,6 +885,7 @@ def diagnose_synthetic_grouped_transaction(output_dir: str | Path) -> dict[str, 
         "mixed_slot_and_clear": mixed_clear,
         "clear_then_slot_same_treatment_rejection": clear_slot_rejection,
         "incoming_vs_unchanged_partition_overlap_rejection": unchanged_overlap_rejection,
+        "incoming_vs_legacy_only_partition_overlap_rejection": legacy_only_overlap_rejection,
         "rollback": "three-surface in-memory restore and unchanged disk readback verified",
         "outputs": {key: str(value) for key, value in outputs.items()},
     }
@@ -813,7 +912,8 @@ def main(argv: list[str] | None = None) -> int:
     print("EFA same-weekday distinct-time roundtrip: YES")
     print("Mixed SLOT+CLEAR transaction + unaffected replacement partition: YES")
     print("CLEAR-then-SLOT same-treatment order rejected before writes: YES")
-    print("Incoming slot checked against unchanged treatment partitions: YES")
+    print("Incoming slot checked against unchanged weekly treatment partitions: YES")
+    print("Incoming slot checked against legacy-only PATIENT_PLANNER partitions: YES")
     print("Other synthetic patient rows unchanged: YES")
     print("Forced post-write failure restored all three projections: YES")
     print("Read-only disk reopen after rollback unchanged: YES")
