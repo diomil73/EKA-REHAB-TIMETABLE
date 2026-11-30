@@ -2,7 +2,7 @@
 
 **Status:** Mandatory operator procedure  
 **Applies to:** All Windows PowerShell instructions for DIOMIL  
-**Last updated:** 2026-11-28
+**Last updated:** 2026-11-30
 
 ## Why this exists
 
@@ -78,3 +78,12 @@ The H10 K schema comparison of three frozen candidates is PENDING because its Po
 ## 2026-11-29 — Current patient-program native diagnostic disposition
 
 The prior H10 K schema-comparison task is closed and must not be repeated. The current PC-only follow-up is the patient-program UserForm native diagnostic, but it must not run until the exact current branch CI is confirmed GREEN for the Auto_Open pattern and lowercase Windows bridge-path source correction. After that gate, use one complete saved `.ps1` or one complete `& { ... }` submission, fast-forward only, capture the native exit code immediately, and stop on any SAFETY_STOP. Do not split try/finally blocks or continue after a failed diagnostic. See Master Guide §4.268 and the latest DIOMIL_NEXT_SESSION_HANDOVER entry.
+
+
+## 2026-11-30 — Next PC workflow: eight-output synthetic Patient Program transaction harness
+
+The MASTER renderer and PatientProgramTransaction source-install/readback diagnostics have both passed on separate disposable workbooks. Do not repeat them. The next native PC action is only:
+
+`python Python/tools/diagnose_patient_program_transaction_synthetic_native.py --output-dir <fresh Excel/previews folder>`
+
+This harness has no source-workbook argument. It creates eight new synthetic XLSM files from scratch with fictional IDs, installs the two VBA modules, executes the transaction only in those synthetic files, saves/closes/reopens read-only and verifies success/rejection/rollback scenarios. It may execute macros only inside those newly generated synthetic workbooks using isolated Excel instances. Never enable macros in H10 or another patient-care workbook for this task. Close all existing Excel windows before execution, preserve all eight candidates and the full log, and stop on any SAFETY STOP. The exact current command and evidence boundary are in Master Guide §4.288.
