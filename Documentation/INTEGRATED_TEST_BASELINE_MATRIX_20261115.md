@@ -1448,3 +1448,6 @@ Do not repeat the prior 25-pass form test result as evidence for the newer group
 
 
 | All-program-empty grouped programme | Form builder + bridge + native transaction require at least one SLOT; CLEAR-only response rejected until explicit policy approval | Focused source tests in run 46421724036 | Windows/Ubuntu 3,159 passed; safety 233 each | Fail-closed by design; no all-program-empty native scenario is run |
+
+
+| Grouped editor draft-selection safety | Guard treatment switching when selected/new group values are uncommitted; restore prior selection; reset shared group index before loading another treatment; guard New action | Code/test HEAD `442bac2dd5bcd7645d566476126f5827a1055342`; exact-HEAD CI pending | Source/test changes committed; regression test added | No local pytest or native UserForm interaction claimed; previous CI run `46421724036` predates this HEAD; grouped Save remains disabled |
