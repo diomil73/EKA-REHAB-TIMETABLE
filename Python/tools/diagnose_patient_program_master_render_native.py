@@ -85,7 +85,8 @@ def _install_and_save(path: Path, *, excel_factory):
             # Report only non-content metadata and Unicode-safe mismatch
             # signatures. Never emit VBA source text or line contents.
             changed_details = [
-                f"{name}: {_source_mismatch_summary(before_other[name], after_other[name])}"
+                f"{name}: casefold_equivalent={before_other[name].casefold() == after_other[name].casefold()}; "
+                f"{_source_mismatch_summary(before_other[name], after_other[name])}"
                 for name in changed_names
             ]
             raise PatientProgramMasterNativeDiagnosticError(
