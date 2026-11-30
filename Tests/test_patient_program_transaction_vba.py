@@ -316,3 +316,22 @@ def test_native_grouped_transaction_verifies_values_and_formats_after_snapshot_r
     assert "TxVerifySnapshot master, masterSnapshot" in error_block
     assert "rollback could not be verified; workbook state is uncertain" in error_block
 
+
+
+def test_excel_numeric_time_serials_are_validated_and_coerced_as_clock_times():
+    validator = CODE.split("Private Function TxIsValidTimeValue", 1)[1].split("End Function", 1)[0]
+    assert "IsNumeric(rawValue)" in validator
+    assert "CDbl(rawValue) >= 0# And CDbl(rawValue) < 1#" in validator
+    assert "ElseIf IsDate(rawValue) Then" in validator
+
+    coercer = CODE.split("Private Function TxCoerceTimeValue", 1)[1].split("End Function", 1)[0]
+    assert "CDate(CDbl(rawValue))" in coercer
+    assert 'Err.Raise vbObjectError + 3028' in coercer
+    assert 'Err.Raise vbObjectError + 3029' in coercer
+
+    assert "If Not TxIsValidTimeValue(weekly.Cells(rowIndex, 4).Value) Then" in CODE
+    assert 'Format$(TxCoerceTimeValue(weekly.Cells(rowIndex, 4).Value), "hh:mm")' in CODE
+    assert "If Not TxIsValidTimeValue(rawTime) Then" in CODE
+    assert "TxCoerceTimeValue(rawTime)" in CODE
+    assert "If Not IsDate(weekly.Cells(rowIndex, 4).Value) Then" not in CODE
+    assert "If Not IsDate(rawTime) Then" not in CODE
