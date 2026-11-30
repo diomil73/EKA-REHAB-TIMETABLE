@@ -725,3 +725,7 @@ No journal schema, VBA, receipt writer/store, signer, workbook or Apply/Restore 
 Exact code/test baseline before the proposal: `b57d36f04e30579cc7464d3490eea7a56f10e7af`; exact CI run `46461929505`, 4/4 SUCCESS: Windows 3,203 passed / 30 warnings; Ubuntu 3,203 passed / 28 warnings; synthetic safety 233 per OS. Current documentation/code branch HEAD before this proposal was `b15c5cc037005f365e791756eacaa688dac81e10`, run `46462910961`, 4/4 SUCCESS: Windows 3,203 passed / 30 warnings; Ubuntu 3,203 passed / 28 warnings; synthetic safety jobs both SUCCESS. The proposal itself is documentation-only; verify its exact HEAD workflow before using it as current CI evidence.
 
 Next mobile-safe step: review the proposal's bundle manifest and journal payload v2 fields for completeness, especially PREPARED revision 0, legacy history and competing/orphan bundles. Do not implement the schema or select a production trust root without the explicit design/deployment decisions listed in the proposal. PC-only native Excel tasks remain unchanged.
+
+### Documentation proposal verification
+
+Proposal/documentation branch HEAD `6443c4d9e0c1f67cade14c1f567e8f006152bd8e`; GitHub Actions run `46463880279`, 4/4 SUCCESS: Windows **3,203 passed / 30 warnings**, Ubuntu **3,203 passed / 28 warnings**, synthetic safety jobs both SUCCESS. The code/test baseline remains `b57d36f04e30579cc7464d3490eea7a56f10e7af`; the proposal added documentation only.
