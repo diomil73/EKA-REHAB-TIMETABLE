@@ -2018,3 +2018,13 @@ Evidence is Python/source CI with native capture mocked, not native Excel accept
 Added a regression to `Tests/test_daily_input_transaction_receipt.py` proving that an OPERATOR_RESOLUTION item marked `INDETERMINATE` is rejected by the success-only transaction receipt codec. This preserves the distinction between an integrity-checked operator decision artifact and a trusted verifier receipt.
 
 Exact code/test HEAD `f890a0d312c1686beb24e36da5edc0b76fba3982`; run `46456086835`, 4/4 SUCCESS: Windows 3,198 passed / 29 warnings; Ubuntu 3,198 passed / 31 warnings; synthetic safety 233 per OS.
+
+## 2026-11-30 — Complete transition receipt bundle validation
+
+Added a structural validator for the complete ordered set of transaction receipts required by one lifecycle transition. It derives evidence obligations from the state machine, requires exact one-to-one evidence-kind coverage in policy order, rejects duplicate IDs and artifact locators, validates operation/verifier bindings, checks the sequential predecessor-digest chain and verifies exact evidence artifact bytes under the evidence root.
+
+The multi-obligation PENDING_OPERATOR_DECISION -> REPLACEMENTS_RESOLVED transition is now tested as OPERATOR_RESOLUTION followed by REPLACEMENTS_REOPEN. Missing/extra/reordered/duplicate receipts, broken chain links and changed evidence bytes are negative-tested.
+
+Exact code/test HEAD `b57d36f04e30579cc7464d3490eea7a56f10e7af`; CI run `46461929505`, 4/4 SUCCESS: Windows 3,203 passed / 30 warnings; Ubuntu 3,203 passed / 28 warnings; synthetic safety 233 per OS.
+
+No authorization is added. Registry trust, cryptographic attestation, native phase verifier acceptance, receipt persistence and journal orchestration remain open. No operational workbook touched.
