@@ -85,6 +85,16 @@ def test_program_bridge_emits_every_treatment_provider_and_existing_program(monk
                     "Spec",
                     (),
                     {
+                        "treatment": "Ρομποτικό",
+                        "provider_kind": "physiotherapist",
+                        "requires_provider": False,
+                        "provider_choices": ("Φυσιο 1", "Φυσιο 2"),
+                    },
+                )(),
+                type(
+                    "Spec",
+                    (),
+                    {
                         "treatment": "Εργο",
                         "provider_kind": "occupational_therapist",
                         "requires_provider": False,
@@ -130,7 +140,7 @@ def test_program_bridge_emits_every_treatment_provider_and_existing_program(monk
     monkeypatch.setattr(
         bridge,
         "_read_patient_program_source_cells",
-        lambda *a, **k: {"ΦΘ": "G2", "Εργο": "J2", "Ανακλινόμενο": "M2"},
+        lambda *a, **k: {"ΦΘ": "G2", "Ρομποτικό": "I2", "Εργο": "J2", "Ανακλινόμενο": "M2"},
     )
 
     bridge._emit_config(Path("dummy.xlsm"), "P001")
@@ -139,9 +149,12 @@ def test_program_bridge_emits_every_treatment_provider_and_existing_program(monk
     assert "TREATMENT\t1\tΦΘ\tphysiotherapist\t1" in output
     assert "PROVIDER\tΦΘ\tΦυσιο 1" in output
     assert "SOURCE_CELL\tΦΘ\tG2" in output
+    assert "TREATMENT\t2\tΡομποτικό\tphysiotherapist\t1" in output
+    assert "PROVIDER\tΡομποτικό\tΦυσιο 1" in output
+    assert "SOURCE_CELL\tΡομποτικό\tI2" in output
     assert "SOURCE_CELL\tΕργο\tJ2" in output
-    assert "TREATMENT\t2\tΕργο\toccupational_therapist\t0" in output
-    assert "TREATMENT\t3\tΑνακλινόμενο\tnone\t0" in output
+    assert "TREATMENT\t3\tΕργο\toccupational_therapist\t0" in output
+    assert "TREATMENT\t4\tΑνακλινόμενο\tnone\t0" in output
     assert "CURRENT\tΕργο\tΤρ-Πε\t11:00\tΧειροκίνητο Όνομα" in output
     assert "DAY_PATTERN\tΔε-Τε-Πα" in output
     assert "STANDARD_SLOT\t10:00" in output
