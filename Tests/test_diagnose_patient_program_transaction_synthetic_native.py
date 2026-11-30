@@ -47,7 +47,8 @@ def test_synthetic_transaction_harness_uses_isolated_excel_and_explicit_macro_sc
     source = Path(diagnostic.__file__).read_text(encoding="utf-8")
     assert "win32com.client.DispatchEx" in source
     assert "app.EnableEvents = False" in source
-    assert "app.AutomationSecurity = 2" in source
+    assert "app.AutomationSecurity = 1" in source
+    assert "app.AutomationSecurity = 2" not in source
     assert "app.AutomationSecurity = 3" in source
     assert "install_patient_program_master_render_module" in source
     assert "install_patient_program_transaction_module" in source
