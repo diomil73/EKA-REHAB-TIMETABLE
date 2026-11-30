@@ -1,0 +1,223 @@
+from dataclasses import replace
+from datetime import date, time
+from hashlib import sha256
+import json
+
+import pytest
+
+from rehab_core.daily_state import DailySessionState, DailySessionStatus
+from rehab_core.models import Session
+from rehab_excel.daily_input_operation import (
+    DailyInputOperation, DailyInputOperationPhase as Phase,
+    advance_daily_input_operation,
+)
+from rehab_excel.daily_input_operator_resolution import (
+    OperatorResolutionError,
+    build_operator_resolution_record,
+    decode_operator_resolution_record,
+    read_operator_resolution_artifact,
+    validate_operator_resolution_record,
+    write_operator_resolution_artifact,
+)
+from rehab_excel.daily_input_pending_decision_inventory import build_pending_decision_inventory
+from rehab_excel.daily_input_projection_preflight import DailyInputProjectionPreflight
+
+
+DAY = date(2026, 11, 30)
+
+
+def fixture(mode="manual_completed"):
+    initial = DailyInputOperation("operator-resolution-demo-001", "a" * 64, DAY.isoformat())
+    committed = advance_daily_input_operation(initial, Phase.INPUT_AND_LEDGER_COMMITTED)
+    projected = advance_daily_input_operation(committed, Phase.PROJECTIONS_VERIFIED)
+    pending_operation = advance_daily_input_operation(projected, Phase.PENDING_OPERATOR_DECISION)
+
+    sessions = (
+        Session("SESSION-001", "PATIENT-001", "THERAPIST-001", DAY, time(9, 0), "ΦΘ"),
+        Session("SESSION-002", "PATIENT-002", "THERAPIST-002", DAY, time(10, 0), "ΦΘ"),
+    )
+    states = tuple(
+        DailySessionState(
+            item.session_id, item.patient_id, DAY, DailySessionStatus.THERAPIST_ABSENT,
+            item.therapist_id, item.start_time, None, None, reason="synthetic absence",
+        )
+        for item in sessions
+    )
+    preflight = DailyInputProjectionPreflight(
+        service_date=DAY, baseline_date=date(2026, 1, 5),
+        source_workbook_sha256="b" * 64, patients=(), settings=None,
+        stable_base_entries=(), effective_base_entries=(), recurring_changes=(),
+        patient_exits=(), sessions=sessions, daily_input=None, replacements=(),
+        states=states, students=(), expected_projection=(),
+        expected_therapist_grid=None, approved_shared_memberships=(),
+    )
+    inventory = build_pending_decision_inventory(projected, pending_operation, preflight)
+    resolved_operation = advance_daily_input_operation(
+        pending_operation, Phase.REPLACEMENTS_RESOLVED, operator_resolution=mode,
+    )
+    return pending_operation, resolved_operation, inventory
+
+
+def build(pending, resolved, inventory, **overrides):
+    args = {
+        "decision_record_id": "decision-20261130-001",
+        "resolution_mode": resolved.operator_resolution,
+        "target_session_ids": tuple(item.session_id for item in inventory.targets),
+    }
+    args.update(overrides)
+    return build_operator_resolution_record(
+        pending, resolved, inventory, **args,
+    )
+
+
+@pytest.mark.parametrize("mode", ["automatic_accepted", "manual_completed"])
+def test_operator_resolution_is_explicitly_bound_to_operation_inventory_mode_and_all_targets(mode):
+    pending, resolved, inventory = fixture(mode)
+    record = build(pending, resolved, inventory)
+    assert record.operation_id == pending.operation_id
+    assert record.operation_source_sha256 == pending.source_sha256
+    assert record.service_date == pending.service_date
+    assert record.pending_inventory_sha256 == inventory.inventory_sha256
+    assert record.resolution_mode == mode
+    assert record.target_session_ids == tuple(sorted(item.session_id for item in inventory.targets))
+    assert record.decision_record_id == "decision-20261130-001"
+    assert record.record_sha256 == sha256(
+        json.dumps(record.unsigned_dict(), ensure_ascii=True, allow_nan=False,
+                   sort_keys=True, separators=(",", ":")).encode("ascii")
+    ).hexdigest()
+
+
+def test_builder_requires_explicit_mode_instead_of_infering_only_from_lifecycle_enum():
+    pending, resolved, inventory = fixture("manual_completed")
+    with pytest.raises(OperatorResolutionError, match="identity or resolution mode"):
+        build_operator_resolution_record(
+            pending, resolved, inventory,
+            decision_record_id="decision-001",
+            resolution_mode="automatic_accepted",
+            target_session_ids=tuple(item.session_id for item in inventory.targets),
+        )
+
+
+@pytest.mark.parametrize("targets", [
+    (),
+    ("SESSION-001",),
+    ("SESSION-001", "SESSION-002", "SESSION-EXTRA"),
+    ("SESSION-001", "SESSION-001"),
+])
+def test_builder_rejects_empty_incomplete_extra_or_duplicate_target_set(targets):
+    pending, resolved, inventory = fixture()
+    with pytest.raises(OperatorResolutionError, match="target-session"):
+        build(pending, resolved, inventory, target_session_ids=targets)
+
+
+def test_builder_rejects_decision_record_id_and_noncanonical_target_types():
+    pending, resolved, inventory = fixture()
+    with pytest.raises(OperatorResolutionError, match="decision identity"):
+        build(pending, resolved, inventory, decision_record_id="../outside")
+    with pytest.raises(OperatorResolutionError, match="tuple"):
+        build(pending, resolved, inventory, target_session_ids=list(
+            item.session_id for item in inventory.targets
+        ))
+
+
+def test_builder_rejects_wrong_operation_inventory_or_transition():
+    pending, resolved, inventory = fixture()
+    with pytest.raises(OperatorResolutionError, match="transition"):
+        build_operator_resolution_record(
+            pending, pending, inventory,
+            decision_record_id="decision-001",
+            resolution_mode="manual_completed",
+            target_session_ids=tuple(item.session_id for item in inventory.targets),
+        )
+    with pytest.raises(OperatorResolutionError, match="prior operation"):
+        build_operator_resolution_record(
+            replace(pending, operation_id="OTHER-OP"), resolved, inventory,
+            decision_record_id="decision-001",
+            resolution_mode="manual_completed",
+            target_session_ids=tuple(item.session_id for item in inventory.targets),
+        )
+
+
+def test_record_decoder_rejects_tampering_noncanonical_json_and_extra_fields():
+    pending, resolved, inventory = fixture()
+    record = build(pending, resolved, inventory)
+    encoded = record.to_json()
+    assert decode_operator_resolution_record(encoded) == record
+    assert decode_operator_resolution_record(encoded.encode("utf-8")) == record
+
+    tampered = record.to_dict()
+    tampered["resolution_mode"] = "automatic_accepted"
+    with pytest.raises(OperatorResolutionError, match="digest mismatch"):
+        decode_operator_resolution_record(tampered)
+
+    extra = record.to_dict()
+    extra["operator_verified"] = True
+    with pytest.raises(OperatorResolutionError, match="missing or unexpected"):
+        decode_operator_resolution_record(extra)
+
+    with pytest.raises(OperatorResolutionError, match="not canonical"):
+        decode_operator_resolution_record(json.dumps(record.to_dict(), indent=2))
+
+
+def test_writer_is_exclusive_and_reader_verifies_exact_artifact_bytes(tmp_path):
+    pending, resolved, inventory = fixture()
+    record = build(pending, resolved, inventory)
+    root = tmp_path / "evidence"
+    root.mkdir()
+    nested = root / "operation"
+    nested.mkdir()
+    output = nested / "operator-resolution.json"
+
+    artifact = write_operator_resolution_artifact(
+        record, evidence_root=root, artifact_path=output,
+    )
+    payload = output.read_bytes()
+    assert artifact.artifact_locator == "operation/operator-resolution.json"
+    assert artifact.artifact_sha256 == sha256(payload).hexdigest()
+    assert artifact.byte_count == len(payload)
+
+    reopened, reopened_artifact = read_operator_resolution_artifact(
+        evidence_root=root, artifact_path=output,
+    )
+    assert reopened == record
+    assert reopened_artifact == artifact
+    with pytest.raises(OperatorResolutionError, match="already exists"):
+        write_operator_resolution_artifact(
+            record, evidence_root=root, artifact_path=output,
+        )
+    assert output.read_bytes() == payload
+
+
+def test_writer_and_reader_reject_paths_outside_evidence_root(tmp_path):
+    pending, resolved, inventory = fixture()
+    record = build(pending, resolved, inventory)
+    root = tmp_path / "evidence"
+    root.mkdir()
+    outside = tmp_path / "outside.json"
+    with pytest.raises(OperatorResolutionError, match="escapes evidence root"):
+        write_operator_resolution_artifact(
+            record, evidence_root=root, artifact_path=outside,
+        )
+    outside.write_text(record.to_json(), encoding="utf-8")
+    with pytest.raises(OperatorResolutionError, match="escapes evidence root"):
+        read_operator_resolution_artifact(
+            evidence_root=root, artifact_path=outside,
+        )
+
+
+def test_writer_revalidates_caller_constructed_record():
+    pending, resolved, inventory = fixture()
+    record = build(pending, resolved, inventory)
+    forged = replace(record, record_sha256="f" * 64)
+    with pytest.raises(OperatorResolutionError, match="digest mismatch"):
+        validate_operator_resolution_record(forged)
+
+
+def test_artifact_integrity_does_not_claim_trusted_operator_authentication():
+    import inspect
+    import rehab_excel.daily_input_operator_resolution as module
+
+    source = inspect.getsource(module).lower()
+    assert "not an authenticated signature" in source
+    assert "does not authorize a journal append or apply" in source
+    assert "trusted attestation" not in source or "not" in source
