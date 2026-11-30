@@ -335,14 +335,69 @@ Private Function HasMultipleCurrentGroups() As Boolean
     Next key
 End Function
 
+Private Function GroupEditorHasUncommittedChanges() As Boolean
+    Dim groups As Collection
+    Dim item As Variant
+
+    If Len(mCurrentTreatment) = 0 Then Exit Function
+    If Not mGroupEditMode.Exists(mCurrentTreatment) Then Exit Function
+    If Not CBool(mGroupEditMode(mCurrentTreatment)) Then Exit Function
+
+    If mSelectedGroupIndex > 0 Then
+        If Not mCurrentGroups.Exists(mCurrentTreatment) Then
+            GroupEditorHasUncommittedChanges = True
+            Exit Function
+        End If
+        Set groups = mCurrentGroups(mCurrentTreatment)
+        If mSelectedGroupIndex > groups.Count Then
+            GroupEditorHasUncommittedChanges = True
+            Exit Function
+        End If
+        item = groups(mSelectedGroupIndex)
+        GroupEditorHasUncommittedChanges = _
+            (CStr(item(0)) <> Trim$(cboDayPattern.Value) Or _
+             CStr(item(1)) <> Trim$(cboTime.Value) Or _
+             CStr(item(2)) <> Trim$(cboProvider.Value))
+    Else
+        GroupEditorHasUncommittedChanges = _
+            (Len(Trim$(cboDayPattern.Value)) > 0 Or _
+             Len(Trim$(cboTime.Value)) > 0 Or _
+             Len(Trim$(cboProvider.Value)) > 0)
+    End If
+End Function
+
+Private Sub RestoreTreatmentSelection(ByVal treatment As String)
+    Dim i As Long
+
+    mLoading = True
+    For i = 0 To lstTreatments.ListCount - 1
+        If StrComp(CStr(lstTreatments.List(i, 0)), treatment, vbTextCompare) = 0 Then
+            lstTreatments.ListIndex = i
+            Exit For
+        End If
+    Next i
+    mLoading = False
+End Sub
+
 Private Sub lstTreatments_Click()
     Dim newTreatment As String
 
     If mLoading Then Exit Sub
-    SaveCurrentDraft
     If lstTreatments.ListIndex < 0 Then Exit Sub
-
     newTreatment = CStr(lstTreatments.List(lstTreatments.ListIndex, 0))
+
+    If Len(mCurrentTreatment) > 0 Then
+        If GroupEditorHasUncommittedChanges() Then
+            RestoreTreatmentSelection mCurrentTreatment
+            MsgBox "Πάτησε Ενημέρωση ή Πρόσθηκη για να διατηρηθούν οι αλλαγές της τρέχουσας ομάδας πριν αλλάξεις θεραπεία.", _
+                vbExclamation, "Ομάδες εβδομάδας"
+            Exit Sub
+        End If
+        If StrComp(newTreatment, mCurrentTreatment, vbTextCompare) = 0 Then Exit Sub
+        SaveCurrentDraft
+    End If
+
+    mSelectedGroupIndex = 0
     mCurrentTreatment = newTreatment
     mIncluded(newTreatment) = True
     RefreshTreatmentRow newTreatment
