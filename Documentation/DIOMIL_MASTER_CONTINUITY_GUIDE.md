@@ -4942,6 +4942,8 @@ Code/test HEAD `b57d36f04e30579cc7464d3490eea7a56f10e7af`; CI run `46461929505`,
 
 Documentation/code branch HEAD before proposal: `b15c5cc037005f365e791756eacaa688dac81e10`; CI run `46462910961`, 4/4 SUCCESS: Windows 3,203 passed / 30 warnings; Ubuntu 3,203 passed / 28 warnings; both synthetic safety jobs SUCCESS.
 
+Proposal/documentation exact HEAD `6443c4d9e0c1f67cade14c1f567e8f006152bd8e`; CI run `46463880279`, 4/4 SUCCESS: Windows 3,203 passed / 30 warnings; Ubuntu 3,203 passed / 28 warnings; both synthetic safety jobs SUCCESS. The proposal commits are documentation-only; code/test baseline remains `b57d36f04e30579cc7464d3490eea7a56f10e7af`.
+
 ### Next safe actions
 
 Mobile/cloud: review the proposal's manifest fields, especially previous bundle pointer and receipt-chain tip consistency; confirm the PREPARED revision 0 requirement; review how old journal payloads remain readable without being silently promoted to bundle-linked history. Do not implement the schema before a separate design approval.
