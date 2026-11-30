@@ -138,7 +138,10 @@ def test_prepared_snapshot_evidence_is_exclusive_to_revision_zero():
 
 def test_indeterminate_operator_resolution_report_cannot_be_promoted_to_success_receipt():
     with pytest.raises(TransactionReceiptError, match="Only VERIFIED evidence"):
-        create_transaction_receipt(**input_ledger_receipt_fields(
+        create_transaction_receipt(**receipt_fields(
+            journal_revision=2,
+            journal_phase=Phase.REPLACEMENTS_RESOLVED.value,
+            previous_receipt_sha256="b" * 64,
             verification_result="INDETERMINATE",
             evidence_kind=EvidenceKind.OPERATOR_RESOLUTION.value,
         ))
