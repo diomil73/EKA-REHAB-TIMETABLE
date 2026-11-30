@@ -436,6 +436,14 @@ def _run_efa_repeated_day_case(output: Path) -> dict[str, str]:
             raise SyntheticPatientProgramNativeError(
                 "EFA multiple-clock legacy cells were not cleared"
             )
+        if _cell_text(planner, 2, 2) != "08:00" or _cell_text(planner, 2, 4) != "Old Synthetic Therapist":
+            raise SyntheticPatientProgramNativeError(
+                "Unchanged ΦΘ legacy mirror was modified by EFA transaction"
+            )
+        if _cell_text(master, 2, 4) != "08:00\\nΔε\\nOld Synthetic Therapist":
+            raise SyntheticPatientProgramNativeError(
+                "Unchanged ΦΘ MASTER projection was modified by EFA transaction"
+            )
         efa_rows = []
         row = 2
         while _cell_text(weekly, row, 1):
