@@ -2449,3 +2449,12 @@ Exact-HEAD CI run `46421724036` at code/test HEAD `9fd49327e098c76c34c3461650c3f
 The full Master Continuity Guide was restored from the intact prior version and re-verified at 4,772 lines after adding §4.276. The complete historical chapters and §4.275 synthetic-harness checkpoint remain present.
 
 Next PC gates: rerun MASTER renderer diagnostic using component-name delta; run isolated transaction-module install/readback; then run the five-output synthetic native harness. Only after all native gates pass may the Save button be wired. Grouped Save remains disabled. See Master Guide §4.276.
+
+
+### 2026-11-30 — Grouped editor draft-selection safety correction
+
+A source review identified that the UserForm retained a module-level selected group index across treatment changes. This could misdirect a later Update into another treatment's ordered group collection. Uncommitted group edits/new-group values could also be silently discarded by switching treatments or pressing New.
+
+The draft-only form now compares visible values with the selected group's stored values, blocks treatment switching until Update/Add, restores the prior treatment selection when blocked, resets the selected group index before loading a different treatment, and blocks New while visible values remain uncommitted. A source-contract regression test covers these guards.
+
+Code/test HEAD: `442bac2dd5bcd7645d566476126f5827a1055342`. Exact-HEAD CI is pending; prior CI at `9fd49327e098c76c34c3461650c3f5760dbcd250` does not cover this change. No local/native Excel test is claimed. Grouped transaction remains unwired; grouped Save, Gate 2 and Apply/Restore remain closed.
