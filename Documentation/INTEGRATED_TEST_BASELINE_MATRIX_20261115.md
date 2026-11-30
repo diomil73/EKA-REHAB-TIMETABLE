@@ -1475,3 +1475,10 @@ Current native PC gates remain: MASTER renderer disposable install/readback; iso
 |---|---|---|---|
 | Legacy-only PATIENT_PLANNER candidate overlap source contract | Code/test HEAD `a3912e1c5f0acbf60fd1c6b547fa28050b65b3f3`; run `46450118539` | GREEN: Windows 3,176 passed / 30 warnings; Ubuntu 3,176 passed / 28 warnings; synthetic safety 233 passed per OS | Corrected stale test expectation only; no VBA behavior change |
 | Native grouped transaction and eight-output synthetic harness | Same code/test HEAD | PENDING PC native execution | No native VBA compile/execute or workbook transaction proof; grouped Save remains disabled |
+
+## 2026-11-30 — OPERATOR_RESOLUTION artifact/reader exact-HEAD evidence
+
+| Scope | Exact evidence | Status | Boundary |
+|---|---|---|---|
+| Explicit OPERATOR_RESOLUTION record builder, canonical decoder, evidence-root exclusive writer/readback and exact operation/inventory binding | Code/test HEAD `88ccdc819bf37a404691e8547bc6b7d9b5f26825`; run `46452119076` | GREEN: Windows 3,193 passed / 31 warnings; Ubuntu 3,193 passed / 28 warnings; synthetic safety 233 per OS | Self-digest is integrity only; no actor authentication or trusted attestation |
+| OPERATOR_RESOLUTION trusted verifier and REPLACEMENTS_REOPEN phase integration | Same code/test HEAD | NOT IMPLEMENTED / NEXT MOBILE WORK | No journal append, Apply/Restore or Gate 2 authorization |
