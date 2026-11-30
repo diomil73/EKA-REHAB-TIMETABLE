@@ -155,6 +155,66 @@ NextLine:
         Err.Raise vbObjectError + 2976, "TxParseResponse", "Grouped response contains no validated SLOT records"
 End Sub
 
+Private Function TxLastWeeklyRow(ByVal weekly As Worksheet) As Long
+    Dim colIndex As Long
+    Dim candidate As Long
+    TxLastWeeklyRow = 1
+    For colIndex = 1 To 6
+        candidate = weekly.Cells(weekly.Rows.Count, colIndex).End(xlUp).Row
+        If candidate > TxLastWeeklyRow Then TxLastWeeklyRow = candidate
+    Next colIndex
+End Function
+
+Private Sub TxValidateExistingWeeklyRows(ByVal weekly As Worksheet, ByVal planner As Worksheet, _
+                                         ByVal patients As Worksheet, ByVal lastRow As Long)
+    Dim rowIndex As Long
+    Dim patientId As String
+    Dim treatment As String
+    Dim weekdayText As String
+    Dim clockText As String
+    Dim therapist As String
+    Dim sourceCell As String
+    Dim plannerRow As Long
+    Dim patientsRow As Long
+    Dim timeCol As Long
+    Dim expectedSource As String
+    Dim collisionKey As String
+    Dim seen As Object
+    Set seen = CreateObject("Scripting.Dictionary")
+    For rowIndex = 2 To lastRow
+        If Application.CountA(weekly.Range(weekly.Cells(rowIndex, 1), weekly.Cells(rowIndex, 6))) > 0 Then
+            patientId = Trim$(CStr(weekly.Cells(rowIndex, 1).Value))
+            treatment = Trim$(CStr(weekly.Cells(rowIndex, 2).Value))
+            weekdayText = UCase$(Trim$(CStr(weekly.Cells(rowIndex, 3).Value)))
+            therapist = Trim$(CStr(weekly.Cells(rowIndex, 5).Value))
+            sourceCell = UCase$(Trim$(CStr(weekly.Cells(rowIndex, 6).Value)))
+            If Len(patientId) = 0 Or Len(treatment) = 0 Or Len(weekdayText) = 0 Or _
+               Len(sourceCell) = 0 Or Not TxKnownTreatment(treatment) Then _
+                Err.Raise vbObjectError + 2997, "TxValidateExistingWeeklyRows", "Malformed existing weekly source row"
+            Call TxWeekday(weekdayText)
+            If Not IsDate(weekly.Cells(rowIndex, 4).Value) Then _
+                Err.Raise vbObjectError + 2998, "TxValidateExistingWeeklyRows", "Invalid existing weekly time"
+            clockText = Format$(TimeValue(weekly.Cells(rowIndex, 4).Value), "hh:mm")
+            If TxRequiredProvider(treatment) And Len(therapist) = 0 Then _
+                Err.Raise vbObjectError + 2999, "TxValidateExistingWeeklyRows", "Existing weekly row has no required therapist"
+            patientsRow = TxPatientRow(patients, patientId)
+            plannerRow = TxPatientRow(planner, patientId)
+            If patientsRow = 0 Or plannerRow = 0 Then _
+                Err.Raise vbObjectError + 3000, "TxValidateExistingWeeklyRows", "Existing weekly row has no registered planner patient"
+            timeCol = TxHeaderColumn(planner, treatment & "_Ώρα")
+            If timeCol = 0 Then _
+                Err.Raise vbObjectError + 3001, "TxValidateExistingWeeklyRows", "Existing weekly row has no planner source header"
+            expectedSource = UCase$(planner.Cells(plannerRow, timeCol).Address(False, False))
+            If sourceCell <> expectedSource Then _
+                Err.Raise vbObjectError + 3002, "TxValidateExistingWeeklyRows", "Existing weekly SourceCell does not match PATIENT_PLANNER"
+            collisionKey = patientId & "|" & weekdayText & "|" & clockText
+            If seen.Exists(collisionKey) Then _
+                Err.Raise vbObjectError + 3003, "TxValidateExistingWeeklyRows", "Existing weekly patient slot collision"
+            seen.Add collisionKey, True
+        End If
+    Next rowIndex
+End Sub
+
 Private Sub TxSnapshotCell(ByVal ws As Worksheet, ByVal rowIndex As Long, ByVal colIndex As Long, _
                            ByVal snapshot As Object)
     Dim key As String
@@ -377,6 +437,8 @@ Public Sub PersistGroupedPatientProgram(ByVal patientId As String, ByVal respons
     If plannerRow = 0 Or patientsRow = 0 Then _
         Err.Raise vbObjectError + 2986, "PersistGroupedPatientProgram", "PatientID missing from planner or registry"
     masterRow = TxFindMasterRow(patients, master, patientsRow)
+    lastWeeklyRow = TxLastWeeklyRow(weekly)
+    TxValidateExistingWeeklyRows weekly, planner, patients, lastWeeklyRow
     For Each treatment In treatments.Keys
         If CStr(treatment) = "Ψυχ" Then
             For txHeaderRow = 1 To 10
