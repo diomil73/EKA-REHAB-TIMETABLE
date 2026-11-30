@@ -1,3 +1,4 @@
+import re
 from rehab_excel.patient_program_form_vba import PATIENT_PROGRAM_FORM_CODE
 from rehab_excel.patient_program_transaction_vba import (
     PATIENT_PROGRAM_TRANSACTION_MODULE_CODE as CODE,
@@ -335,6 +336,9 @@ def test_excel_numeric_time_serials_are_validated_and_coerced_as_clock_times():
     assert "TxCoerceTimeValue(rawTime)" in CODE
     assert "If Not IsDate(weekly.Cells(rowIndex, 4).Value) Then" not in CODE
     assert "If Not IsDate(rawTime) Then" not in CODE
-    assert "TimeValue(rawTime)" not in CODE
-    assert "TimeValue(weekly.Cells(rowIndex, 4).Value)" not in CODE
+    assert re.search(r"(?<![A-Za-z0-9_])TimeValue\s*\(\s*rawTime\s*\)", CODE) is None
+    assert re.search(
+        r"(?<![A-Za-z0-9_])TimeValue\s*\(\s*weekly\.Cells\(rowIndex, 4\)\.Value\s*\)",
+        CODE,
+    ) is None
     assert "If Not IsDate(planner.Cells(plannerRow, timeCol).Value)" not in CODE
