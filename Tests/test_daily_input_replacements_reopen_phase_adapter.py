@@ -256,6 +256,22 @@ def test_adapter_accepts_all_pending_targets_as_replacements_or_suspensions(tmp_
     assert report.verification_result == "VERIFIED"
 
 
+
+def test_adapter_rejects_duplicate_paired_report_identity_before_native_capture(tmp_path, monkeypatch):
+    data = fixture(tmp_path)
+    calls = []
+    monkeypatch.setattr(
+        "rehab_excel.daily_input_replacements_reopen_phase_adapter.verify_daily_input_source_native_capture_readonly",
+        lambda *a, **k: calls.append((a, k)),
+    )
+    with pytest.raises(ReplacementsReopenPhaseReportAdapterError, match="report identity mismatch"):
+        create(data, operator_resolution_report_id="replacements-report-001")
+    assert calls == []
+    assert not data["evidence"].exists()
+    assert not data["report"].exists()
+    assert not data["operator_report"].exists()
+
+
 def test_adapter_rejects_unresolved_pending_target_before_native_capture(tmp_path, monkeypatch):
     data = fixture(tmp_path, outcomes=("replacement", "unresolved"))
     calls = []
