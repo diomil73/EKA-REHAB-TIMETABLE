@@ -1489,3 +1489,9 @@ Current native PC gates remain: MASTER renderer disposable install/readback; iso
 |---|---|---|---|
 | Paired artifact read/binding, post-capture digest recheck, separate OPERATOR_RESOLUTION INDETERMINATE report and REPLACEMENTS_REOPEN report; failure/collision cases | Code/test HEAD `740875cd34d1ea8cebf9a0cf7dee426a9d4079a8`; run `46455405424` | GREEN: Windows 3,197 passed / 29 warnings; Ubuntu 3,197 passed / 31 warnings; synthetic safety 233 per OS | Native capture mocked; both verifier statuses remain non-authorizing |
 | Trusted operator identity/authentication and trusted phase verifier receipt/journal integration | Same code/test HEAD | NOT IMPLEMENTED | No phase append, Apply/Restore or Gate 2 authorization |
+
+## 2026-11-30 — INDETERMINATE operator evidence receipt rejection
+
+| Scope | Exact evidence | Status | Boundary |
+|---|---|---|---|
+| Receipt codec rejects OPERATOR_RESOLUTION `INDETERMINATE` as success receipt | Code/test HEAD `f890a0d312c1686beb24e36da5edc0b76fba3982`; run `46456086835` | GREEN: Windows 3,198 passed / 29 warnings; Ubuntu 3,198 passed / 31 warnings; synthetic safety 233 per OS | Preserves success-only receipt invariant; no phase authorization |
