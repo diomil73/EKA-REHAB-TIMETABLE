@@ -352,6 +352,7 @@ Public Sub PersistGroupedPatientProgram(ByVal patientId As String, ByVal respons
     Dim writesStarted As Boolean
     Dim errorText As String
     Dim expectedDisplay As String
+    Dim txHeaderRow As Long
 
     patientId = Trim$(patientId)
     If Len(patientId) = 0 Then Err.Raise vbObjectError + 2984, "PersistGroupedPatientProgram", "PatientID is required"
@@ -378,15 +379,12 @@ Public Sub PersistGroupedPatientProgram(ByVal patientId As String, ByVal respons
     masterRow = TxFindMasterRow(patients, master, patientsRow)
     For Each treatment In treatments.Keys
         If CStr(treatment) = "Ψυχ" Then
-            If StrComp(Trim$(CStr(master.Cells(1, 11).Value)), "ΨΥΧΟΛΟΓΟΙ", vbTextCompare) <> 0 Then
-                Dim txHeaderRow As Long
-                For txHeaderRow = 1 To 10
-                    If StrComp(Trim$(CStr(master.Cells(txHeaderRow, 2).Value)), "Θάλαμος", vbTextCompare) = 0 _
-                       And StrComp(Trim$(CStr(master.Cells(txHeaderRow, 3).Value)), "Ασθενής", vbTextCompare) = 0 Then Exit For
-                Next txHeaderRow
-                If txHeaderRow > 10 Or StrComp(Trim$(CStr(master.Cells(txHeaderRow, 11).Value)), "ΨΥΧΟΛΟΓΟΙ", vbTextCompare) <> 0 Then _
-                    Err.Raise vbObjectError + 2996, "PersistGroupedPatientProgram", "MASTER psychology column is unavailable"
-            End If
+            For txHeaderRow = 1 To 10
+                If StrComp(Trim$(CStr(master.Cells(txHeaderRow, 2).Value)), "Θάλαμος", vbTextCompare) = 0 _
+                   And StrComp(Trim$(CStr(master.Cells(txHeaderRow, 3).Value)), "Ασθενής", vbTextCompare) = 0 Then Exit For
+            Next txHeaderRow
+            If txHeaderRow > 10 Or StrComp(Trim$(CStr(master.Cells(txHeaderRow, 11).Value)), "ΨΥΧΟΛΟΓΟΙ", vbTextCompare) <> 0 Then _
+                Err.Raise vbObjectError + 2996, "PersistGroupedPatientProgram", "MASTER psychology column is unavailable"
         End If
     Next treatment
 
