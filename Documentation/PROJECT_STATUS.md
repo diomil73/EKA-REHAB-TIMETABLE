@@ -2528,3 +2528,9 @@ Next safe work: read-only review of durable journal-to-receipt linkage and crash
 Read-only audit confirms current journal rows have no receipt-bundle digest/pointer. The native sheet appender stages a row without saving; VBA supports only PREPARED persistence/readback; non-PREPARED transition tooling is proposal-only. No receipt orchestrator, durable receipt store or crash-recovery executor was found in the inspected code path.
 
 The receipt bundle validator remains structural and standalone. Next safe work is a non-mutating linkage proposal and crash-state table. No journal schema, VBA, workbook or Apply-gate change.
+
+### 2026-11-30 — Receipt-to-journal linkage proposal (design only)
+
+Completed a read-only architecture proposal at `Documentation/DAILY_INPUT_RECEIPT_JOURNAL_LINKAGE_AND_RECOVERY_PROPOSAL_20261130.md`. It covers immutable bundle manifest design, journal payload pointer alternatives, PREPARED revision 0, legacy history/migration, persistence ordering, idempotency and crash-state recovery. Option A (journal payload stores bundle locator + digest) is recommended for review only and is not approved.
+
+Status remains NOT IMPLEMENTED: no durable receipt-bundle store, journal pointer, receipt publisher, crash-recovery executor, trusted signer or phase orchestrator. No schema/VBA/workbook/Apply/Restore change. The proposal is non-authorizing and does not change Gate 2.
