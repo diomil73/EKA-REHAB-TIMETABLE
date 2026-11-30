@@ -132,6 +132,9 @@ def _emit_config(workbook: Path, patient_id: str) -> None:
 
     print("\t".join(("OK", _safe(draft.patient_id))))
     for index, spec in enumerate(draft.treatments, start=1):
+        # The editor's completeness flag follows the persisted weekly-slot contract,
+        # not the automatic solver's narrower provider-ownership policy.
+        requires_persisted_provider = spec.treatment in REQUIRES_PROVIDER
         print(
             "\t".join(
                 (
@@ -139,7 +142,7 @@ def _emit_config(workbook: Path, patient_id: str) -> None:
                     str(index),
                     _safe(spec.treatment),
                     _safe(spec.provider_kind),
-                    "1" if spec.treatment in REQUIRES_PROVIDER else "0",
+                    "1" if requires_persisted_provider else "0",
                 )
             )
         )
