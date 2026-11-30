@@ -104,3 +104,9 @@ def test_synthetic_native_harness_covers_efa_same_weekday_distinct_times():
     assert "EFA multiple-clock legacy cells were not cleared" in source
     assert "EFA distinct start times did not round-trip" in source
     assert "_run_efa_repeated_day_case(outputs[\"efa_repeat\"])" in source
+
+
+def test_efa_repeated_day_transaction_preserves_other_treatment_projection():
+    source = Path(diagnostic.__file__).read_text(encoding="utf-8")
+    assert "Unchanged ΦΘ legacy mirror was modified by EFA transaction" in source
+    assert "Unchanged ΦΘ MASTER projection was modified by EFA transaction" in source
