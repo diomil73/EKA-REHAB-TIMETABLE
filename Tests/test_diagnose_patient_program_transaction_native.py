@@ -58,6 +58,44 @@ def test_transaction_native_diagnostic_rejects_missing_source_before_creating_ou
     assert not output.exists()
 
 
+
+
+def test_transaction_native_diagnostic_preserves_failed_disposable_copy_and_reports_hash(tmp_path, monkeypatch):
+    source = tmp_path / "source.xlsm"
+    output = tmp_path / "failed-preview.xlsm"
+    source.write_bytes(b"synthetic-source-bytes")
+
+    def copy_source(src, dest):
+        dest.write_bytes(Path(src).read_bytes())
+        return {"byte_exact": True}
+
+    def fail_install(path, *, excel_factory):
+        raise diagnostic.PatientProgramTransactionNativeDiagnosticError(
+            "Unrelated VBA component inventory/source changed"
+        )
+
+    monkeypatch.setattr(diagnostic, "create_probe_copy", copy_source)
+    monkeypatch.setattr(diagnostic, "_install_and_save", fail_install)
+
+    with pytest.raises(
+        diagnostic.PatientProgramTransactionNativeDiagnosticError,
+        match="disposable output preserved",
+    ) as exc:
+        diagnostic.diagnose_patient_program_transaction_native(source, output)
+
+    assert output.exists()
+    assert output.read_bytes() == source.read_bytes()
+    assert "source_unchanged=YES" in str(exc.value)
+    assert "output_sha256=" in str(exc.value)
+
+
+def test_transaction_native_diagnostic_never_deletes_failed_output_in_cleanup_path():
+    source = Path(diagnostic.__file__).read_text(encoding="utf-8")
+    assert "output.unlink" not in source
+    assert "disposable output preserved:" in source
+    assert "output_sha256=" in source
+
+
 def test_transaction_native_diagnostic_reads_back_exact_module_source_after_reopen():
     source = Path(diagnostic.__file__).read_text(encoding="utf-8")
     assert 'PATIENT_PROGRAM_TRANSACTION_MODULE_CODE.rstrip("\\n")' in source
