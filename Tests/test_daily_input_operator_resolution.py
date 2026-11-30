@@ -213,6 +213,15 @@ def test_writer_revalidates_caller_constructed_record():
         validate_operator_resolution_record(forged)
 
 
+def test_record_rejects_noncanonical_service_date_and_control_character_target():
+    pending, resolved, inventory = fixture()
+    record = build(pending, resolved, inventory)
+    with pytest.raises(OperatorResolutionError, match="service date is invalid"):
+        validate_operator_resolution_record(replace(record, service_date="2026-2-1"))
+    with pytest.raises(OperatorResolutionError, match="target-session"):
+        build(pending, resolved, inventory, target_session_ids=("SESSION-001\\n", "SESSION-002"))
+
+
 def test_artifact_integrity_does_not_claim_trusted_operator_authentication():
     import inspect
     import rehab_excel.daily_input_operator_resolution as module
