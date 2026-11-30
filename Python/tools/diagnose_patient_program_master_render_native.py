@@ -34,9 +34,9 @@ from tools.prepare_native_probe_copy import create_probe_copy
 
 def _vba_code_casefold_preserving_literals_and_comments(source: str) -> str:
     """Normalize VBA code-token casing while preserving strings and comments exactly."""
-    normalized = source.replace("\\r\\n", "\\n").replace("\\r", "\\n")
+    normalized = source.replace("\r\n", "\n").replace("\r", "\n")
     output_lines = []
-    for line in normalized.split("\\n"):
+    for line in normalized.split("\n"):
         output = []
         index = 0
         in_string = False
@@ -75,7 +75,7 @@ def _vba_code_casefold_preserving_literals_and_comments(source: str) -> str:
             output.append(char.casefold())
             index += 1
         output_lines.append("".join(output))
-    return "\\n".join(output_lines)
+    return "\n".join(output_lines)
 
 
 def _vba_source_equal_ignoring_code_case(expected: str, actual: str) -> bool:
