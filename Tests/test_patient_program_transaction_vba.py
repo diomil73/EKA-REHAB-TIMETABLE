@@ -230,3 +230,37 @@ def test_native_grouped_transaction_accepts_clear_only_partition_only_when_other
     assert "clearTreatments.Add treatment" in parser
     assert "If slots.Count = 0 Then" in CODE
     assert "TxVerifyWeekly weekly, patientId, slots, treatments" in CODE
+
+def test_native_grouped_transaction_rejects_slot_after_clear_for_same_treatment():
+    slot_parser = CODE.split('Case "SLOT"', 1)[1].split('Case "CLEAR"', 1)[0]
+    assert "If clearTreatments.Exists(treatment) Then" in slot_parser
+    assert "Treatment cannot contain both SLOT and CLEAR records" in slot_parser
+
+
+def test_native_grouped_transaction_checks_candidate_against_unchanged_patient_partitions():
+    assert "TxValidateCandidatePatientSlots weekly, patientId, slots, treatments, lastWeeklyRow" in CODE
+    candidate_validator = CODE.split(
+        "Private Sub TxValidateCandidatePatientSlots", 1
+    )[1].split("End Sub", 1)[0]
+    assert "If Not replacingTreatments.Exists(treatment) Then" in candidate_validator
+    assert "candidateSlots.Add item" in candidate_validator
+    assert "TxValidateSlotIntervals candidateSlots" in candidate_validator
+    assert CODE.index(
+        "TxValidateCandidatePatientSlots weekly, patientId, slots, treatments, lastWeeklyRow"
+    ) < CODE.index("writesStarted = True")
+
+
+def test_native_grouped_transaction_verifies_provider_cell_cleared_for_multi_group_mirror():
+    assert "Legacy planner multi-group provider cell did not clear" in CODE
+    clear_branch = CODE.split("Legacy planner multi-group cells did not clear", 1)[1].split("End If", 2)[0]
+    assert "providerCol > 0" in clear_branch
+    assert "planner.Cells(plannerRow, providerCol).Value" in clear_branch
+
+
+def test_native_grouped_transaction_does_not_claim_rollback_after_successful_save():
+    assert "Dim commitComplete As Boolean" in CODE
+    assert "commitComplete = True" in CODE
+    error_block = CODE.split("TransactionError:", 1)[1]
+    assert "If writesStarted And Not commitComplete Then" in error_block
+    assert "transaction was saved; post-save cleanup failed. Do not retry:" in error_block
+
