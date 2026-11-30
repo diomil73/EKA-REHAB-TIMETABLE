@@ -4959,3 +4959,42 @@ The proposal was further reviewed against `daily_input_phase_verifier_contract.p
 Proposal refinement commit `2177337cd3874ff93039a8e7d3a311d2b5eae2a5`; documentation only. No schema/code/test/VBA/workbook change.
 
 Proposal-refinement documentation HEAD `070ea2bc3206bed004aabb80618d9a3e8c68a052`; GitHub Actions run `46464712652`, 4/4 SUCCESS: Windows 3,203 passed / 30 warnings; Ubuntu 3,203 passed / 28 warnings; synthetic safety both SUCCESS. The refinement was documentation-only.
+
+
+## 4.281 — MASTER native component drift diagnostic refinement (CI GREEN; PC rerun pending)
+
+**Checkpoint:** 30/11/2026. **Branch:** `work/afternoon-medical-scope-20261115`. **Live branch HEAD:** `dee353ea2938f165492c9c943cafeb4e47265ce6`.
+
+### Trigger and preserved evidence
+
+The PC MASTER renderer native diagnostic at local HEAD `8f906e174ef61fe60bacc574718a6e200c666372` stopped before Save because six unrelated existing VBA components differed in canonical source readback: `frmoutpatientschedulemanager`, `frmschedulingconflict`, `modoutpatientinsession`, `modoutpatientscheduleedit`, `modschedulingconflict`, `module7`. No component was added or missing. The diagnostic reported `source_unchanged=YES` and preserved the disposable output. The operator then ran the read-only VBA inventory audit: 66 components; original source and failed output were byte-identical with SHA-256 `ab6071296d958fe408c6ab73659886903d2d78e75c34a3253c901325d7510676`. No source code was exported by that inventory.
+
+This establishes that the saved disposable output remained byte-identical to the input; it does NOT establish why the in-memory COM/VBProject canonical source snapshots differed. Do not describe the six differences as permanent workbook edits.
+
+### Diagnostic refinement
+
+- `Python/tools/diagnose_patient_program_master_render_native.py` now appends privacy-safe per-component source drift signatures to the fail-closed error: line counts, first differing line/column, Unicode code points and SHA-256 values.
+- No VBA source is emitted in the report. The change does not weaken the equality gate or allow Save to proceed.
+- `Tests/test_diagnose_patient_program_master_render_native.py` asserts the extended safe diagnostic contract.
+- An initial CI attempt failed only because one source-contract assertion still expected the old exact error fragment. The assertion was aligned with the extended message; no production VBA change was needed.
+
+### Exact evidence
+
+Final branch HEAD: `dee353ea2938f165492c9c943cafeb4e47265ce6`.
+
+GitHub Actions run `46509905695`: **4/4 SUCCESS**.
+- Windows complete regression: 3,203 passed, 31 warnings.
+- Ubuntu complete regression: 3,203 passed, 28 warnings.
+- Synthetic safety: SUCCESS on Windows and Ubuntu.
+
+The two earlier refinement runs `46509657109` and `46509671601` failed on the stale test assertion and are superseded by the final exact-HEAD GREEN run above.
+
+### Next PC action — same first native gate, improved diagnostic only
+
+After confirming the local worktree is clean and on the expected branch, fast-forward to `dee353ea2938f165492c9c943cafeb4e47265ce6`. Rerun ONLY `Python/tools/diagnose_patient_program_master_render_native.py` against the approved disposable source `Excel/previews/H10_CC_PSYCH_NAV_MASTER_OLE_RESTORED_20261129.xlsm`, using a new timestamped output name. Preserve the prior failed output and the source. Macros remain disabled. Do not run the transaction module or eight-output harness until the MASTER gate is resolved.
+
+The new run should expose the six component-specific signatures if the same in-memory source mismatch recurs. Inspect those signatures before deciding whether a targeted normalization/readback adjustment is safe. Never suppress the mismatch or weaken unrelated-component integrity checks.
+
+### Boundaries
+
+This remains a disposable native diagnostic, not operational acceptance. No patient-care workbook was opened or modified. Grouped Patient Program Save remains unwired/disabled. The isolated transaction module gate and eight-output synthetic native harness remain pending. Gate 2, Apply/Restore and operational transactions remain closed.
