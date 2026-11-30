@@ -482,3 +482,54 @@ def test_editor_group_expansion_allows_adjacent_duration_boundaries(capsys):
     assert output.startswith("OK\tP001\n")
     assert "SLOT\tP001\tΦΘ\tΔΕ\t09:00" in output
     assert "SLOT\tP001\tΑνακλινόμενο\tΔΕ\t09:45" in output
+
+
+def test_program_bridge_parser_accepts_explicit_treatment_clear_requests():
+    args = bridge.build_parser().parse_args(
+        [
+            "expand-editor-vba",
+            "dummy.xlsm",
+            "--patient-id",
+            "P001",
+            "--clear-treatment",
+            "Εργο|G2",
+        ]
+    )
+    assert args.clear_treatment == ["Εργο|G2"]
+
+
+def test_editor_group_expansion_emits_explicit_clear_record_without_slot_rows(capsys):
+    bridge._emit_editor_grouped_slots("P001", [], ["Εργο|G2"])
+    assert capsys.readouterr().out.splitlines() == [
+        "OK\\tP001",
+        "CLEAR\\tP001\\tΕργο\\tG2",
+    ]
+
+
+def test_editor_group_expansion_emits_slots_and_explicit_clear_partitions(capsys):
+    bridge._emit_editor_grouped_slots(
+        "P001",
+        ["Λογο|ΔΕ|10:00||H2"],
+        ["Εργο|G2"],
+    )
+    lines = capsys.readouterr().out.splitlines()
+    assert lines[0] == "OK\\tP001"
+    assert "SLOT\\tP001\\tΛογο\\tΔΕ\\t10:00\\t\\tH2" in lines
+    assert "CLEAR\\tP001\\tΕργο\\tG2" in lines
+
+
+@pytest.mark.parametrize(
+    "requests, clears, message",
+    [
+        (["Εργο|ΔΕ|09:00||G2"], ["Εργο|G2"], "both populated and explicitly cleared"),
+        ([], ["Εργο|G2", "Εργο|G2"], "both populated and explicitly cleared"),
+        ([], ["Άγνωστη|G2"], "unsupported treatment"),
+        ([], ["Εργο|"], "blank source cell"),
+        ([], ["Εργο|G2\\tBAD"], "reserved record separator"),
+    ],
+)
+def test_editor_group_expansion_rejects_ambiguous_clear_partitions(
+    requests, clears, message
+):
+    with pytest.raises(ValueError, match=message):
+        bridge._emit_editor_grouped_slots("P001", requests, clears)
