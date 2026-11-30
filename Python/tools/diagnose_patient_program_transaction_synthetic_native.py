@@ -39,6 +39,7 @@ PATIENT_ID = "SYNTH-P001"
 OTHER_PATIENT_ID = "SYNTH-P002"
 SOURCE_CELL = "B2"
 OTHER_SOURCE_CELL = "B3"
+EFA_SOURCE_CELL = "R2"
 
 PLANNER_HEADERS = [
     "PatientID",
@@ -205,6 +206,14 @@ def _response(*, multi_group: bool) -> str:
             f"\tNew Synthetic Therapist\t{SOURCE_CELL}"
         )
     return "\n".join(lines)
+
+
+def _efa_repeated_day_response() -> str:
+    return "\\n".join([
+        f"OK\\t{PATIENT_ID}",
+        f"SLOT\\t{PATIENT_ID}\\tΕΦΑ\\tΔΕ\\t09:00\\t\\t{EFA_SOURCE_CELL}",
+        f"SLOT\\t{PATIENT_ID}\\tΕΦΑ\\tΔΕ\\t10:00\\t\\t{EFA_SOURCE_CELL}",
+    ])
 
 
 def _cell_text(worksheet, row: int, column: int) -> str:
@@ -374,6 +383,78 @@ def _run_success_case(output: Path, *, multi_group: bool) -> dict[str, str]:
         app.Quit()
 
 
+def _run_efa_repeated_day_case(output: Path) -> dict[str, str]:
+    with tempfile.TemporaryDirectory(prefix="diomil-efa-repeat-synthetic-") as temp:
+        xlsx = Path(temp) / "synthetic-source.xlsx"
+        _build_synthetic_xlsx(xlsx)
+        app, workbook = _new_macro_enabled_fixture(xlsx, output, rollback=False)
+        try:
+            app.AutomationSecurity = 1
+            app.EnableEvents = False
+            app.Run(
+                f"'{workbook.Name}'!PersistGroupedPatientProgram",
+                PATIENT_ID,
+                _efa_repeated_day_response(),
+            )
+            if not bool(workbook.Saved):
+                raise SyntheticPatientProgramNativeError(
+                    "EFA repeated-day transaction returned without saving"
+                )
+            workbook.Close(SaveChanges=False)
+            workbook = None
+            app.Quit()
+            app = None
+        finally:
+            if workbook is not None:
+                try:
+                    workbook.Close(SaveChanges=False)
+                except Exception:
+                    pass
+            if app is not None:
+                try:
+                    app.Quit()
+                except Exception:
+                    pass
+
+    app, workbook = _open_readonly(output)
+    try:
+        _assert_module_source(workbook, MASTER_RENDER_MODULE_NAME, MASTER_RENDER_MODULE_CODE)
+        _assert_module_source(
+            workbook, PATIENT_PROGRAM_TRANSACTION_MODULE_NAME,
+            PATIENT_PROGRAM_TRANSACTION_MODULE_CODE,
+        )
+        planner = workbook.Worksheets("PATIENT_PLANNER")
+        weekly = workbook.Worksheets("PROGRAM_WEEKLY_SLOTS")
+        master = workbook.Worksheets("MASTER_SCHEDULE")
+        expected = "09:00\\nΔε\\n\\n10:00\\nΔε"
+        observed = _cell_text(master, 2, 10).replace("\\r\\n", "\\n").replace("\\r", "\\n")
+        if observed != expected:
+            raise SyntheticPatientProgramNativeError(
+                f"EFA repeated-weekday MASTER readback mismatch: {observed!r}"
+            )
+        if _cell_text(planner, 2, 18) or _cell_text(planner, 2, 19):
+            raise SyntheticPatientProgramNativeError(
+                "EFA multiple-clock legacy cells were not cleared"
+            )
+        efa_rows = []
+        row = 2
+        while _cell_text(weekly, row, 1):
+            if _cell_text(weekly, row, 1) == PATIENT_ID and _cell_text(weekly, row, 2) == "ΕΦΑ":
+                efa_rows.append(row)
+            row += 1
+        if len(efa_rows) != 2:
+            raise SyntheticPatientProgramNativeError(
+                f"Expected two same-weekday EFA rows, observed {len(efa_rows)}"
+            )
+        if [_cell_text(weekly, row, 4) for row in efa_rows] != ["09:00", "10:00"]:
+            raise SyntheticPatientProgramNativeError("EFA distinct start times did not round-trip")
+        _assert_other_patient_unchanged(workbook)
+        return {"master": observed, "efa_rows": str(len(efa_rows))}
+    finally:
+        workbook.Close(SaveChanges=False)
+        app.Quit()
+
+
 def _run_rollback_case(output: Path) -> None:
     with tempfile.TemporaryDirectory(prefix="diomil-grouped-rollback-") as temp:
         xlsx = Path(temp) / "synthetic-source.xlsx"
@@ -482,16 +563,19 @@ def diagnose_synthetic_grouped_transaction(output_dir: str | Path) -> dict[str, 
     outputs = {
         "single": output / f"DIOMIL_SYNTH_GROUPED_SINGLE_{stamp}.xlsm",
         "multi": output / f"DIOMIL_SYNTH_GROUPED_MULTI_{stamp}.xlsm",
+        "efa_repeat": output / f"DIOMIL_SYNTH_GROUPED_EFA_REPEAT_{stamp}.xlsm",
         "rollback": output / f"DIOMIL_SYNTH_GROUPED_ROLLBACK_{stamp}.xlsm",
     }
     if any(path.exists() for path in outputs.values()):
         raise SyntheticPatientProgramNativeError("Synthetic output collision; no overwrite")
     single = _run_success_case(outputs["single"], multi_group=False)
     multi = _run_success_case(outputs["multi"], multi_group=True)
+    efa_repeat = _run_efa_repeated_day_case(outputs["efa_repeat"])
     _run_rollback_case(outputs["rollback"])
     return {
         "single_group": single,
         "multi_group": multi,
+        "efa_same_weekday_distinct_times": efa_repeat,
         "rollback": "three-surface in-memory restore and unchanged disk readback verified",
         "outputs": {key: str(value) for key, value in outputs.items()},
     }
@@ -515,6 +599,7 @@ def main(argv: list[str] | None = None) -> int:
     print("SYNTHETIC GROUPED PATIENT-PROGRAM NATIVE TRANSACTION GREEN")
     print("Single-group legacy mirror + MASTER readback: YES")
     print("Multi-group legacy clear + MASTER readback: YES")
+    print("EFA same-weekday distinct-time roundtrip: YES")
     print("Other synthetic patient rows unchanged: YES")
     print("Forced post-write failure restored all three projections: YES")
     print("Read-only disk reopen after rollback unchanged: YES")
