@@ -2488,3 +2488,11 @@ Added `Python/rehab_excel/daily_input_operator_resolution.py` with an explicit r
 Exact code/test HEAD `88ccdc819bf37a404691e8547bc6b7d9b5f26825`; GitHub Actions run `46452119076`, 4/4 SUCCESS: Windows 3,193 passed / 31 warnings; Ubuntu 3,193 passed / 28 warnings; synthetic safety 233 per OS.
 
 Status remains **artifact/reader source GREEN; trusted operator authentication NOT IMPLEMENTED**. The self-digest is not a signature. The `REPLACEMENTS_REOPEN` adapter still needs integration with this artifact, and both phase evidence obligations must remain distinct. No journal, Apply/Restore, Gate 2 or production workbook action is enabled.
+
+### 2026-11-30 — OPERATOR_RESOLUTION / REPLACEMENTS_REOPEN paired report integration GREEN
+
+The replacements-reopen phase adapter now requires an operator-resolution artifact, reads and rebinds it to the exact previous operation/resolved operation/pending inventory, rechecks its SHA-256 after native capture, and writes a separate `INDETERMINATE` OPERATOR_RESOLUTION report next to the REPLACEMENTS_REOPEN report. Distinct report IDs and evidence-root/path collision checks are enforced. The operator report deliberately remains non-authorizing; its verifier is NOT_IMPLEMENTED. REPLACEMENTS_REOPEN remains REPORT_ADAPTER_ONLY and is likewise rejected by positive phase validation.
+
+Exact code/test HEAD `740875cd34d1ea8cebf9a0cf7dee426a9d4079a8`; run `46455405424`, 4/4 SUCCESS: Windows 3,197 passed / 29 warnings; Ubuntu 3,197 passed / 31 warnings; synthetic safety 233 per OS.
+
+Status: paired artifact/report source path GREEN only. Native Excel capture was mocked in synthetic tests; no trusted operator authentication, phase receipt/journal integration, Apply/Restore, Gate 2 or operational acceptance. No production workbook touched.
