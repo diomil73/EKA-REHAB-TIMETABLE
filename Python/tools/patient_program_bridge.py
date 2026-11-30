@@ -209,6 +209,7 @@ def _emit_grouped_slots(patient_id: str, raw_requests: list[str]) -> None:
         programs.append(program)
         source_cells[program.treatment] = source_cell
     records = expand_grouped_program(programs, source_cells=source_cells)
+    _validate_grouped_slot_time_overlaps(records)
     print("\t".join(("OK", _safe(patient_id))))
     for record in records:
         print(
@@ -238,6 +239,43 @@ def _parse_editor_group_request(raw: str) -> tuple[str, tuple[str, str, str], st
             "Editor group requires treatment, weekday pattern, time and source cell"
         )
     return treatment, (day_pattern, clock, provider), source_cell
+
+
+def _validate_grouped_slot_time_overlaps(records) -> None:
+    """Reject overlapping appointments within the patient's complete grouped draft."""
+    weekday_patterns = {
+        "ΔΕ": "Δε", "ΤΡ": "Τρ", "ΤΕ": "Τε", "ΠΕ": "Πε", "ΠΑ": "Πα",
+    }
+    requests = [
+        AutomaticTreatmentRequest(
+            treatment=record.treatment,
+            day_pattern=weekday_patterns[record.weekday],
+            provider_id=record.therapist_name,
+            start_time=record.start_time,
+        )
+        for record in records
+    ]
+    conflicts = _program_conflicts(requests)
+    if conflicts:
+        details = []
+        for weekday_name, left, right in conflicts:
+            assert left.start_time is not None and right.start_time is not None
+            left_range = (
+                f"{left.start_time.strftime('%H:%M')}-"
+                f"{_end_time_text(left.start_time, left.treatment)}"
+            )
+            right_range = (
+                f"{right.start_time.strftime('%H:%M')}-"
+                f"{_end_time_text(right.start_time, right.treatment)}"
+            )
+            details.append(
+                f"{weekday_name}: {left.treatment} {left_range} / "
+                f"{right.treatment} {right_range}"
+            )
+        raise ValueError(
+            "Grouped patient programme contains overlapping appointments: "
+            + "; ".join(details)
+        )
 
 
 def _emit_editor_grouped_slots(patient_id: str, raw_requests: list[str]) -> None:
