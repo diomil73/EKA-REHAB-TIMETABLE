@@ -178,6 +178,9 @@ Private Sub TxParseResponse(ByVal patientId As String, ByVal response As String,
                     Err.Raise vbObjectError + 2972, "TxParseResponse", "Required therapist missing from SLOT"
                 If Len(Trim$(fields(6))) = 0 Then _
                     Err.Raise vbObjectError + 2973, "TxParseResponse", "SLOT SourceCell is blank"
+                If clearTreatments.Exists(treatment) Then _
+                    Err.Raise vbObjectError + 3017, "TxParseResponse", _
+                        "Treatment cannot contain both SLOT and CLEAR records"
                 slotKey = treatment & "|" & UCase$(Trim$(fields(3))) & "|" & UCase$(Trim$(fields(6)))
                 If treatment = "ΕΦΑ" Then slotKey = slotKey & "|" & fields(4)
                 If seen.Exists(slotKey) Then _
@@ -288,6 +291,36 @@ Private Sub TxValidateExistingWeeklyRows(ByVal weekly As Worksheet, ByVal planne
         End If
     Next rowIndex
     If existingSlots.Count > 1 Then TxValidateSlotIntervals existingSlots
+End Sub
+
+Private Sub TxValidateCandidatePatientSlots(ByVal weekly As Worksheet, ByVal patientId As String, _
+                                            ByVal slots As Collection, ByVal replacingTreatments As Object, _
+                                            ByVal lastRow As Long)
+    Dim candidateSlots As Collection
+    Dim rowIndex As Long
+    Dim treatment As String
+    Dim item As Variant
+    Set candidateSlots = New Collection
+
+    ' Preserve unaffected treatment partitions and validate them together with the incoming draft.
+    For rowIndex = 2 To lastRow
+        If StrComp(Trim$(CStr(weekly.Cells(rowIndex, 1).Value)), patientId, vbTextCompare) = 0 Then
+            treatment = Trim$(CStr(weekly.Cells(rowIndex, 2).Value))
+            If Not replacingTreatments.Exists(treatment) Then
+                candidateSlots.Add Array( _
+                    patientId, treatment, UCase$(Trim$(CStr(weekly.Cells(rowIndex, 3).Value))), _
+                    TimeValue(weekly.Cells(rowIndex, 4).Value), _
+                    Trim$(CStr(weekly.Cells(rowIndex, 5).Value)), _
+                    UCase$(Trim$(CStr(weekly.Cells(rowIndex, 6).Value))))
+            End If
+        End If
+    Next rowIndex
+
+    For Each item In slots
+        candidateSlots.Add item
+    Next item
+
+    If candidateSlots.Count > 1 Then TxValidateSlotIntervals candidateSlots
 End Sub
 
 Private Sub TxSnapshotCell(ByVal ws As Worksheet, ByVal rowIndex As Long, ByVal colIndex As Long, _
@@ -523,6 +556,7 @@ Public Sub PersistGroupedPatientProgram(ByVal patientId As String, ByVal respons
     Dim previousEvents As Boolean
     Dim eventsCaptured As Boolean
     Dim writesStarted As Boolean
+    Dim commitComplete As Boolean
     Dim errorText As String
     Dim expectedDisplay As String
     Dim txHeaderRow As Long
@@ -558,6 +592,7 @@ Public Sub PersistGroupedPatientProgram(ByVal patientId As String, ByVal respons
     masterRow = TxFindMasterRow(patients, master, patientsRow)
     lastWeeklyRow = TxLastWeeklyRow(weekly)
     TxValidateExistingWeeklyRows weekly, planner, patients, lastWeeklyRow
+    TxValidateCandidatePatientSlots weekly, patientId, slots, treatments, lastWeeklyRow
     For Each treatment In treatments.Keys
         If CStr(treatment) = "Ψυχ" Then
             For txHeaderRow = 1 To 10
@@ -711,6 +746,11 @@ Public Sub PersistGroupedPatientProgram(ByVal patientId As String, ByVal respons
             If Len(Trim$(CStr(planner.Cells(plannerRow, timeCol).Value))) > 0 Or _
                Len(Trim$(CStr(planner.Cells(plannerRow, daysCol).Value))) > 0 Then _
                 Err.Raise vbObjectError + 3008, "PersistGroupedPatientProgram", "Legacy planner multi-group cells did not clear"
+            If providerCol > 0 Then
+                If Len(Trim$(CStr(planner.Cells(plannerRow, providerCol).Value))) > 0 Then _
+                    Err.Raise vbObjectError + 3018, "PersistGroupedPatientProgram", _
+                        "Legacy planner multi-group provider cell did not clear"
+            End If
         End If
     Next treatment
 
@@ -726,6 +766,7 @@ Public Sub PersistGroupedPatientProgram(ByVal patientId As String, ByVal respons
     Next treatment
 
     ThisWorkbook.Save
+    commitComplete = True
     Application.EnableEvents = previousEvents
     eventsCaptured = False
     Exit Sub
@@ -733,7 +774,7 @@ Public Sub PersistGroupedPatientProgram(ByVal patientId As String, ByVal respons
 TransactionError:
     errorText = Err.Description
     On Error Resume Next
-    If writesStarted Then
+    If writesStarted And Not commitComplete Then
         Application.EnableEvents = False
         TxRestoreSnapshot planner, plannerSnapshot
         TxRestoreSnapshot weekly, weeklySnapshot
@@ -741,8 +782,13 @@ TransactionError:
     End If
     If eventsCaptured Then Application.EnableEvents = previousEvents
     On Error GoTo 0
-    Err.Raise vbObjectError + 2993, "PersistGroupedPatientProgram", _
-        "Grouped patient-program transaction rolled back in memory: " & errorText
+    If commitComplete Then
+        Err.Raise vbObjectError + 3019, "PersistGroupedPatientProgram", _
+            "Grouped patient-program transaction was saved; post-save cleanup failed. Do not retry: " & errorText
+    Else
+        Err.Raise vbObjectError + 2993, "PersistGroupedPatientProgram", _
+            "Grouped patient-program transaction rolled back in memory: " & errorText
+    End If
 End Sub
 
 '''
