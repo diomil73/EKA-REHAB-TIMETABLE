@@ -440,7 +440,7 @@ def _run_efa_repeated_day_case(output: Path) -> dict[str, str]:
             raise SyntheticPatientProgramNativeError(
                 "Unchanged ΦΘ legacy mirror was modified by EFA transaction"
             )
-        if _cell_text(master, 2, 4) != "08:00\\nΔε\\nOld Synthetic Therapist":
+        if _cell_text(master, 2, 4) != "08:00\nΔε\nOld Synthetic Therapist":
             raise SyntheticPatientProgramNativeError(
                 "Unchanged ΦΘ MASTER projection was modified by EFA transaction"
             )
