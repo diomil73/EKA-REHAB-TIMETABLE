@@ -123,6 +123,20 @@ def test_synthetic_native_harness_exercises_mixed_slot_clear_without_all_program
     assert "Mixed SLOT+CLEAR transaction + unaffected replacement partition: YES" in source
 
 
+
+def test_synthetic_native_harness_rejects_overlap_with_legacy_only_planner_partition():
+    source = Path(diagnostic.__file__).read_text(encoding="utf-8")
+    assert "def _legacy_only_overlap_response" in source
+    assert "def _assert_legacy_only_target_state" in source
+    assert "def _run_legacy_only_overlap_rejection" in source
+    assert "weekly_source.cell(2, column).value = None" in source
+    assert "legacy-only patient schedule overlap" in source
+    assert 'outputs["reject_legacy_only_overlap"]' in source
+    assert "incoming_vs_legacy_only_partition_overlap_rejection" in source
+    assert "Incoming slot checked against legacy-only PATIENT_PLANNER partitions: YES" in source
+
+
+
 def test_synthetic_native_clear_harness_preserves_unrelated_treatment_projection():
     source = Path(diagnostic.__file__).read_text(encoding="utf-8")
     clear_block = source[
