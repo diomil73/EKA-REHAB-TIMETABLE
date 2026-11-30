@@ -24,6 +24,7 @@ from rehab_excel.patient_program_groups import (
     serialize_editor_groups,
 )
 from rehab_excel.reader import read_base_schedule, read_settings
+from rehab_excel.weekly_slots_source import REQUIRES_PROVIDER
 from rehab_excel.afternoon_patient_form_state import (
     read_afternoon_patient_form_state,
     afternoon_form_rows,
@@ -138,7 +139,7 @@ def _emit_config(workbook: Path, patient_id: str) -> None:
                     str(index),
                     _safe(spec.treatment),
                     _safe(spec.provider_kind),
-                    "1" if spec.requires_provider else "0",
+                    "1" if spec.treatment in REQUIRES_PROVIDER else "0",
                 )
             )
         )
