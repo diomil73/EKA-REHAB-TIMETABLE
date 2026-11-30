@@ -112,27 +112,25 @@ def test_efa_repeated_day_transaction_preserves_other_treatment_projection():
     assert "Unchanged ΦΘ MASTER projection was modified by EFA transaction" in source
 
 
-def test_synthetic_native_harness_exercises_clear_only_and_mixed_slot_clear():
+def test_synthetic_native_harness_exercises_mixed_slot_clear_without_all_program_empty():
     source = Path(diagnostic.__file__).read_text(encoding="utf-8")
     assert 'f"CLEAR\\t{PATIENT_ID}\\tΦΘ\\t{SOURCE_CELL}"' in source
     assert 'f"SLOT\\t{PATIENT_ID}\\tΕργο\\tΔΕ\\t09:00\\t\\tL2"' in source
-    assert "def _run_clear_case(output: Path, *, mixed: bool)" in source
-    assert "_run_clear_case(outputs[\"clear_only\"], mixed=False)" in source
-    assert "_run_clear_case(outputs[\"mixed_clear\"], mixed=True)" in source
-    assert "CLEAR-only transaction left target weekly rows" in source
+    assert "def _run_mixed_clear_case(output: Path)" in source
+    assert '_run_mixed_clear_case(outputs["mixed_clear"])' in source
+    assert '"clear_only"' not in source
     assert "Mixed clear did not preserve the replacement Εργο partition" in source
-    assert "Explicit CLEAR-only transaction + blank MASTER readback: YES" in source
     assert "Mixed SLOT+CLEAR transaction + unaffected replacement partition: YES" in source
 
 
 def test_synthetic_native_clear_harness_preserves_unrelated_treatment_projection():
     source = Path(diagnostic.__file__).read_text(encoding="utf-8")
     clear_block = source[
-        source.index("def _run_clear_case"):
+        source.index("def _run_mixed_clear_case"):
         source.index("def _run_rollback_case")
     ]
     assert "Explicit ΦΘ clear did not clear legacy PATIENT_PLANNER cells" in clear_block
     assert "Explicit ΦΘ clear did not clear MASTER display" in clear_block
-    assert "CLEAR-only transaction changed unrelated Εργο planner cells" in clear_block
-    assert "CLEAR-only transaction changed unrelated Εργο MASTER cell" in clear_block
+    assert "Mixed clear did not preserve the single-group Εργο legacy mirror" in clear_block
+    assert "Mixed clear did not render the replacement Εργο MASTER cell" in clear_block
     assert "_assert_other_patient_unchanged(workbook)" in clear_block
