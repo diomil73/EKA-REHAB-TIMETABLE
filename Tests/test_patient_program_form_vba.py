@@ -257,6 +257,28 @@ def test_single_current_row_remains_compatible_with_legacy_editor():
     assert "If CurrentGroupCount(treatment) <> 1 Then Exit Sub" in code
     assert "If CurrentGroupCount(treatment) > 1 Then Exit Function" in code
 
+def test_grouped_editor_switch_resets_selection_and_blocks_uncommitted_changes():
+    code = PATIENT_PROGRAM_FORM_CODE
+    guard_start = code.index("Private Function GroupEditorHasUncommittedChanges")
+    guard_end = code.index("Private Sub RestoreTreatmentSelection", guard_start)
+    guard = code[guard_start:guard_end]
+    assert "If mSelectedGroupIndex > 0 Then" in guard
+    assert "item = groups(mSelectedGroupIndex)" in guard
+    assert "CStr(item(0)) <> Trim$(cboDayPattern.Value)" in guard
+    assert "CStr(item(1)) <> Trim$(cboTime.Value)" in guard
+    assert "CStr(item(2)) <> Trim$(cboProvider.Value)" in guard
+    assert "Len(Trim$(cboDayPattern.Value)) > 0" in guard
+
+    selection_start = code.index("Private Sub lstTreatments_Click")
+    selection_end = code.index("Private Sub SaveCurrentDraft", selection_start)
+    selection = code[selection_start:selection_end]
+    assert "If GroupEditorHasUncommittedChanges() Then" in selection
+    assert "RestoreTreatmentSelection mCurrentTreatment" in selection
+    assert selection.index("mSelectedGroupIndex = 0") < selection.index(
+        "mCurrentTreatment = newTreatment"
+    )
+    assert "SaveCurrentDraft" in selection
+
 
 
 def test_program_form_has_lossless_draft_group_editor_controls():
