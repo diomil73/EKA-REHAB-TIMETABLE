@@ -479,6 +479,6 @@ def test_editor_group_expansion_allows_adjacent_duration_boundaries(capsys):
         ],
     )
     output = capsys.readouterr().out
-    assert output.startswith("OK\\tP001\\n")
-    assert "SLOT\\tP001\\tΦΘ\\tΔΕ\\t09:00" in output
-    assert "SLOT\\tP001\\tΑνακλινόμενο\\tΔΕ\\t09:45" in output
+    assert output.startswith("OK\tP001\n")
+    assert "SLOT\tP001\tΦΘ\tΔΕ\t09:00" in output
+    assert "SLOT\tP001\tΑνακλινόμενο\tΔΕ\t09:45" in output
