@@ -243,7 +243,7 @@ def _overlap_with_unchanged_treatment_response() -> str:
 def _legacy_only_overlap_response() -> str:
     return "\n".join([
         f"OK\t{PATIENT_ID}",
-        f"SLOT\t{PATIENT_ID}\tΕργο\tΔΕ\t08:30\t\tL2",
+        f"SLOT\t{PATIENT_ID}\tΕργο\tΤΡ\t08:30\t\tL2",
     ])
 
 def _cell_text(worksheet, row: int, column: int) -> str:
@@ -291,7 +291,7 @@ def _assert_legacy_only_target_state(workbook) -> None:
     weekly = workbook.Worksheets("PROGRAM_WEEKLY_SLOTS")
     master = workbook.Worksheets("MASTER_SCHEDULE")
     assert _cell_text(planner, 2, 2) == "08:00"
-    assert _cell_text(planner, 2, 3) == "Δε"
+    assert _cell_text(planner, 2, 3) == "Καθ/να"
     assert _cell_text(planner, 2, 4) == "Old Synthetic Therapist"
     assert _cell_text(weekly, 2, 1) == ""
     assert _cell_text(weekly, 3, 1) == OTHER_PATIENT_ID
@@ -676,8 +676,10 @@ def _run_legacy_only_overlap_rejection(output: Path) -> dict[str, str]:
         source_workbook = load_workbook(xlsx)
         try:
             weekly_source = source_workbook["PROGRAM_WEEKLY_SLOTS"]
+            planner_source = source_workbook["PATIENT_PLANNER"]
             for column in range(1, 7):
                 weekly_source.cell(2, column).value = None
+            planner_source.cell(2, 3).value = "Καθ/να"
             source_workbook.save(xlsx)
         finally:
             source_workbook.close()
