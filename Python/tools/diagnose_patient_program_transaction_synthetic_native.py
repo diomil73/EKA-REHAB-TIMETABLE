@@ -64,6 +64,7 @@ ROLLBACK_RENDERER_CODE = r'''Option Explicit
 
 Public Sub RefreshMasterPatientProgram(ByVal patientId As String)
     ThisWorkbook.Worksheets("MASTER_SCHEDULE").Cells(2, 4).Value = "PARTIAL-WRITE"
+    ThisWorkbook.Worksheets("MASTER_SCHEDULE").Cells(2, 12).Value = "INJECTED-FAILURE-SEEN"
     Err.Raise vbObjectError + 3901, "SyntheticRollbackRenderer", _
         "Injected synthetic failure after partial MASTER write"
 End Sub
@@ -384,6 +385,7 @@ def _run_rollback_case(output: Path) -> None:
             # Low macro security is scoped to this newly generated, macro-only synthetic fixture.
             app.AutomationSecurity = 1
             app.EnableEvents = False
+            caught_failure = False
             try:
                 app.Run(
                     f"'{workbook.Name}'!PersistGroupedPatientProgram",
@@ -391,8 +393,8 @@ def _run_rollback_case(output: Path) -> None:
                     _response(multi_group=False),
                 )
             except Exception:
-                pass
-            else:
+                caught_failure = True
+            if not caught_failure:
                 raise SyntheticPatientProgramNativeError(
                     "Injected MASTER failure did not stop the transaction"
                 )
@@ -423,6 +425,10 @@ def _run_rollback_case(output: Path) -> None:
             if _cell_text(master, 2, 4) != "OLD MASTER P001":
                 raise SyntheticPatientProgramNativeError(
                     "Rollback did not restore MASTER after partial renderer write"
+                )
+            if _cell_text(master, 2, 12) != "INJECTED-FAILURE-SEEN":
+                raise SyntheticPatientProgramNativeError(
+                    "Injected renderer failure was not reached after partial MASTER write"
                 )
             _assert_other_patient_unchanged(workbook)
             workbook.Close(SaveChanges=False)
@@ -459,6 +465,8 @@ def _run_rollback_case(output: Path) -> None:
             raise SyntheticPatientProgramNativeError("Disk readback shows appended row after rollback")
         if _cell_text(master, 2, 4) != "OLD MASTER P001":
             raise SyntheticPatientProgramNativeError("Disk readback shows MASTER changed after rollback")
+        if _cell_text(master, 2, 12):
+            raise SyntheticPatientProgramNativeError("Test-only injected failure marker was persisted")
         _assert_other_patient_unchanged(workbook)
     finally:
         workbook.Close(SaveChanges=False)
