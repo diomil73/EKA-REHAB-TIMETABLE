@@ -9,6 +9,27 @@ PATIENT_PROGRAM_TRANSACTION_MODULE_NAME = "PatientProgramTransaction"
 
 PATIENT_PROGRAM_TRANSACTION_MODULE_CODE = r'''Option Explicit
 
+Private Function TxIsValidTimeValue(ByVal rawValue As Variant) As Boolean
+    If IsError(rawValue) Or IsNull(rawValue) Or IsEmpty(rawValue) Then Exit Function
+    If IsNumeric(rawValue) Then
+        TxIsValidTimeValue = (CDbl(rawValue) >= 0# And CDbl(rawValue) < 1#)
+    ElseIf IsDate(rawValue) Then
+        TxIsValidTimeValue = True
+    End If
+End Function
+
+Private Function TxCoerceTimeValue(ByVal rawValue As Variant) As Date
+    If IsNumeric(rawValue) Then
+        If CDbl(rawValue) < 0# Or CDbl(rawValue) >= 1# Then _
+            Err.Raise vbObjectError + 3028, "TxCoerceTimeValue", "Numeric Excel time serial is outside [0,1)"
+        TxCoerceTimeValue = CDate(CDbl(rawValue))
+    ElseIf IsDate(rawValue) Then
+        TxCoerceTimeValue = TimeValue(rawValue)
+    Else
+        Err.Raise vbObjectError + 3029, "TxCoerceTimeValue", "Value is not a valid time"
+    End If
+End Function
+
 Private Function TxHeaderColumn(ByVal ws As Worksheet, ByVal headerName As String) As Long
     Dim lastCol As Long
     Dim colIndex As Long
@@ -299,9 +320,9 @@ Private Sub TxValidateExistingWeeklyRows(ByVal weekly As Worksheet, ByVal planne
                Len(sourceCell) = 0 Or Not TxKnownTreatment(treatment) Then _
                 Err.Raise vbObjectError + 2997, "TxValidateExistingWeeklyRows", "Malformed existing weekly source row"
             Call TxWeekday(weekdayText)
-            If Not IsDate(weekly.Cells(rowIndex, 4).Value) Then _
+            If Not TxIsValidTimeValue(weekly.Cells(rowIndex, 4).Value) Then _
                 Err.Raise vbObjectError + 2998, "TxValidateExistingWeeklyRows", "Invalid existing weekly time"
-            clockText = Format$(TimeValue(weekly.Cells(rowIndex, 4).Value), "hh:mm")
+            clockText = Format$(TxCoerceTimeValue(weekly.Cells(rowIndex, 4).Value), "hh:mm")
             If TxRequiredProvider(treatment) And Len(therapist) = 0 Then _
                 Err.Raise vbObjectError + 2999, "TxValidateExistingWeeklyRows", "Existing weekly row has no required therapist"
             patientsRow = TxPatientRow(patients, patientId)
@@ -324,7 +345,7 @@ Private Sub TxValidateExistingWeeklyRows(ByVal weekly As Worksheet, ByVal planne
                 Err.Raise vbObjectError + 3003, "TxValidateExistingWeeklyRows", "Existing weekly patient slot collision"
             seen.Add collisionKey, True
             existingSlots.Add Array(patientId, treatment, weekdayText, _
-                                    TimeValue(weekly.Cells(rowIndex, 4).Value), therapist, sourceCell)
+                                    TxCoerceTimeValue(weekly.Cells(rowIndex, 4).Value), therapist, sourceCell)
         End If
     Next rowIndex
     If existingSlots.Count > 1 Then TxValidateSlotIntervals existingSlots
@@ -368,7 +389,7 @@ Private Sub TxValidateCandidatePatientSlots(ByVal weekly As Worksheet, ByVal pla
                 weeklyTreatments(treatment) = True
                 candidateSlots.Add Array( _
                     patientId, treatment, UCase$(Trim$(CStr(weekly.Cells(rowIndex, 3).Value))), _
-                    TimeValue(weekly.Cells(rowIndex, 4).Value), _
+                    TxCoerceTimeValue(weekly.Cells(rowIndex, 4).Value), _
                     Trim$(CStr(weekly.Cells(rowIndex, 5).Value)), _
                     UCase$(Trim$(CStr(weekly.Cells(rowIndex, 6).Value))))
             End If
@@ -395,7 +416,7 @@ Private Sub TxValidateCandidatePatientSlots(ByVal weekly As Worksheet, ByVal pla
                     "Legacy PATIENT_PLANNER source headers are incomplete"
             rawTime = planner.Cells(plannerRow, timeCol).Value
             If Len(Trim$(CStr(rawTime))) > 0 Then
-                If Not IsDate(rawTime) Then _
+                If Not TxIsValidTimeValue(rawTime) Then _
                     Err.Raise vbObjectError + 3026, "TxValidateCandidatePatientSlots", _
                         "Legacy PATIENT_PLANNER time is invalid"
                 providerHeader = TxProviderHeader(treatment)
@@ -413,7 +434,7 @@ Private Sub TxValidateCandidatePatientSlots(ByVal weekly As Worksheet, ByVal pla
                 If Len(dayPattern) = 0 Or TxIsDailyPattern(dayPattern) Then
                     For Each dayItem In Array("ΔΕ", "ΤΡ", "ΤΕ", "ΠΕ", "ΠΑ")
                         candidateSlots.Add Array( _
-                            patientId, treatment, CStr(dayItem), TimeValue(rawTime), therapist, sourceCell)
+                            patientId, treatment, CStr(dayItem), TxCoerceTimeValue(rawTime), therapist, sourceCell)
                     Next dayItem
                 Else
                     normalizedPattern = Replace(Replace(dayPattern, "–", "-"), "—", "-")
