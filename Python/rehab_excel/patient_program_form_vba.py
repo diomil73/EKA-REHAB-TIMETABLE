@@ -742,9 +742,9 @@ Private Sub cmdValidateGroups_Click()
         End If
 NextValidationLine:
     Next i
-    If slotCount = 0 And clearCount = 0 Then
+    If slotCount = 0 Then
         Err.Raise vbObjectError + 2948, "cmdValidateGroups_Click", _
-            "Ο έλεγχος δεν επέστρεψε εγγραφές ή ρητές αφαιρέσεις."
+            "Δεν επιτρέπεται η αφαίρεση όλων των ενεργών θεραπειών πριν εγκριθεί ρητά η περίπτωση κενού προγράμματος."
     End If
     lblStatus.Caption = "Ο έλεγχος ολοκληρώθηκε: " & CStr(slotCount) & _
         " εβδομαδιαίες εγγραφές, " & CStr(clearCount) & _
