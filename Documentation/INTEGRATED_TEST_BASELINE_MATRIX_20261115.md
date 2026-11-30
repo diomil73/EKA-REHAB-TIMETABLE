@@ -1514,3 +1514,14 @@ Current native PC gates remain: MASTER renderer disposable install/readback; iso
 | PREPARED genesis and receipt-v2 report/attestation linkage refinement | Proposal commit `2177337cd3874ff93039a8e7d3a311d2b5eae2a5` | DESIGN ONLY | No implementation or tests; ordinary transition bundle validator cannot handle PREPARED revision 0; current receipt v1 lacks report/attestation pointers |
 
 | Proposal refinement exact HEAD `070ea2bc3206bed004aabb80618d9a3e8c68a052` | GitHub Actions `46464712652` | GREEN: Windows 3,203 passed / 30 warnings; Ubuntu 3,203 passed / 28 warnings; synthetic safety both SUCCESS | Documentation-only; no new implementation coverage |
+
+
+## 2026-11-30 — Patient Program native module install/readback gates
+
+| Scope | Evidence | Status | Boundary / next action |
+|---|---|---|---|
+| MASTER renderer native module install/save/close/read-only-reopen | Operator run 2026-11-30; `H10_MASTER_FINAL_NATIVE_20261130_230549.xlsm`; 66 unrelated components preserved, 67 after reopen; source unchanged | **GREEN** | No patient data; renderer not invoked; not render acceptance |
+| PatientProgramTransaction native module install/save/close/read-only-reopen | Operator run 2026-11-30; `H10_TRANSACTION_NATIVE_RETRY_20261130_231752.xlsm`; 67 unrelated components preserved, 68 after reopen; source unchanged | **GREEN** | No patient data; transaction not invoked; not transaction/rollback acceptance |
+| Exact executable code/test CI | HEAD `bca66cd6bcf54b0154f6c7d6a638f10d8b481e49`; Actions `46514246217` | **GREEN 4/4** | Windows 3,207 passed / 29 warnings; Ubuntu 3,207 passed / 31 warnings; synthetic safety 233 per OS |
+| Eight-output from-scratch synthetic native transaction harness | `Python/tools/diagnose_patient_program_transaction_synthetic_native.py` | **PENDING PC** | Must run only in fresh synthetic XLSM fixtures with fictional IDs; no source workbook argument; preserve eight outputs/log; verify all three projections and pre-save rollback |
+| Grouped Save / native UserForm integration | UserForm still not wired to `PersistGroupedPatientProgram` | **NOT IMPLEMENTED / NOT ACCEPTED** | Keep grouped Save disabled until harness GREEN and remaining acceptance review |
