@@ -681,3 +681,15 @@ Added a focused regression in `Tests/test_daily_input_transaction_receipt.py`: a
 Exact code/test HEAD `f890a0d312c1686beb24e36da5edc0b76fba3982`; GitHub Actions run `46456086835`, 4/4 SUCCESS: Windows **3,198 passed / 29 warnings**, Ubuntu **3,198 passed / 31 warnings**, synthetic safety **233 passed** on each OS.
 
 The next mobile-safe step is a read-only review of the transaction receipt/lifecycle handoff: establish how multiple evidence receipts for the same transition are chained and where the trusted verifier registry/attestation is sourced. Keep OPERATOR_RESOLUTION non-authorizing until a real trusted verifier exists. No receipt is being minted for the current INDETERMINATE report. No journal append, Apply/Restore, Gate 2 or production workbook changes.
+
+## 2026-11-30 — Complete multi-evidence receipt bundle structural validator GREEN
+
+Added `validate_transition_receipt_bundle()` in `daily_input_transaction_receipt.py`. It derives the full evidence obligation tuple from the lifecycle transition and requires exactly one receipt per obligation, in canonical policy order. It enforces unique receipt IDs and artifact locators, binds each receipt to the exact operation/revision and verifier label, chains each receipt to the previous receipt digest, and hashes every exact evidence artifact under the evidence root.
+
+For `PENDING_OPERATOR_DECISION -> REPLACEMENTS_RESOLVED`, the chain order is OPERATOR_RESOLUTION then REPLACEMENTS_REOPEN. Synthetic tests reject missing/extra, reordered/duplicate, broken predecessor and changed evidence bytes.
+
+Exact code/test HEAD `b57d36f04e30579cc7464d3490eea7a56f10e7af`; CI run `46461929505`, 4/4 SUCCESS: Windows 3,203 passed / 30 warnings; Ubuntu 3,203 passed / 28 warnings; synthetic safety 233 passed per OS.
+
+Boundary: structural receipt-bundle integrity only, not verifier authenticity or journal/Apply authorization. The passed verifier registry must still originate from a future independently trusted build manifest. OPERATOR_RESOLUTION is still INDETERMINATE / NOT_IMPLEMENTED; REPLACEMENTS_REOPEN is REPORT_ADAPTER_ONLY. No production workbook touched.
+
+Next mobile-safe review: inspect the trust-boundary design and determine which trust-provider deployment facts are already fixed versus which require an explicit administrator decision. Do not select key custody, create keys or implement a self-trusting signer without that decision. PC-only native Excel tasks remain unchanged.
