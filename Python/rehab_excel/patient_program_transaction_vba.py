@@ -391,6 +391,42 @@ Private Function TxExpectedDisplay(ByVal treatment As String, ByVal slots As Col
     Next key
 End Function
 
+Private Function TxSingleLegacyGroup(ByVal treatment As String, ByVal slots As Collection, _
+                                        ByRef startTime As Date, ByRef dayPattern As String, _
+                                        ByRef providerText As String) As Boolean
+    Dim item As Variant
+    Dim groupKey As String
+    Dim firstKey As String
+    Dim seenDays As Object
+    Dim days As Collection
+    Dim dayValue As Variant
+    Set seenDays = CreateObject("Scripting.Dictionary")
+    Set days = New Collection
+    For Each item In slots
+        If StrComp(CStr(item(1)), treatment, vbTextCompare) = 0 Then
+            groupKey = Format$(item(3), "hh:mm") & Chr$(30) & CStr(item(4))
+            If Len(firstKey) = 0 Then
+                firstKey = groupKey
+                startTime = CDate(item(3))
+                providerText = CStr(item(4))
+            ElseIf StrComp(groupKey, firstKey, vbBinaryCompare) <> 0 Then
+                Exit Function
+            End If
+            If Not seenDays.Exists(CStr(item(2))) Then
+                seenDays.Add CStr(item(2)), True
+                days.Add TxWeekday(CStr(item(2)))
+            End If
+        End If
+    Next item
+    If Len(firstKey) = 0 Then Exit Function
+    dayPattern = ""
+    For Each dayValue In days
+        If Len(dayPattern) > 0 Then dayPattern = dayPattern & "-"
+        dayPattern = dayPattern & CStr(dayValue)
+    Next dayValue
+    TxSingleLegacyGroup = True
+End Function
+
 Private Sub TxVerifyWeekly(ByVal weekly As Worksheet, ByVal patientId As String, _
                            ByVal slots As Collection, ByVal treatments As Object)
     Dim expected As Object
@@ -464,6 +500,10 @@ Public Sub PersistGroupedPatientProgram(ByVal patientId As String, ByVal respons
     Dim errorText As String
     Dim expectedDisplay As String
     Dim txHeaderRow As Long
+    Dim legacyStartTime As Date
+    Dim legacyDayPattern As String
+    Dim legacyProvider As String
+    Dim hasLegacyMirror As Boolean
 
     patientId = Trim$(patientId)
     If Len(patientId) = 0 Then Err.Raise vbObjectError + 2984, "PersistGroupedPatientProgram", "PatientID is required"
@@ -607,12 +647,31 @@ Public Sub PersistGroupedPatientProgram(ByVal patientId As String, ByVal respons
         providerHeader = TxProviderHeader(CStr(treatment))
         providerCol = 0
         If Len(providerHeader) > 0 Then providerCol = TxHeaderColumn(planner, providerHeader)
-        planner.Cells(plannerRow, timeCol).ClearContents
-        planner.Cells(plannerRow, daysCol).ClearContents
-        If providerCol > 0 Then planner.Cells(plannerRow, providerCol).ClearContents
-        If Len(Trim$(CStr(planner.Cells(plannerRow, timeCol).Value))) > 0 Or _
-           Len(Trim$(CStr(planner.Cells(plannerRow, daysCol).Value))) > 0 Then _
-            Err.Raise vbObjectError + 2990, "PersistGroupedPatientProgram", "Legacy planner cells did not clear"
+        legacyDayPattern = ""
+        legacyProvider = ""
+        hasLegacyMirror = TxSingleLegacyGroup( _
+            CStr(treatment), slots, legacyStartTime, legacyDayPattern, legacyProvider)
+        If hasLegacyMirror Then
+            planner.Cells(plannerRow, timeCol).Value = legacyStartTime
+            planner.Cells(plannerRow, timeCol).NumberFormat = "hh:mm"
+            planner.Cells(plannerRow, daysCol).Value = legacyDayPattern
+            If providerCol > 0 Then planner.Cells(plannerRow, providerCol).Value = legacyProvider
+            If Not IsDate(planner.Cells(plannerRow, timeCol).Value) Or _
+               Format$(planner.Cells(plannerRow, timeCol).Value, "hh:mm") <> Format$(legacyStartTime, "hh:mm") Or _
+               Trim$(CStr(planner.Cells(plannerRow, daysCol).Value)) <> legacyDayPattern Then _
+                Err.Raise vbObjectError + 2990, "PersistGroupedPatientProgram", "Legacy planner single-group mirror readback mismatch"
+            If providerCol > 0 Then
+                If Trim$(CStr(planner.Cells(plannerRow, providerCol).Value)) <> legacyProvider Then _
+                    Err.Raise vbObjectError + 3007, "PersistGroupedPatientProgram", "Legacy planner provider mirror readback mismatch"
+            End If
+        Else
+            planner.Cells(plannerRow, timeCol).ClearContents
+            planner.Cells(plannerRow, daysCol).ClearContents
+            If providerCol > 0 Then planner.Cells(plannerRow, providerCol).ClearContents
+            If Len(Trim$(CStr(planner.Cells(plannerRow, timeCol).Value))) > 0 Or _
+               Len(Trim$(CStr(planner.Cells(plannerRow, daysCol).Value))) > 0 Then _
+                Err.Raise vbObjectError + 3008, "PersistGroupedPatientProgram", "Legacy planner multi-group cells did not clear"
+        End If
     Next treatment
 
     Application.Run "'" & ThisWorkbook.Name & "'!RefreshMasterPatientProgram", patientId
