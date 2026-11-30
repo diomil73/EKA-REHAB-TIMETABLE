@@ -464,3 +464,30 @@ The user's PC run of `diagnose_patient_program_master_render_native.py` stopped 
 The diagnostic now reports only component-name deltas: added, missing and changed component names. No VBA source or cell content is logged. Exact-HEAD CI run `46317178297` at code/test HEAD `cfe48548230fa1aa474bc229fe0e0a08d9a87e06`: Windows and Ubuntu full suites 3,104 passed each (31 warnings each), synthetic safety 233 passed each; all four jobs GREEN.
 
 Next: sync current branch HEAD, rerun on same approved disposable source with a fresh output filename. Do not manually change component names. Interpret the name-only delta first. If a pre-existing component is missing/changed, stop and investigate on a separate disposable copy. Native renderer acceptance, visual cell rendering and grouped save remain blocked.
+
+## 2026-11-30 — Latest grouped transaction handover
+
+**Latest branch HEAD before this handover update:** `64ad79fb80198cace6453e3602221961647e0df3`. Tested code/test HEAD: `0b5e2fa115234ce59d02d6b352401c18700b7ba5`. Later commits in this sequence are documentation-only.
+
+Exact-HEAD CI run `46413466606`: 4/4 jobs SUCCESS. Windows full regression 3,128 passed / 30 warnings; Ubuntu 3,128 passed / 32 warnings; synthetic safety 233 passed on each OS.
+
+### Cloud/mobile source work now staged
+- New isolated VBA standard module source: `Python/rehab_excel/patient_program_transaction_vba.py`, module name `PatientProgramTransaction`.
+- New isolated installer: `install_patient_program_transaction_module`.
+- New disposable source-only native installer/readback diagnostic: `Python/tools/diagnose_patient_program_transaction_native.py`.
+- New tests: `Tests/test_patient_program_transaction_vba.py`, `Tests/test_diagnose_patient_program_transaction_native.py`.
+- Grouped bridge now rejects interval overlaps using 45-minute standard treatment duration and 30-minute Ανακλινόμενο duration; adjacent boundaries remain allowed.
+- Transaction mirrors one unique clock/provider group back into PATIENT_PLANNER only when lossless; otherwise it clears the legacy single-value cells and leaves PROGRAM_WEEKLY_SLOTS authoritative.
+- It snapshots/verifies PATIENT_PLANNER, PROGRAM_WEEKLY_SLOTS and MASTER, saves once, and restores in-memory snapshots/events on pre-commit failure.
+
+### Do not overclaim / do not wire yet
+The module has not been installed, compiled or executed in native Excel. The new diagnostic only installs exact source into a disposable XLSM, checks unrelated VBA components, saves/closes and reopens read-only for exact source readback; it does not invoke the transaction or write patient data. No native grouped Save/Close/Reopen or durable rollback proof exists. The module is not wired to frmPatientScheduling; multi-group Save remains disabled. Explicit remove-all-groups semantics and separate therapist-capacity/cross-patient overlap checks remain unresolved. Current shared parser allows repeated weekday at distinct clocks only for ΕΦΑ; preserve this existing source contract until explicitly resolved.
+
+### Next PC sequence
+1. Close Excel and fast-forward only to the latest branch HEAD recorded after this handover commit.
+2. Rerun `Python/tools/diagnose_patient_program_master_render_native.py` on the approved disposable source, using a fresh distinct output. If it stops, inspect only the added/missing/changed component-name delta; do not bypass or rename components.
+3. Run `Python/tools/diagnose_patient_program_transaction_native.py` on the same approved disposable source with a different fresh output path. It must report exact module source readback and unrelated components unchanged.
+4. Build/use a separate clearly synthetic native workbook fixture to invoke the transaction. Test one-group mirror, multi-group clear, row reuse/append, MASTER display, exact weekly readback, forced failure restoring all three surfaces, and Save/Close/Reopen. Do not invoke it on the private H10 workbook.
+5. Only after these gates pass may the form Save button be wired to the new module. Keep grouped Save disabled until then.
+
+See Master Guide §4.274 for the full source and acceptance boundary.
