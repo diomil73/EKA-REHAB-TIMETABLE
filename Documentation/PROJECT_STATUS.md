@@ -2536,3 +2536,9 @@ Completed a read-only architecture proposal at `Documentation/DAILY_INPUT_RECEIP
 Status remains NOT IMPLEMENTED: no durable receipt-bundle store, journal pointer, receipt publisher, crash-recovery executor, trusted signer or phase orchestrator. No schema/VBA/workbook/Apply/Restore change. The proposal is non-authorizing and does not change Gate 2.
 
 **Documentation CI confirmation:** proposal/documentation HEAD `6443c4d9e0c1f67cade14c1f567e8f006152bd8e`, run `46463880279`, 4/4 SUCCESS (Windows 3,203 passed / 30 warnings; Ubuntu 3,203 passed / 28 warnings; synthetic safety both SUCCESS). Code/test baseline remains `b57d36f04e30579cc7464d3490eea7a56f10e7af`.
+
+### Proposal review refinement — genesis and report attestation binding
+
+The linkage proposal now explicitly requires a dedicated PREPARED revision-0 genesis-bundle validator and receipt-v2 fields binding exact phase-report and attestation locators/digests. The complete chain must be receipt -> report -> evidence and attestation -> exact report. The existing bundle validator is structural only; current report contract statuses and unconditional attestation denial prevent any positive receipt today.
+
+Proposal refinement commit `2177337cd3874ff93039a8e7d3a311d2b5eae2a5`. Design only; no code/schema/VBA/workbook changes.
