@@ -1996,3 +1996,11 @@ The source-contract test for the legacy-only candidate schedule was stale: it ex
 Exact code/test HEAD `a3912e1c5f0acbf60fd1c6b547fa28050b65b3f3`; GitHub Actions run `46450118539` completed 4/4 SUCCESS: Windows 3,176 passed / 30 warnings; Ubuntu 3,176 passed / 28 warnings; synthetic safety 233 passed on both OSes.
 
 Acceptance boundary: source/Python CI GREEN only. No native Excel execution, no eight-output native harness execution, no native UserForm interaction, and no operational acceptance. Grouped Save remains disconnected/disabled. No patient-care workbook or patient data was touched.
+
+## 2026-11-30 — OPERATOR_RESOLUTION explicit evidence artifact and reader
+
+Delivered source module `Python/rehab_excel/daily_input_operator_resolution.py` and `Tests/test_daily_input_operator_resolution.py`. The record is explicitly supplied and bound to operation ID, operation source digest, service date, pending inventory digest, resolution mode, decision-record ID and exact target-session set. It supports canonical decode, exclusive write, readback and independent binding recheck. The verifier contract now specifies the required binding fields.
+
+Exact code/test HEAD `88ccdc819bf37a404691e8547bc6b7d9b5f26825`; run `46452119076` 4/4 SUCCESS: Windows 3,193 passed / 31 warnings; Ubuntu 3,193 passed / 28 warnings; synthetic safety 233 passed on each OS.
+
+**Not delivered:** trusted operator identity/authentication, verifier attestation, journal integration, Apply/Restore, Gate 2, or integration into the existing REPLACEMENTS_REOPEN adapter. The artifact's self-digest proves integrity only. No native Excel or production workbook mutation.
