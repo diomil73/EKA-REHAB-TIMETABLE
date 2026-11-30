@@ -3202,3 +3202,11 @@ New source-only disposable installer/readback diagnostic: `Python/tools/diagnose
 **Not accepted:** VBA not yet natively compiled/executed; no transaction invoked; no native Save/Close/Reopen; module not wired to form; multi-group Save remains disabled. In-memory rollback is not crash-safe/durable proof. Explicit all-group removal and separate therapist-capacity/cross-patient conflict checks remain out of scope. Current shared parser permits same weekday at different clocks only for ΕΦΑ; transaction mirrors this existing rule.
 
 Next PC: run MASTER renderer native diagnostic with fresh output and interpret name-only component delta; then run transaction-module native install/readback diagnostic on approved disposable source. After both gates, create a separate synthetic workbook fixture to execute success and forced-failure rollback. Only then wire form Save. See Master Guide §4.274.
+
+### 2026-11-30 — Synthetic native grouped transaction harness prepared
+
+Added `Python/tools/diagnose_patient_program_transaction_synthetic_native.py` and focused tests. It builds fresh four-sheet XLSX fixtures with fictional IDs only, converts them to XLSM in isolated native Excel, installs the actual renderer and transaction modules, and tests: (1) one-group legacy mirror, (2) multi-group legacy clear, (3) the canonical ΕΦΑ same-weekday/distinct-clock case, and (4) a forced post-write renderer failure with three-surface rollback and unchanged disk readback. It verifies exact VBA source after Save/Close/ReadOnly-Reopen and preserves a second synthetic patient's rows. Macro security is lowered only inside a separate Excel instance for the newly generated synthetic workbook; no patient-care workbook is opened.
+
+Exact-HEAD CI run `46416168595` at code/test HEAD `90ba39ad596568ef2e1a0c43bdc75a121faf6dab`: Windows and Ubuntu full suites each 3,142 passed (32 warnings); synthetic safety 233 passed on both OS; 4/4 GREEN.
+
+The harness is prepared, NOT yet executed on the PC. No native transaction acceptance or VBA execution is claimed. The transaction module remains unwired; grouped Save remains disabled. See Master Guide §4.275.
