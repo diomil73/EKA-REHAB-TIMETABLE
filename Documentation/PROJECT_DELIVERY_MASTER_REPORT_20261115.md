@@ -1927,3 +1927,9 @@ Added strict weekly SourceCell mapping verification against the corresponding PA
 ### 2026-11-30 — Native MASTER installation gate remains blocked
 
 The first PC native installation stopped because unrelated VBA component inventory/source appeared to change. The diagnostic failed closed (exit 2) and deleted the disposable output. A privacy-safe component-name delta was added to identify added, missing or changed components on the next run without printing VBA source or patient data. Exact-HEAD CI run `46317178297` at `cfe48548230fa1aa474bc229fe0e0a08d9a87e06` passed all four jobs: 3,104 regression tests on Windows and Ubuntu, and 233 synthetic safety tests on each OS. Native MASTER install/readback, actual rendering and grouped persistence remain unaccepted. See §4.273.
+
+### 2026-11-30 — Grouped transaction module source staged
+
+Created the isolated native VBA grouped transaction module and installer, a disposable native source-install/readback diagnostic, and focused tests. The transaction covers strict bridge parsing, existing weekly-source validation, 45/30-minute patient interval overlaps, lossless single-group PATIENT_PLANNER mirror, multi-group legacy clear, no-shift weekly row replacement, three-surface snapshots/readback and in-memory rollback. Exact-HEAD CI run `46413466606`: 3,128 full regression tests passed on Windows and Ubuntu; 233 synthetic safety tests passed on each OS.
+
+This is not native transaction acceptance: the module is not yet installed/executed in Excel or wired to the form, no synthetic native transaction or Save/Close/Reopen has passed, and grouped Save remains disabled. See Master Guide §4.274.
