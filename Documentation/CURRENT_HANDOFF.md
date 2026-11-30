@@ -3259,3 +3259,11 @@ Native VBA now adds every unchanged legacy-only treatment schedule to the candid
 Focused source tests were added. The native synthetic harness now has eight outputs, including a new legacy-only case: a daily ΦΘ at 08:00 must reject a Tuesday Εργο at 08:30 before writes and preserve all three projections after read-only reopen. No native Excel run has occurred; no patient-care workbook was opened or modified. Grouped Save remains disabled and the transaction remains unwired.
 
 See Master Guide §4.279 for exact commits and PC sequence.
+
+## 2026-11-30 — Grouped Patient Program legacy-only overlap guard: exact-HEAD CI GREEN
+
+The stale source-contract assertion in `Tests/test_patient_program_transaction_vba.py` was corrected without changing VBA implementation. It now checks the actual legacy loop (`For Each legacyTreatment In knownTreatments`) and dictionary key (`Not weeklyTreatments.Exists(treatment)`).
+
+Exact code/test HEAD: `a3912e1c5f0acbf60fd1c6b547fa28050b65b3f3`. GitHub Actions run `46450118539`, 4/4 SUCCESS: Windows 3,176 passed / 30 warnings; Ubuntu 3,176 passed / 28 warnings; synthetic safety 233 passed on each OS.
+
+Evidence is Python/source-contract CI only. Native Excel install/readback, native VBA execution, the eight-output synthetic native harness, and native UserForm interaction remain pending. Grouped Save remains disabled; no patient-care workbook or patient data was modified. PC-only next sequence: MASTER renderer disposable install/readback; isolated PatientProgramTransaction install/save/close/read-only-reopen; execute all eight synthetic-only harness outputs. Do not use H10 or a patient-care workbook. Local PC HEAD is not confirmed.
