@@ -166,3 +166,12 @@ def test_native_grouped_transaction_has_a_non_mutating_compile_probe():
     assert "Public Function PatientProgramTransactionModuleReady() As Boolean" in CODE
     assert "PatientProgramTransactionModuleReady = True" in CODE
     assert "ThisWorkbook.Save" in CODE
+
+
+def test_native_grouped_transaction_rechecks_real_treatment_durations():
+    assert 'If treatment = "Ανακλινόμενο" Then' in CODE
+    assert "TxDurationMinutes = 30" in CODE
+    assert "TxDurationMinutes = 45" in CODE
+    assert "TxValidateSlotIntervals slots" in CODE
+    assert "Grouped patient programme contains overlapping treatment intervals" in CODE
+    assert "leftStart < rightEnd And rightStart < leftEnd" in CODE
