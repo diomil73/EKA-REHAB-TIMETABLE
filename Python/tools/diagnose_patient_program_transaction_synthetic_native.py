@@ -197,13 +197,13 @@ def _response(*, multi_group: bool) -> str:
             ("ΔΕ", "09:00"),
             ("ΤΕ", "09:00"),
         ]
-    lines = [f"OK\\t{PATIENT_ID}"]
+    lines = [f"OK\t{PATIENT_ID}"]
     for weekday, clock in records:
         lines.append(
-            f"SLOT\\t{PATIENT_ID}\\tΦΘ\\t{weekday}\\t{clock}"
-            f"\\tNew Synthetic Therapist\\t{SOURCE_CELL}"
+            f"SLOT\t{PATIENT_ID}\tΦΘ\t{weekday}\t{clock}"
+            f"\tNew Synthetic Therapist\t{SOURCE_CELL}"
         )
-    return "\\n".join(lines)
+    return "\n".join(lines)
 
 
 def _cell_text(worksheet, row: int, column: int) -> str:
@@ -299,12 +299,12 @@ def _run_success_case(output: Path, *, multi_group: bool) -> dict[str, str]:
         weekly = workbook.Worksheets("PROGRAM_WEEKLY_SLOTS")
         master = workbook.Worksheets("MASTER_SCHEDULE")
         expected_master = (
-            "09:00\\nΔε\\nNew Synthetic Therapist\\n\\n"
-            "11:00\\nΤρ\\nNew Synthetic Therapist"
+            "09:00\nΔε\nNew Synthetic Therapist\n\n"
+            "11:00\nΤρ\nNew Synthetic Therapist"
             if multi_group
-            else "09:00\\nΔε-Τε\\nNew Synthetic Therapist"
+            else "09:00\nΔε-Τε\nNew Synthetic Therapist"
         )
-        observed_master = _cell_text(master, 2, 4).replace("\\r\\n", "\\n").replace("\\r", "\\n")
+        observed_master = _cell_text(master, 2, 4).replace("\r\n", "\n").replace("\r", "\n")
         if observed_master != expected_master:
             raise SyntheticPatientProgramNativeError(
                 f"MASTER grouped readback mismatch: {observed_master!r}"
