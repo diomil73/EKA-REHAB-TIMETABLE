@@ -57,7 +57,9 @@ def test_grouped_transaction_reuses_old_rows_and_appends_without_shifting_other_
     assert "oldRows.Add CStr(treatment), rowsForTreatment" in CODE
     assert "rowIndex = CLng(rowsForTreatment(rowPosition))" in CODE
     assert "rowIndex = nextRow" in CODE
-    assert "weekly.Rows" not in CODE
+    assert "weekly.Rows(" not in CODE
+    assert ".Delete" not in CODE
+    assert ".Insert" not in CODE
     assert "weekly.Cells(CLng(item), colIndex).ClearContents" in CODE
 
 
