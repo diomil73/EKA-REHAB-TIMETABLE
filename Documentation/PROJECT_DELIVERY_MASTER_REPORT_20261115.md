@@ -1933,3 +1933,9 @@ The first PC native installation stopped because unrelated VBA component invento
 Created the isolated native VBA grouped transaction module and installer, a disposable native source-install/readback diagnostic, and focused tests. The transaction covers strict bridge parsing, existing weekly-source validation, 45/30-minute patient interval overlaps, lossless single-group PATIENT_PLANNER mirror, multi-group legacy clear, no-shift weekly row replacement, three-surface snapshots/readback and in-memory rollback. Exact-HEAD CI run `46413466606`: 3,128 full regression tests passed on Windows and Ubuntu; 233 synthetic safety tests passed on each OS.
 
 This is not native transaction acceptance: the module is not yet installed/executed in Excel or wired to the form, no synthetic native transaction or Save/Close/Reopen has passed, and grouped Save remains disabled. See Master Guide §4.274.
+
+### 2026-11-30 — Synthetic native grouped transaction harness prepared
+
+Added a native harness that creates XLSM fixtures from scratch using fictional patients only, installs the renderer/transaction modules, exercises one-group mirror, multi-group clear, ΕΦΑ repeated weekday/different times, and a forced partial-renderer failure with three-surface rollback. It verifies a second synthetic patient remains unchanged and checks saved VBA source and read-only reopen. It does not open any patient-care workbook.
+
+Exact-HEAD CI run `46416168595`: 3,142 full regression tests passed on Windows and Ubuntu; 233 synthetic safety tests passed on both. The harness still needs native execution on PC. The transaction module is not wired to the form; grouped Save remains disabled. See §4.275.
