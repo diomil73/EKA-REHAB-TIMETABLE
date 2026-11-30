@@ -102,3 +102,34 @@ def test_native_master_diagnostic_reports_only_component_names_for_inventory_dri
     assert "casefold_equivalent=" in source
     assert "Never emit VBA source text or line contents" in source
     assert "Unrelated VBA component inventory/source changed" in source
+
+
+
+def test_vba_code_case_normalization_preserves_string_literals_and_comments():
+    expected = (
+        'Private Sub UpdatePatient()\\n'
+        '    Dim patientName As String \' Keep COMMENT\\n'
+        '    patientName = "Mixed Case"\\n'
+        'End Sub'
+    )
+    case_changed_code = (
+        'PRIVATE SUB UPDATEPATIENT()\\n'
+        '    DIM PATIENTNAME AS STRING \' Keep COMMENT\\n'
+        '    PATIENTNAME = "Mixed Case"\\n'
+        'END SUB'
+    )
+    changed_string_literal = case_changed_code.replace('"Mixed Case"', '"mixed case"')
+    changed_comment = case_changed_code.replace("Keep COMMENT", "keep COMMENT")
+
+    assert diagnostic._vba_source_equal_ignoring_code_case(expected, case_changed_code)
+    assert not diagnostic._vba_source_equal_ignoring_code_case(expected, changed_string_literal)
+    assert not diagnostic._vba_source_equal_ignoring_code_case(expected, changed_comment)
+
+
+def test_vba_rem_comment_is_preserved_exactly_during_code_case_normalization():
+    expected = "Private Sub Work()\\n    Rem Preserve This Comment\\nEnd Sub"
+    changed_code = "PRIVATE SUB WORK()\\n    Rem Preserve This Comment\\nEND SUB"
+    changed_comment = "PRIVATE SUB WORK()\\n    Rem preserve This Comment\\nEND SUB"
+
+    assert diagnostic._vba_source_equal_ignoring_code_case(expected, changed_code)
+    assert not diagnostic._vba_source_equal_ignoring_code_case(expected, changed_comment)
