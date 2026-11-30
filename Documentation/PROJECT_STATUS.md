@@ -2431,3 +2431,9 @@ The module is not installed/executed natively, not wired to the form, and does n
 A from-scratch synthetic XLSM harness now covers single-group legacy mirror, multi-group legacy clear, ΕΦΑ same-weekday/different-time roundtrip, second-patient preservation, and forced post-write rollback across PATIENT_PLANNER, PROGRAM_WEEKLY_SLOTS and MASTER. It checks exact VBA source after Save/Close/ReadOnly-Reopen and does not accept or open any patient-care workbook.
 
 Exact-HEAD CI run `46416168595`: Windows and Ubuntu each 3,142 passed; synthetic safety 233 on each OS; all four jobs GREEN. Native harness still needs execution on the PC. The grouped transaction is not wired to the form and Save remains fail-closed. See §4.275.
+
+### 2026-11-30 — Explicit CLEAR semantics added to grouped programme source
+
+Implemented explicit `CLEAR\tPatientID\tTreatment\tSourceCell` records end-to-end through the editor bridge, UserForm validation and native VBA transaction parser. Only a treatment with prior CURRENT rows can be intentionally cleared after entering group-edit mode and removing all groups; an empty new draft cannot silently clear data. Native transaction verifies the exact source-cell mapping and includes the cleared partition in its snapshot, rollback and weekly/MASTER readback flow.
+
+Exact-HEAD CI run `46419692577` at `fcac94ce2fb4b7b00a54d649b2c6886d8fe9c6a9`: Windows/Ubuntu full regression 3,155 passed each (31 warnings each); synthetic safety 233 passed each; 4/4 jobs GREEN. Native Excel execution and Save/Close/Reopen remain pending. Grouped Save remains disabled. See §4.275.
