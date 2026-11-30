@@ -438,3 +438,15 @@ Read-only inspection confirmed that the journal has five columns and no receipt-
 The structural receipt-bundle validator is not yet journal-integrated. A future design must bind each journal revision to the exact complete receipt bundle, either by journal payload/schema extension or a separately protected append-only receipt index with an equally strong pointer. No choice or code/schema/VBA change has been made.
 
 Next: draft a read-only linkage proposal and crash-state transition table. Keep all write paths and Apply disabled.
+
+
+## 2026-11-30 — MASTER native drift diagnostic refinement (latest checkpoint)
+
+- Live branch HEAD: `dee353ea2938f165492c9c943cafeb4e47265ce6`.
+- Exact-HEAD GitHub Actions run `46509905695`: 4/4 SUCCESS. Windows 3,203 passed / 31 warnings; Ubuntu 3,203 passed / 28 warnings; synthetic safety SUCCESS on both OS.
+- The previous PC MASTER diagnostic stopped before Save on six unrelated VBA component source mismatches. No components were added/missing; source_unchanged=YES. The operator's read-only inventory showed 66 components and byte-identical source/output (SHA-256 `ab6071296d958fe408c6ab73659886903d2d78e75c34a3253c901325d7510676`). This does not explain the in-memory COM source mismatch.
+- Improved the diagnostic to report privacy-safe per-component line/hash/Unicode mismatch signatures without exposing VBA code or weakening the integrity gate.
+- The first CI attempt found one stale source-contract assertion; corrected it. Final exact-HEAD CI is GREEN. No production VBA change.
+- **Next PC action:** clean-worktree check, fast-forward to the exact HEAD above, rerun only the MASTER native diagnostic against the approved disposable H10 source with a new output filename. Keep macros disabled and preserve both source and previous failed output.
+- Do not proceed to the isolated PatientProgramTransaction install or eight-output native harness until the MASTER gate is resolved. No operational workbook, Gate 2, Apply/Restore or grouped Save authorization.
+- Do not repeat the read-only 66-component inventory or the 3,203-test regression suite absent a new code change affecting their scope.
