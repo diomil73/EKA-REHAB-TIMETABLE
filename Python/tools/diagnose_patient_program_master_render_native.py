@@ -171,7 +171,7 @@ def _install_and_save(path: Path, *, excel_factory):
         if module is None:
             raise PatientProgramMasterNativeDiagnosticError("MASTER renderer module missing")
         observed_master_source = _canonical_source(module)
-        expected_master_source = MASTER_RENDER_MODULE_CODE.rstrip("\\n")
+        expected_master_source = MASTER_RENDER_MODULE_CODE.rstrip("\n")
         if not _vba_source_equal_ignoring_code_case(
             expected_master_source, observed_master_source
         ):
@@ -258,7 +258,7 @@ def _readonly_reopen(path: Path, *, excel_factory, expected_other):
         stage = "read back exact MASTER renderer source"
         module = components.get(MASTER_RENDER_MODULE_NAME.casefold())
         observed_master_source = _canonical_source(module) if module is not None else ""
-        expected_master_source = MASTER_RENDER_MODULE_CODE.rstrip("\\n")
+        expected_master_source = MASTER_RENDER_MODULE_CODE.rstrip("\n")
         if module is None or not _vba_source_equal_ignoring_code_case(
             expected_master_source, observed_master_source
         ):
