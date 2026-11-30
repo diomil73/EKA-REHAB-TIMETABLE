@@ -286,7 +286,7 @@ def _parse_clear_treatment_request(raw: str) -> tuple[str, str]:
     supported = {"ΦΘ", "Ρομποτικό", "Ανακλινόμενο", "Πισίνα", "Εργο", "Λογο", "ΕΦΑ", "Ψυχ"}
     if treatment not in supported or not source_cell:
         raise ValueError("Clear-treatment request has unsupported treatment or blank source cell")
-    if any(separator in treatment + source_cell for separator in ("\\t", "\\r", "\\n")):
+    if any(separator in treatment + source_cell for separator in ("\t", "\r", "\n")):
         raise ValueError("Clear-treatment request contains a reserved record separator")
     return treatment, source_cell
 
@@ -331,10 +331,10 @@ def _emit_editor_grouped_slots(
     ]
     records = expand_grouped_program(programs, source_cells=source_cells) if programs else ()
     _validate_grouped_slot_time_overlaps(records)
-    print("\\t".join(("OK", _safe(patient_id))))
+    print("\t".join(("OK", _safe(patient_id))))
     for record in records:
         print(
-            "\\t".join(
+            "\t".join(
                 (
                     "SLOT",
                     _safe(record.patient_id),
@@ -347,7 +347,7 @@ def _emit_editor_grouped_slots(
             )
         )
     for treatment, source_cell in clear_partitions:
-        print("\\t".join(("CLEAR", _safe(patient_id), _safe(treatment), _safe(source_cell))))
+        print("\t".join(("CLEAR", _safe(patient_id), _safe(treatment), _safe(source_cell))))
 
 def _parse_request(raw: str) -> AutomaticTreatmentRequest:
     fields = raw.split("|", 3)
