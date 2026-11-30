@@ -703,3 +703,15 @@ The structural multi-evidence receipt bundle validator does not authenticate the
 Administrator decisions still required before production signing: (1) trust-root/key custody, (2) verifier release approval and externally pinned build provenance, (3) separation of operator/verifier/signer duties, (4) trusted clock, expiry, revocation/rotation, replay/offline/recovery policy, and (5) Windows deployment permissions, audit and evidence retention. No keys generated, no custody option selected, no signer implementation started.
 
 Safe next mobile step: audit journal-to-receipt persistence/recovery and identify exactly how a journal revision would reference its complete receipt bundle, without changing the journal schema or introducing a write path. This is a separate structural gap: current journal rows contain operation state and checksum but no receipt-bundle digest/link. Any schema change needs its own design and tests. PC-only native Excel tasks remain unchanged.
+
+## 2026-11-30 — Journal-to-receipt linkage gap confirmed (read-only audit)
+
+Inspected `daily_input_journal.py`, `daily_input_journal_sheet.py`, `daily_input_journal_vba.py` and `prepare_daily_input_journal_transition.py`.
+
+Confirmed: journal schema remains five columns (OperationID, Revision, Phase, PayloadSHA256, Payload); its payload has no receipt ID/digest/bundle digest. `append_native_operation_revision()` only stages one row without saving and expects a larger rollback-aware transaction. VBA currently implements only PREPARED persistence/readback, and `DailyInputJournalApplyEnabled()` remains False. The transition tool emits `TRANSITION_PROPOSAL_ONLY` with required evidence kinds, not receipts or a write. No receipt orchestrator, durable receipt store, journal pointer or crash-recovery executor was found in the inspected path.
+
+A receipt bundle can now be structurally validated against the candidate operation, but the journal cannot identify the exact bundle committed for that revision. Do not call this journal-integrated or operationally durable proof.
+
+Future design must choose either a journal payload/schema extension containing the receipt-bundle digest, or a separately protected append-only receipt index with an equally strong binding from each journal revision to one exact bundle. A sidecar with only matching operation ID/revision is insufficient. Crash windows (evidence/no receipt; receipt/no journal; journal/no completed readback; journal phase/evidence missing or changed) remain design-only and must fail closed. No schema, VBA, workbook, writer or Apply gate change was made.
+
+Next mobile-safe step: draft the non-mutating linkage proposal and crash-state transition table, then review the consequences before any schema change. Production trust/key decisions remain separate administrator gates.
