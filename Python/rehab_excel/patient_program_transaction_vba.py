@@ -885,8 +885,8 @@ Public Sub PersistGroupedPatientProgram(ByVal patientId As String, ByVal respons
             planner.Cells(plannerRow, timeCol).NumberFormat = "hh:mm"
             planner.Cells(plannerRow, daysCol).Value = legacyDayPattern
             If providerCol > 0 Then planner.Cells(plannerRow, providerCol).Value = legacyProvider
-            If Not IsDate(planner.Cells(plannerRow, timeCol).Value) Or _
-               Format$(planner.Cells(plannerRow, timeCol).Value, "hh:mm") <> Format$(legacyStartTime, "hh:mm") Or _
+            If Not TxIsValidTimeValue(planner.Cells(plannerRow, timeCol).Value) Or _
+               Format$(TxCoerceTimeValue(planner.Cells(plannerRow, timeCol).Value), "hh:mm") <> Format$(legacyStartTime, "hh:mm") Or _
                Trim$(CStr(planner.Cells(plannerRow, daysCol).Value)) <> legacyDayPattern Then _
                 Err.Raise vbObjectError + 2990, "PersistGroupedPatientProgram", "Legacy planner single-group mirror readback mismatch"
             If providerCol > 0 Then
