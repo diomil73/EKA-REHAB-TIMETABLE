@@ -492,3 +492,12 @@ Next: draft a read-only linkage proposal and crash-state transition table. Keep 
 - Exact code/test HEAD `5bbc6f8c3b85ddd7ef02ad5d25cf020366d9ca06`, Actions run `46512529232`: 4/4 success. Windows 3,206 passed / 30 warnings; Ubuntu 3,206 passed / 31 warnings; synthetic safety passed both OS.
 - **Next PC action:** use the successful MASTER disposable output as source for the isolated `Python/tools/diagnose_patient_program_transaction_native.py`, writing to a distinct fresh timestamped output. This installs only `PatientProgramTransaction`, saves/closes/reopens read-only and does not invoke it or write patient data. Macros disabled. Preserve all prior outputs. Do not run the synthetic eight-output harness until this gate passes.
 - Grouped Save remains disabled. No native transaction/rollback, visual render or operational acceptance; Gate 2 and Apply/Restore remain closed.
+
+
+## 2026-11-30 — Transaction native install gate stopped; lexical comparison repair under CI
+
+- PC attempt on source `H10_MASTER_FINAL_NATIVE_20261130_230549.xlsm` stopped before Save. No component additions/removals; source drift reported for five components. Source unchanged. Failed disposable output retained: `H10_TRANSACTION_NATIVE_20261130_230944.xlsm`, SHA-256 `38a70fe0025d8e3336a1f6d40e88de822a7313fe512134ecaa416e8fa6b961c3`. No patient data or transaction invocation.
+- Root issue: transaction native diagnostic still used strict raw VBA source equality, unlike the already proven MASTER diagnostic. Reused the MASTER lexical comparator for unrelated component comparisons and transaction module readback before Save and after reopen. Executable code casing may normalize only; strings and both comment forms remain exact; structural and non-case changes remain fail-closed.
+- Test-inclusive HEAD: `876a004b901bd6784ae97079bd2b042a35f985c9`, Actions run `46514051402`. Synthetic safety jobs passed; full Windows/Ubuntu regression jobs were still running when recorded. Wait for 4/4 success.
+- **Next PC action after exact-HEAD CI GREEN:** rerun only `diagnose_patient_program_transaction_native.py` using successful MASTER disposable preview as source and a fresh output. Preserve prior outputs; macros disabled; no patient data; no transaction invocation.
+- Do not repeat MASTER native gate, 66-component inventory or 3,206-test suite. Grouped Save remains disabled; eight-output synthetic harness remains downstream. Gate 2 and Apply/Restore remain closed.
