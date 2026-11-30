@@ -821,6 +821,11 @@ End Sub
 
 Private Sub cmdGroupNew_Click()
     If Len(mCurrentTreatment) = 0 Then Exit Sub
+    If GroupEditorHasUncommittedChanges() Then
+        MsgBox "Πάτησε Ενημέρωση ή Προσθήκη πριν ξεκινήσεις νέα ομάδα.", _
+            vbExclamation, "Ομάδες εβδομάδας"
+        Exit Sub
+    End If
     EnsureGroupEditMode mCurrentTreatment
     mSelectedGroupIndex = 0
     mLoading = True
