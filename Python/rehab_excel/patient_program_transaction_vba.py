@@ -646,9 +646,6 @@ TransactionError:
         "Grouped patient-program transaction rolled back in memory: " & errorText
 End Sub
 
-Public Function PatientProgramTransactionModuleReady() As Boolean
-    PatientProgramTransactionModuleReady = True
-End Function
 '''
 
 
