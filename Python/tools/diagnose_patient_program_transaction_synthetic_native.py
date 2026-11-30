@@ -1,0 +1,470 @@
+"""Exercise grouped patient-program transactions in wholly synthetic native XLSM fixtures.
+
+The script builds each workbook from scratch, injects only the renderer/transaction
+VBA modules, and tests one-group, multi-group, and forced-failure rollback paths.
+It never opens a patient-care workbook or accepts a source-workbook argument.
+"""
+from __future__ import annotations
+
+import argparse
+from datetime import datetime, time
+from pathlib import Path
+import sys
+import tempfile
+
+from openpyxl import Workbook
+
+REPO_ROOT = Path(__file__).resolve().parents[2]
+PYTHON_ROOT = REPO_ROOT / "Python"
+if str(PYTHON_ROOT) not in sys.path:
+    sys.path.insert(0, str(PYTHON_ROOT))
+
+from rehab_excel.patient_program_master_render_vba import (
+    MASTER_RENDER_MODULE_CODE,
+    MASTER_RENDER_MODULE_NAME,
+    install_patient_program_master_render_module,
+)
+from rehab_excel.patient_program_transaction_vba import (
+    PATIENT_PROGRAM_TRANSACTION_MODULE_CODE,
+    PATIENT_PROGRAM_TRANSACTION_MODULE_NAME,
+    install_patient_program_transaction_module,
+)
+
+
+class SyntheticPatientProgramNativeError(RuntimeError):
+    """Synthetic native transaction fixture failed closed."""
+
+
+PATIENT_ID = "SYNTH-P001"
+OTHER_PATIENT_ID = "SYNTH-P002"
+SOURCE_CELL = "B2"
+OTHER_SOURCE_CELL = "B3"
+
+PLANNER_HEADERS = [
+    "PatientID",
+    "ΦΘ_Ώρα", "ΦΘ_Ημέρες", "ΦΘ_Θεραπευτής",
+    "Ρομποτικό_Ώρα", "Ρομποτικό_Ημέρες", "Ρομποτικό_Θεραπευτής",
+    "Πισίνα_Ώρα", "Πισίνα_Ημέρες",
+    "Ανακλινόμενο_Ώρα", "Ανακλινόμενο_Ημέρες",
+    "Εργο_Ώρα", "Εργο_Ημέρες", "Εργο_Θεραπευτής",
+    "Λογο_Ώρα", "Λογο_Ημέρες", "Λογο_Θεραπευτής",
+    "ΕΦΑ_Ώρα", "ΕΦΑ_Ημέρες",
+    "Ψυχ_Ώρα", "Ψυχ_Ημέρες", "Ψυχ_Ψυχολόγος",
+]
+WEEKLY_HEADERS = [
+    "PatientID", "Treatment", "Weekday", "StartTime", "Therapist", "SourceCell",
+]
+MASTER_HEADERS = [
+    None, "Θάλαμος", "Ασθενής", "ΦΥΣΙΚΟΘΕΡΑΠΕΙΑ", "ΡΟΜΠΟΤΙΚΟ",
+    "ΠΙΣΙΝΑ", "ΑΝΑΚΛΙΝΟΜΕΝΟ", "ΕΡΓΟΘΕΡΑΠΕΙΑ", "ΛΟΓΟΘΕΡΑΠΕΙΑ",
+    "ΕΦΑ", "ΨΥΧΟΛΟΓΟΙ",
+]
+
+ROLLBACK_RENDERER_CODE = r'''Option Explicit
+
+Public Sub RefreshMasterPatientProgram(ByVal patientId As String)
+    ThisWorkbook.Worksheets("MASTER_SCHEDULE").Cells(2, 4).Value = "PARTIAL-WRITE"
+    Err.Raise vbObjectError + 3901, "SyntheticRollbackRenderer", _
+        "Injected synthetic failure after partial MASTER write"
+End Sub
+'''
+
+
+def _build_synthetic_xlsx(path: Path) -> None:
+    workbook = Workbook()
+    default = workbook.active
+    workbook.remove(default)
+
+    patients = workbook.create_sheet("PATIENTS")
+    patients.append(["PatientID", "Room", "Name"])
+    patients.append([PATIENT_ID, "SYNTH-ROOM-01", "Synthetic Patient One"])
+    patients.append([OTHER_PATIENT_ID, "SYNTH-ROOM-02", "Synthetic Patient Two"])
+
+    planner = workbook.create_sheet("PATIENT_PLANNER")
+    planner.append(PLANNER_HEADERS)
+    first = [None] * len(PLANNER_HEADERS)
+    second = [None] * len(PLANNER_HEADERS)
+    first[0] = PATIENT_ID
+    first[1] = time(8, 0)
+    first[2] = "Δε"
+    first[3] = "Old Synthetic Therapist"
+    second[0] = OTHER_PATIENT_ID
+    second[1] = time(10, 0)
+    second[2] = "Τρ"
+    second[3] = "Other Synthetic Therapist"
+    planner.append(first)
+    planner.append(second)
+
+    weekly = workbook.create_sheet("PROGRAM_WEEKLY_SLOTS")
+    weekly.append(WEEKLY_HEADERS)
+    weekly.append([
+        PATIENT_ID, "ΦΘ", "ΔΕ", time(8, 0), "Old Synthetic Therapist", SOURCE_CELL,
+    ])
+    weekly.append([
+        OTHER_PATIENT_ID, "ΦΘ", "ΤΡ", time(10, 0), "Other Synthetic Therapist", OTHER_SOURCE_CELL,
+    ])
+
+    master = workbook.create_sheet("MASTER_SCHEDULE")
+    master.append(MASTER_HEADERS)
+    row_one = [None] * len(MASTER_HEADERS)
+    row_one[1] = "SYNTH-ROOM-01"
+    row_one[2] = "Synthetic Patient One"
+    row_one[3] = "OLD MASTER P001"
+    row_two = [None] * len(MASTER_HEADERS)
+    row_two[1] = "SYNTH-ROOM-02"
+    row_two[2] = "Synthetic Patient Two"
+    row_two[3] = "OLD MASTER P002"
+    master.append(row_one)
+    master.append(row_two)
+
+    workbook.save(path)
+    workbook.close()
+
+
+def _excel_factory():
+    if sys.platform != "win32":
+        raise SyntheticPatientProgramNativeError("Windows + native Excel required")
+    try:
+        import win32com.client  # type: ignore[import-not-found]
+    except ImportError:
+        raise SyntheticPatientProgramNativeError("pywin32 is required") from None
+    return win32com.client.DispatchEx("Excel.Application")
+
+
+def _new_macro_enabled_fixture(xlsx_path: Path, xlsm_path: Path, *, rollback: bool):
+    app = None
+    workbook = None
+    stage = "create isolated Excel instance"
+    try:
+        app = _excel_factory()
+        app.Visible = False
+        app.DisplayAlerts = False
+        app.EnableEvents = False
+        app.ScreenUpdating = False
+        app.AutomationSecurity = 1
+        stage = "open newly generated synthetic XLSX"
+        workbook = app.Workbooks.Open(
+            str(xlsx_path.resolve()), UpdateLinks=0, ReadOnly=False,
+            AddToMru=False, IgnoreReadOnlyRecommended=True,
+        )
+        stage = "save fresh synthetic workbook as XLSM"
+        workbook.SaveAs(str(xlsm_path.resolve()), FileFormat=52)
+        if bool(workbook.ReadOnly):
+            raise SyntheticPatientProgramNativeError("Synthetic XLSM opened read-only")
+        stage = "access fresh synthetic VBA project"
+        if int(workbook.VBProject.Protection) != 0:
+            raise SyntheticPatientProgramNativeError("Synthetic VBA project is protected")
+
+        stage = "install synthetic renderer or rollback shim"
+        if rollback:
+            component = workbook.VBProject.VBComponents.Add(1)
+            component.Name = MASTER_RENDER_MODULE_NAME
+            component.CodeModule.AddFromString(ROLLBACK_RENDERER_CODE)
+        else:
+            install_patient_program_master_render_module(workbook.VBProject)
+
+        stage = "install isolated grouped transaction module"
+        install_patient_program_transaction_module(workbook.VBProject)
+        stage = "save baseline synthetic XLSM with installed VBA modules"
+        workbook.Save()
+        return app, workbook
+    except Exception as exc:
+        if workbook is not None:
+            try:
+                workbook.Close(SaveChanges=False)
+            except Exception:
+                pass
+        if app is not None:
+            try:
+                app.Quit()
+            except Exception:
+                pass
+        if isinstance(exc, SyntheticPatientProgramNativeError):
+            raise
+        raise SyntheticPatientProgramNativeError(
+            f"Synthetic workbook preparation failed at {stage}: {type(exc).__name__}"
+        ) from None
+
+
+def _response(*, multi_group: bool) -> str:
+    if multi_group:
+        records = [
+            ("ΔΕ", "09:00"),
+            ("ΤΡ", "11:00"),
+        ]
+    else:
+        records = [
+            ("ΔΕ", "09:00"),
+            ("ΤΕ", "09:00"),
+        ]
+    lines = [f"OK\\t{PATIENT_ID}"]
+    for weekday, clock in records:
+        lines.append(
+            f"SLOT\\t{PATIENT_ID}\\tΦΘ\\t{weekday}\\t{clock}"
+            f"\\tNew Synthetic Therapist\\t{SOURCE_CELL}"
+        )
+    return "\\n".join(lines)
+
+
+def _cell_text(worksheet, row: int, column: int) -> str:
+    value = worksheet.Cells(row, column).Value
+    return "" if value is None else str(value)
+
+
+def _assert_other_patient_unchanged(workbook) -> None:
+    planner = workbook.Worksheets("PATIENT_PLANNER")
+    weekly = workbook.Worksheets("PROGRAM_WEEKLY_SLOTS")
+    master = workbook.Worksheets("MASTER_SCHEDULE")
+    assert _cell_text(planner, 3, 2) == "10:00"
+    assert _cell_text(planner, 3, 3) == "Τρ"
+    assert _cell_text(planner, 3, 4) == "Other Synthetic Therapist"
+    assert _cell_text(weekly, 3, 1) == OTHER_PATIENT_ID
+    assert _cell_text(weekly, 3, 4) == "10:00"
+    assert _cell_text(weekly, 3, 6) == OTHER_SOURCE_CELL
+    assert _cell_text(master, 3, 4) == "OLD MASTER P002"
+
+
+def _open_readonly(path: Path):
+    app = None
+    workbook = None
+    try:
+        app = _excel_factory()
+        app.Visible = False
+        app.DisplayAlerts = False
+        app.EnableEvents = False
+        app.AutomationSecurity = 3
+        workbook = app.Workbooks.Open(
+            str(path.resolve()), UpdateLinks=0, ReadOnly=True,
+            AddToMru=False, IgnoreReadOnlyRecommended=True,
+        )
+        if not bool(workbook.ReadOnly):
+            raise SyntheticPatientProgramNativeError("Readback workbook is not read-only")
+        return app, workbook
+    except Exception:
+        if workbook is not None:
+            try:
+                workbook.Close(SaveChanges=False)
+            except Exception:
+                pass
+        if app is not None:
+            try:
+                app.Quit()
+            except Exception:
+                pass
+        raise
+
+
+def _run_success_case(output: Path, *, multi_group: bool) -> dict[str, str]:
+    with tempfile.TemporaryDirectory(prefix="diomil-grouped-synthetic-") as temp:
+        xlsx = Path(temp) / "synthetic-source.xlsx"
+        _build_synthetic_xlsx(xlsx)
+        app, workbook = _new_macro_enabled_fixture(
+            xlsx, output, rollback=False,
+        )
+        try:
+            app.AutomationSecurity = 2
+            app.EnableEvents = False
+            app.Run(
+                f"'{workbook.Name}'!PersistGroupedPatientProgram",
+                PATIENT_ID,
+                _response(multi_group=multi_group),
+            )
+            if not bool(workbook.Saved):
+                raise SyntheticPatientProgramNativeError(
+                    "Transaction returned without saving the synthetic workbook"
+                )
+            workbook.Close(SaveChanges=False)
+            workbook = None
+            app.Quit()
+            app = None
+        finally:
+            if workbook is not None:
+                try:
+                    workbook.Close(SaveChanges=False)
+                except Exception:
+                    pass
+            if app is not None:
+                try:
+                    app.Quit()
+                except Exception:
+                    pass
+
+    app, workbook = _open_readonly(output)
+    try:
+        planner = workbook.Worksheets("PATIENT_PLANNER")
+        weekly = workbook.Worksheets("PROGRAM_WEEKLY_SLOTS")
+        master = workbook.Worksheets("MASTER_SCHEDULE")
+        expected_master = (
+            "09:00\\nΔε\\nNew Synthetic Therapist\\n\\n"
+            "11:00\\nΤρ\\nNew Synthetic Therapist"
+            if multi_group
+            else "09:00\\nΔε-Τε\\nNew Synthetic Therapist"
+        )
+        observed_master = _cell_text(master, 2, 4).replace("\\r\\n", "\\n").replace("\\r", "\\n")
+        if observed_master != expected_master:
+            raise SyntheticPatientProgramNativeError(
+                f"MASTER grouped readback mismatch: {observed_master!r}"
+            )
+        if multi_group:
+            if any(_cell_text(planner, 2, col) for col in (2, 3, 4)):
+                raise SyntheticPatientProgramNativeError(
+                    "Multi-group legacy PATIENT_PLANNER cells were not cleared"
+                )
+        else:
+            if _cell_text(planner, 2, 2) != "09:00" or _cell_text(planner, 2, 3) != "Δε-Τε":
+                raise SyntheticPatientProgramNativeError(
+                    "Single-group legacy PATIENT_PLANNER mirror mismatch"
+                )
+            if _cell_text(planner, 2, 4) != "New Synthetic Therapist":
+                raise SyntheticPatientProgramNativeError(
+                    "Single-group legacy provider mirror mismatch"
+                )
+        patient_rows = []
+        row = 2
+        while _cell_text(weekly, row, 1):
+            if _cell_text(weekly, row, 1) == PATIENT_ID:
+                patient_rows.append(row)
+            row += 1
+        if len(patient_rows) != 2:
+            raise SyntheticPatientProgramNativeError(
+                f"Expected two target weekly rows, observed {len(patient_rows)}"
+            )
+        _assert_other_patient_unchanged(workbook)
+        return {
+            "master": observed_master,
+            "target_weekly_rows": str(len(patient_rows)),
+            "legacy_mode": "cleared" if multi_group else "single-group mirror",
+        }
+    finally:
+        workbook.Close(SaveChanges=False)
+        app.Quit()
+
+
+def _run_rollback_case(output: Path) -> None:
+    with tempfile.TemporaryDirectory(prefix="diomil-grouped-rollback-") as temp:
+        xlsx = Path(temp) / "synthetic-source.xlsx"
+        _build_synthetic_xlsx(xlsx)
+        app, workbook = _new_macro_enabled_fixture(
+            xlsx, output, rollback=True,
+        )
+        try:
+            app.AutomationSecurity = 2
+            app.EnableEvents = False
+            try:
+                app.Run(
+                    f"'{workbook.Name}'!PersistGroupedPatientProgram",
+                    PATIENT_ID,
+                    _response(multi_group=False),
+                )
+            except Exception:
+                pass
+            else:
+                raise SyntheticPatientProgramNativeError(
+                    "Injected MASTER failure did not stop the transaction"
+                )
+
+            planner = workbook.Worksheets("PATIENT_PLANNER")
+            weekly = workbook.Worksheets("PROGRAM_WEEKLY_SLOTS")
+            master = workbook.Worksheets("MASTER_SCHEDULE")
+            if _cell_text(planner, 2, 2) != "08:00" or _cell_text(planner, 2, 3) != "Δε":
+                raise SyntheticPatientProgramNativeError(
+                    "Rollback did not restore PATIENT_PLANNER values"
+                )
+            if _cell_text(planner, 2, 4) != "Old Synthetic Therapist":
+                raise SyntheticPatientProgramNativeError(
+                    "Rollback did not restore PATIENT_PLANNER provider"
+                )
+            if _cell_text(weekly, 2, 1) != PATIENT_ID or _cell_text(weekly, 2, 4) != "08:00":
+                raise SyntheticPatientProgramNativeError(
+                    "Rollback did not restore PROGRAM_WEEKLY_SLOTS"
+                )
+            if _cell_text(master, 2, 4) != "OLD MASTER P001":
+                raise SyntheticPatientProgramNativeError(
+                    "Rollback did not restore MASTER after partial renderer write"
+                )
+            _assert_other_patient_unchanged(workbook)
+            workbook.Close(SaveChanges=False)
+            workbook = None
+            app.Quit()
+            app = None
+        finally:
+            if workbook is not None:
+                try:
+                    workbook.Close(SaveChanges=False)
+                except Exception:
+                    pass
+            if app is not None:
+                try:
+                    app.Quit()
+                except Exception:
+                    pass
+
+    app, workbook = _open_readonly(output)
+    try:
+        planner = workbook.Worksheets("PATIENT_PLANNER")
+        weekly = workbook.Worksheets("PROGRAM_WEEKLY_SLOTS")
+        master = workbook.Worksheets("MASTER_SCHEDULE")
+        if _cell_text(planner, 2, 2) != "08:00" or _cell_text(planner, 2, 3) != "Δε":
+            raise SyntheticPatientProgramNativeError("Disk readback shows planner changed after rollback")
+        if _cell_text(weekly, 2, 4) != "08:00" or _cell_text(weekly, 2, 1) != PATIENT_ID:
+            raise SyntheticPatientProgramNativeError("Disk readback shows weekly source changed after rollback")
+        if _cell_text(master, 2, 4) != "OLD MASTER P001":
+            raise SyntheticPatientProgramNativeError("Disk readback shows MASTER changed after rollback")
+        _assert_other_patient_unchanged(workbook)
+    finally:
+        workbook.Close(SaveChanges=False)
+        app.Quit()
+
+
+def diagnose_synthetic_grouped_transaction(output_dir: str | Path) -> dict[str, object]:
+    if sys.platform != "win32":
+        raise SyntheticPatientProgramNativeError("Windows + native Excel required")
+    output = Path(output_dir).resolve()
+    output.mkdir(parents=True, exist_ok=True)
+    stamp = datetime.now().strftime("%Y%m%d_%H%M%S_%f")
+    outputs = {
+        "single": output / f"DIOMIL_SYNTH_GROUPED_SINGLE_{stamp}.xlsm",
+        "multi": output / f"DIOMIL_SYNTH_GROUPED_MULTI_{stamp}.xlsm",
+        "rollback": output / f"DIOMIL_SYNTH_GROUPED_ROLLBACK_{stamp}.xlsm",
+    }
+    if any(path.exists() for path in outputs.values()):
+        raise SyntheticPatientProgramNativeError("Synthetic output collision; no overwrite")
+    single = _run_success_case(outputs["single"], multi_group=False)
+    multi = _run_success_case(outputs["multi"], multi_group=True)
+    _run_rollback_case(outputs["rollback"])
+    return {
+        "single_group": single,
+        "multi_group": multi,
+        "rollback": "three-surface in-memory restore and unchanged disk readback verified",
+        "outputs": {key: str(value) for key, value in outputs.items()},
+    }
+
+
+def main(argv: list[str] | None = None) -> int:
+    parser = argparse.ArgumentParser(
+        description="Run native grouped transaction success and rollback on synthetic XLSM fixtures"
+    )
+    parser.add_argument("--output-dir", required=True, type=Path)
+    args = parser.parse_args(argv)
+    try:
+        result = diagnose_synthetic_grouped_transaction(args.output_dir)
+    except Exception as exc:
+        print(
+            "SAFETY STOP: SYNTHETIC GROUPED TRANSACTION NATIVE DIAGNOSTIC FAILED "
+            f"({type(exc).__name__}): {exc}"
+        )
+        print("All generated XLSM candidates are synthetic only; freeze them for inspection.")
+        return 2
+    print("SYNTHETIC GROUPED PATIENT-PROGRAM NATIVE TRANSACTION GREEN")
+    print("Single-group legacy mirror + MASTER readback: YES")
+    print("Multi-group legacy clear + MASTER readback: YES")
+    print("Other synthetic patient rows unchanged: YES")
+    print("Forced post-write failure restored all three projections: YES")
+    print("Read-only disk reopen after rollback unchanged: YES")
+    for key, path in result["outputs"].items():
+        print(f"{key.upper()}_SYNTHETIC_XLSM={path}")
+    return 0
+
+
+if __name__ == "__main__":
+    raise SystemExit(main())
