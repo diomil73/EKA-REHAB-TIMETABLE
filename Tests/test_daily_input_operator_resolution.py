@@ -249,4 +249,3 @@ def test_artifact_integrity_does_not_claim_trusted_operator_authentication():
     source = inspect.getsource(module).lower()
     assert "not an authenticated signature" in source
     assert "does not authorize a journal append or apply" in source
-    assert "trusted attestation" not in source or "not" in source
