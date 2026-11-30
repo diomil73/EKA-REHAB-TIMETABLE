@@ -673,8 +673,36 @@ Private Function GroupEditorValuesAreComplete() As Boolean
 End Function
 
 Private Sub lstGroups_Click()
+    Dim requestedIndex As Long
     If mLoading Or lstGroups.ListIndex < 0 Then Exit Sub
-    LoadGroupAtIndex lstGroups.ListIndex + 1
+    If Len(mCurrentTreatment) = 0 Then Exit Sub
+    requestedIndex = lstGroups.ListIndex + 1
+
+    If GroupEditorHasUncommittedChanges() Then
+        mLoading = True
+        If mSelectedGroupIndex > 0 Then
+            lstGroups.ListIndex = mSelectedGroupIndex - 1
+        Else
+            lstGroups.ListIndex = -1
+        End If
+        mLoading = False
+        MsgBox "Πάτησε Ενημέρωση ή Προσθήκη πριν αλλάξεις ομάδα.", _
+            vbExclamation, "Ομάδες εβδομάδας"
+        Exit Sub
+    End If
+
+    If Not mGroupEditMode.Exists(mCurrentTreatment) Then
+        mLoading = True
+        EnsureGroupEditMode mCurrentTreatment
+        mLoading = False
+    ElseIf Not CBool(mGroupEditMode(mCurrentTreatment)) Then
+        mLoading = True
+        EnsureGroupEditMode mCurrentTreatment
+        mLoading = False
+    End If
+
+    If requestedIndex > CurrentGroupCount(mCurrentTreatment) Then Exit Sub
+    LoadGroupAtIndex requestedIndex
 End Sub
 
 Private Function BuildGroupedExpansionRequestArguments() As String
@@ -906,6 +934,11 @@ Private Sub cmdGroupRemove_Click()
     Dim newGroups As Collection
     Dim item As Variant
     Dim i As Long
+    If GroupEditorHasUncommittedChanges() Then
+        MsgBox "Πάτησε Ενημέρωση ή Προσθήκη πριν αφαιρέσεις ομάδα.", _
+            vbExclamation, "Ομάδες εβδομάδας"
+        Exit Sub
+    End If
     If Len(mCurrentTreatment) = 0 Or mSelectedGroupIndex < 1 Then Exit Sub
     If Not mCurrentGroups.Exists(mCurrentTreatment) Then Exit Sub
     EnsureGroupEditMode mCurrentTreatment
