@@ -288,7 +288,7 @@ Private Sub TxVerifyWeekly(ByVal weekly As Worksheet, ByVal patientId As String,
     Dim rowIndex As Long
     Dim lastRow As Long
     Dim treatment As Variant
-    Dim key As String
+    Dim key As Variant
     Set expected = CreateObject("Scripting.Dictionary")
     Set observed = CreateObject("Scripting.Dictionary")
     For Each item In slots
@@ -327,7 +327,7 @@ Public Sub PersistGroupedPatientProgram(ByVal patientId As String, ByVal respons
     Dim slots As Collection
     Dim treatments As Object
     Dim oldRows As Object
-    Dim usedRows As Object
+    Dim usedCounts As Object
     Dim plannerSnapshot As Object
     Dim weeklySnapshot As Object
     Dim masterSnapshot As Object
@@ -340,6 +340,7 @@ Public Sub PersistGroupedPatientProgram(ByVal patientId As String, ByVal respons
     Dim colIndex As Long
     Dim item As Variant
     Dim treatment As Variant
+    Dim rowItem As Variant
     Dim rowsForTreatment As Collection
     Dim rowPosition As Long
     Dim timeCol As Long
@@ -378,7 +379,7 @@ Public Sub PersistGroupedPatientProgram(ByVal patientId As String, ByVal respons
     masterRow = TxFindMasterRow(patients, master, patientsRow)
 
     Set oldRows = CreateObject("Scripting.Dictionary")
-    Set usedRows = CreateObject("Scripting.Dictionary")
+    Set usedCounts = CreateObject("Scripting.Dictionary")
     For Each treatment In treatments.Keys
         timeCol = TxHeaderColumn(planner, CStr(treatment) & "_Ώρα")
         daysCol = TxHeaderColumn(planner, CStr(treatment) & "_Ημέρες")
@@ -392,10 +393,18 @@ Public Sub PersistGroupedPatientProgram(ByVal patientId As String, ByVal respons
             End If
         Next item
         providerHeader = TxProviderHeader(CStr(treatment))
+        providerCol = 0
         If Len(providerHeader) > 0 Then
             providerCol = TxHeaderColumn(planner, providerHeader)
-            If providerCol = 0 And TxRequiredProvider(CStr(treatment)) Then _
-                Err.Raise vbObjectError + 2989, "PersistGroupedPatientProgram", "Required provider column missing"
+            If providerCol = 0 Then
+                If TxRequiredProvider(CStr(treatment)) Then _
+                    Err.Raise vbObjectError + 2989, "PersistGroupedPatientProgram", "Required provider column missing"
+                For Each item In slots
+                    If StrComp(CStr(item(1)), CStr(treatment), vbTextCompare) = 0 _
+                       And Len(Trim$(CStr(item(4)))) > 0 Then _
+                        Err.Raise vbObjectError + 2994, "PersistGroupedPatientProgram", "Provider value supplied but planner provider column is missing"
+                Next item
+            End If
         End If
         Set rowsForTreatment = New Collection
         lastWeeklyRow = weekly.Cells(weekly.Rows.Count, 1).End(xlUp).Row
@@ -445,16 +454,15 @@ Public Sub PersistGroupedPatientProgram(ByVal patientId As String, ByVal respons
     For Each item In slots
         treatment = CStr(item(1))
         Set rowsForTreatment = oldRows(CStr(treatment))
-        rowPosition = 0
-        For Each rowIndex In rowsForTreatment
-            rowPosition = rowPosition + 1
-            If Not usedRows.Exists(CStr(treatment) & "|" & CStr(rowPosition)) Then
-                usedRows.Add CStr(treatment) & "|" & CStr(rowPosition), CLng(rowIndex)
-                Exit For
-            End If
-        Next rowIndex
-        If usedRows.Exists(CStr(treatment) & "|" & CStr(rowPosition)) Then
-            rowIndex = CLng(usedRows(CStr(treatment) & "|" & CStr(rowPosition)))
+        rowPosition = 1
+        If usedCounts.Exists(CStr(treatment)) Then
+            rowPosition = CLng(usedCounts(CStr(treatment))) + 1
+            usedCounts(CStr(treatment)) = rowPosition
+        Else
+            usedCounts.Add CStr(treatment), rowPosition
+        End If
+        If rowPosition <= rowsForTreatment.Count Then
+            rowIndex = CLng(rowsForTreatment(rowPosition))
         Else
             rowIndex = nextRow
             nextRow = nextRow + 1
