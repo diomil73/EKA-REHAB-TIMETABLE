@@ -3275,3 +3275,11 @@ Added `daily_input_operator_resolution.py` and focused tests. The artifact requi
 Exact code/test HEAD `88ccdc819bf37a404691e8547bc6b7d9b5f26825`; run `46452119076`, 4/4 SUCCESS: Windows 3,193 passed / 31 warnings; Ubuntu 3,193 passed / 28 warnings; synthetic safety 233 passed on each OS.
 
 Boundary: artifact hash/canonical readback proves integrity and binding only, not operator identity/authenticity or trusted attestation. `OPERATOR_RESOLUTION` remains NOT_IMPLEMENTED. The existing `REPLACEMENTS_REOPEN` adapter has not yet been changed to require/read this separate artifact; integration of both distinct evidence obligations is the next mobile-safe step. No journal append, Apply/Restore, Gate 2, native Excel, or production workbook mutation is authorized or claimed.
+
+## 2026-11-30 — OPERATOR_RESOLUTION + REPLACEMENTS_REOPEN paired report adapter
+
+The REPLACEMENTS_REOPEN adapter now requires and reads the separate operator-resolution artifact, revalidates its binding to the exact preceding operation and pending inventory, and rechecks its SHA-256 after native capture. It persists two distinct phase reports: the replacement report and an OPERATOR_RESOLUTION report explicitly marked `INDETERMINATE`. Report IDs must differ. Missing, forged, changed or colliding inputs fail closed.
+
+Exact code/test HEAD `740875cd34d1ea8cebf9a0cf7dee426a9d4079a8`; run `46455405424`, 4/4 SUCCESS: Windows 3,197 passed / 29 warnings; Ubuntu 3,197 passed / 31 warnings; synthetic safety 233 per OS.
+
+Boundary: source/synthetic CI only, native capture mocked. OPERATOR_RESOLUTION remains NOT_IMPLEMENTED and REPLACEMENTS_REOPEN remains REPORT_ADAPTER_ONLY; neither report is accepted as positive phase authorization. No journal append, Apply/Restore, Gate 2 or production workbook mutation.
