@@ -94,3 +94,13 @@ def test_synthetic_rollback_proves_injected_failure_was_reached_after_partial_wr
     assert 'Cells(2, 12).Value = "INJECTED-FAILURE-SEEN"' in source
     assert "Injected renderer failure was not reached after partial MASTER write" in source
     assert "Test-only injected failure marker was persisted" in source
+
+
+def test_synthetic_native_harness_covers_efa_same_weekday_distinct_times():
+    source = Path(diagnostic.__file__).read_text(encoding="utf-8")
+    assert 'EFA_SOURCE_CELL = "R2"' in source
+    assert 'f"SLOT\\t{PATIENT_ID}\\tΕΦΑ\\tΔΕ\\t09:00' in source
+    assert 'f"SLOT\\t{PATIENT_ID}\\tΕΦΑ\\tΔΕ\\t10:00' in source
+    assert "EFA multiple-clock legacy cells were not cleared" in source
+    assert "EFA distinct start times did not round-trip" in source
+    assert "_run_efa_repeated_day_case(outputs[\"efa_repeat\"])" in source
