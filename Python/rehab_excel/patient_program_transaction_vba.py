@@ -104,8 +104,11 @@ Private Sub TxParseResponse(ByVal patientId As String, ByVal response As String,
     Dim treatment As String
     Dim clockValue As Date
     Dim slotKey As String
+    Dim patientSlotKey As String
     Dim seen As Object
+    Dim patientSlots As Object
     Set seen = CreateObject("Scripting.Dictionary")
+    Set patientSlots = CreateObject("Scripting.Dictionary")
     lines = Split(TxNormalizeLines(response), vbLf)
     For i = LBound(lines) To UBound(lines)
         If Len(Trim$(lines(i))) = 0 Then GoTo NextLine
@@ -144,6 +147,10 @@ Private Sub TxParseResponse(ByVal patientId As String, ByVal response As String,
                 If seen.Exists(slotKey) Then _
                     Err.Raise vbObjectError + 2974, "TxParseResponse", "Duplicate grouped SLOT source weekday"
                 seen.Add slotKey, True
+                patientSlotKey = patientId & "|" & UCase$(Trim$(fields(3))) & "|" & fields(4)
+                If patientSlots.Exists(patientSlotKey) Then _
+                    Err.Raise vbObjectError + 3005, "TxParseResponse", "Grouped patient slot collision"
+                patientSlots.Add patientSlotKey, True
                 slots.Add Array(patientId, treatment, UCase$(Trim$(fields(3))), _
                                 clockValue, Trim$(fields(5)), UCase$(Trim$(fields(6))))
                 If Not treatments.Exists(treatment) Then treatments.Add treatment, True
