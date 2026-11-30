@@ -52,6 +52,44 @@ def test_native_master_diagnostic_uses_strict_source_readback_after_reopen():
     assert "MASTER renderer source changed after saved workbook reopen" in source
 
 
+
+
+def test_native_master_diagnostic_preserves_failed_disposable_copy_and_reports_hash(tmp_path, monkeypatch):
+    source = tmp_path / "source.xlsm"
+    output = tmp_path / "failed-preview.xlsm"
+    source.write_bytes(b"synthetic-source-bytes")
+
+    def copy_source(src, dest):
+        dest.write_bytes(Path(src).read_bytes())
+        return {"byte_exact": True}
+
+    def fail_install(path, *, excel_factory):
+        raise diagnostic.PatientProgramMasterNativeDiagnosticError(
+            "Unrelated VBA component inventory/source changed"
+        )
+
+    monkeypatch.setattr(diagnostic, "create_probe_copy", copy_source)
+    monkeypatch.setattr(diagnostic, "_install_and_save", fail_install)
+
+    with pytest.raises(
+        diagnostic.PatientProgramMasterNativeDiagnosticError,
+        match="disposable output preserved",
+    ) as exc:
+        diagnostic.diagnose_patient_program_master_render(source, output)
+
+    assert output.exists()
+    assert output.read_bytes() == source.read_bytes()
+    assert "source_unchanged=YES" in str(exc.value)
+    assert "output_sha256=" in str(exc.value)
+
+
+def test_native_master_diagnostic_never_deletes_failed_output_in_cleanup_path():
+    source = Path(diagnostic.__file__).read_text(encoding="utf-8")
+    assert "output.unlink" not in source
+    assert "disposable output preserved:" in source
+    assert "output_sha256=" in source
+
+
 def test_native_master_diagnostic_reports_only_component_names_for_inventory_drift():
     source = Path(diagnostic.__file__).read_text(encoding="utf-8")
     assert "added_names = sorted(after_names - before_names)" in source
