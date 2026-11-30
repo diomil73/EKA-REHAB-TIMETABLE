@@ -2,14 +2,14 @@
 
 **Repository:** diomil73/EKA-REHAB-TIMETABLE  
 **Branch:** work/afternoon-medical-scope-20261115  
-**Last operator-confirmed local HEAD:** NOT YET RECONFIRMED after the latest cloud commits  
-**Last checked GitHub branch HEAD before the linkage proposal:** b15c5cc037005f365e791756eacaa688dac81e10  
+**Last operator-confirmed local HEAD:** `a60b6540522f07eedd8ecf0a0e868061e54b49cd` (operator pulled this branch tip before the two native gates; documentation commits followed)  
+**Last checked GitHub branch HEAD before this documentation refresh:** `126d600b7a10756d8668a0437a6ed630f034f817`  
 **Date:** 2026-11-30
 
 ## Read first, in this order
 
 0. **Documentation/DIOMIL_SESSION_START_HERE.md** — read this first in every new conversation. It defines the startup protocol, source hierarchy, mobile/PC split, safety boundaries and the 2026-11-30 current grouped Patient Program checkpoint.
-1. Documentation/DIOMIL_MASTER_CONTINUITY_GUIDE.md — authoritative full continuity and operator instructions; continue from latest §4.279.
+1. Documentation/DIOMIL_MASTER_CONTINUITY_GUIDE.md — authoritative full continuity and operator instructions; continue from latest §4.288.
 2. Documentation/POWERSHELL_OPERATOR_EXECUTION_STANDARD.md — mandatory safe execution method; read before giving any Windows command.
 3. This file — exact current location and next action.
 4. Documentation/CURRENT_HANDOFF.md — detailed technical state of daily-input verifiers and projection work.
