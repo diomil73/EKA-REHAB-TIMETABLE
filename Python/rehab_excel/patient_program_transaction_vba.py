@@ -139,9 +139,10 @@ Private Sub TxParseResponse(ByVal patientId As String, ByVal response As String,
                     Err.Raise vbObjectError + 2972, "TxParseResponse", "Required therapist missing from SLOT"
                 If Len(Trim$(fields(6))) = 0 Then _
                     Err.Raise vbObjectError + 2973, "TxParseResponse", "SLOT SourceCell is blank"
-                slotKey = treatment & "|" & UCase$(Trim$(fields(3))) & "|" & fields(4)
+                slotKey = treatment & "|" & UCase$(Trim$(fields(3))) & "|" & UCase$(Trim$(fields(6)))
+                If treatment = "ΕΦΑ" Then slotKey = slotKey & "|" & fields(4)
                 If seen.Exists(slotKey) Then _
-                    Err.Raise vbObjectError + 2974, "TxParseResponse", "Duplicate grouped SLOT record"
+                    Err.Raise vbObjectError + 2974, "TxParseResponse", "Duplicate grouped SLOT source weekday"
                 seen.Add slotKey, True
                 slots.Add Array(patientId, treatment, UCase$(Trim$(fields(3))), _
                                 clockValue, Trim$(fields(5)), UCase$(Trim$(fields(6))))
@@ -179,8 +180,11 @@ Private Sub TxValidateExistingWeeklyRows(ByVal weekly As Worksheet, ByVal planne
     Dim timeCol As Long
     Dim expectedSource As String
     Dim collisionKey As String
+    Dim sourceKey As String
     Dim seen As Object
+    Dim seenSources As Object
     Set seen = CreateObject("Scripting.Dictionary")
+    Set seenSources = CreateObject("Scripting.Dictionary")
     For rowIndex = 2 To lastRow
         If Application.CountA(weekly.Range(weekly.Cells(rowIndex, 1), weekly.Cells(rowIndex, 6))) > 0 Then
             patientId = Trim$(CStr(weekly.Cells(rowIndex, 1).Value))
@@ -207,6 +211,11 @@ Private Sub TxValidateExistingWeeklyRows(ByVal weekly As Worksheet, ByVal planne
             expectedSource = UCase$(planner.Cells(plannerRow, timeCol).Address(False, False))
             If sourceCell <> expectedSource Then _
                 Err.Raise vbObjectError + 3002, "TxValidateExistingWeeklyRows", "Existing weekly SourceCell does not match PATIENT_PLANNER"
+            sourceKey = patientId & "|" & treatment & "|" & weekdayText & "|" & sourceCell
+            If treatment = "ΕΦΑ" Then sourceKey = sourceKey & "|" & clockText
+            If seenSources.Exists(sourceKey) Then _
+                Err.Raise vbObjectError + 3004, "TxValidateExistingWeeklyRows", "Existing weekly source weekday duplicate"
+            seenSources.Add sourceKey, True
             collisionKey = patientId & "|" & weekdayText & "|" & clockText
             If seen.Exists(collisionKey) Then _
                 Err.Raise vbObjectError + 3003, "TxValidateExistingWeeklyRows", "Existing weekly patient slot collision"
