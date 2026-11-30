@@ -2458,3 +2458,6 @@ A source review identified that the UserForm retained a module-level selected gr
 The draft-only form now compares visible values with the selected group's stored values, blocks treatment switching until Update/Add, restores the prior treatment selection when blocked, resets the selected group index before loading a different treatment, and blocks New while visible values remain uncommitted. A source-contract regression test covers these guards.
 
 Code/test HEAD: `442bac2dd5bcd7645d566476126f5827a1055342`. Exact-HEAD CI is pending; prior CI at `9fd49327e098c76c34c3461650c3f5760dbcd250` does not cover this change. No local/native Excel test is claimed. Grouped transaction remains unwired; grouped Save, Gate 2 and Apply/Restore remain closed.
+
+### 2026-11-30 — Grouped Patient Program current continuation
+The current grouped transaction and UserForm draft-safety checkpoint is in Master Guide §4.278. Tested code/test HEAD `4d240dc8e7248780994f6daa0dee5887e8375e28`; branch tip `783f7bb242df27abb6733cdb76ef180af15764d4` is documentation-only after that head. Exact-HEAD CI run `46441830773`: 3,169 passed Windows, 3,169 passed Ubuntu, synthetic safety 233 each, 4/4 SUCCESS. Native MASTER renderer, transaction-module install/readback and seven-output synthetic Excel execution remain PC-only. Grouped Save is not wired.

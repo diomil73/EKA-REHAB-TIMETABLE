@@ -1,3 +1,6 @@
+### 2026-11-30 — Grouped Patient Program current continuation
+The current grouped transaction and UserForm draft-safety checkpoint is in Master Guide §4.278. Tested code/test HEAD `4d240dc8e7248780994f6daa0dee5887e8375e28`; branch tip `783f7bb242df27abb6733cdb76ef180af15764d4` is documentation-only after that head. Exact-HEAD CI run `46441830773`: 3,169 passed Windows, 3,169 passed Ubuntu, synthetic safety 233 each, 4/4 SUCCESS. Native MASTER renderer, transaction-module install/readback and seven-output synthetic Excel execution remain PC-only. Grouped Save is not wired.
+
 # Project Onboarding
 
 

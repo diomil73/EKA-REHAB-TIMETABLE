@@ -3243,3 +3243,6 @@ Implemented in `Python/rehab_excel/patient_program_form_vba.py`:
 Added `test_grouped_editor_switch_resets_selection_and_blocks_uncommitted_changes` to `Tests/test_patient_program_form_vba.py`.
 
 Code/test HEAD: `442bac2dd5bcd7645d566476126f5827a1055342`. CI for this exact HEAD is pending. The previous run `46421724036` at `9fd49327e098c76c34c3461650c3f5760dbcd250` remains valid only for the earlier code. No local pytest, native Excel compile/interaction, workbook save, or patient-data write is claimed. Grouped Save remains disabled; PC native gates remain those in Master Guide §4.276.
+
+### 2026-11-30 — Grouped Patient Program current continuation
+The current grouped transaction and UserForm draft-safety checkpoint is in Master Guide §4.278. Tested code/test HEAD `4d240dc8e7248780994f6daa0dee5887e8375e28`; branch tip `783f7bb242df27abb6733cdb76ef180af15764d4` is documentation-only after that head. Exact-HEAD CI run `46441830773`: 3,169 passed Windows, 3,169 passed Ubuntu, synthetic safety 233 each, 4/4 SUCCESS. Native MASTER renderer, transaction-module install/readback and seven-output synthetic Excel execution remain PC-only. Grouped Save is not wired.

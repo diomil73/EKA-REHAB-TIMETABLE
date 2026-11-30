@@ -4796,3 +4796,66 @@ Commits:
 
 ### Evidence boundary and next action
 This is source-level engineering only. No local pytest, GitHub Actions result, native VBA compile, native UserForm interaction, workbook save, or patient-data write is claimed. Do not repeat unrelated already-green suites. Next cloud/mobile step is to verify the exact-HEAD CI result and review any failures. The next PC work remains the three gates in §4.276. Grouped Save remains disabled; Gate 2, Apply/Restore and operational transactions remain closed.
+
+## 4.278 — Grouped transaction and editor draft-safety hardening; exact-HEAD CI GREEN — 30/11/2026
+
+### Exact code/test and branch checkpoint
+
+The exact code/test HEAD is `4d240dc8e7248780994f6daa0dee5887e8375e28`. The branch subsequently advanced to `783f7bb242df27abb6733cdb76ef180af15764d4` through one documentation-only handover refresh; the executable source/test tree is unchanged.
+
+GitHub Actions run `46441830773` matches the exact code/test HEAD and completed SUCCESS, 4/4 jobs:
+- Windows complete regression: **3,169 passed, 33 warnings**.
+- Ubuntu complete regression: **3,169 passed, 30 warnings**.
+- Windows synthetic safety: **233 passed**.
+- Ubuntu synthetic safety: **233 passed**.
+
+This exact-HEAD CI supersedes the earlier 3,159 and 3,166 totals. It validates Python/source-contract tests and synthetic safety tests only. It does not execute native Excel COM or the seven-output VBA transaction harness.
+
+### PatientProgramTransaction source hardening
+
+The isolated `PatientProgramTransaction` module remains deliberately unwired from `frmPatientScheduling`; grouped Save remains disabled.
+
+The current native VBA source now:
+1. Combines incoming SLOT records with the same patient's existing weekly records for treatment partitions not being replaced, then rechecks duration overlaps before any mutation (45 minutes standard; 30 minutes Ανακλινόμενο).
+2. Rejects SLOT and CLEAR records for the same treatment regardless of input order.
+3. Reads back the cleared optional provider/name cell when multi-group data cannot be represented in the legacy single-value planner mirror.
+4. After a failed pre-commit operation, restores and reads back formula/value, number format, wrapping and horizontal/vertical alignment for all affected snapshots in PATIENT_PLANNER, PROGRAM_WEEKLY_SLOTS and MASTER. It reports verified rollback only when all three readbacks succeed; otherwise it reports uncertain workbook state.
+5. Establishes an explicit Save commit boundary. Once `ThisWorkbook.Save` succeeds, it does not claim rollback; if restoring Excel's prior event state still fails, the error explicitly says the workbook was saved and **do not retry**. Failed-Save crash durability remains unproven.
+
+The source tests for these safeguards are included in run `46441830773`.
+
+### Seven-output synthetic native harness
+
+The from-scratch fictional-only harness now defines seven separate XLSM outputs:
+- single-group legacy mirror;
+- multi-group clear;
+- ΕΦΑ same-weekday / distinct-clock roundtrip;
+- mixed SLOT+CLEAR;
+- reversed CLEAR-then-SLOT rejection;
+- incoming appointment overlapping an unchanged treatment partition rejection;
+- forced post-write rollback.
+
+The two new negative cases must be rejected before writes and preserve all original synthetic projections after read-only reopen. The harness and its source-contract tests are CI-covered, but **the harness has not been executed in native Excel**.
+
+### UserForm draft-state protection
+
+The grouped editor also now protects unsaved UI state:
+- selected-group changes and unadded values are detected;
+- switching treatments is blocked until Update/Add, restores the prior treatment selection, and resets the shared group index before loading another treatment;
+- New is blocked while visible values remain uncommitted;
+- switching the group-list selection is blocked while current controls differ from the stored group; legacy single-row drafts are transferred into group mode before loading a list item;
+- Remove is blocked until visible edits/new values are committed.
+
+The focused source-contract tests for list selection and Remove are included in the 3,169-test exact-HEAD regression. These checks are not native UserForm interaction evidence.
+
+### Remaining limits and next PC sequence
+
+- No native MASTER renderer diagnostic has passed yet; the earlier component-inventory stop remains the first PC gate.
+- No native install/save/close/read-only-reopen proof for `PatientProgramTransaction`.
+- No native VBA compile/execute or seven-output harness run.
+- No form Save wiring or grouped-save acceptance.
+- Cross-patient therapist capacity/overlap, all-program-empty policy, and failed-Save crash durability remain unresolved.
+- DAILY_INPUT `OPERATOR_RESOLUTION` remains a separate report-only workstream.
+
+**Next PC sequence:** (1) rerun the MASTER renderer disposable install/readback diagnostic with a fresh output and inspect the component-name delta; (2) if understood/green, install the isolated transaction module to a separate fresh disposable output and verify Save/Close/ReadOnly-Reopen; (3) run the seven-output synthetic native harness from scratch and retain all candidates/logs. Stop on any SAFETY_STOP. Only after these native gates pass may the form Save button be connected.
+

@@ -1970,3 +1970,12 @@ The form source now:
 Added a source-contract regression test. Commits: `7f593cdc874f8af3829dbb226fdb78ff25685738`, `1e4236a58e6f08e9d768657bf5468c84c8a829b8`, `63efbd2c8baf99990183c6c650f1f3495fad0723`, `442bac2dd5bcd7645d566476126f5827a1055342`.
 
 **Evidence boundary:** code/test HEAD `442bac2dd5bcd7645d566476126f5827a1055342`; exact-HEAD CI pending. This is not a native UserForm interaction test and does not authorize or wire grouped persistence. No workbook or patient data was changed. Grouped Save remains disabled pending the §4.276 native sequence.
+
+## 2026-11-30 — Grouped transaction and UserForm draft-safety hardening (source/CI only)
+
+Tested code/test HEAD `4d240dc8e7248780994f6daa0dee5887e8375e28`; branch tip `783f7bb242df27abb6733cdb76ef180af15764d4` is documentation-only after that tested head. GitHub Actions run `46441830773` completed 4/4 SUCCESS: Windows **3,169 passed / 33 warnings**, Ubuntu **3,169 passed / 30 warnings**, synthetic safety **233 passed** on each OS.
+
+The isolated `PatientProgramTransaction` now validates incoming appointments against unchanged target-patient treatment partitions, rejects SLOT/CLEAR overlap regardless of order, verifies multi-group provider-cell clearing, reads back all three snapshots after rollback, and distinguishes pre-commit rollback from post-Save cleanup failure. The from-scratch synthetic native harness defines seven XLSM outputs including two new negative cases. The UserForm now protects uncommitted group values on treatment switch, group-list switch, New and Remove, and resets the selected-group index.
+
+All evidence above is Python/source-contract CI. Native MASTER renderer, transaction-module install/readback, VBA execution and seven-output synthetic Excel run remain pending. The form Save button remains disconnected. See Master Guide §4.278.
+

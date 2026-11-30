@@ -572,3 +572,33 @@ This is source-level engineering only. No local pytest, new GitHub Actions resul
 **Next mobile/cloud action:** verify exact-HEAD CI for `442bac2dd5bcd7645d566476126f5827a1055342`; then continue the transaction source review without repeating unrelated green tests.
 
 **PC-only sequence remains unchanged:** after syncing the latest branch, (1) rerun the MASTER renderer disposable diagnostic using component-name delta; (2) run the isolated transaction-module install/save/close/read-only-reopen diagnostic; (3) run the five-output synthetic native transaction harness. Do not run the synthetic harness against H10. Only after all native gates pass may the form Save button be wired.
+
+### 2026-11-30 — Grouped transaction and editor draft-safety hardening; exact-HEAD CI GREEN
+
+Exact code/test HEAD: `4d240dc8e7248780994f6daa0dee5887e8375e28`. The branch tip is `783f7bb242df27abb6733cdb76ef180af15764d4`, one documentation-only commit after the tested code/test HEAD.
+
+GitHub Actions run `46441830773` matches the exact code/test HEAD and completed SUCCESS, 4/4 jobs:
+- Windows complete regression: **3,169 passed, 33 warnings**.
+- Ubuntu complete regression: **3,169 passed, 30 warnings**.
+- Windows synthetic safety: **233 passed**.
+- Ubuntu synthetic safety: **233 passed**.
+
+This supersedes the older 3,159 and 3,166 totals. The 233-test safety jobs are separate; they do not mean the native PatientProgramTransaction harness ran in Excel.
+
+#### PatientProgramTransaction source hardening
+The isolated module remains unwired. Before any mutation it now validates the resulting patient schedule by combining incoming SLOT rows with existing weekly rows in treatment partitions not being replaced, applying the 45-minute standard / 30-minute Ανακλινόμενο overlap rules. The parser rejects SLOT+CLEAR for the same treatment regardless of order. Multi-group legacy mirror readback also verifies the provider/name cell is blank.
+
+Pre-commit rollback now restores and reads back formulas/values and formatting for all three affected projections: PATIENT_PLANNER, PROGRAM_WEEKLY_SLOTS and MASTER. It reports verified rollback only when all three readbacks succeed. After successful Save, it never claims rollback; if event-state cleanup still fails, the error says the workbook was saved and **do not retry**. Failed-Save crash durability remains unproven.
+
+The synthetic native harness now defines seven separate XLSM outputs: single-group mirror, multi-group clear, ΕΦΑ repeated weekday/distinct clock, mixed SLOT+CLEAR, reversed CLEAR-then-SLOT rejection, incoming-vs-unchanged-partition overlap rejection, and forced post-write rollback. The harness is CI/source-contract covered but **has not been executed in native Excel**.
+
+#### UserForm draft-state protection
+The grouped editor now detects uncommitted selected-group changes and unadded values. It blocks treatment switching and New until Update/Add, restores the prior selection, and resets the shared group index. It also blocks switching the group-list selection while values differ from the stored group; when entering group mode from a single legacy row, it transfers the current draft before loading the group. Remove is blocked until visible edits/new values are committed.
+
+The focused source-contract tests for group-list selection and Remove are included in the 3,169-test exact-HEAD regression. This is not native UserForm interaction evidence.
+
+#### Remaining boundaries / next PC sequence
+No native MASTER renderer diagnostic, transaction-module install/readback, VBA compile/execute, or seven-output native harness run has passed yet. Grouped Save remains disabled. Cross-patient therapist capacity/overlap, all-program-empty policy and failed-Save crash durability remain unresolved. DAILY_INPUT OPERATOR_RESOLUTION is a separate workstream.
+
+Next PC sequence: (1) rerun MASTER renderer disposable install/readback diagnostic and inspect the component-name delta; (2) install the isolated transaction module to a separate fresh disposable output and verify Save/Close/ReadOnly-Reopen; (3) run the seven-output from-scratch synthetic native harness. Stop on any SAFETY_STOP. Only after these native gates pass may the form Save button be connected. See Master Guide §4.278.
+

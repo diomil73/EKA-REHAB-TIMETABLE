@@ -1451,3 +1451,15 @@ Do not repeat the prior 25-pass form test result as evidence for the newer group
 
 
 | Grouped editor draft-selection safety | Guard treatment switching when selected/new group values are uncommitted; restore prior selection; reset shared group index before loading another treatment; guard New action | Code/test HEAD `442bac2dd5bcd7645d566476126f5827a1055342`; exact-HEAD CI pending | Source/test changes committed; regression test added | No local pytest or native UserForm interaction claimed; previous CI run `46421724036` predates this HEAD; grouped Save remains disabled |
+
+## 2026-11-30 — Exact-HEAD grouped Patient Program evidence
+
+| Scope | Exact evidence | Status | Boundary |
+|---|---|---|---|
+| PatientProgramTransaction candidate overlap, order-independent SLOT/CLEAR, provider mirror readback, three-projection rollback verification and post-Save commit boundary | Run 46441830773, code/test HEAD 4d240dc8e7248780994f6daa0dee5887e8375e28 | Full Python CI GREEN: Windows 3,169 / 33 warnings; Ubuntu 3,169 / 30 warnings | No native VBA compile/execute; no workbook transaction |
+| Seven-output synthetic native transaction harness source and negative cases | Same exact-HEAD full regression; 233 synthetic safety tests per OS | Source-contract CI GREEN | Native Excel harness not executed; seven XLSM outputs remain PC-only |
+| UserForm uncommitted-value protection for treatment switch, group-list switch, New and Remove | Same exact-HEAD full regression | Source-contract CI GREEN | No native UserForm interaction; grouped Save remains disabled |
+| Grouped Save integration | No connection to `PersistGroupedPatientProgram` | NOT IMPLEMENTED / NOT ACCEPTED | Wait for MASTER renderer, isolated module install/readback and native seven-output harness |
+
+Branch tip `783f7bb242df27abb6733cdb76ef180af15764d4` contains only a documentation-only commit after tested code/test HEAD `4d240dc8...`. See Master Guide §4.278.
+
