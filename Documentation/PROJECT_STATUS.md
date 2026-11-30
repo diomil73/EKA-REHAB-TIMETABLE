@@ -2514,3 +2514,11 @@ Synthetic coverage includes valid paired bundle, missing/extra evidence, reorder
 Exact code/test HEAD `b57d36f04e30579cc7464d3490eea7a56f10e7af`; run `46461929505`, 4/4 SUCCESS: Windows 3,203 passed / 30 warnings; Ubuntu 3,203 passed / 28 warnings; synthetic safety 233 per OS.
 
 Status remains non-authorizing: verifier registry provenance is not authenticated; OPERATOR_RESOLUTION is INDETERMINATE / NOT_IMPLEMENTED; REPLACEMENTS_REOPEN is REPORT_ADAPTER_ONLY. No journal append, Apply/Restore, Gate 2 or production workbook mutation.
+
+### 2026-11-30 — Trusted verifier deployment boundary documented
+
+Reviewed the attestation threat model and current code. The untrusted claim parser does not verify signatures; `require_trusted_verifier_attestation()` always denies. Registry status: 5 REPORT_ADAPTER_ONLY, 5 NOT_IMPLEMENTED, 0 IMPLEMENTED. Structural receipt bundle validation does not authenticate report/receipt provenance.
+
+Documented the required administrator decisions: trust-root/key custody, approved verifier build provenance, separation of duties, trusted time/revocation/replay/offline policy, and Windows deployment/evidence retention. No key generation or signer implementation.
+
+Next safe work: read-only review of durable journal-to-receipt linkage and crash recovery. Current journal payload does not contain a receipt-bundle digest; schema and write paths remain untouched.
