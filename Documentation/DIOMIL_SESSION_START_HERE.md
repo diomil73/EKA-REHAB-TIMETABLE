@@ -471,3 +471,13 @@ Next: draft a read-only linkage proposal and crash-state transition table. Keep 
 - **Next PC action:** clean-worktree check, fast-forward to exact HEAD, rerun only MASTER native diagnostic against approved disposable H10 source with new output name. Preserve previous outputs; macros disabled. If GREEN, proceed to isolated PatientProgramTransaction native install/readback gate.
 - No patient-care workbook, grouped Save, eight-output harness, Gate 2, Apply/Restore or operational transaction authorization.
 - Do not repeat inventory or regression absent a new change affecting their scope.
+
+
+## 2026-11-30 — MASTER renderer readback diagnostic repair
+
+- Latest exact code/test HEAD: `5bbc6f8c3b85ddd7ef02ad5d25cf020366d9ca06`; GitHub Actions run `46512529232` 4/4 SUCCESS.
+- Regression: Windows 3,206 passed / 30 warnings; Ubuntu 3,206 passed / 31 warnings. Synthetic safety passed on both OS.
+- PC native run at prior HEAD accepted all six unrelated VBA code-case normalizations while preserving strings/comments, then stopped at the MASTER renderer's own source readback. Source remained unchanged; no Save occurred.
+- Code inspection found the expected source was trimmed with `rstrip("\\n")` (literal backslash+n) rather than `rstrip("\n")` (newline). Corrected both pre-save and post-reopen checks. Updated stale source-contract test. No production VBA or workbook change.
+- **Next PC action:** clean tracked worktree, fast-forward to `5bbc6f8c3b85ddd7ef02ad5d25cf020366d9ca06`, rerun only MASTER native diagnostic against approved disposable H10 source with a new output filename. Macros disabled; preserve previous outputs. Do not repeat inventory or 3,206 regression.
+- If MASTER gate passes, proceed to isolated PatientProgramTransaction native install/readback. No eight-output harness before prerequisites; no operational workbook, grouped Save, Gate 2 or Apply/Restore authorization.
