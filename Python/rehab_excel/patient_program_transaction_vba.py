@@ -118,7 +118,8 @@ Private Sub TxValidateSlotIntervals(ByVal slots As Collection)
         leftEnd = leftStart + TxDurationMinutes(CStr(leftItem(1)))
         For rightIndex = leftIndex + 1 To slots.Count
             rightItem = slots(rightIndex)
-            If StrComp(CStr(leftItem(2)), CStr(rightItem(2)), vbTextCompare) = 0 Then
+            If StrComp(CStr(leftItem(0)), CStr(rightItem(0)), vbTextCompare) = 0 And _
+               StrComp(CStr(leftItem(2)), CStr(rightItem(2)), vbTextCompare) = 0 Then
                 rightStart = Hour(CDate(rightItem(3))) * 60 + Minute(CDate(rightItem(3)))
                 rightEnd = rightStart + TxDurationMinutes(CStr(rightItem(1)))
                 If leftStart < rightEnd And rightStart < leftEnd Then _
@@ -225,8 +226,10 @@ Private Sub TxValidateExistingWeeklyRows(ByVal weekly As Worksheet, ByVal planne
     Dim sourceKey As String
     Dim seen As Object
     Dim seenSources As Object
+    Dim existingSlots As Collection
     Set seen = CreateObject("Scripting.Dictionary")
     Set seenSources = CreateObject("Scripting.Dictionary")
+    Set existingSlots = New Collection
     For rowIndex = 2 To lastRow
         If Application.CountA(weekly.Range(weekly.Cells(rowIndex, 1), weekly.Cells(rowIndex, 6))) > 0 Then
             patientId = Trim$(CStr(weekly.Cells(rowIndex, 1).Value))
@@ -262,8 +265,11 @@ Private Sub TxValidateExistingWeeklyRows(ByVal weekly As Worksheet, ByVal planne
             If seen.Exists(collisionKey) Then _
                 Err.Raise vbObjectError + 3003, "TxValidateExistingWeeklyRows", "Existing weekly patient slot collision"
             seen.Add collisionKey, True
+            existingSlots.Add Array(patientId, treatment, weekdayText, _
+                                    TimeValue(weekly.Cells(rowIndex, 4).Value), therapist, sourceCell)
         End If
     Next rowIndex
+    If existingSlots.Count > 1 Then TxValidateSlotIntervals existingSlots
 End Sub
 
 Private Sub TxSnapshotCell(ByVal ws As Worksheet, ByVal rowIndex As Long, ByVal colIndex As Long, _
