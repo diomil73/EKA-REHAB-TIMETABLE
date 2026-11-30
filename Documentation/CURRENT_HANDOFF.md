@@ -3192,3 +3192,13 @@ PC diagnostic stopped at the guard comparing unrelated VBA component inventory/s
 Added name-only mismatch details to the diagnostic: added component names, missing names, changed component names. No VBA source or patient-cell content is printed. Exact-HEAD CI run `46317178297` at `cfe48548230fa1aa474bc229fe0e0a08d9a87e06`: Windows/Ubuntu full regression 3,104 passed each (31 warnings each); synthetic safety 233 passed each; 4/4 jobs GREEN. This validates instrumentation only, not the native mismatch.
 
 Next: fast-forward to current branch HEAD and rerun on the same approved disposable source with a new output filename. Do not manually rename or alter components. Use the name-only delta to isolate the issue. MASTER native acceptance and grouped Save remain blocked. See Master Guide §4.273.
+
+### 2026-11-30 — Native grouped transaction source staged; not wired
+
+Added `Python/rehab_excel/patient_program_transaction_vba.py` with isolated installer and public `PersistGroupedPatientProgram(patientId, response)`. It strictly parses SLOT output, validates the existing weekly source and source-cell mapping, rechecks patient same-start and treatment-duration overlaps (45 minutes standard / 30 minutes Ανακλινόμενο), replaces target partitions without shifting other patients, preserves a single-group legacy PATIENT_PLANNER mirror only when lossless, clears legacy single-value cells for multi-group schedules, snapshots PATIENT_PLANNER + PROGRAM_WEEKLY_SLOTS + MASTER D:K, verifies all three projections, saves once, and restores all three in-memory snapshots/events on pre-commit failure.
+
+New source-only disposable installer/readback diagnostic: `Python/tools/diagnose_patient_program_transaction_native.py`. Exact-HEAD CI run `46413466606` at code/test HEAD `0b5e2fa115234ce59d02d6b352401c18700b7ba5`: Windows 3,128 passed / 30 warnings; Ubuntu 3,128 passed / 32 warnings; synthetic safety 233 on both OS; 4/4 GREEN.
+
+**Not accepted:** VBA not yet natively compiled/executed; no transaction invoked; no native Save/Close/Reopen; module not wired to form; multi-group Save remains disabled. In-memory rollback is not crash-safe/durable proof. Explicit all-group removal and separate therapist-capacity/cross-patient conflict checks remain out of scope. Current shared parser permits same weekday at different clocks only for ΕΦΑ; transaction mirrors this existing rule.
+
+Next PC: run MASTER renderer native diagnostic with fresh output and interpret name-only component delta; then run transaction-module native install/readback diagnostic on approved disposable source. After both gates, create a separate synthetic workbook fixture to execute success and forced-failure rollback. Only then wire form Save. See Master Guide §4.274.
