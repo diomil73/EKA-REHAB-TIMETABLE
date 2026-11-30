@@ -131,7 +131,8 @@ Private Sub TxValidateSlotIntervals(ByVal slots As Collection)
 End Sub
 
 Private Sub TxParseResponse(ByVal patientId As String, ByVal response As String, _
-                            ByVal slots As Collection, ByVal treatments As Object)
+                            ByVal slots As Collection, ByVal treatments As Object, _
+                            ByVal clearTreatments As Object, ByVal clearSourceCells As Object)
     Dim lines() As String
     Dim fields() As String
     Dim i As Long
@@ -189,13 +190,27 @@ Private Sub TxParseResponse(ByVal patientId As String, ByVal response As String,
                 slots.Add Array(patientId, treatment, UCase$(Trim$(fields(3))), _
                                 clockValue, Trim$(fields(5)), UCase$(Trim$(fields(6))))
                 If Not treatments.Exists(treatment) Then treatments.Add treatment, True
+            Case "CLEAR"
+                If Not sawOk Or UBound(fields) <> 3 Then _
+                    Err.Raise vbObjectError + 3009, "TxParseResponse", "Malformed CLEAR record"
+                If StrComp(Trim$(fields(1)), patientId, vbTextCompare) <> 0 Then _
+                    Err.Raise vbObjectError + 3010, "TxParseResponse", "CLEAR PatientID mismatch"
+                treatment = Trim$(fields(2))
+                If Not TxKnownTreatment(treatment) Then _
+                    Err.Raise vbObjectError + 3011, "TxParseResponse", "Unsupported treatment in CLEAR record"
+                If Len(Trim$(fields(3))) = 0 Then _
+                    Err.Raise vbObjectError + 3012, "TxParseResponse", "CLEAR SourceCell is blank"
+                If treatments.Exists(treatment) Or clearTreatments.Exists(treatment) Then _
+                    Err.Raise vbObjectError + 3013, "TxParseResponse", "Treatment cannot contain both SLOT and CLEAR records"
+                treatments.Add treatment, True
+                clearTreatments.Add treatment, UCase$(Trim$(fields(3)))
             Case Else
                 Err.Raise vbObjectError + 2975, "TxParseResponse", "Unexpected grouped bridge response record"
         End Select
 NextLine:
     Next i
-    If Not sawOk Or slots.Count = 0 Then _
-        Err.Raise vbObjectError + 2976, "TxParseResponse", "Grouped response contains no validated SLOT records"
+    If Not sawOk Or (slots.Count = 0 And clearTreatments.Count = 0) Then _
+        Err.Raise vbObjectError + 2976, "TxParseResponse", "Grouped response contains no SLOT or explicit CLEAR records"
     TxValidateSlotIntervals slots
 End Sub
 
@@ -479,6 +494,8 @@ Public Sub PersistGroupedPatientProgram(ByVal patientId As String, ByVal respons
     Dim master As Worksheet
     Dim slots As Collection
     Dim treatments As Object
+    Dim clearTreatments As Object
+    Dim clearSourceCells As Object
     Dim oldRows As Object
     Dim usedCounts As Object
     Dim plannerSnapshot As Object
@@ -515,7 +532,9 @@ Public Sub PersistGroupedPatientProgram(ByVal patientId As String, ByVal respons
     If Len(patientId) = 0 Then Err.Raise vbObjectError + 2984, "PersistGroupedPatientProgram", "PatientID is required"
     Set slots = New Collection
     Set treatments = CreateObject("Scripting.Dictionary")
-    TxParseResponse patientId, response, slots, treatments
+    Set clearTreatments = CreateObject("Scripting.Dictionary")
+    Set clearSourceCells = CreateObject("Scripting.Dictionary")
+    TxParseResponse patientId, response, slots, treatments, clearTreatments, clearSourceCells
 
     Set planner = ThisWorkbook.Worksheets("PATIENT_PLANNER")
     Set weekly = ThisWorkbook.Worksheets("PROGRAM_WEEKLY_SLOTS")
@@ -555,6 +574,11 @@ Public Sub PersistGroupedPatientProgram(ByVal patientId As String, ByVal respons
         If timeCol = 0 Or daysCol = 0 Then _
             Err.Raise vbObjectError + 2987, "PersistGroupedPatientProgram", "Required PATIENT_PLANNER header missing"
         sourceCell = UCase$(planner.Cells(plannerRow, timeCol).Address(False, False))
+        If clearTreatments.Exists(CStr(treatment)) Then
+            If CStr(clearSourceCells(CStr(treatment))) <> sourceCell Then _
+                Err.Raise vbObjectError + 3014, "PersistGroupedPatientProgram", _
+                    "CLEAR SourceCell does not match PATIENT_PLANNER"
+        End If
         For Each item In slots
             If StrComp(CStr(item(1)), CStr(treatment), vbTextCompare) = 0 Then
                 If StrComp(CStr(item(5)), sourceCell, vbTextCompare) <> 0 Then _
