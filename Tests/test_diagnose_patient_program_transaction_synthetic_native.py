@@ -80,3 +80,10 @@ def test_synthetic_native_harness_reads_back_exact_vba_sources_after_reopen():
     assert "_assert_module_source(workbook, MASTER_RENDER_MODULE_NAME, MASTER_RENDER_MODULE_CODE)" in source
     assert "PATIENT_PROGRAM_TRANSACTION_MODULE_CODE" in source
     assert "VBA source readback mismatch after reopen" in source
+
+
+def test_synthetic_rollback_checks_appended_row_and_event_state_restore():
+    source = Path(diagnostic.__file__).read_text(encoding="utf-8")
+    assert "Rollback left an appended weekly row behind" in source
+    assert "Disk readback shows appended row after rollback" in source
+    assert "Rollback did not restore the prior disabled event state" in source
