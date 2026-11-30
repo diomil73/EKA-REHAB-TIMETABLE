@@ -693,3 +693,13 @@ Exact code/test HEAD `b57d36f04e30579cc7464d3490eea7a56f10e7af`; CI run `4646192
 Boundary: structural receipt-bundle integrity only, not verifier authenticity or journal/Apply authorization. The passed verifier registry must still originate from a future independently trusted build manifest. OPERATOR_RESOLUTION is still INDETERMINATE / NOT_IMPLEMENTED; REPLACEMENTS_REOPEN is REPORT_ADAPTER_ONLY. No production workbook touched.
 
 Next mobile-safe review: inspect the trust-boundary design and determine which trust-provider deployment facts are already fixed versus which require an explicit administrator decision. Do not select key custody, create keys or implement a self-trusting signer without that decision. PC-only native Excel tasks remain unchanged.
+
+## 2026-11-30 — Trusted verifier deployment decision boundary reviewed
+
+Read `DAILY_INPUT_TRUSTED_VERIFIER_ATTESTATION_DESIGN_20261125.md` and the current attestation parser/tests. The attestation parser is only a strict untrusted-claim decoder; `require_trusted_verifier_attestation()` deliberately always denies, including a syntactically valid claim matching the report. Current registry is 5 REPORT_ADAPTER_ONLY and 5 NOT_IMPLEMENTED; none is IMPLEMENTED.
+
+The structural multi-evidence receipt bundle validator does not authenticate the supplied verifier registry, report producer or receipt creator. It does not close the trust boundary.
+
+Administrator decisions still required before production signing: (1) trust-root/key custody, (2) verifier release approval and externally pinned build provenance, (3) separation of operator/verifier/signer duties, (4) trusted clock, expiry, revocation/rotation, replay/offline/recovery policy, and (5) Windows deployment permissions, audit and evidence retention. No keys generated, no custody option selected, no signer implementation started.
+
+Safe next mobile step: audit journal-to-receipt persistence/recovery and identify exactly how a journal revision would reference its complete receipt bundle, without changing the journal schema or introducing a write path. This is a separate structural gap: current journal rows contain operation state and checksum but no receipt-bundle digest/link. Any schema change needs its own design and tests. PC-only native Excel tasks remain unchanged.
