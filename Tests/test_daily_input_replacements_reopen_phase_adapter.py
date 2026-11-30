@@ -21,7 +21,7 @@ from rehab_excel.daily_input_operator_resolution import (
     build_operator_resolution_record, write_operator_resolution_artifact,
 )
 from rehab_excel.daily_input_phase_verifier_contract import (
-    PhaseVerifierNotImplementedError, validate_phase_verifier_report,
+    PhaseVerifierContractError, PhaseVerifierNotImplementedError,\n    decode_phase_verifier_report, validate_phase_verifier_report,
 )
 from rehab_excel.daily_input_projection_preflight import DailyInputProjectionPreflight
 from rehab_excel.daily_input_replacements_reopen_phase_adapter import (
@@ -231,13 +231,17 @@ def test_adapter_publishes_exact_replacement_and_suspension_partition_but_cannot
     assert report.inspected_scope == (
         "replacement_facts", "suspensions", "operation_identity", "saved_workbook_sha256",
     )
-    operator_report = __import__(
-        "rehab_excel.daily_input_phase_verifier_contract", fromlist=["decode_phase_verifier_report"]
-    ).decode_phase_verifier_report(data["operator_report"].read_text(encoding="utf-8"))
+    operator_report = decode_phase_verifier_report(
+        data["operator_report"].read_text(encoding="utf-8").strip()
+    )
     assert operator_report.evidence_kind == "operator_resolution_record_verified"
     assert operator_report.verification_result == "INDETERMINATE"
     assert operator_report.evidence_artifact == data["operator_resolution"].name
     assert operator_report.evidence_sha256 == sha256(data["operator_resolution"].read_bytes()).hexdigest()
+    with pytest.raises(PhaseVerifierContractError, match="Only VERIFIED reports"):
+        validate_phase_verifier_report(
+            operator_report, data["operation"], previous_operation=data["previous"],
+        )
     with pytest.raises(PhaseVerifierNotImplementedError, match="trusted verifier attestation"):
         validate_phase_verifier_report(
             report, data["operation"], previous_operation=data["previous"],
