@@ -46,10 +46,12 @@ def test_native_master_diagnostic_rejects_missing_source_before_creating_output(
     assert not output.exists()
 
 
-def test_native_master_diagnostic_uses_strict_source_readback_after_reopen():
+def test_native_master_diagnostic_uses_lexical_source_readback_after_reopen():
     source = Path(diagnostic.__file__).read_text(encoding="utf-8")
-    assert "_canonical_source(module) != MASTER_RENDER_MODULE_CODE.rstrip(\"\\n\")" in source
-    assert "MASTER renderer source changed after saved workbook reopen" in source
+    assert "_vba_source_equal_ignoring_code_case(" in source
+    assert "MASTER renderer source changed after saved workbook reopen;" in source
+    assert "_source_mismatch_summary(expected_master_source, observed_master_source)" in source
+    assert "MASTER renderer VBA code-case normalization accepted after reopen" in source
 
 
 
