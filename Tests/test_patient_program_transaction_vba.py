@@ -195,3 +195,29 @@ def test_native_grouped_transaction_rejects_preexisting_patient_interval_overlap
     assert "existingSlots.Add Array(patientId, treatment, weekdayText" in CODE
     assert "If existingSlots.Count > 1 Then TxValidateSlotIntervals existingSlots" in CODE
     assert "StrComp(CStr(leftItem(0)), CStr(rightItem(0)), vbTextCompare) = 0" in CODE
+
+
+def test_native_grouped_transaction_accepts_explicit_clear_records_only_for_known_patient_treatment():
+    assert 'Case "CLEAR"' in CODE
+    assert "Malformed CLEAR record" in CODE
+    assert "CLEAR PatientID mismatch" in CODE
+    assert "Unsupported treatment in CLEAR record" in CODE
+    assert "CLEAR SourceCell is blank" in CODE
+    assert "Treatment cannot contain both SLOT and CLEAR records" in CODE
+    assert "clearTreatments.Add treatment, UCase$(Trim$(fields(3)))" in CODE
+
+
+def test_native_grouped_transaction_allows_clear_only_response_but_not_implicit_empty_response():
+    assert "slots.Count = 0 And clearTreatments.Count = 0" in CODE
+    assert "no SLOT or explicit CLEAR records" in CODE
+    assert "TxParseResponse patientId, response, slots, treatments, clearTreatments, clearSourceCells" in CODE
+
+
+def test_native_grouped_transaction_verifies_clear_source_and_removes_only_that_treatment_partition():
+    assert "If clearTreatments.Exists(CStr(treatment)) Then" in CODE
+    assert "CLEAR SourceCell does not match PATIENT_PLANNER" in CODE
+    assert "oldRows.Add CStr(treatment), rowsForTreatment" in CODE
+    assert "weekly.Cells(CLng(item), colIndex).ClearContents" in CODE
+    assert "TxVerifyWeekly weekly, patientId, slots, treatments" in CODE
+    assert "expectedDisplay = TxExpectedDisplay(CStr(treatment), slots)" in CODE
+    assert "Legacy planner multi-group cells did not clear" in CODE
