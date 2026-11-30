@@ -423,3 +423,11 @@ Read the current attestation design and tests. The attestation claim is untruste
 Administrator decisions still needed before production trust: key custody/trust root, approved verifier build/release provenance, separation of operator/verifier/signer duties, trusted time and revocation/replay/offline policy, and Windows deployment/retention controls. Do not select or generate keys independently.
 
 Next mobile-safe audit: journal-to-receipt durable linkage and crash/recovery, read-only first. Current journal rows have no receipt-bundle digest field; do not modify the journal schema or add a writer before a separate design. PC-only native Excel tasks remain unchanged.
+
+## 2026-11-30 — Journal-to-receipt linkage audit result
+
+Read-only inspection confirmed that the journal has five columns and no receipt-bundle digest in its row payload. The native worksheet appender stages one row without saving and requires a larger rollback-aware transaction. VBA only persists PREPARED; Apply remains explicitly disabled. The transition tool emits a read-only proposal with required evidence kinds, not receipts. No receipt orchestrator, durable receipt store or crash-recovery executor exists in the inspected path.
+
+The structural receipt-bundle validator is not yet journal-integrated. A future design must bind each journal revision to the exact complete receipt bundle, either by journal payload/schema extension or a separately protected append-only receipt index with an equally strong pointer. No choice or code/schema/VBA change has been made.
+
+Next: draft a read-only linkage proposal and crash-state transition table. Keep all write paths and Apply disabled.
