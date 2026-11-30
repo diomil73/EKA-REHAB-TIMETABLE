@@ -5198,3 +5198,34 @@ If the isolated transaction module gate becomes GREEN, proceed to the separately
 ### Boundaries
 
 This repair changes diagnostic comparison logic only; no production VBA transaction behavior or workbook was changed. Grouped Save remains disabled. No native transaction execution, rollback acceptance, patient-care workbook modification, Gate 2, Apply/Restore or operational transaction authorization.
+
+
+## 4.287 — Transaction lexical-comparison repair exact-HEAD CI GREEN
+
+**Checkpoint:** 30/11/2026. **Branch:** `work/afternoon-medical-scope-20261115`. **Exact code/test HEAD:** `bca66cd6bcf54b0154f6c7d6a638f10d8b481e49`. **GitHub Actions run:** `46514246217`, all 4/4 jobs SUCCESS.
+
+### Exact evidence
+
+- Windows complete regression: **3,207 passed, 29 warnings**.
+- Ubuntu complete regression: **3,207 passed, 31 warnings**.
+- Synthetic safety Windows: **233 passed**.
+- Synthetic safety Ubuntu: **233 passed**.
+
+This exact-HEAD run supersedes the earlier in-progress status. The lexical VBA comparator repair and its transaction diagnostic source-contract tests are CI GREEN.
+
+### Next PC action — rerun isolated transaction native install/readback
+
+The previous PC attempt stopped before Save and preserved its disposable output. No need to rerun it or the MASTER gate.
+
+After confirming the correct branch and clean tracked worktree, fast-forward to the latest branch HEAD (including this documentation checkpoint). Run ONLY `Python/tools/diagnose_patient_program_transaction_native.py`:
+- Source: `Excel/previews/H10_MASTER_FINAL_NATIVE_20261130_230549.xlsm`
+- Output: a distinct fresh timestamped file under `Excel/previews`
+- Macros disabled. Do not enable macros.
+- Preserve the successful MASTER source and failed transaction output `H10_TRANSACTION_NATIVE_20261130_230944.xlsm`.
+- This installs and reads back the transaction module only. It must not invoke grouped transaction logic or write patient data.
+
+If the native transaction module install/readback gate passes, the next separate task is the eight-output synthetic native transaction harness. Do not run that harness before the isolated module gate is GREEN.
+
+### Boundaries
+
+CI success is not PC native Excel acceptance. Grouped Save remains disabled. No native transaction execution, rollback acceptance, patient-care workbook modification, Gate 2, Apply/Restore or operational transaction authorization.
