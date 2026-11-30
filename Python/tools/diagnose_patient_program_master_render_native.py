@@ -202,7 +202,6 @@ def diagnose_patient_program_master_render(
         raise PatientProgramMasterNativeDiagnosticError("Source workbook not found")
 
     copy_result = create_probe_copy(source, output)
-    created_output = True
     try:
         selected_factory = excel_factory or _excel_factory
         expected_other = _install_and_save(output, excel_factory=selected_factory)
@@ -220,10 +219,22 @@ def diagnose_patient_program_master_render(
             "components_after_reopen": component_count,
             "output_path": str(output),
         }
-    except Exception:
-        if created_output:
-            output.unlink(missing_ok=True)
-        raise
+    except Exception as exc:
+        try:
+            source_unchanged = _sha256(source) == source_hash
+        except Exception:
+            source_unchanged = False
+        try:
+            output_hash = _sha256(output) if output.is_file() else "missing"
+        except Exception:
+            output_hash = "unavailable"
+        suffix = (
+            f"; source_unchanged={'YES' if source_unchanged else 'NO'}; "
+            f"disposable output preserved: {output}; output_sha256={output_hash}"
+        )
+        raise PatientProgramMasterNativeDiagnosticError(
+            f"{exc}{suffix}"
+        ) from None
 
 
 def main(argv: list[str] | None = None) -> int:
