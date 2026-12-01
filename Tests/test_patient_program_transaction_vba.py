@@ -66,6 +66,21 @@ def test_grouped_transaction_reuses_old_rows_and_appends_without_shifting_other_
     assert "weekly.Cells(CLng(item), colIndex).ClearContents" in CODE
 
 
+def test_grouped_transaction_routes_renderer_application_run_errors_through_rollback_handler():
+    assert "Dim rendererErrorNumber As Long" in CODE
+    assert "Dim rendererErrorSource As String" in CODE
+    assert "Dim rendererErrorDescription As String" in CODE
+    renderer_call = CODE.split("On Error Resume Next", 1)[1].split(
+        "TxVerifyWeekly weekly, patientId, slots, treatments", 1
+    )[0]
+    assert 'Application.Run "'" & ThisWorkbook.Name & "'!RefreshMasterPatientProgram", patientId' in renderer_call
+    assert "rendererErrorNumber = Err.Number" in renderer_call
+    assert "rendererErrorSource = Err.Source" in renderer_call
+    assert "rendererErrorDescription = Err.Description" in renderer_call
+    assert "On Error GoTo TransactionError" in renderer_call
+    assert "Err.Raise rendererErrorNumber, rendererErrorSource, rendererErrorDescription" in renderer_call
+
+
 def test_grouped_transaction_fails_closed_and_rolls_back_in_memory():
     assert "On Error GoTo TransactionError" in CODE
     assert "Grouped patient-program transaction rolled back in memory" in CODE
