@@ -75,7 +75,7 @@ def test_grouped_transaction_routes_renderer_application_run_errors_through_roll
     )[0]
     assert "Application.Run" in renderer_call
     assert "ThisWorkbook.Name" in renderer_call
-    assert "RefreshMasterPatientProgram", patientId" in renderer_call
+    assert 'RefreshMasterPatientProgram", patientId' in renderer_call
     assert "rendererErrorNumber = Err.Number" in renderer_call
     assert "rendererErrorSource = Err.Source" in renderer_call
     assert "rendererErrorDescription = Err.Description" in renderer_call
