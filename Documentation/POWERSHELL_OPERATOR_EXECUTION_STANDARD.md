@@ -160,7 +160,8 @@ Run from the repository root in PowerShell, with Excel closed. Paste the entire 
         throw 'SAFETY STOP: Could not enumerate incoming tracked paths.'
     }
 
-    $untrackedRaw = @(git ls-files --others --exclude-standard)
+    # Include ignored as well as ordinary untracked files; an ignored local file can also collide with an incoming tracked path.
+    $untrackedRaw = @(git ls-files --others --directory)
     if ($LASTEXITCODE -ne 0) {
         throw 'SAFETY STOP: Could not enumerate untracked paths.'
     }
