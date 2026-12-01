@@ -159,3 +159,14 @@ Code/test commits:
 - The current exact executable commit is `f060e915bedceefc6efaffc31300cdf95cc9ac4b`. At the time this note was written, GitHub workflow-run lookup and combined status returned no runs/statuses for this commit; therefore CI is **PENDING/NOT OBSERVED**, not GREEN. The operator has not yet run the four focused tests locally.
 
 **Next safe PC step:** synchronize safely to the current branch tip, verify the new script and test are present, run only `python -m pytest -q Tests/test_diagnose_patient_program_rollback_forensic_native.py`, and if GREEN run the rollback-only diagnostic once in a new unique output directory. Do not rerun the eight-case suite. Preserve its XLSM and JSON. Review the report before any production VBA changes.
+
+
+## First rollback-only forensic execution stopped at COM boundary
+
+Operator ran the four focused tests: `4 passed in 2.44s`, `ROLLBACK_FORENSIC_TESTS=GREEN`.
+
+The one-case rollback forensic diagnostic then stopped with:
+`com_error: (-2147352567, 'Παρουσιάστηκε εξαίρεση.', (0, None, None, None, 0, -2146788248), None)`
+and `ROLLBACK_FORENSIC_EXIT_CODE=2`.
+
+This is not rollback evidence and does not identify whether the COM failure occurred during fixture creation, VBA installation, macro invocation, cell readback, or forensic save. Current diagnostic does not record a stage marker or persist partial report on exception. Do not retry it yet. First inventory its unique output directory `Excel/previews/DIOMIL_ROLLBACK_FORENSIC_20261201_230101_822`, its log `DIOMIL_ROLLBACK_FORENSIC_20261201_230101_822.log`, and Excel process state. Then improve the diagnostic to write a stage marker before each COM boundary and persist partial JSON in its exception path while preserving all generated outputs. No production VBA change. No eight-case rerun. Grouped Save remains disabled.
