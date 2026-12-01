@@ -94,7 +94,7 @@ def diagnose_rollback_forensic(output_dir: Path) -> dict[str, object]:
                 )
 
             if "\\t" in captured:
-                error_number, error_description = captured.split("\\t", 1)
+                error_number, error_description = captured.split("\t", 1)
             else:
                 error_number, error_description = "", captured
             report["vba_error_number"] = error_number
