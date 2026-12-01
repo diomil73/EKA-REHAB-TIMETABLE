@@ -341,3 +341,15 @@ The prior triple-quoted expected string still encoded the VBA quote sequence inc
 Commit: `c7298bc3f96697c08afaf2ca6a7ac98c22880236`
 
 The prior local run remains failed (36 passed, 1 failed); the manually printed GREEN line after the thrown PowerShell error is invalid. Next: fast-forward to this commit and rerun both focused test files. Do not start a native Excel test until pytest exits 0.
+
+
+## Syntax failure in second renderer test assertion
+
+The attempted simplification on commit `c7298bc3f96697c08afaf2ca6a7ac98c22880236` introduced an unterminated Python string at test line 78. The user's local sync also stopped at HEAD verification, so pytest then ran against the old local checkout and failed during collection. The printed `TRANSACTION_ROLLBACK_TESTS=GREEN` after the PowerShell exception is invalid and must be ignored.
+
+Corrected the assertion to a valid single-quoted Python literal:
+`assert 'RefreshMasterPatientProgram", patientId' in renderer_call`.
+
+Fix commit: `54f9a57be40b9475a81918a0e344054d1ba3ccab`.
+
+Next action: synchronize to this exact commit with a guarded single PowerShell block that stops immediately on any failed fetch/merge/HEAD check; then run the two focused pytest files. No native Excel run until collection and all tests pass.
