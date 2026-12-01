@@ -223,6 +223,8 @@ def test_native_grouped_transaction_verifies_clear_source_and_removes_only_that_
     assert "CLEAR SourceCell does not match PATIENT_PLANNER" in CODE
     assert 'supplied=[' in CODE
     assert 'expected=[' in CODE
+    assert "clearSourceCells.Add treatment, UCase$(Trim$(fields(3)))" in CODE
+    assert "clearTreatments.Add treatment, True" in CODE
     assert "oldRows.Add CStr(treatment), rowsForTreatment" in CODE
     assert "CLEAR target treatment has no existing weekly or legacy schedule" in CODE
     assert "If clearTreatments.Exists(CStr(treatment)) And rowsForTreatment.Count = 0 Then" in CODE
