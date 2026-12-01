@@ -5381,3 +5381,25 @@ The H10 user-requirements record explicitly warns that multiple sessions/patient
 The bridge currently has treatment-duration helpers: standard treatment = 45 minutes and Ανακλινόμενο = 30 minutes. Its `_overlap` interval predicate correctly treats touching endpoints as non-overlapping for the same patient's draft. A cross-patient provider validator should reuse the established duration mapping only after confirming which treatment types actually reserve that provider's time. It must compare real intervals, not only identical start times.
 
 **No new policy was invented and no code/tests/workbooks were changed by this clarification.**
+
+
+### 4.290-B — Failed-Save durability and all-program-empty acceptance gates
+
+#### Current Save/error behavior (source-confirmed)
+
+The native transaction snapshots PATIENT_PLANNER, PROGRAM_WEEKLY_SLOTS and MASTER_SCHEDULE in memory, sets `writesStarted = True`, performs writes/readbacks, and calls `ThisWorkbook.Save` exactly once. If any error occurs before `commitComplete = True`, its error handler restores the three in-memory snapshots and verifies their readback. The success message for this branch explicitly says **rolled back in memory**. It does not save the restored snapshots after a failed Save, and it cannot run its VBA handler after Excel/process termination. Therefore this is not durable rollback across a failed/partial Save or process crash.
+
+#### Minimum design requirements before claiming crash durability
+
+1. **Precondition:** transaction starts only from a known persisted baseline. If the workbook is already dirty/unsaved, stop rather than silently including unrelated edits in a transaction.
+2. **Durable preimage:** before the first business write, create a uniquely named, same-volume, macro-preserving backup/snapshot of the complete workbook. Verify it independently (file exists, size/hash, ZIP/package integrity, expected workbook/VBA structure, and read-only open/close in Excel) before proceeding.
+3. **No overwrite:** the preimage is immutable for that attempt. Never reuse an earlier candidate, overwrite a prior backup, or restore over an open workbook.
+4. **Commit verification:** after the single Save reports success, close and reopen the saved candidate read-only, independently verify all three projections and the relevant workbook structure, then record a durable success receipt tied to the exact file hash.
+5. **Failure/recovery:** if Save throws, Excel terminates, the process is killed, or post-save reopen/readback fails, classify the workbook as **UNCERTAIN / DO NOT USE**. Preserve both original target and preimage; do not retry or auto-restore while Excel may still hold the file. A separate recovery step must first establish that Excel has exited and the target is no longer locked, then restore the verified preimage to a fresh recovery candidate, validate it read-only, and only then consider a controlled replacement. Retain the failed target and logs as forensic evidence.
+6. **Native fault injection:** exercise errors before Save, a Save exception, termination during Save, termination immediately after Save but before receipt, and post-save reopen/readback failure. Verify that every failure leaves either a read-only verified committed workbook or a read-only verified preimage recovery candidate, never an ambiguous workbook presented as operational.
+
+These are design gates, not an assertion that Excel's Save is atomic or that a tested recovery mechanism already exists. The native eight-output harness currently covers pre-Save in-memory rollback only.
+
+#### All-program-empty policy
+
+Current form, bridge and native parser deliberately reject CLEAR-only / zero-SLOT responses. This remains the correct fail-closed state until the business rule is explicitly decided. A future policy must distinguish (a) removing every treatment assignment while retaining an active patient record, (b) ending/deactivating a patient programme, and (c) deleting/archiving a patient record. These are different business actions with different audit and MASTER/report consequences. Do not silently equate them. Until an explicit rule, authorization and history/audit behavior are approved, CLEAR-only stays rejected and no implementation change is authorized.

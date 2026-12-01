@@ -827,3 +827,8 @@ The eight-output synthetic native transaction harness remains the next PC-only s
 ## 2026-12-01 — Capacity semantics clarification (source-backed)
 
 H10/H9 source review confirms that a therapist's clock-slot capacity is not the same metric as sessions or unique patients. Legal shared slots can produce multiple sessions/patients in one occupied time. The typical six-slot ceiling is not a universal configured capacity; missing capacity is unverified. Historical aggregate approved-exception counts do not authorize a new recurring shared slot. Any recurring exception needs exact source-bound authorization. See Master Guide §4.290-A. No code or workbook changes were made.
+
+
+## 2026-12-01 — Failed-Save durability and all-program-empty gates clarified
+
+Source review confirms the VBA transaction restores three projections only in memory on a caught pre-commit error; it does not persist the restored snapshot after a failed Save and cannot handle process termination. This is not crash-durable rollback. Master Guide §4.290-B records the minimum preimage, commit verification, recovery and fault-injection requirements. CLEAR-only / zero-SLOT remains deliberately rejected; removing all treatment assignments, ending a programme, and deleting/archiving a patient are distinct business actions and must not be conflated. No implementation or workbook change was made.
