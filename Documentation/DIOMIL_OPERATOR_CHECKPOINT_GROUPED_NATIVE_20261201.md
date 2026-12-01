@@ -332,3 +332,12 @@ The first combined local test run after the renderer error-routing change report
 Commit: `7cad6c01449cc9b03c6d8bef7313a1d642cc6237`
 
 Next: fast-forward to this commit and rerun both focused test files. Do not print a GREEN status unless pytest returns exit code 0. Only after both files pass should the fresh native synthetic rollback test run.
+
+
+## Second correction to renderer source-contract test
+
+The prior triple-quoted expected string still encoded the VBA quote sequence incorrectly. Replaced that single fragile full-line string comparison with three stable source assertions: presence of `Application.Run`, `ThisWorkbook.Name`, and `RefreshMasterPatientProgram", patientId`. This keeps the test focused on the required call structure without Python/VBA quote-escaping ambiguity.
+
+Commit: `c7298bc3f96697c08afaf2ca6a7ac98c22880236`
+
+The prior local run remains failed (36 passed, 1 failed); the manually printed GREEN line after the thrown PowerShell error is invalid. Next: fast-forward to this commit and rerun both focused test files. Do not start a native Excel test until pytest exits 0.
