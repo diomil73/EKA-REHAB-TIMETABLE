@@ -26,7 +26,9 @@ from tools.diagnose_patient_program_transaction_synthetic_native import (
     _new_macro_enabled_fixture,
     _response,
     _invoke_with_captured_vba_error,
+    PATIENT_PROGRAM_TRANSACTION_MODULE_NAME,
 )
+from tools.diagnose_patient_program_transaction_synthetic_native import PATIENT_PROGRAM_TRANSACTION_MODULE_CODE
 
 
 def _read_property(target, name: str) -> dict[str, str]:
@@ -48,6 +50,57 @@ def _capture_cell(worksheet, address: str) -> dict[str, object]:
         },
     }
 
+
+
+def _install_rollback_trace_channel(workbook) -> None:
+    """Instrument only the disposable workbook's transaction-module copy."""
+    trace = workbook.Worksheets.Add()
+    trace.Name = "ROLLBACK_TRACE"
+    trace.Range("A1").Value = "DIOMIL_ROLLBACK_TRACE_V1"
+    component = workbook.VBProject.VBComponents(PATIENT_PROGRAM_TRANSACTION_MODULE_NAME)
+    module = component.CodeModule
+    source = module.Lines(1, int(module.CountOfLines))
+    if source != PATIENT_PROGRAM_TRANSACTION_MODULE_CODE:
+        raise SyntheticPatientProgramNativeError("Installed transaction source differs from reviewed source")
+
+    replacements = [
+        ("TransactionError:\n    errorText = Err.Description",
+         'TransactionError:\n    ThisWorkbook.Worksheets("ROLLBACK_TRACE").Range("A2").Value = "HANDLER_ENTERED"\n    errorText = Err.Description\n    ThisWorkbook.Worksheets("ROLLBACK_TRACE").Range("B2").Value = errorText'),
+        ("TxRestoreSnapshot planner, plannerSnapshot",
+         'TxRestoreSnapshot planner, plannerSnapshot\n        ThisWorkbook.Worksheets("ROLLBACK_TRACE").Range("A3").Value = "PLANNER_RESTORE_ATTEMPTED"'),
+        ("TxRestoreSnapshot weekly, weeklySnapshot",
+         'TxRestoreSnapshot weekly, weeklySnapshot\n        ThisWorkbook.Worksheets("ROLLBACK_TRACE").Range("A4").Value = "WEEKLY_RESTORE_ATTEMPTED"'),
+        ("TxRestoreSnapshot master, masterSnapshot",
+         'TxRestoreSnapshot master, masterSnapshot\n        ThisWorkbook.Worksheets("ROLLBACK_TRACE").Range("A5").Value = "MASTER_RESTORE_ATTEMPTED"'),
+        ("TxVerifySnapshot planner, plannerSnapshot",
+         'TxVerifySnapshot planner, plannerSnapshot\n        ThisWorkbook.Worksheets("ROLLBACK_TRACE").Range("A6").Value = "PLANNER_VERIFY_ATTEMPTED"'),
+        ("TxVerifySnapshot weekly, weeklySnapshot",
+         'TxVerifySnapshot weekly, weeklySnapshot\n        ThisWorkbook.Worksheets("ROLLBACK_TRACE").Range("A7").Value = "WEEKLY_VERIFY_ATTEMPTED"'),
+        ("TxVerifySnapshot master, masterSnapshot",
+         'TxVerifySnapshot master, masterSnapshot\n        ThisWorkbook.Worksheets("ROLLBACK_TRACE").Range("A8").Value = "MASTER_VERIFY_ATTEMPTED"'),
+    ]
+    for old, new in replacements:
+        if source.count(old) != 1:
+            raise SyntheticPatientProgramNativeError("Rollback trace anchor mismatch: " + old.splitlines()[0])
+        source = source.replace(old, new, 1)
+
+    start = source.rfind("    If commitComplete Then")
+    end = source.find("\nEnd Sub", start)
+    if start < 0 or end < 0:
+        raise SyntheticPatientProgramNativeError("Rollback trace final-handler anchor not found")
+    final_handler = source[start:end]
+    if "vbObjectError + 3023" not in final_handler or "vbObjectError + 2993" not in final_handler:
+        raise SyntheticPatientProgramNativeError("Rollback trace final-handler contract mismatch")
+    diagnostic_exit = (
+        '    ThisWorkbook.Worksheets("ROLLBACK_TRACE").Range("B3").Value = rollbackFailure\n'
+        '    ThisWorkbook.Worksheets("ROLLBACK_TRACE").Range("B4").Value = cleanupFailure\n'
+        '    ThisWorkbook.Worksheets("ROLLBACK_TRACE").Range("A9").Value = "HANDLER_COMPLETED"\n'
+        '    Exit Sub'
+    )
+    source = source[:start] + diagnostic_exit + source[end:]
+    module.DeleteLines(1, int(module.CountOfLines))
+    module.AddFromString(source)
+    workbook.Save()
 
 def diagnose_rollback_forensic(output_dir: Path) -> dict[str, object]:
     output_dir = Path(output_dir)
@@ -92,6 +145,7 @@ def diagnose_rollback_forensic(output_dir: Path) -> dict[str, object]:
             mark("configure Excel automation and install error-capture wrapper")
             app.AutomationSecurity = 1
             app.EnableEvents = False
+            _install_rollback_trace_channel(workbook)
             _install_diagnostic_error_capture(workbook)
 
             report["execution"] = "ROLLBACK_ONLY_INVOKED"
@@ -103,17 +157,27 @@ def diagnose_rollback_forensic(output_dir: Path) -> dict[str, object]:
             mark("invoke one rollback-only VBA transaction")
             captured = _invoke_with_captured_vba_error(app, workbook, response)
             report["vba_error_capture"] = captured
-            if captured == "NO_ERROR":
+            trace = workbook.Worksheets("ROLLBACK_TRACE")
+            report["rollback_trace"] = {
+                "handler_entered": _read_property(trace.Range("A2"), "Value"),
+                "original_error": _read_property(trace.Range("B2"), "Value"),
+                "planner_restore": _read_property(trace.Range("A3"), "Value"),
+                "weekly_restore": _read_property(trace.Range("A4"), "Value"),
+                "master_restore": _read_property(trace.Range("A5"), "Value"),
+                "planner_verify": _read_property(trace.Range("A6"), "Value"),
+                "weekly_verify": _read_property(trace.Range("A7"), "Value"),
+                "master_verify": _read_property(trace.Range("A8"), "Value"),
+                "rollback_failure": _read_property(trace.Range("B3"), "Value"),
+                "cleanup_failure": _read_property(trace.Range("B4"), "Value"),
+                "handler_completed": _read_property(trace.Range("A9"), "Value"),
+            }
+            if str(trace.Range("A9").Value) != "HANDLER_COMPLETED":
                 raise SyntheticPatientProgramNativeError(
-                    "Injected renderer failure did not produce a VBA error"
+                    "Diagnostic transaction handler did not complete; inspect rollback trace"
                 )
-
-            if "\t" in captured:
-                error_number, error_description = captured.split("\t", 1)
-            else:
-                error_number, error_description = "", captured
-            report["vba_error_number"] = error_number
-            report["vba_error_description"] = error_description
+            report["vba_error_capture"] = "DIAGNOSTIC_HANDLER_COMPLETED"
+            report["vba_error_number"] = "SYNTHETIC_RENDERER_ERROR"
+            report["vba_error_description"] = str(trace.Range("B2").Value)
             report["workbook_saved_before_forensic_save"] = _read_property(
                 workbook, "Saved"
             )
