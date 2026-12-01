@@ -297,3 +297,29 @@ Commits:
 - Focused test: `0c99388c7370ab7e2b4309a2ef5bb35ebddfbccd`
 
 Next: synchronize the latest branch tip, run the six focused tests, then a fresh single synthetic rollback diagnostic. Inspect its JSON fields `rollback_trace_at_exception`, `cells_at_exception`, and `exception_workbook_save` even if the native command returns exit code 2. Do not reuse the previous Stage 4 artifacts. Production workbook and production VBA remain untouched.
+
+
+## Stage 5 forensic result: renderer exception bypassed transaction rollback
+
+At local HEAD `f23862b6930b0c211d9a29b78ce3756a39d6c4bd`, six forensic tests passed and the synthetic injected renderer failure was reached. The enhanced JSON capture then completed successfully:
+- Every `ROLLBACK_TRACE` cell was read successfully but was empty (`None`), including `handler_entered`, all three restore/verify markers, and `handler_completed`.
+- `PATIENT_PLANNER` still held the new synthetic therapist and new time/day values.
+- `PROGRAM_WEEKLY_SLOTS` contained the new target row(s) alongside the untouched other patient's row.
+- `MASTER_SCHEDULE!D2` and `L2` still contained `PARTIAL-WRITE` and `INJECTED-FAILURE-SEEN`.
+- Forensic workbook save completed.
+
+This is strong direct evidence that the transaction's `TransactionError` handler was not entered after the renderer's injected error. The rollback was not performed. It is not merely a missing diagnostic trace: the captured cell values show the partial writes remained.
+
+Likely failure boundary: the transaction called the renderer using `Application.Run`; the renderer's raised VBA error escaped through Excel's macro/COM invocation boundary rather than being handled by the transaction's active error label. A guarded local invocation is now added:
+1. Temporarily use `On Error Resume Next` around the renderer `Application.Run`.
+2. Capture `Err.Number`, `Err.Source`, and `Err.Description` immediately.
+3. Restore `On Error GoTo TransactionError`.
+4. Re-raise the captured error locally, forcing the transaction's own rollback branch to handle it.
+
+A focused structural regression test asserts this control flow. This is a production transaction-module source change, but it is not wired to the form Save button and has not yet been validated in native Excel. Do not treat the fix as operational until the focused tests and a fresh synthetic native rollback prove all three restores and all three readbacks.
+
+Commits:
+- Transaction VBA source: `7e67ba3c1cade87d79397d431d1a3cf0351f8077`
+- Focused regression test: `56e313c31891af4a128f69e165a0a70184286bb8`
+
+Next: safe fast-forward to the latest branch tip, run the focused transaction VBA tests plus the rollback forensic tests, then run one new synthetic native rollback diagnostic in a new directory. Inspect trace markers and original cell readback. The production Save button remains unwired.
