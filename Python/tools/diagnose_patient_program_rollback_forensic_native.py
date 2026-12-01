@@ -60,6 +60,8 @@ def _install_rollback_trace_channel(workbook) -> None:
     component = workbook.VBProject.VBComponents(PATIENT_PROGRAM_TRANSACTION_MODULE_NAME)
     module = component.CodeModule
     source = module.Lines(1, int(module.CountOfLines))
+    # CodeModule.Lines may return CR-only separators; normalize before anchors.
+    source = source.replace("\r\n", "\n").replace("\r", "\n")
     actual_lines = source.splitlines()
     expected_lines = PATIENT_PROGRAM_TRANSACTION_MODULE_CODE.splitlines()
     # Excel CodeModule.Lines may expose one or more terminal blank lines.
