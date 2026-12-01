@@ -1620,3 +1620,25 @@ The native UserForm diagnostic only installs the form on a disposable XLSM and r
 The native transaction's interval check is intra-patient: `TxValidateSlotIntervals` compares PatientID and weekday equality. Cross-patient provider capacity is not checked. The isolated interval helper remains unintegrated, and provider ownership, Robot's persisted-provider resource meaning, exact shared-slot authorization, all-program-empty policy and failed-Save crash durability remain blockers as detailed in §§4.290-A, 4.290-B and 4.294. Do not enable multi-group Save by merely removing the UI guard.
 
 Full source references, evidence boundaries and the safe six-step sequence are in `Documentation/PATIENT_PROGRAM_GROUPED_SAVE_WIRING_AUDIT_20261201.md`. No source code, tests, VBA, workbook, patient data or Save wiring changed in this audit. Keep Grouped Save disabled pending the required PC native run, UserForm interaction and business-policy decisions.
+
+
+## 2026-12-01 — Native grouped transaction VBA readback stop and forensic next action
+
+Exact executable code/test HEAD `c0a43d2e6850d4ee90e6262893b1c7925a421430`, exact Actions run `46715816116`: 4/4 SUCCESS; Windows 3,224 passed / 30 warnings; Ubuntu 3,224 passed / 31 warnings; both synthetic safety jobs SUCCESS. This does not constitute native Excel COM acceptance.
+
+PC sync reached `b7fdfe7cb1b81154353fd9744afa1a68a2340e31` safely: 19 incoming tracked files, 57 untracked files preserved, zero collisions. The native harness then stopped at its first single-group candidate in `Excel/previews/DIOMIL_SYNTH_GROUPED_NATIVE_20261201_202437_010`, log `DIOMIL_SYNTH_GROUPED_NATIVE_20261201_202437_010.log`, exit 2: `VBA source readback mismatch after reopen: PatientProgramMasterRender`. The macro returned and the candidate was saved, but read-only source verification failed before persisted-data assertions. The other seven cases did not run; no success manifest exists.
+
+Preserve the output folder, XLSM and transcript unchanged. Do not open/save, delete, rename, overwrite, or rerun the native harness yet. New tool `Python/tools/inspect_patient_program_vba_readback.py` is read-only: Excel ReadOnly=True, AutomationSecurity=3, events disabled, no Save call. It compares both VBA modules against exact GitHub source, reports hashes/line counts/first differing line, column and Unicode code points, and can write exclusive text dumps to an existing folder. Three focused pure-Python tests validate newline normalization and detailed mismatch reporting.
+
+After syncing the inspector commit, run this single forensic command sequence, not the transaction harness:
+
+```powershell
+$dir = Join-Path $PWD 'Excel/previews/DIOMIL_SYNTH_GROUPED_NATIVE_20261201_202437_010'
+$candidates = @(Get-ChildItem -LiteralPath $dir -Filter 'DIOMIL_SYNTH_GROUPED_SINGLE_*.xlsm' -File)
+if ($candidates.Count -ne 1) { throw "SAFETY STOP: Expected exactly one SINGLE candidate, found $($candidates.Count)" }
+python Python/tools/inspect_patient_program_vba_readback.py --workbook $candidates[0].FullName --dump-dir $dir
+$inspectExit = $LASTEXITCODE
+"READBACK_INSPECTOR_EXIT_CODE=$inspectExit"
+```
+
+Send complete output. It may add two new uniquely named text files only; it will not alter the XLSM. Stop if either dump path already exists. Do not weaken source equality/case rules until the measured diff establishes the exact Excel transformation. Retry native cases only after a narrowly tested correction. Grouped Save remains unwired/disabled; cross-patient provider/Robot semantics, shared-slot approvals, all-program-empty policy, failed-Save crash durability, real UserForm interaction and operational acceptance remain open. No Gate 2, Apply/Restore or patient-care transaction authorized.
