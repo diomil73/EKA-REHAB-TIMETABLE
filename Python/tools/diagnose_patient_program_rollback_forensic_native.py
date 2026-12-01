@@ -62,6 +62,13 @@ def _install_rollback_trace_channel(workbook) -> None:
     source = module.Lines(1, int(module.CountOfLines))
     actual_lines = source.splitlines()
     expected_lines = PATIENT_PROGRAM_TRANSACTION_MODULE_CODE.splitlines()
+    # Excel CodeModule.Lines may expose one or more terminal blank lines.
+    # Ignore trailing blank-line representation only; preserve exact content
+    # and ordering of every non-terminal source line.
+    while actual_lines and not actual_lines[-1].strip():
+        actual_lines.pop()
+    while expected_lines and not expected_lines[-1].strip():
+        expected_lines.pop()
     if actual_lines != expected_lines:
         first_difference = next(
             (
