@@ -64,3 +64,25 @@ def test_rollback_forensic_records_exact_com_stage_and_partial_report_on_failure
     assert '"exception_traceback"' in source
     assert "report_path.write_text(" in source
     assert "workbook_exists_at_failure" in source
+
+
+def test_rollback_forensic_instruments_only_disposable_transaction_copy():
+    source = Path(forensic.__file__).read_text(encoding="utf-8")
+    assert "def _install_rollback_trace_channel(workbook)" in source
+    assert "source != PATIENT_PROGRAM_TRANSACTION_MODULE_CODE" in source
+    assert 'trace.Name = "ROLLBACK_TRACE"' in source
+    assert "module.DeleteLines(1, int(module.CountOfLines))" in source
+    assert "module.AddFromString(source)" in source
+    assert "rollback_trace" in source
+    for marker in (
+        "HANDLER_ENTERED",
+        "PLANNER_RESTORE_ATTEMPTED",
+        "WEEKLY_RESTORE_ATTEMPTED",
+        "MASTER_RESTORE_ATTEMPTED",
+        "PLANNER_VERIFY_ATTEMPTED",
+        "WEEKLY_VERIFY_ATTEMPTED",
+        "MASTER_VERIFY_ATTEMPTED",
+        "HANDLER_COMPLETED",
+    ):
+        assert marker in source
+    assert "diagnose_patient_program_transaction_vba.py" not in source
