@@ -5435,7 +5435,7 @@ Added tests for non-overlapping weekdays and accent/period/spacing normalization
 
 ### Critical integration caveat discovered from source contracts
 
-`patient_program_draft.py` distinguishes actual provider ownership from optional provider display metadata. ΦΘ and Ρομποτικό are the physiotherapist-owned solver treatments; Εργο, Λογο and Ψυχ can carry optional occupational/speech/psychologist names, but those names are explicitly described as display metadata, not solver constraints. `TxProviderHeader` persists provider columns for these categories, while `TxRequiredProvider` only requires ΦΘ and Ρομποτικό. Therefore a future caller must not blindly pass every non-empty `BaseScheduleEntry.therapist_id` as an exclusive physiotherapist reservation. It must build and pass provider-specific resource schedules, with explicit rules for each provider class and treatment. The helper itself currently compares every supplied nonblank provider label; caller-side filtering is mandatory before operational integration.
+`patient_program_draft.py` distinguishes provider categories, required fields and automatic solver ownership. The automatic solver source currently treats **only ΦΘ** as provider-owned; Ρομποτικό is categorized as physiotherapy in the draft UI and requires a provider in persisted weekly storage, but the automatic solver deliberately emits it as a day/time assignment with a blank provider. This cross-patient reservation meaning for a persisted Robot provider is unresolved. Εργο, Λογο and Ψυχ optional names are display metadata, not exclusive physiotherapist reservations. See §4.294 before integrating interval conflicts. `TxProviderHeader` persists provider columns for these categories, while `TxRequiredProvider` only requires ΦΘ and Ρομποτικό. Therefore a future caller must not blindly pass every non-empty `BaseScheduleEntry.therapist_id` as an exclusive physiotherapist reservation. It must build and pass provider-specific resource schedules, with explicit rules for each provider class and treatment. The helper itself currently compares every supplied nonblank provider label; caller-side filtering is mandatory before operational integration.
 
 The 30-minute Ανακλινόμενο interval branch is a duration rule from the existing schedule validation contract, but the current patient-program provider mapping does not assign it a named provider. Its presence in a synthetic interval-helper test is not evidence that it reserves a physiotherapist. Do not infer provider ownership from duration alone.
 
@@ -5460,3 +5460,33 @@ A review prompted by the operational requirements identified that the midnight-c
 The guard was therefore removed from both the incoming-interval validation and the interval-overlap helper, and the dedicated midnight-only test was removed. The interval overlap calculation for valid daytime appointments remains unchanged. This correction does not change the 45/30-minute duration handling, weekday-pattern overlap, provider normalization, or endpoint semantics.
 
 The previously successful 3,216-test CI run belongs to the pre-correction code and includes the now-withdrawn test. A fresh exact-HEAD CI run is required before assigning a new passing test count. The interval helper remains isolated and unintegrated; provider-role filtering, effective all-patient schedule construction and shared-slot policy remain mandatory integration gates. No workbook/VBA/patient-care data was changed.
+
+
+## 4.294 — Provider ownership contract reconciliation before cross-patient integration (2026-12-01)
+
+**Live branch HEAD:** `5776c3b75a26602379e8f23840135dafc33a4e64`. **Executable code/test HEAD:** `6b6f6953c29fbb0fb3d764633f145f128a62cc27`, exact Actions run `46692391925`, 4/4 jobs SUCCESS. Documentation-only live HEAD `5776c3b75a26602379e8f23840135dafc33a4e64`, exact Actions run `46692575785`, 4/4 jobs SUCCESS. The exact test counts were not captured in the inspected run metadata; do not reuse the pre-correction 3,216 count as the result for this corrected HEAD.
+
+### Source-level facts confirmed
+
+1. `Python/rehab_excel/patient_program_draft.py` maps ΦΘ and Ρομποτικό to the physiotherapist provider category. However, `_REQUIRED_PROVIDER_TREATMENTS` contains only ΦΘ. The Robot provider field is optional in the automatic draft.
+2. `Python/rehab_excel/automatic_patient_schedule.py` explicitly documents that **only ΦΘ is provider-owned in the automatic patient-program solver**. It sets `physio_supported = {ΦΘ}`; Robot is generated as a generic day/time assignment with a blank provider. `Tests/test_automatic_patient_schedule.py::test_robotic_does_not_require_provider` confirms this behaviour.
+3. The persisted weekly-storage contract is different: `Python/rehab_excel/weekly_slots_source.py` sets `REQUIRES_PROVIDER = {ΦΘ, Ρομποτικό}`; `programme_mapping.make_weekly_entries` requires a provider for both; the bridge explicitly distinguishes persisted-provider completeness from the automatic solver's narrower ownership policy; and VBA `TxRequiredProvider` also requires both.
+4. `BaseScheduleEntry` has treatment and an optional `therapist_id`, but no explicit resource-role or reservation flag. `read_base_schedule()` does correctly build the effective all-patient schedule by applying the granular weekly overlay over matching legacy patient/treatment entries.
+5. `find_recurring_therapist_interval_conflicts()` compares every supplied nonblank provider label. It does not filter treatment/provider roles or build the effective schedule itself. Its 30-minute Ανακλινόμενο duration branch is not proof that Ανακλινόμενο reserves a named therapist; the grouped schema has no provider header for it.
+6. Εργο, Λογο and Ψυχ optional names are display metadata in the patient-program solver and must not be passed as exclusive physiotherapist reservations.
+
+### Correction to §4.292
+
+The earlier wording that both ΦΘ and Ρομποτικό are physiotherapist-owned **solver** treatments is too broad and conflicts with the current solver source and tests. The precise split is:
+- **Automatic solver ownership:** ΦΘ only.
+- **Persisted grouped weekly provider requirement:** ΦΘ and Ρομποτικό.
+- **Robot provider's cross-patient capacity meaning:** unresolved. A persisted name is required by the grouped storage contract, but the automatic solver deliberately leaves Robot provider blank and does not use it as a solver constraint.
+
+Do not silently choose one interpretation. In particular, do not integrate the generic interval helper by passing all entries with nonblank `therapist_id`, and do not assume Robot either consumes or does not consume physiotherapist capacity.
+
+### Safe boundary and next step
+
+No source code, tests, VBA, workbook, patient data or save wiring changed in this audit. Grouped Save remains disabled. No cross-patient validator may be wired until the Robot provider-reservation semantics and exact approved shared-slot policy are explicit. Once that contract is settled, the safe implementation sequence is: build the effective all-patient schedule through `read_base_schedule()`; select only resource-owning treatments under the approved role map; apply interval overlap and exact source-bound shared-slot authorization; then add synthetic negative/positive tests before any native transaction integration.
+
+The separate PC gate remains unchanged: safe fast-forward using `POWERSHELL_OPERATOR_EXECUTION_STANDARD.md`, then the eight-output from-scratch synthetic native transaction harness in a fresh directory with all Excel windows closed. Do not repeat the two native module installation/readback gates or the completed Python regression. The harness does not prove cross-patient therapist policy or failed-Save crash durability.
+

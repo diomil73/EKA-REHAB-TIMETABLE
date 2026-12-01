@@ -483,3 +483,12 @@ The composite native projection consistency check is now green (GitHub Actions r
 
  
 The THERAPIST_DAILY native reader now supports intentionally blank unused provider columns while still checking all 18 headers and 126 patient cells. Occupancy beneath a blank header is rejected. Latest CI: run `45663881144`, 2880 passed on Windows and Ubuntu. This remains fake-COM source regression only.
+
+
+## 2026-12-01 — Provider ownership reconciliation
+
+Live branch HEAD reviewed: `5776c3b75a26602379e8f23840135dafc33a4e64`. Executable code/test HEAD: `6b6f6953c29fbb0fb3d764633f145f128a62cc27`, exact CI run `46692391925` 4/4 SUCCESS. Documentation-only live HEAD exact CI run `46692575785` 4/4 SUCCESS. The exact passed-test count was not extracted; do not reuse the pre-correction 3,216 count.
+
+Read-only source reconciliation found a split contract: the automatic patient-program solver treats only ΦΘ as provider-owned; persisted grouped weekly storage and the native transaction require a named provider for ΦΘ and Ρομποτικό. Robot's persisted provider reservation meaning remains unresolved. Optional Εργο/Λογο/Ψυχ names are display metadata. The interval helper does not filter provider roles or build the effective all-patient schedule. No operational integration or code change is authorized until Robot resource semantics and exact shared-slot authorization are explicit. Details: `Documentation/PROVIDER_ROLE_CONTRACT_RECONCILIATION_20261201.md` and Master Guide §4.294.
+
+Grouped Save remains disabled. PC next: safe fast-forward using the tracked-cleanliness/untracked-collision block, then the eight-output synthetic native transaction harness in a fresh output directory with Excel closed. Preserve all untracked evidence and outputs. No crash-durability, UserForm or operational acceptance is implied.

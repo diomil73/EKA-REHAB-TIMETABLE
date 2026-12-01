@@ -2116,3 +2116,12 @@ Local PC snapshot previously supplied: branch correct, HEAD `fdba7c7190ec3638493
 The earlier STOP was caused by treating any untracked item as a dirty worktree. The corrected complete PowerShell block is in `POWERSHELL_OPERATOR_EXECUTION_STANDARD.md` under “Exact safe PC fast-forward block”. It checks tracked cleanliness, fetches, verifies fast-forward ancestry, checks all incoming tracked paths against untracked paths for case-insensitive exact/file-directory collisions, confirms Excel is closed, then performs only `git merge --ff-only`. No clean/stash/reset/delete is used.
 
 The eight-output synthetic native transaction harness remains the next PC-only step after successful sync. It covers target-patient grouped transaction success/rejection and pre-Save rollback only. It does NOT validate cross-patient therapist overlap and does NOT prove crash-durable rollback during Excel Save. Keep grouped Save disabled until the separate open policy/validation and operational gates are satisfied.
+
+
+## 2026-12-01 — Provider ownership reconciliation
+
+Live branch HEAD reviewed: `5776c3b75a26602379e8f23840135dafc33a4e64`. Executable code/test HEAD: `6b6f6953c29fbb0fb3d764633f145f128a62cc27`, exact CI run `46692391925` 4/4 SUCCESS. Documentation-only live HEAD exact CI run `46692575785` 4/4 SUCCESS. The exact passed-test count was not extracted; do not reuse the pre-correction 3,216 count.
+
+Read-only source reconciliation found a split contract: the automatic patient-program solver treats only ΦΘ as provider-owned; persisted grouped weekly storage and the native transaction require a named provider for ΦΘ and Ρομποτικό. Robot's persisted provider reservation meaning remains unresolved. Optional Εργο/Λογο/Ψυχ names are display metadata. The interval helper does not filter provider roles or build the effective all-patient schedule. No operational integration or code change is authorized until Robot resource semantics and exact shared-slot authorization are explicit. Details: `Documentation/PROVIDER_ROLE_CONTRACT_RECONCILIATION_20261201.md` and Master Guide §4.294.
+
+Grouped Save remains disabled. PC next: safe fast-forward using the tracked-cleanliness/untracked-collision block, then the eight-output synthetic native transaction harness in a fresh output directory with Excel closed. Preserve all untracked evidence and outputs. No crash-durability, UserForm or operational acceptance is implied.

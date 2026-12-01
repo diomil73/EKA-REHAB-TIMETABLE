@@ -862,3 +862,12 @@ Next PC-only action after sync: eight-output synthetic native transaction harnes
 ## 2026-12-01 — Midnight rule withdrawn after requirements review
 
 Removed the unsupported midnight-crossing guard from `recurring_conflicts.py` and removed its dedicated test. The centre's appointment schedule is bounded by actual operating hours; no approved DIOMIL requirement calls for cross-midnight appointments. Existing interval-overlap behaviour for valid daytime appointments is unchanged. Previous 3,216-test CI result predates this correction and must not be reported as validation of the corrected HEAD. Await exact-HEAD CI. See Master Guide §4.293. No workbook/VBA/patient-care data changed.
+
+
+## 2026-12-01 — Live HEAD and provider ownership reconciliation
+
+Live branch HEAD `5776c3b75a26602379e8f23840135dafc33a4e64`. Executable code/test HEAD `6b6f6953c29fbb0fb3d764633f145f128a62cc27`, exact run `46692391925` 4/4 SUCCESS. Documentation-only live HEAD run `46692575785` 4/4 SUCCESS. Test count for corrected HEAD was not extracted; do not reuse the pre-correction 3,216 figure.
+
+Read-only review identified a source-contract split: automatic solver ownership is ΦΘ only; persisted grouped weekly storage requires provider for ΦΘ and Robot; Robot's persisted provider reservation meaning remains unresolved. Optional Εργο/Λογο/Ψυχ names are display metadata. The generic interval helper does not filter resource roles or construct the effective schedule. See Master Guide §4.294 and `PROVIDER_ROLE_CONTRACT_RECONCILIATION_20261201.md`.
+
+No code, tests, VBA, workbook or patient data changed. Do not wire cross-patient validation or enable Grouped Save until Robot resource semantics and exact shared-slot authorization are decided. PC next: safe tracked-only fast-forward with untracked path-collision check, then only the eight-output synthetic native harness in a fresh directory with Excel closed. Preserve all outputs/logs. No crash-durable rollback claim, Gate 2, Apply/Restore or patient-care transaction.

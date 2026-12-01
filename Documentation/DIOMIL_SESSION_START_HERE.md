@@ -1,3 +1,5 @@
+> **LIVE CONTINUATION 2026-12-01:** Branch `work/afternoon-medical-scope-20261115`, live documentation HEAD `5776c3b75a26602379e8f23840135dafc33a4e64`. Executable code/test HEAD `6b6f6953c29fbb0fb3d764633f145f128a62cc27`; exact CI run `46692391925`, 4/4 SUCCESS. Latest documentation-only HEAD `5776c3b75a26602379e8f23840135dafc33a4e64`; exact CI run `46692575785`, 4/4 SUCCESS. The pre-correction 3,216 count is not reusable; exact latest test count was not extracted. Current new source finding: Robot provider semantics differ between automatic solver and persisted grouped storage; see Master Guide §4.294 and `PROVIDER_ROLE_CONTRACT_RECONCILIATION_20261201.md`. Grouped Save remains disabled. Next PC-only gate: safe fast-forward then eight-output synthetic native harness. Local PC state is not reconfirmed after these remote commits.
+
 # DIOMIL — SESSION START HERE
 ## Κεντρικός οδηγός εκκίνησης, συνέχειας και τεχνικής παράδοσης
 
@@ -609,3 +611,12 @@ Next PC-only action after sync: eight-output synthetic native transaction harnes
 ## 2026-12-01 — Midnight rule withdrawn after requirements review
 
 Removed the unsupported midnight-crossing guard from `recurring_conflicts.py` and removed its dedicated test. The centre's appointment schedule is bounded by actual operating hours; no approved DIOMIL requirement calls for cross-midnight appointments. Existing interval-overlap behaviour for valid daytime appointments is unchanged. Previous 3,216-test CI result predates this correction and must not be reported as validation of the corrected HEAD. Await exact-HEAD CI. See Master Guide §4.293. No workbook/VBA/patient-care data changed.
+
+
+## 2026-12-01 — Provider ownership reconciliation and exact live CI
+
+The midnight restriction removal is now verified: executable code/test HEAD `6b6f6953c29fbb0fb3d764633f145f128a62cc27`, exact CI `46692391925` 4/4 SUCCESS. The live documentation HEAD is `5776c3b75a26602379e8f23840135dafc33a4e64`, exact CI `46692575785` 4/4 SUCCESS. No passed-test count is asserted because it was not extracted; the previous 3,216 count predates the correction.
+
+A read-only source audit found that automatic solver provider ownership is ΦΘ only, while persisted grouped weekly storage requires providers for both ΦΘ and Ρομποτικό. Robot's persisted provider reservation meaning is unresolved. Εργο/Λογο/Ψυχ optional labels remain display metadata; Ανακλινόμενο's duration does not establish provider ownership. Do not integrate the generic interval helper until the Robot resource rule and exact shared-slot authorization are explicit. See Master Guide §4.294 and `PROVIDER_ROLE_CONTRACT_RECONCILIATION_20261201.md`.
+
+Mobile: no further safe operational code change on this provider-conflict path until the rule is resolved. PC: use the exact safe fast-forward block, then only the eight-output synthetic native harness in fresh output directory with Excel closed. Preserve all untracked evidence. Grouped Save remains disabled; no Gate 2 or Apply/Restore.
