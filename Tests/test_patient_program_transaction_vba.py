@@ -321,9 +321,9 @@ def test_native_grouped_transaction_verifies_values_and_formats_after_snapshot_r
 
 
 def test_transaction_local_identifier_does_not_collide_with_master_renderer_first_line_function():
-    assert "Dim txMasterPatientFirstLine As String" in CODE
-    assert "txMasterPatientFirstLine = TxNormalizeCellText" in CODE
-    assert "parts = Split(txMasterPatientFirstLine, vbLf)" in CODE
+    assert "Dim txMasterPatientDisplayLine As String" in CODE
+    assert "txMasterPatientDisplayLine = TxNormalizeCellText" in CODE
+    assert "parts = Split(txMasterPatientDisplayLine, vbLf)" in CODE
     assert "firstline" not in CODE.lower()
 
 

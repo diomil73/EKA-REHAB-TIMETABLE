@@ -521,7 +521,7 @@ Private Function TxFindMasterRow(ByVal patients As Worksheet, ByVal master As Wo
     Dim lastRow As Long
     Dim roomValue As String
     Dim patientName As String
-    Dim txMasterPatientFirstLine As String
+    Dim txMasterPatientDisplayLine As String
     Dim parts() As String
     roomValue = Trim$(CStr(patients.Cells(patientsRow, 2).Value))
     patientName = Trim$(CStr(patients.Cells(patientsRow, 3).Value))
@@ -538,8 +538,8 @@ Private Function TxFindMasterRow(ByVal patients As Worksheet, ByVal master As Wo
     lastRow = Application.Max(master.Cells(master.Rows.Count, 2).End(xlUp).Row, _
                               master.Cells(master.Rows.Count, 3).End(xlUp).Row)
     For rowIndex = headerRow + 1 To lastRow
-        txMasterPatientFirstLine = TxNormalizeCellText(CStr(master.Cells(rowIndex, 3).Value))
-        parts = Split(txMasterPatientFirstLine, vbLf)
+        txMasterPatientDisplayLine = TxNormalizeCellText(CStr(master.Cells(rowIndex, 3).Value))
+        parts = Split(txMasterPatientDisplayLine, vbLf)
         If StrComp(Trim$(CStr(master.Cells(rowIndex, 2).Value)), roomValue, vbTextCompare) = 0 _
            And StrComp(Trim$(parts(0)), patientName, vbTextCompare) = 0 Then
             If TxFindMasterRow > 0 Then _
