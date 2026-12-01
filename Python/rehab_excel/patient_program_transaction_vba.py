@@ -264,7 +264,8 @@ Private Sub TxParseResponse(ByVal patientId As String, ByVal response As String,
                 If treatments.Exists(treatment) Or clearTreatments.Exists(treatment) Then _
                     Err.Raise vbObjectError + 3013, "TxParseResponse", "Treatment cannot contain both SLOT and CLEAR records"
                 treatments.Add treatment, True
-                clearTreatments.Add treatment, UCase$(Trim$(fields(3)))
+                clearTreatments.Add treatment, True
+                clearSourceCells.Add treatment, UCase$(Trim$(fields(3)))
             Case Else
                 Err.Raise vbObjectError + 2975, "TxParseResponse", "Unexpected grouped bridge response record"
         End Select
