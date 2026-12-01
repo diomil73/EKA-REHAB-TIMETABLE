@@ -636,6 +636,37 @@ def _run_mixed_clear_case(output: Path) -> dict[str, str]:
 
 
 
+DIAGNOSTIC_ERROR_CAPTURE_MODULE_NAME = "DIOMILDiagnosticCapture"
+DIAGNOSTIC_ERROR_CAPTURE_MODULE_CODE = """Option Explicit
+
+Public Function DIOMILCapturePersistError(ByVal patientId As String, ByVal response As String) As String
+    On Error GoTo CaptureFailure
+    PersistGroupedPatientProgram patientId, response
+    DIOMILCapturePersistError = "NO_ERROR"
+    Exit Function
+
+CaptureFailure:
+    DIOMILCapturePersistError = CStr(Err.Number) & vbTab & Err.Description
+End Function
+"""
+
+
+def _install_diagnostic_error_capture(workbook) -> None:
+    component = workbook.VBProject.VBComponents.Add(1)
+    component.Name = DIAGNOSTIC_ERROR_CAPTURE_MODULE_NAME
+    component.CodeModule.AddFromString(DIAGNOSTIC_ERROR_CAPTURE_MODULE_CODE)
+    workbook.Save()
+
+
+def _invoke_with_captured_vba_error(app, workbook, response: str) -> str:
+    result = app.Run(
+        f"'{workbook.Name}'!DIOMILCapturePersistError",
+        PATIENT_ID,
+        response,
+    )
+    return str(result)
+
+
 def _run_rejection_case(output: Path, response: str, expected_error: str) -> dict[str, str]:
     with tempfile.TemporaryDirectory(prefix="diomil-grouped-rejection-") as temp:
         xlsx = Path(temp) / "synthetic-source.xlsx"
@@ -644,16 +675,9 @@ def _run_rejection_case(output: Path, response: str, expected_error: str) -> dic
         try:
             app.AutomationSecurity = 1
             app.EnableEvents = False
-            caught_error = ""
-            try:
-                app.Run(
-                    f"'{workbook.Name}'!PersistGroupedPatientProgram",
-                    PATIENT_ID,
-                    response,
-                )
-            except Exception as exc:
-                caught_error = " ".join((str(exc), *(str(item) for item in getattr(exc, "args", ()))))
-            if not caught_error:
+            _install_diagnostic_error_capture(workbook)
+            caught_error = _invoke_with_captured_vba_error(app, workbook, response)
+            if not caught_error or caught_error == "NO_ERROR":
                 raise SyntheticPatientProgramNativeError(
                     "Invalid grouped transaction response was accepted"
                 )
@@ -717,14 +741,10 @@ def _run_legacy_only_overlap_rejection(output: Path) -> dict[str, str]:
             app.AutomationSecurity = 1
             app.EnableEvents = False
             caught_error = ""
-            try:
-                app.Run(
-                    f"'{workbook.Name}'!PersistGroupedPatientProgram",
-                    PATIENT_ID,
-                    _legacy_only_overlap_response(),
-                )
-            except Exception as exc:
-                caught_error = " ".join((str(exc), *(str(item) for item in getattr(exc, "args", ()))))
+            _install_diagnostic_error_capture(workbook)
+            caught_error = _invoke_with_captured_vba_error(
+                app, workbook, _legacy_only_overlap_response()
+            )
             expected_error = "Grouped patient programme contains overlapping treatment intervals"
             if not caught_error:
                 raise SyntheticPatientProgramNativeError(
