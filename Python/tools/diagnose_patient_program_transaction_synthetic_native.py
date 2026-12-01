@@ -859,7 +859,9 @@ def diagnose_synthetic_grouped_transaction(output_dir: str | Path) -> dict[str, 
     if sys.platform != "win32":
         raise SyntheticPatientProgramNativeError("Windows + native Excel required")
     output = Path(output_dir).resolve()
-    output.mkdir(parents=True, exist_ok=True)
+    # A previous diagnostic directory may contain irreplaceable forensic XLSM files.
+    # Require a brand-new output directory rather than mixing runs.
+    output.mkdir(parents=True, exist_ok=False)
     stamp = datetime.now().strftime("%Y%m%d_%H%M%S_%f")
     outputs = {
         "single": output / f"DIOMIL_SYNTH_GROUPED_SINGLE_{stamp}.xlsm",

@@ -1,5 +1,7 @@
 from pathlib import Path
 
+import pytest
+
 from tools import diagnose_patient_program_transaction_synthetic_native as diagnostic
 
 
@@ -173,3 +175,28 @@ def test_synthetic_native_harness_rejects_overlap_with_unchanged_treatment_parti
     assert 'outputs["reject_unchanged_overlap"]' in source
     assert "incoming_vs_unchanged_partition_overlap_rejection" in source
 
+
+
+def test_synthetic_native_harness_refuses_existing_output_directory_without_touching_evidence(tmp_path, monkeypatch):
+    monkeypatch.setattr(diagnostic.sys, "platform", "win32")
+    existing = tmp_path / "prior-native-results"
+    existing.mkdir()
+    forensic = existing / "previous-failure.xlsm"
+    forensic.write_bytes(b"PREVIOUS-OUTPUT-MUST-SURVIVE")
+
+    with pytest.raises(FileExistsError):
+        diagnostic.diagnose_synthetic_grouped_transaction(existing)
+
+    assert forensic.read_bytes() == b"PREVIOUS-OUTPUT-MUST-SURVIVE"
+    assert tuple(existing.iterdir()) == (forensic,)
+
+
+def test_synthetic_native_harness_refuses_preexisting_empty_output_directory(tmp_path, monkeypatch):
+    monkeypatch.setattr(diagnostic.sys, "platform", "win32")
+    existing_empty = tmp_path / "precreated-output"
+    existing_empty.mkdir()
+
+    with pytest.raises(FileExistsError):
+        diagnostic.diagnose_synthetic_grouped_transaction(existing_empty)
+
+    assert list(existing_empty.iterdir()) == []
