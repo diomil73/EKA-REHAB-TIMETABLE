@@ -178,3 +178,63 @@ def test_interval_conflict_rejects_non_positive_duration():
             day_pattern="Δ",
             existing_entries=[],
         )
+
+
+def test_interval_conflict_allows_non_overlapping_weekdays():
+    from rehab_core.recurring_conflicts import (
+        find_recurring_therapist_interval_conflicts,
+    )
+
+    entries = [
+        BaseScheduleEntry("E1", "P1", "ΦΘ", time(9, 0), "Δ-Τε", "Χρήστου"),
+    ]
+
+    conflicts = find_recurring_therapist_interval_conflicts(
+        patient_id="P2",
+        therapist_id="Χρήστου",
+        start_time=time(9, 30),
+        duration_minutes=45,
+        day_pattern="Τρ-Π",
+        existing_entries=entries,
+    )
+
+    assert conflicts == ()
+
+
+def test_interval_conflict_normalizes_provider_accent_spacing_and_period():
+    from rehab_core.recurring_conflicts import (
+        find_recurring_therapist_interval_conflicts,
+    )
+
+    entries = [
+        BaseScheduleEntry("E1", "P1", "ΦΘ", time(9, 0), "Δ", "Ν. Πέτσιος"),
+    ]
+
+    conflicts = find_recurring_therapist_interval_conflicts(
+        patient_id="P2",
+        therapist_id="Ν Πετσιος",
+        start_time=time(9, 15),
+        duration_minutes=45,
+        day_pattern="Δ",
+        existing_entries=entries,
+    )
+
+    assert len(conflicts) == 1
+    assert conflicts[0].existing_base_entry_id == "E1"
+
+
+def test_interval_conflict_rejects_incoming_interval_past_midnight_even_without_entries():
+    import pytest
+    from rehab_core.recurring_conflicts import (
+        find_recurring_therapist_interval_conflicts,
+    )
+
+    with pytest.raises(ValueError, match="beyond the day"):
+        find_recurring_therapist_interval_conflicts(
+            patient_id="P2",
+            therapist_id="Χρήστου",
+            start_time=time(23, 30),
+            duration_minutes=45,
+            day_pattern="Δ",
+            existing_entries=[],
+        )

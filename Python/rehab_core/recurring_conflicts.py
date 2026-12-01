@@ -163,6 +163,11 @@ def find_recurring_therapist_interval_conflicts(
         return ()
     if duration_minutes <= 0:
         raise ValueError("Appointment duration must be positive")
+    if (
+        start_time.hour * 60 + start_time.minute + duration_minutes
+        > 24 * 60
+    ):
+        raise ValueError("Recurring appointment interval extends beyond the day")
 
     patient_key = patient_id.strip()
     patient_names = {
