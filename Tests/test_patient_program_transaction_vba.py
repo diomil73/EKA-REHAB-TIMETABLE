@@ -319,6 +319,14 @@ def test_native_grouped_transaction_verifies_values_and_formats_after_snapshot_r
 
 
 
+
+def test_transaction_local_identifier_does_not_collide_with_master_renderer_first_line_function():
+    assert "Dim txMasterPatientFirstLine As String" in CODE
+    assert "txMasterPatientFirstLine = TxNormalizeCellText" in CODE
+    assert "parts = Split(txMasterPatientFirstLine, vbLf)" in CODE
+    assert re.search(r"(?i)\\bfirstline\\b", CODE) is None
+
+
 def test_excel_numeric_time_serials_are_validated_and_coerced_as_clock_times():
     validator = CODE.split("Private Function TxIsValidTimeValue", 1)[1].split("End Function", 1)[0]
     assert "IsNumeric(rawValue)" in validator
