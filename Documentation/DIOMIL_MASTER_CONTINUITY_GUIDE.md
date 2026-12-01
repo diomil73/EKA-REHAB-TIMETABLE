@@ -5529,3 +5529,28 @@ Do not copy the trial-admission gate unchanged: its current shared-group builder
 The operational requirements distinguish **capacity** from **conflict**: a legitimately approved shared clock slot counts once toward distinct-timeslot capacity, but same-provider/day/time across patients remains a conflict unless exact current membership is explicitly approved. H10 historical aggregate exception counts are not permission for a future recurring slot. A Patient Program approval design must therefore bind provider/resource identity and role, weekday, exact start time, exact current PatientID member set, treatment/resource class and applicable duration, decision and provenance. The effective all-patient schedule must be assembled with weekly-over-legacy overlay before applying it. Robot's persisted provider meaning remains unresolved. Full source reconciliation: `Documentation/SHARED_SLOT_APPROVAL_SCOPE_RECONCILIATION_20261201.md`.
 
 No code/tests/VBA/workbook/patient data changed. Grouped Save remains disabled; no existing local-only approval sheet is assumed present or populated.
+
+
+## 4.299 — First native grouped transaction stopped on VBA source readback mismatch
+**Exact code/test HEAD:** `c0a43d2e6850d4ee90e6262893b1c7925a421430`. Exact GitHub Actions run `46715816116`: **4/4 SUCCESS**. Windows full regression: **3,224 passed / 30 warnings**; Ubuntu: **3,224 passed / 31 warnings**; both synthetic safety jobs SUCCESS. This CI validates the Python diagnostic/inspector and its tests only; it is not native Excel COM acceptance.
+
+**PC native attempt:** safe fast-forward to documentation HEAD `b7fdfe7cb1b81154353fd9744afa1a68a2340e31` completed with 19 incoming tracked paths, 57 preserved untracked paths, zero path collisions. The first eight-output native harness invocation created its fresh output directory `Excel/previews/DIOMIL_SYNTH_GROUPED_NATIVE_20261201_202437_010` and transcript `DIOMIL_SYNTH_GROUPED_NATIVE_20261201_202437_010.log`. It stopped with exit code 2 at the first `single` candidate: `VBA source readback mismatch after reopen: PatientProgramMasterRender`. The macro returned and the candidate was saved, but the read-only post-reopen source comparison failed before the case's remaining persisted-data assertions. The other seven scenarios were not run; no eight-case manifest was created. Do not mark the native transaction GREEN.
+
+**Evidence preservation:** keep the entire output directory, every XLSM candidate, and transcript exactly as they are. Do not open/save, rename, delete, overwrite, or rerun the eight-case harness in that directory. The failure occurred in the generated synthetic fixture only; no production workbook or patient data was targeted.
+
+**Forensic follow-up added:** `Python/tools/inspect_patient_program_vba_readback.py` opens the existing synthetic XLSM with Excel COM in `ReadOnly=True`, `AutomationSecurity=3` (macros force-disabled), events off, and no Save call. It compares both `PatientProgramMasterRender` and `PatientProgramTransaction` against their exact Python source constants, reporting source hashes, line counts, first differing line/column and Unicode code points; optional exclusive text dumps preserve the extracted source. Three pure-Python tests cover newline normalization, Unicode character diagnostics and line-count differences.
+
+Run only after syncing the inspector commit to PC. In PowerShell, identify exactly one candidate and run the read-only inspector (do not launch the transaction harness again):
+
+```powershell
+$dir = Join-Path $PWD 'Excel/previews/DIOMIL_SYNTH_GROUPED_NATIVE_20261201_202437_010'
+$candidates = @(Get-ChildItem -LiteralPath $dir -Filter 'DIOMIL_SYNTH_GROUPED_SINGLE_*.xlsm' -File)
+if ($candidates.Count -ne 1) { throw "SAFETY STOP: Expected exactly one SINGLE candidate, found $($candidates.Count)" }
+python Python/tools/inspect_patient_program_vba_readback.py --workbook $candidates[0].FullName --dump-dir $dir
+$inspectExit = $LASTEXITCODE
+"READBACK_INSPECTOR_EXIT_CODE=$inspectExit"
+```
+
+Send the complete output. The inspector may add only two new uniquely named text dumps to the existing evidence folder; it does not change the XLSM. If either dump name already exists, stop and preserve it. Do not relax exact source checks or normalize code casing until the actual diff proves what Excel changed. No retry of the native harness until the mismatch is understood and a narrowly tested correction is committed.
+
+**Safety/status boundary:** the Grouped Save UserForm button remains deliberately unwired/disabled. The native harness still has not passed. Cross-patient provider ownership/Robot resource semantics, exact shared-slot approval scope, all-program-empty policy, failed-Save crash durability, native UserForm interaction and operational acceptance remain open. No Gate 2, Apply/Restore or patient-care transaction is authorized.
