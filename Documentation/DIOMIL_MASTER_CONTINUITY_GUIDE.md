@@ -5294,3 +5294,26 @@ The harness deliberately creates and executes macros only in its newly generated
 - The rollback scenario proves pre-save/in-memory restoration plus unchanged disk readback for the synthetic fixture. It does not prove failed-Save crash durability.
 - Cross-patient therapist capacity/overlap and all-program-empty policy remain separate unresolved acceptance items.
 - No patient-care workbook was used for transaction execution. Gate 2 and Apply/Restore remain closed.
+
+
+## 4.289 — Live GitHub/PC state reconciliation; Patient Program next gate unchanged
+
+**Live branch HEAD:** `f880e074715551e42add1aba45500ae1fe914e3c`. **Last executable code/test HEAD:** `d4ef34ee7ae889c547e7f41eedc12c39631ca244`. GitHub Actions run `46522096891`: **4/4 SUCCESS**. Windows full regression: **3,208 passed / 30 warnings**. Ubuntu full regression: **3,208 passed / 28 warnings**. Both synthetic safety jobs SUCCESS.
+
+The three commits from the executable code/test HEAD to the branch HEAD modify only SESSION_START_HERE, NEXT_SESSION_HANDOVER and POWERSHELL_OPERATOR_EXECUTION_STANDARD. No executable code or tests changed after the exact code/test GREEN baseline.
+
+### Operator PC snapshot (2026-12-01)
+
+Local branch is `work/afternoon-medical-scope-20261115`, local HEAD `fdba7c7190ec3638493b4a1031f7e9bfe28e1051`. The supplied `git diff --stat` is empty; `git status --short` lists untracked files only. They include test/log outputs, forensic backups and extracted VBA sources, preview workbooks/folders, and oddly named root files. Preserve every item; no `git clean`, delete, stash or reset.
+
+GitHub compare confirms local HEAD is an ancestor of the live branch: **11 commits ahead, 0 behind**, no divergence. The 11 commits change five paths: PatientProgramTransaction source, its source-contract tests, and three continuation documents. The prior preflight incorrectly treated all untracked files as a dirty worktree. Its STOP prevented the pull/harness, but no tracked modification was identified.
+
+### Correct PC synchronization gate
+
+Require the correct branch and no staged/unstaged tracked changes; fetch the branch; verify local HEAD is an ancestor of `origin/<branch>`; enumerate incoming tracked paths and compare against all untracked paths case-insensitively, including file/directory ancestor collisions; stop on any collision; then fast-forward only. Do not require `git status --short` to be empty. The supplied untracked inventory has no apparent overlap with the five incoming paths, but the PC script must calculate and display this check.
+
+### Next actions and acceptance boundary
+
+The two native module install/readback gates remain GREEN and must not be repeated. The eight-output native synthetic transaction harness is the next PC-only diagnostic, using only fresh fictional-ID XLSM candidates, with all Excel windows closed. Preserve every output and the complete log. Never run against H10 or a patient-care workbook.
+
+The harness's forced post-write failure proves in-memory pre-save restoration and unchanged disk readback for its synthetic fixture, not crash durability during Save. Still open: native UserForm interaction, cross-patient therapist capacity/overlap, all-program-empty policy, failed-Save crash durability and operational acceptance. Grouped Save remains unwired/disabled. No Gate 2, Apply/Restore or patient-care transaction is authorized.

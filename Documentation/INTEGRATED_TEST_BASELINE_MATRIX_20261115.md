@@ -1525,3 +1525,40 @@ Current native PC gates remain: MASTER renderer disposable install/readback; iso
 | Exact executable code/test CI | HEAD `bca66cd6bcf54b0154f6c7d6a638f10d8b481e49`; Actions `46514246217` | **GREEN 4/4** | Windows 3,207 passed / 29 warnings; Ubuntu 3,207 passed / 31 warnings; synthetic safety 233 per OS |
 | Eight-output from-scratch synthetic native transaction harness | `Python/tools/diagnose_patient_program_transaction_synthetic_native.py` | **PENDING PC** | Must run only in fresh synthetic XLSM fixtures with fictional IDs; no source workbook argument; preserve eight outputs/log; verify all three projections and pre-save rollback |
 | Grouped Save / native UserForm integration | UserForm still not wired to `PersistGroupedPatientProgram` | **NOT IMPLEMENTED / NOT ACCEPTED** | Keep grouped Save disabled until harness GREEN and remaining acceptance review |
+
+
+## 2026-12-01 — Live GitHub/PC state reconciliation; Patient Program next gate unchanged
+
+Live branch HEAD at review: `f880e074715551e42add1aba45500ae1fe914e3c`. The last executable code/test HEAD is `d4ef34ee7ae889c547e7f41eedc12c39631ca244`; GitHub Actions run `46522096891` is exact-HEAD **4/4 SUCCESS**:
+- Windows full regression: **3,208 passed / 30 warnings**.
+- Ubuntu full regression: **3,208 passed / 28 warnings**.
+- Synthetic safety jobs: SUCCESS on both Windows and Ubuntu.
+
+The three commits from `d4ef34ee7ae889c547e7f41eedc12c39631ca244` to branch HEAD `f880e074715551e42add1aba45500ae1fe914e3c` modify only the three continuation documents (SESSION_START_HERE, NEXT_SESSION_HANDOVER, POWERSHELL_OPERATOR_EXECUTION_STANDARD). No executable code or tests changed after the exact code/test GREEN baseline.
+
+### Operator PC snapshot received 2026-12-01
+
+- Local branch: `work/afternoon-medical-scope-20261115`.
+- Local HEAD: `fdba7c7190ec3638493b4a1031f7e9bfe28e1051`.
+- Local `git diff --stat`: empty; the supplied `git status --short` shows untracked items only, not modified tracked files.
+- Untracked items include historical test/log outputs, forensic backups and extracted VBA sources, `PATIENT_SCHEDULING_PREVIEW.xlsm`, preview folders, and several oddly named root files. Preserve all of them. Do not use `git clean`, delete, stash or reset.
+- GitHub compare confirms local HEAD is an ancestor of live branch HEAD: remote is **11 commits ahead, 0 behind**, with no divergence. The 11 commits affect five paths: the PatientProgramTransaction source, its source-contract tests, and three continuation documents.
+- The previous PowerShell preflight stopped because it treated every untracked file as a dirty worktree. That guard was too broad. It correctly prevented the pull and harness from running, but it did not identify tracked modifications.
+
+### Correct next PC sync procedure
+
+Do not require an entirely empty `git status --short`. Require:
+1. correct branch;
+2. no staged or unstaged tracked modifications (`git diff --quiet` and `git diff --cached --quiet`);
+3. fetch the exact branch;
+4. verify local HEAD is an ancestor of `origin/<branch>` (fast-forward only);
+5. compare incoming tracked paths against the full untracked list, case-insensitively on Windows, and stop if any exact path or file/directory ancestor collision exists;
+6. only then `git merge --ff-only origin/<branch>`.
+
+The supplied untracked inventory has no apparent overlap with the five incoming tracked paths, but the PC script must compute and print the conflict check rather than assume it. Preserve all untracked files and backups.
+
+### Patient Program acceptance boundary
+
+The two native module installation/readback gates remain GREEN and must not be repeated. The eight-output native synthetic transaction harness remains the next PC-only diagnostic. It must run only from a fresh output directory with fictional IDs, with all Excel windows closed, and preserve all eight XLSM candidates and the full log. Do not run it against H10 or any patient-care workbook.
+
+Still open after that harness: native UserForm interaction; cross-patient therapist capacity/overlap; all-program-empty policy; failed-Save crash durability; and operational acceptance. The harness's forced post-write failure proves in-memory pre-save restoration and unchanged disk readback for its synthetic fixture, not crash durability during Save. Grouped Save remains unwired/disabled. No Gate 2, Apply/Restore or patient-care transaction is authorized.

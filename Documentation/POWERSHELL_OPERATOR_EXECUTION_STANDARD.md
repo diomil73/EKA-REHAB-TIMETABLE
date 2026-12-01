@@ -98,3 +98,18 @@ With all Excel windows closed, sync the branch fast-forward-only and run only:
 `python Python/tools/diagnose_patient_program_transaction_synthetic_native.py --output-dir <fresh Excel/previews folder>`
 
 Use a new timestamped directory under `Excel/previews`, capture the full transcript and native exit code, preserve all eight generated synthetic XLSM files, and stop on any `SAFETY STOP` or nonzero exit. The harness has no source-workbook argument and creates fictional-only workbooks from scratch. It may invoke macros only in those newly created synthetic candidates. Never run it against H10 or any patient-care workbook. Do not repeat either native module install/readback gate or the full regression.
+
+
+## 2026-12-01 — Tracked cleanliness vs preserved untracked evidence
+
+Do not use `git status --short` emptiness as the only sync gate. The operator's current snapshot has no tracked diff, but contains untracked logs, forensic backups, extracted VBA source, preview XLSM files and other artifacts. Preserve them all; never use `git clean`, delete, stash or reset as a shortcut.
+
+For a safe fast-forward, separately require:
+- correct branch;
+- no staged or unstaged tracked changes;
+- successful fetch;
+- local HEAD is an ancestor of the fetched remote branch;
+- no case-insensitive exact-path or file/directory ancestor collision between incoming tracked paths and the full untracked inventory;
+- then `git merge --ff-only`.
+
+An untracked file is not itself a tracked source modification. A conflicting untracked path is still a hard stop. Compute and display the collision check on the PC; do not infer it from top-level folder names.
