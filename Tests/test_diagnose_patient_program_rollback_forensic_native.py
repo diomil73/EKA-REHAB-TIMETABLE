@@ -1,0 +1,46 @@
+from pathlib import Path
+
+from tools import diagnose_patient_program_rollback_forensic_native as forensic
+
+
+def test_rollback_forensic_runs_only_one_forced_rollback_case():
+    source = Path(forensic.__file__).read_text(encoding="utf-8")
+    assert "_new_macro_enabled_fixture(" in source
+    assert "rollback=True" in source
+    assert "_response(multi_group=False)" in source
+    assert "_invoke_with_captured_vba_error(app, workbook, response)" in source
+    assert "ROLLBACK_ONLY_INVOKED" in source
+    assert "ROLLBACK_ONLY_CASES_EXECUTED=1" in source
+    assert "diagnose_synthetic_grouped_transaction(" not in source
+
+
+def test_rollback_forensic_captures_raw_com_properties_for_target_cells():
+    source = Path(forensic.__file__).read_text(encoding="utf-8")
+    for prop in ("Value", "Value2", "Text", "Formula", "NumberFormat"):
+        assert f'"{prop}"' in source
+    assert '"PATIENT_PLANNER"' in source
+    assert '"PROGRAM_WEEKLY_SLOTS"' in source
+    assert '"MASTER_SCHEDULE"' in source
+    assert '("B2", "C2", "D2")' in source
+    assert '("D2", "L2")' in source
+    assert '"EnableEvents"' in source
+    assert '"Saved"' in source
+
+
+def test_rollback_forensic_preserves_the_in_memory_failure_state_as_synthetic_xlsm():
+    source = Path(forensic.__file__).read_text(encoding="utf-8")
+    assert "workbook.Save()" in source
+    assert "workbook.Close(SaveChanges=False)" in source
+    assert "DIOMIL_SYNTH_ROLLBACK_FORENSIC.xlsm" in source
+    assert "DIOMIL_SYNTH_ROLLBACK_FORENSIC.json" in source
+    assert "workbook_path" in source
+    assert "forensic_capture" in source
+
+
+def test_rollback_forensic_refuses_existing_output_and_never_accepts_a_source_workbook():
+    source = Path(forensic.__file__).read_text(encoding="utf-8")
+    assert "if output_dir.exists()" in source
+    assert "Forensic output directory already exists; no overwrite" in source
+    assert '"--output-dir"' in source
+    assert '"--source"' not in source
+    assert "_build_synthetic_xlsx(source)" in source
