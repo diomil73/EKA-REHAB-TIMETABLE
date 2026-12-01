@@ -10,6 +10,7 @@ import json
 from pathlib import Path
 import sys
 import tempfile
+import traceback
 
 REPO_ROOT = Path(__file__).resolve().parents[2]
 PYTHON_ROOT = REPO_ROOT / "Python"
@@ -66,17 +67,29 @@ def diagnose_rollback_forensic(output_dir: Path) -> dict[str, object]:
         "patient_id": PATIENT_ID,
         "renderer_source": ROLLBACK_RENDERER_CODE,
         "workbook_path": str(workbook_path),
+        "report_path": str(report_path),
         "execution": "NOT_STARTED",
+        "stage": "initializing",
+        "stage_history": [],
     }
 
-    with tempfile.TemporaryDirectory(prefix="diomil-rollback-forensic-") as temp:
-        source = Path(temp) / "synthetic-source.xlsx"
-        _build_synthetic_xlsx(source)
-        app = workbook = None
-        try:
+    def mark(stage: str) -> None:
+        report["stage"] = stage
+        report["stage_history"].append(stage)
+
+    app = workbook = None
+    try:
+        with tempfile.TemporaryDirectory(prefix="diomil-rollback-forensic-") as temp:
+            source = Path(temp) / "synthetic-source.xlsx"
+            mark("build synthetic XLSX")
+            _build_synthetic_xlsx(source)
+
+            mark("create Excel fixture, install rollback renderer and transaction module")
             app, workbook = _new_macro_enabled_fixture(
                 source, workbook_path, rollback=True
             )
+
+            mark("configure Excel automation and install error-capture wrapper")
             app.AutomationSecurity = 1
             app.EnableEvents = False
             _install_diagnostic_error_capture(workbook)
@@ -86,6 +99,8 @@ def diagnose_rollback_forensic(output_dir: Path) -> dict[str, object]:
                 app, "EnableEvents"
             )
             response = _response(multi_group=False)
+
+            mark("invoke one rollback-only VBA transaction")
             captured = _invoke_with_captured_vba_error(app, workbook, response)
             report["vba_error_capture"] = captured
             if captured == "NO_ERROR":
@@ -93,7 +108,7 @@ def diagnose_rollback_forensic(output_dir: Path) -> dict[str, object]:
                     "Injected renderer failure did not produce a VBA error"
                 )
 
-            if "\\t" in captured:
+            if "\t" in captured:
                 error_number, error_description = captured.split("\t", 1)
             else:
                 error_number, error_description = "", captured
@@ -106,11 +121,14 @@ def diagnose_rollback_forensic(output_dir: Path) -> dict[str, object]:
                 app, "EnableEvents"
             )
 
+            mark("read forensic worksheet references")
             sheets = {
                 "PATIENT_PLANNER": workbook.Worksheets("PATIENT_PLANNER"),
                 "PROGRAM_WEEKLY_SLOTS": workbook.Worksheets("PROGRAM_WEEKLY_SLOTS"),
                 "MASTER_SCHEDULE": workbook.Worksheets("MASTER_SCHEDULE"),
             }
+
+            mark("capture raw COM cell properties")
             report["cells"] = {
                 "PATIENT_PLANNER": [
                     _capture_cell(sheets["PATIENT_PLANNER"], address)
@@ -129,31 +147,46 @@ def diagnose_rollback_forensic(output_dir: Path) -> dict[str, object]:
                 ],
             }
 
-            # This workbook is disposable and synthetic. Save the exact observed
-            # in-memory post-failure state as a forensic artifact, not as a source.
+            mark("save synthetic in-memory forensic workbook")
             workbook.Save()
             report["forensic_workbook_save"] = "COMPLETED"
             report["workbook_saved_after_forensic_save"] = _read_property(
                 workbook, "Saved"
             )
             report["forensic_capture"] = "COMPLETED"
-        finally:
-            if workbook is not None:
-                try:
-                    workbook.Close(SaveChanges=False)
-                except Exception:
-                    pass
-            if app is not None:
-                try:
-                    app.Quit()
-                except Exception:
-                    pass
 
+    except Exception as exc:
+        report["exception_type"] = type(exc).__name__
+        report["exception_repr"] = repr(exc)
+        report["exception_args_repr"] = repr(getattr(exc, "args", None))
+        report["exception_traceback"] = traceback.format_exc()
+        report["forensic_capture"] = "FAILED"
+        report["workbook_exists_at_failure"] = workbook_path.exists()
+        report["workbook_size_at_failure"] = (
+            workbook_path.stat().st_size if workbook_path.exists() else None
+        )
+        report_path.write_text(
+            json.dumps(report, ensure_ascii=False, indent=2),
+            encoding="utf-8",
+        )
+        raise
+    finally:
+        if workbook is not None:
+            try:
+                workbook.Close(SaveChanges=False)
+            except Exception:
+                pass
+        if app is not None:
+            try:
+                app.Quit()
+            except Exception:
+                pass
+
+    report["forensic_report_save"] = "COMPLETED"
     report_path.write_text(
         json.dumps(report, ensure_ascii=False, indent=2),
         encoding="utf-8",
     )
-    report["report_path"] = str(report_path)
     return report
 
 
@@ -170,6 +203,7 @@ def main(argv: list[str] | None = None) -> int:
             "SAFETY STOP: SYNTHETIC ROLLBACK FORENSIC FAILED "
             f"({type(exc).__name__}): {exc}"
         )
+        print(f"FORENSIC_STAGE_REPORT={args.output_dir / 'DIOMIL_SYNTH_ROLLBACK_FORENSIC.json'}")
         print("Preserve every generated forensic output; do not retry automatically.")
         return 2
     print("SYNTHETIC_ROLLBACK_FORENSIC=COMPLETED")
