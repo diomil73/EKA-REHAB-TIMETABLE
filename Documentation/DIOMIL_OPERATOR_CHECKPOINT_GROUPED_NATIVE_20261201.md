@@ -170,3 +170,18 @@ The one-case rollback forensic diagnostic then stopped with:
 and `ROLLBACK_FORENSIC_EXIT_CODE=2`.
 
 This is not rollback evidence and does not identify whether the COM failure occurred during fixture creation, VBA installation, macro invocation, cell readback, or forensic save. Current diagnostic does not record a stage marker or persist partial report on exception. Do not retry it yet. First inventory its unique output directory `Excel/previews/DIOMIL_ROLLBACK_FORENSIC_20261201_230101_822`, its log `DIOMIL_ROLLBACK_FORENSIC_20261201_230101_822.log`, and Excel process state. Then improve the diagnostic to write a stage marker before each COM boundary and persist partial JSON in its exception path while preserving all generated outputs. No production VBA change. No eight-case rerun. Grouped Save remains disabled.
+
+
+## Stage-level COM failure instrumentation
+
+The first rollback-only forensic execution produced an XLSM artifact (`DIOMIL_SYNTH_ROLLBACK_FORENSIC.xlsm`, 50,547 bytes) but failed with a generic COM exception before producing JSON. No Excel process remained after the run. The operator preserved:
+- Output directory: `Excel/previews/DIOMIL_ROLLBACK_FORENSIC_20261201_230101_822`
+- Transcript: `DIOMIL_ROLLBACK_FORENSIC_20261201_230101_822.log`
+
+The diagnostic has now been updated to mark every COM stage and persist a partial JSON report on exception, including exception type/args/traceback and whether the synthetic XLSM exists. It still runs only one rollback-only synthetic case. No production VBA change and no eight-case suite rerun.
+
+- Instrumentation code commit: `0b9122d036ae4fdd14d2d12b4c511e648b32628f`.
+- Fifth focused source-contract test commit: `a229366ba3a0823638e6ff3a902ec2c457449246`.
+- The new fifth test verifies stage markers and partial report persistence. It has not yet been run by the operator. CI status for the latest code/test SHA has not yet been confirmed.
+
+**Next PC step:** safely fast-forward to the latest branch tip, verify Excel is closed, run only `python -m pytest -q Tests/test_diagnose_patient_program_rollback_forensic_native.py`. If all five pass, run the instrumented rollback-only diagnostic once in a fresh unique output directory. Preserve the partial JSON, XLSM and log if it stops. Do not retry the earlier directory or any prior diagnostic output. Read the reported last stage before deciding any further action. Grouped Save remains disabled.
