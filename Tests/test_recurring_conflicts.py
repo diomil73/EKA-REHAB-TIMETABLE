@@ -75,3 +75,106 @@ def test_edit_can_ignore_current_recurring_entry():
     )
 
     assert conflicts == ()
+
+
+def test_interval_conflict_detects_partial_overlap_between_patients():
+    from rehab_core.recurring_conflicts import (
+        find_recurring_therapist_interval_conflicts,
+    )
+
+    entries = [
+        BaseScheduleEntry("E1", "P1", "ΦΘ", time(9, 0), "Δ-Τε", "Χρήστου"),
+    ]
+
+    conflicts = find_recurring_therapist_interval_conflicts(
+        patient_id="P2",
+        therapist_id="Χρήστου",
+        start_time=time(9, 30),
+        duration_minutes=45,
+        day_pattern="Δ-Π",
+        existing_entries=entries,
+    )
+
+    assert len(conflicts) == 1
+    assert conflicts[0].existing_base_entry_id == "E1"
+    assert conflicts[0].start_time == time(9, 0)
+
+
+def test_interval_conflict_allows_touching_endpoints():
+    from rehab_core.recurring_conflicts import (
+        find_recurring_therapist_interval_conflicts,
+    )
+
+    entries = [
+        BaseScheduleEntry("E1", "P1", "ΦΘ", time(9, 0), "Δ", "Χρήστου"),
+    ]
+
+    conflicts = find_recurring_therapist_interval_conflicts(
+        patient_id="P2",
+        therapist_id="Χρήστου",
+        start_time=time(9, 45),
+        duration_minutes=45,
+        day_pattern="Δ",
+        existing_entries=entries,
+    )
+
+    assert conflicts == ()
+
+
+def test_interval_conflict_uses_30_minute_reclined_duration():
+    from rehab_core.recurring_conflicts import (
+        find_recurring_therapist_interval_conflicts,
+    )
+
+    entries = [
+        BaseScheduleEntry("E1", "P1", "Ανακλινόμενο", time(9, 0), "Δ", "Χρήστου"),
+    ]
+
+    conflicts = find_recurring_therapist_interval_conflicts(
+        patient_id="P2",
+        therapist_id="Χρήστου",
+        start_time=time(9, 30),
+        duration_minutes=45,
+        day_pattern="Δ",
+        existing_entries=entries,
+    )
+
+    assert conflicts == ()
+
+
+def test_interval_conflict_keeps_existing_same_patient_schedule_out_of_cross_patient_check():
+    from rehab_core.recurring_conflicts import (
+        find_recurring_therapist_interval_conflicts,
+    )
+
+    entries = [
+        BaseScheduleEntry("E1", "P2", "ΦΘ", time(9, 0), "Δ", "Χρήστου"),
+    ]
+
+    conflicts = find_recurring_therapist_interval_conflicts(
+        patient_id="P2",
+        therapist_id="Χρήστου",
+        start_time=time(9, 15),
+        duration_minutes=45,
+        day_pattern="Δ",
+        existing_entries=entries,
+    )
+
+    assert conflicts == ()
+
+
+def test_interval_conflict_rejects_non_positive_duration():
+    import pytest
+    from rehab_core.recurring_conflicts import (
+        find_recurring_therapist_interval_conflicts,
+    )
+
+    with pytest.raises(ValueError, match="positive"):
+        find_recurring_therapist_interval_conflicts(
+            patient_id="P2",
+            therapist_id="Χρήστου",
+            start_time=time(9, 0),
+            duration_minutes=0,
+            day_pattern="Δ",
+            existing_entries=[],
+        )
