@@ -5440,3 +5440,14 @@ The interval-aware primitive now rejects an incoming appointment whose end would
 The 30-minute Ανακλινόμενο interval branch is a duration rule from the existing schedule validation contract, but the current patient-program provider mapping does not assign it a named provider. Its presence in a synthetic interval-helper test is not evidence that it reserves a physiotherapist. Do not infer provider ownership from duration alone.
 
 **No integration into bridge/UserForm/PatientProgramTransaction.** The helper remains a tested primitive only. Cross-patient candidate schedule assembly, provider-role filtering, explicit shared-slot authorization, capacity semantics and operational wiring remain open. Grouped Save remains disabled.
+
+
+## 2026-12-01 — Latest live checkpoint after interval hardening
+
+Live documentation HEAD: `8ab6fa7cb210f2bc830ef29974d0dee796d28c31`; documentation-only exact-HEAD CI run `46690253656`: **4/4 SUCCESS**. The latest executable code/test HEAD is `afd975e1d4bb5deb8191d4ff2be274ea7a7c6726`; exact-HEAD CI run `46689840693`: **4/4 SUCCESS**. Windows full regression: **3,216 passed / 30 warnings**; Ubuntu: **3,216 passed / 28 warnings**; both synthetic safety jobs SUCCESS.
+
+The interval-aware recurring therapist primitive has eight focused tests and rejects appointments extending beyond midnight. It remains intentionally unintegrated. The provider-role caveat in Master Guide §4.292 is mandatory: optional Εργο/Λογο/Ψυχ provider names are display metadata and must not be passed as exclusive physiotherapist reservations. The caller must construct provider-specific effective schedules and apply an explicit shared-slot policy first.
+
+The last PC snapshot remains local HEAD `fdba7c7190ec3638493b4a1031f7e9bfe28e1051`, with no tracked modifications and untracked forensic backups/previews/logs to preserve. Current GitHub comparison: **22 commits ahead, 0 behind**, 12 changed tracked paths. The safe fast-forward block in this file dynamically checks all incoming paths against ordinary and ignored untracked paths, and must be used instead of the earlier empty-worktree preflight. Do not clean, stash, reset or delete any local artifacts.
+
+Next PC-only action after sync: eight-output synthetic native transaction harness. Do not repeat the two native module installation/readback gates or the 3,216-test regression. Grouped Save remains disabled; no patient-care transaction, Gate 2 or Apply/Restore is authorized.

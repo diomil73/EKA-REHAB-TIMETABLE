@@ -233,3 +233,14 @@ Important: this is only the safe source-sync step. It does not run Excel or the 
 Added and CI-verified the isolated helper `find_recurring_therapist_interval_conflicts()` plus five focused tests. It checks cross-patient overlap by normalized provider, intersecting weekdays and 45/30-minute intervals; touching endpoints are allowed. Exact-HEAD run `46688845213`: 4/4 SUCCESS, Windows 3,213 passed / 31 warnings, Ubuntu 3,213 passed / 31 warnings.
 
 It is not integrated into the bridge/UserForm/native transaction and does not build the effective all-patient schedule or implement shared-slot/capacity policy. Keep Grouped Save disabled. See Master Guide §4.291. No workbook/VBA/patient-care change.
+
+
+## 2026-12-01 — Latest live checkpoint after interval hardening
+
+Live documentation HEAD: `8ab6fa7cb210f2bc830ef29974d0dee796d28c31`; documentation-only exact-HEAD CI run `46690253656`: **4/4 SUCCESS**. The latest executable code/test HEAD is `afd975e1d4bb5deb8191d4ff2be274ea7a7c6726`; exact-HEAD CI run `46689840693`: **4/4 SUCCESS**. Windows full regression: **3,216 passed / 30 warnings**; Ubuntu: **3,216 passed / 28 warnings**; both synthetic safety jobs SUCCESS.
+
+The interval-aware recurring therapist primitive has eight focused tests and rejects appointments extending beyond midnight. It remains intentionally unintegrated. The provider-role caveat in Master Guide §4.292 is mandatory: optional Εργο/Λογο/Ψυχ provider names are display metadata and must not be passed as exclusive physiotherapist reservations. The caller must construct provider-specific effective schedules and apply an explicit shared-slot policy first.
+
+The last PC snapshot remains local HEAD `fdba7c7190ec3638493b4a1031f7e9bfe28e1051`, with no tracked modifications and untracked forensic backups/previews/logs to preserve. Current GitHub comparison: **22 commits ahead, 0 behind**, 12 changed tracked paths. The safe fast-forward block in this file dynamically checks all incoming paths against ordinary and ignored untracked paths, and must be used instead of the earlier empty-worktree preflight. Do not clean, stash, reset or delete any local artifacts.
+
+Next PC-only action after sync: eight-output synthetic native transaction harness. Do not repeat the two native module installation/readback gates or the 3,216-test regression. Grouped Save remains disabled; no patient-care transaction, Gate 2 or Apply/Restore is authorized.
