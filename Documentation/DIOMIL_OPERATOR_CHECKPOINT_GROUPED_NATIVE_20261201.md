@@ -222,3 +222,21 @@ Commits:
 - Capture original VBA error before trace writes: `3c2e87905abf95ec754cf42275e19e85bd3c3a2e`
 
 These changes have **not yet been run locally**. No claim of test pass or native rollback success. Next: safe fast-forward to the latest branch tip, run only `Tests/test_diagnose_patient_program_rollback_forensic_native.py`, inspect any source/test failure before native Excel. If focused tests pass, run one rollback-only diagnostic in a fresh unique directory and inspect the trace worksheet/report. Keep all earlier artifacts frozen; do not rerun the eight-case suite. Grouped Save remains disabled.
+
+
+## 2026-12-01 rollback trace native attempt: stopped before transaction invocation
+
+The first rollback trace native attempt used local HEAD `93bd7fe9bb6f64e582855ef5ef63976e5ad2d283`. The six focused source-contract tests passed (`6 passed in 2.05s`). Excel was confirmed not running after the attempt.
+
+The native diagnostic then failed closed at `_install_rollback_trace_channel` with:
+`Installed transaction source differs from reviewed source`.
+This occurs immediately after the synthetic fixture installs and saves the VBA module, before `ROLLBACK_ONLY_INVOKED`; therefore **the rollback transaction was not invoked**, and this attempt provides no evidence about rollback behavior. The generated JSON/XLSM were preserved at:
+`Excel/previews/DIOMIL_ROLLBACK_TRACE_NATIVE_20261201_232452_264/`.
+
+Source review confirmed the guard compared `CodeModule.Lines(...)` and the Python source constant as raw strings. VBA CodeModule readback can normalize line endings / terminal line breaks, so raw string equality is too strict even when logical source lines match. The guard has been changed to compare `splitlines()` arrays exactly, retaining all source-line content checks while ignoring only line-ending representation. On mismatch it now reports actual/expected line counts and first differing line.
+
+New commits:
+- Normalize VBA source line endings in the synthetic rollback guard: `2c70f754d667ebabc32269e48ee561b22524aa29`
+- Update focused test for normalized exact line comparison: `b7eaffd3b11cd4f243a0a94cd006b7463709b1f2`
+
+**Next step:** synchronize this latest branch state on the PC, rerun only `Tests/test_diagnose_patient_program_rollback_forensic_native.py`, and if green run one fresh rollback-only native diagnostic. Do not reuse or overwrite the preserved output directory. No production VBA or production workbook was modified. Grouped Save remains disabled.
