@@ -257,3 +257,24 @@ Commits:
 - Focused test: `eda6d4af243be4a7350b28b5f7a70bf38a4b6813`
 
 Next: safe fast-forward to the latest branch tip, rerun the six focused tests, then run one new native rollback forensic attempt in a fresh directory. Do not reuse previous forensic artifacts. No rollback outcome has yet been tested or established.
+
+
+## Third rollback trace native attempt: VBA CodeModule separator mismatch
+
+At local HEAD `1b4b17d6c465e5c129f1639533c090a6c1c45136`, the six focused tests passed (`6 passed in 1.74s`). The native attempt reached the trace-instrumentation phase but stopped with:
+`Rollback trace anchor mismatch: TransactionError:`.
+This happened before setting `execution=ROLLBACK_ONLY_INVOKED`; the rollback transaction was **not invoked**. Synthetic artifacts were preserved in:
+`Excel/previews/DIOMIL_ROLLBACK_TRACE_STAGE3_20261201_233131_708/`.
+No Excel process remained.
+
+Root cause in the diagnostic instrumentation: it normalized line endings for the line-array comparison, but then used raw substring anchors against the unnormalized COM CodeModule text. Excel can return CR-only separators, so those anchors fail even when logical source lines match.
+
+Fix committed:
+- Normalize CodeModule source text from CRLF/CR to LF immediately after readback and before both comparison and trace-anchor replacements.
+- Add a focused source-contract assertion for this normalization.
+
+Commits:
+- `1e5c07785b3ce3e27e0b0c6d359f7a238ba7dd1f`
+- `9a52e9206197ce188ad73768709ad3ba58e01ae8`
+
+Next: safe fast-forward to the latest branch tip, run only the six focused rollback-forensic tests, then one fresh native attempt in a new unique output directory. Do not retry old artifacts. The grouped Save button remains unwired; no production VBA/workbook was changed.
