@@ -70,6 +70,7 @@ def test_rollback_forensic_instruments_only_disposable_transaction_copy():
     source = Path(forensic.__file__).read_text(encoding="utf-8")
     assert "def _install_rollback_trace_channel(workbook)" in source
     assert "actual_lines = source.splitlines()" in source
+    assert 'source = source.replace("\\r\\n", "\\n").replace("\\r", "\\n")' in source
     assert "expected_lines = PATIENT_PROGRAM_TRANSACTION_MODULE_CODE.splitlines()" in source
     assert "while actual_lines and not actual_lines[-1].strip()" in source
     assert "while expected_lines and not expected_lines[-1].strip()" in source
