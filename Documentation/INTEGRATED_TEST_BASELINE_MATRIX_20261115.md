@@ -1642,3 +1642,14 @@ $inspectExit = $LASTEXITCODE
 ```
 
 Send complete output. It may add two new uniquely named text files only; it will not alter the XLSM. Stop if either dump path already exists. Do not weaken source equality/case rules until the measured diff establishes the exact Excel transformation. Retry native cases only after a narrowly tested correction. Grouped Save remains unwired/disabled; cross-patient provider/Robot semantics, shared-slot approvals, all-program-empty policy, failed-Save crash durability, real UserForm interaction and operational acceptance remain open. No Gate 2, Apply/Restore or patient-care transaction authorized.
+
+
+## 2026-12-01 — VBA identifier case collision isolated; targeted native source-readback smoke added
+
+**Exact code/test HEAD:** `9eaddd43393b6770fd9de24162d7cf9fed26b56d`. Exact GitHub Actions run `46718780446`: **4/4 SUCCESS**. Windows full regression: **3,228 passed / 30 warnings**; Ubuntu: **3,228 passed / 31 warnings**. Synthetic safety jobs: **233 passed on Windows and 233 passed on Ubuntu**.
+
+Read-only Excel inspection found the renderer's sole first reported difference at line 238, column 18: `FirstLine` versus `firstLine`; both modules otherwise had equal line counts, and the transaction module matched exactly. Source review found the cause: the renderer function `FirstLine` and transaction module local variable `firstLine` share one case-insensitive VBA identifier. The VBE recased the renderer symbol when the second module was installed. Renamed the transaction local to `txMasterPatientDisplayLine` and added a regression guard; transaction logic/API unchanged.
+
+New PC-only tool `Python/tools/diagnose_patient_program_vba_source_readback_native.py` installs both modules into a fresh synthetic XLSM, verifies exact source immediately after install and after the second module install, saves/closes, then reopens read-only with macros force-disabled and verifies both modules again. It requires a brand-new output directory and preserves all artifacts. It does not execute the transaction macro or access patient-care workbooks.
+
+Preserve failed first attempt and its XLSM, readback dumps and log in `Excel/previews/DIOMIL_SYNTH_GROUPED_NATIVE_20261201_202437_010` unchanged. The eight-case harness is still incomplete: stopped in first case, seven not run, no success manifest. Run the new source-readback smoke first after safe sync to exact code/test HEAD `9eaddd43393b6770fd9de24162d7cf9fed26b56d`. Only after exact pre-save and post-reopen source checks are GREEN may a new eight-case harness run begin in another fresh output directory. Grouped Save remains disabled; no Gate 2/Apply/Restore or production transaction authorized.

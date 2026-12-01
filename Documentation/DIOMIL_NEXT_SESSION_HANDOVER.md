@@ -935,3 +935,31 @@ $inspectExit = $LASTEXITCODE
 Send the complete output. The inspector may add only two new uniquely named text dumps to the existing evidence folder; it does not change the XLSM. If either dump name already exists, stop and preserve it. Do not relax exact source checks or normalize code casing until the actual diff proves what Excel changed. No retry of the native harness until the mismatch is understood and a narrowly tested correction is committed.
 
 **Safety/status boundary:** the Grouped Save UserForm button remains deliberately unwired/disabled. The native harness still has not passed. Cross-patient provider ownership/Robot resource semantics, exact shared-slot approval scope, all-program-empty policy, failed-Save crash durability, native UserForm interaction and operational acceptance remain open. No Gate 2, Apply/Restore or patient-care transaction is authorized.
+
+
+## 2026-12-01 — VBA identifier case collision isolated; targeted native source-readback smoke added
+
+**Exact code/test HEAD:** `9eaddd43393b6770fd9de24162d7cf9fed26b56d`. Exact GitHub Actions run `46718780446`: **4/4 SUCCESS**. Windows full regression: **3,228 passed / 30 warnings**; Ubuntu: **3,228 passed / 31 warnings**. Synthetic safety jobs: **233 passed on Windows and 233 passed on Ubuntu**.
+
+**Forensic evidence from the first PC native attempt:** read-only Excel reopen inspector reported `PatientProgramMasterRender` with 337 expected/actual lines and first difference at line 238, column 18: expected `F` U+0046, actual `f` U+0066, in `Private Function FirstLine(...)` versus `Private Function firstLine(...)`. The other module `PatientProgramTransaction` matched exactly at 982 lines and identical SHA-256.
+
+**Root cause identified in source:** `PatientProgramMasterRender` defines the function `FirstLine`; the separately installed transaction module declared a local variable `firstLine` in `TxFindMasterRow`. VBA identifiers are case-insensitive, and the VBIDE normalizes identifier spelling across the project. Installing the transaction module therefore recased the renderer function spelling, triggering the exact-source readback gate despite no intended logic change. The transaction local variable has been renamed to `txMasterPatientDisplayLine` at declaration and both uses. A focused regression test asserts that the transaction module no longer contains the conflicting `firstLine` identifier. This changes no transaction logic or public API.
+
+**Focused native proof before repeating the eight-case transaction harness:** new tool `Python/tools/diagnose_patient_program_vba_source_readback_native.py`. It builds a fresh synthetic XLSX/XLSM only; installs renderer first and transaction second; checks exact renderer source before and after the second module installation; checks exact transaction source; saves/closes; then reopens read-only with macros force-disabled and verifies both exact module sources. It preserves all outputs and writes readback dumps into the newly created output directory. It does not execute the transaction macro or open any patient-care workbook. The output directory must be new/non-existing; the script fails closed on reuse.
+
+**Existing forensic evidence:** preserve `Excel/previews/DIOMIL_SYNTH_GROUPED_NATIVE_20261201_202437_010`, its single synthetic XLSM, both `READBACK_*.txt` dumps and `DIOMIL_SYNTH_GROUPED_NATIVE_20261201_202437_010.log` unchanged. The earlier eight-case harness remains **FAILED/INCOMPLETE**: it stopped in the first single-group case at VBA source readback; seven cases not run; no success manifest. Do not rerun it until the targeted source-readback smoke passes.
+
+**Next PC sequence:** fast-forward safely to exact HEAD `9eaddd43393b6770fd9de24162d7cf9fed26b56d`, retaining all untracked files and stopping on any path collision. Then run only:
+
+```powershell
+$stamp = Get-Date -Format 'yyyyMMdd_HHmmss_fff'
+$outputDir = Join-Path "$PWD\\Excel\\previews" "DIOMIL_VBA_SOURCE_READBACK_SMOKE_$stamp"
+if (Test-Path -LiteralPath $outputDir) { throw 'SAFETY STOP: output directory exists' }
+python Python/tools/diagnose_patient_program_vba_source_readback_native.py --output-dir $outputDir
+$smokeExit = $LASTEXITCODE
+"NATIVE_SOURCE_READBACK_SMOKE_EXIT_CODE=$smokeExit"
+```
+
+Send complete output. Only if `NATIVE_SOURCE_READBACK_STATUS=GREEN` and both pre-save and post-reopen source checks match exactly should we start the full eight-case native harness, using a separate brand-new output directory. Do not reuse the previous failed directory.
+
+**Safety boundary:** no production workbook, patient data, Grouped Save UserForm wiring, or transaction execution changed in this fix. Grouped Save remains disabled/unwired pending native transaction proof. Cross-patient provider/Robot semantics, shared-slot approval scope, all-program-empty policy, failed-Save crash durability, native UserForm interaction and operational acceptance remain open. No Gate 2, Apply/Restore or patient-care transaction authorized.
