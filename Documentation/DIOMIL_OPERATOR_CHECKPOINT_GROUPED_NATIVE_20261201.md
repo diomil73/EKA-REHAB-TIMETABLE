@@ -323,3 +323,12 @@ Commits:
 - Focused regression test: `56e313c31891af4a128f69e165a0a70184286bb8`
 
 Next: safe fast-forward to the latest branch tip, run the focused transaction VBA tests plus the rollback forensic tests, then run one new synthetic native rollback diagnostic in a new directory. Inspect trace markers and original cell readback. The production Save button remains unwired.
+
+
+## Test-only quoting correction after renderer error-routing change
+
+The first combined local test run after the renderer error-routing change reported 36 passed and one failed. The failure was in the newly added Python source-contract assertion: its Python quoting parsed the expected VBA source string incorrectly. This was a test assertion defect, not evidence that the VBA source itself failed. The assertion has been rewritten as a triple-quoted literal matching the exact VBA line.
+
+Commit: `7cad6c01449cc9b03c6d8bef7313a1d642cc6237`
+
+Next: fast-forward to this commit and rerun both focused test files. Do not print a GREEN status unless pytest returns exit code 0. Only after both files pass should the fresh native synthetic rollback test run.
