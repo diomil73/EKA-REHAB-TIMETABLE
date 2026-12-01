@@ -250,11 +250,24 @@ def _legacy_only_overlap_response() -> str:
     ])
 
 def _cell_text(worksheet, row: int, column: int) -> str:
-    value = worksheet.Cells(row, column).Value
+    cell = worksheet.Cells(row, column)
+    value = cell.Value
     if value is None:
         return ""
     if isinstance(value, (datetime, time)):
         return value.strftime("%H:%M")
+    # Excel COM commonly exposes a time-only cell as a numeric day fraction
+    # (for example 0.375 for 09:00), not as datetime.time. Only interpret
+    # fractional values as clocks when the cell's number format is time-like.
+    if (
+        isinstance(value, (int, float))
+        and not isinstance(value, bool)
+        and 0 <= value < 1
+        and ":" in str(cell.NumberFormat)
+    ):
+        total_minutes = round(float(value) * 24 * 60) % (24 * 60)
+        hours, minutes = divmod(total_minutes, 60)
+        return f"{hours:02d}:{minutes:02d}"
     return str(value)
 
 
