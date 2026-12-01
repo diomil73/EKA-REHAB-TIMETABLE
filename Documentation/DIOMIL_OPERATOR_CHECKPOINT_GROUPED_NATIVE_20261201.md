@@ -203,3 +203,22 @@ Relevant verified behavior:
 **Still unknown:** whether the transaction's internal `TransactionError` handler executes to completion, whether the snapshot restore/readback succeeds, and whether the outer VBA capture function is interrupted by the nested `Application.Run` error path. No cell-level post-failure readback exists yet.
 
 **Next safe diagnostic design:** avoid relying solely on a VBA function return after the nested error. Add a diagnostic-only VBA capture channel that records, in a dedicated diagnostic worksheet or named cells, (a) entry into TransactionError, (b) original Err.Number/Description before cleanup, (c) each restore and verify result, (d) final rollbackFailure/cleanupFailure, and (e) final handler completion marker. Have the outer wrapper return normally without re-raising in diagnostic mode, then Python reads the capture channel and workbook cells. Keep this instrumentation confined to synthetic diagnostic modules/fixtures; do not modify the production transaction VBA. First add focused tests and review the generated VBA source. Only then run one new rollback-only synthetic case. The existing failed artifacts remain frozen. Grouped Save remains disabled.
+
+
+## Disposable rollback trace channel implemented
+
+A diagnostic-only instrumentation path has been added to `Python/tools/diagnose_patient_program_rollback_forensic_native.py`. It operates only on the newly generated synthetic XLSM:
+- Confirms the installed `PatientProgramTransaction` source exactly matches the reviewed source constant before instrumentation.
+- Adds a dedicated `ROLLBACK_TRACE` worksheet.
+- Instruments the synthetic workbook's in-memory VBA module copy to record entry into `TransactionError`, the original Err.Description, each of the three restore attempts, each of the three snapshot verification attempts, rollbackFailure, cleanupFailure, and handler completion.
+- Replaces only the final diagnostic-copy error re-raise with a trace write and normal exit, allowing Python to read the diagnostic worksheet after the internal rollback handler completes.
+- Does not edit `Python/rehab_excel/patient_program_transaction_vba.py` or any production workbook.
+
+Focused source-contract test added: `test_rollback_forensic_instruments_only_disposable_transaction_copy`. Original Err.Description is captured before any trace worksheet writes to avoid disturbing the VBA Err context.
+
+Commits:
+- Disposable trace instrumentation: `79170f69aab9c03f1e143e3000d4650c8ff3b863`
+- Focused trace test: `0b5da9d747038e626a0472d2a40eb62666820bf5`
+- Capture original VBA error before trace writes: `3c2e87905abf95ec754cf42275e19e85bd3c3a2e`
+
+These changes have **not yet been run locally**. No claim of test pass or native rollback success. Next: safe fast-forward to the latest branch tip, run only `Tests/test_diagnose_patient_program_rollback_forensic_native.py`, inspect any source/test failure before native Excel. If focused tests pass, run one rollback-only diagnostic in a fresh unique directory and inspect the trace worksheet/report. Keep all earlier artifacts frozen; do not rerun the eight-case suite. Grouped Save remains disabled.
