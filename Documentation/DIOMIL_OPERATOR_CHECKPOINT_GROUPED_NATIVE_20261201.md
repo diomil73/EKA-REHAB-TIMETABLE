@@ -143,3 +143,19 @@ After the failure, Excel COM process PID 20988 remained as hidden automation ser
 Current live harness source at this checkpoint uses `_cell_text(planner, 2, 2)` and `_cell_text(planner, 2, 3)` to classify the initial in-memory planner state after the injected renderer failure. The harness currently discards the unsaved in-memory workbook in its `finally` block with `Close(SaveChanges=False)`; therefore the preserved on-disk rollback XLSM is the pre-run baseline, not a capture of the failed in-memory state. Do not claim that opening this file on disk will reveal the transient rollback mismatch.
 
 **Next safe engineering step:** create a dedicated rollback-only forensic diagnostic (not a rerun of the eight-case suite). It must open a fresh disposable synthetic fixture, execute only the forced post-MASTER-write failure, capture the in-memory raw COM properties for planner B2/C2/D2 (Value, Value2, Text, Formula, NumberFormat), the relevant weekly/master cells, `Application.EnableEvents`, `Workbook.Saved`, and the exact VBA error number/description before closing. Persist the forensic report to a new unique output directory and preserve the generated workbook. First add focused tests for the forensic capture and prove the script selects only rollback; then run only this isolated diagnostic. Do not edit production transaction logic until the mismatching cell/property and VBA rollback error are identified. Keep Grouped Save disabled.
+
+
+## Rollback-only forensic diagnostic added
+
+A dedicated synthetic-only diagnostic was added:
+- `Python/tools/diagnose_patient_program_rollback_forensic_native.py`
+- `Tests/test_diagnose_patient_program_rollback_forensic_native.py` (4 focused source-contract tests)
+
+The diagnostic creates a fresh synthetic XLSX/XLSM, installs only the rollback renderer shim and the existing grouped transaction module, installs the already-tested in-process VBA error-capture wrapper, and invokes exactly one forced post-MASTER-write rollback response. It captures raw COM `Value`, `Value2`, `Text`, `Formula`, and `NumberFormat` for PATIENT_PLANNER B2/C2/D2, selected PROGRAM_WEEKLY_SLOTS cells, and MASTER_SCHEDULE D2/L2; also captures VBA Err.Number/Err.Description, Application.EnableEvents, and Workbook.Saved. It saves the observed post-failure in-memory state into a newly created synthetic forensic XLSM plus JSON report. It refuses an existing output directory and has no source-workbook argument. It does not call the eight-case suite or alter production VBA.
+
+Code/test commits:
+- Diagnostic script and initial tests: `a9525fa68b056b6f04a63aaefab1a6119c0a2678`, `511b4a5d11f0a40fcd29eb4dd9fe26f853a7e3f0`.
+- Follow-up correction to parse the VBA wrapper's literal tab separator: `f060e915bedceefc6efaffc31300cdf95cc9ac4b`.
+- The current exact executable commit is `f060e915bedceefc6efaffc31300cdf95cc9ac4b`. At the time this note was written, GitHub workflow-run lookup and combined status returned no runs/statuses for this commit; therefore CI is **PENDING/NOT OBSERVED**, not GREEN. The operator has not yet run the four focused tests locally.
+
+**Next safe PC step:** synchronize safely to the current branch tip, verify the new script and test are present, run only `python -m pytest -q Tests/test_diagnose_patient_program_rollback_forensic_native.py`, and if GREEN run the rollback-only diagnostic once in a new unique output directory. Do not rerun the eight-case suite. Preserve its XLSM and JSON. Review the report before any production VBA changes.
