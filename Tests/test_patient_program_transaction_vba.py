@@ -209,7 +209,8 @@ def test_native_grouped_transaction_accepts_explicit_clear_records_only_for_know
     assert "Unsupported treatment in CLEAR record" in CODE
     assert "CLEAR SourceCell is blank" in CODE
     assert "Treatment cannot contain both SLOT and CLEAR records" in CODE
-    assert "clearTreatments.Add treatment, UCase$(Trim$(fields(3)))" in CODE
+    assert "clearTreatments.Add treatment, True" in CODE
+    assert "clearSourceCells.Add treatment, UCase$(Trim$(fields(3)))" in CODE
 
 
 def test_native_grouped_transaction_blocks_clear_only_all_program_empty_response():
