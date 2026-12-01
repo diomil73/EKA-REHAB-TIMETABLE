@@ -1,0 +1,55 @@
+# DIOMIL — Shared-slot approval scope reconciliation
+Date: 2026-12-01
+Branch: `work/afternoon-medical-scope-20261115`
+Reviewed executable/test HEAD: `482f50c3a0036d79b2df600d4371b7ae56e2792b`
+Review type: read-only requirements/source audit.
+
+## Existing explicit approval mechanisms
+
+### Trial admission
+`Python/rehab_excel/trial_admission_gate.py` already defines an exact-membership shared-provider approval mechanism for the isolated trial-admission workflow:
+- optional local-only worksheet: `ΕΓΚΡΙΣΕΙΣ_ΚΟΙΝΩΝ_SLOTS`;
+- exact headers: `Therapist | Weekday | StartTime | PatientIDs | Decision`;
+- decision: `APPROVED_SHARED`;
+- approval must match the exact current patient-ID member set for the same normalized provider, weekday and start time;
+- missing, stale, partial, duplicated or malformed approvals block admission.
+
+This is meaningful prior art, not a blank-page design problem. However, the source docstring and module scope make it a **trial admission gate**. It is not called by the Patient Program bridge, UserForm or native grouped transaction.
+
+A further role caveat prevents direct reuse: the current admission gate builds shared-provider groups from every nonblank `therapist_name`, without including a provider-role/treatment-class field in its approval key. Patient Program's current source contract says optional Εργο/Λογο/Ψυχ names are display metadata and must not automatically be interpreted as exclusive physiotherapist reservations. Therefore the trial-admission worksheet and parser cannot be copied unchanged into the morning grouped-save path.
+
+### Afternoon schedule
+`Python/rehab_excel/afternoon_shared_slot_gate.py` provides another exact-member approval model, with synthetic tests. It is explicitly afternoon-only, validates ΦΘ rows, applies the established 45-minute overlap policy, requires exact member sets for simultaneous same-provider/day/start slots and rejects staggered overlaps. It performs no Excel writes and has no morning-program integration. Its policy is useful design precedent, not automatic authorization for morning slots.
+
+## Relevant operational requirements
+
+- `Documentation/CAPACITY_RULES.md`: physiotherapist capacity is six distinct occupied clock timeslots/day and student capacity five. Capacity counts distinct clock times, not patient rows. A shared slot can count once for capacity, but a same-provider/time/day double booking remains a separate scheduling conflict.
+- `Documentation/PERMANENT_ASSIGNMENT_CAPACITY.md`: same therapist + same weekday + same time across different patients is a conflict; complementary day patterns can share the same visual therapist/time cell.
+- `Documentation/DEMO_LIFECYCLE_AND_ROSTER_REQUIREMENTS_20261112.md`: intended clinical group appointments may be legitimate; exact-member shared-slot approvals were introduced for the trial-admission workflow. They do not automatically certify all source co-locations.
+- Master Guide §§4.290-A and 4.294: historical approved-shared/over-capacity aggregates are not permission for a new recurring appointment; provider-resource ownership must be explicit first.
+
+These requirements are consistent when interpreted as two independent checks:
+1. **Capacity:** count a genuinely shared clock slot once.
+2. **Conflict/authorization:** allow it only when the exact patient membership and provider/resource role are explicitly approved; otherwise block it.
+
+## Safe design direction for Patient Program
+
+Do not wire either existing gate directly into Grouped Save. A future morning recurring approval contract should preserve exact membership semantics but add enough identity to avoid conflating different provider roles. At minimum its approval key must bind:
+- provider/resource identity and role (not just a display string);
+- weekday and exact start time;
+- exact current PatientID member set;
+- treatment/resource class and applicable duration/overlap semantics;
+- an explicit approval decision and source/provenance.
+
+The validator must build the effective all-patient schedule using the weekly-over-legacy overlay, distinguish actual resource-owning treatments from optional display metadata, reject staggered interval overlaps unless a separately approved policy explicitly covers them, and reject stale/partial/duplicate approvals. The Robot persisted-provider meaning remains separately unresolved and must not be guessed.
+
+No existing local-only approval sheet should be assumed to exist in the demo workbook. Do not create or populate a new approval worksheet in a patient-care workbook as part of this source-only review.
+
+## Current decision boundary
+
+This audit does not claim that a morning shared-slot policy is approved. It identifies exact, tested admission/afternoon patterns that can inform a role-aware Patient Program contract. Until the role-aware recurring policy and Robot resource semantics are explicit:
+- cross-patient provider validation remains unintegrated;
+- Grouped Save remains disabled;
+- no shared slot is authorized merely because it appears in historical data or a different workflow's approval sheet.
+
+No code, tests, VBA, workbook or patient data changed.
