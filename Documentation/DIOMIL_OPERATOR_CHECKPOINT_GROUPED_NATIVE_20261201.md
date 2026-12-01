@@ -111,3 +111,35 @@ After the operator's 59-test report, the live branch was rechecked:
 - Operator-local result: **59 passed in 3.46s**, `DIAGNOSTIC_WRAPPER_TESTS=GREEN`. The user did not include the local HEAD or exact command, so the local run is not independently bound to a SHA; the matching wrapper source/test and exact-HEAD CI are independently verified on GitHub.
 
 **Next PC gate:** use the complete safe fast-forward block in `POWERSHELL_OPERATOR_EXECUTION_STANDARD.md` to synchronize to the live branch tip `7feb76f...` (the nine commits after `d48f77e...` are documentation-only). Preserve all untracked evidence. Once sync is GREEN and Excel is closed, run the eight-output native synthetic transaction harness exactly once in a fresh, non-existing output directory. Command shape: `python Python/tools/diagnose_patient_program_transaction_synthetic_native.py --output-dir <new-non-existing-unique-directory-under-Excel/previews>`. Preserve all eight XLSM candidates, evidence manifest and full console log. Any SAFETY STOP means freeze the artifacts and report the full output; do not retry or clean up. This native run remains synthetic-only and does not resolve Robot provider semantics, UserForm integration, cross-patient capacity policy, crash durability or operational acceptance. Grouped Save stays disabled.
+
+
+## Native eight-output attempt and rollback forensic inventory
+
+Operator executed the eight-output native synthetic harness at local/live HEAD `c564b85c200fc367442e0f936d39ee2b7872899e`, output directory:
+`Excel/previews/DIOMIL_GROUPED_NATIVE_FINAL_20261201_224152_542`.
+
+The harness stopped in the forced rollback case:
+`SyntheticPatientProgramNativeError: Rollback did not restore PATIENT_PLANNER values`.
+The PowerShell transcript reports `NATIVE_TRANSACTION_EXIT_CODE=2`. This is a genuine failed rollback acceptance gate. Do not mark the eight-case suite GREEN and do not enable Grouped Save.
+
+All eight synthetic XLSM outputs were inventoried and preserved:
+- `DIOMIL_SYNTH_GROUPED_SINGLE_20261201_224154_933227.xlsm`
+- `DIOMIL_SYNTH_GROUPED_MULTI_20261201_224154_933227.xlsm`
+- `DIOMIL_SYNTH_GROUPED_EFA_REPEAT_20261201_224154_933227.xlsm`
+- `DIOMIL_SYNTH_GROUPED_MIXED_CLEAR_20261201_224154_933227.xlsm`
+- `DIOMIL_SYNTH_GROUPED_REJECT_CLEAR_SLOT_20261201_224154_933227.xlsm`
+- `DIOMIL_SYNTH_GROUPED_REJECT_UNCHANGED_OVERLAP_20261201_224154_933227.xlsm`
+- `DIOMIL_SYNTH_GROUPED_REJECT_LEGACY_ONLY_OVERLAP_20261201_224154_933227.xlsm`
+- `DIOMIL_SYNTH_GROUPED_ROLLBACK_20261201_224154_933227.xlsm`
+
+Rollback workbook SHA256:
+`4078D010EF200AEEFE723BEBC400600FD5D6DFE6FB57569790DE906282212E56`.
+Transcript:
+`DIOMIL_GROUPED_NATIVE_FINAL_20261201_224152_542.log`.
+Inventory output confirms all eight files exist. The original transcript ends with native exit code 2 and no evidence manifest; preserve both the output directory and log unchanged.
+
+After the failure, Excel COM process PID 20988 remained as hidden automation server with zero open workbooks and no Python process. It was explicitly quit through COM, then operator confirmed it remained. Parent was svchost.exe. A normal, user-confirmed `Stop-Process` (without force) released it; `EXCEL_REMAINING=0`, `EXCEL_RELEASE=GREEN`. No workbook was open during this cleanup.
+
+Current live harness source at this checkpoint uses `_cell_text(planner, 2, 2)` and `_cell_text(planner, 2, 3)` to classify the initial in-memory planner state after the injected renderer failure. The harness currently discards the unsaved in-memory workbook in its `finally` block with `Close(SaveChanges=False)`; therefore the preserved on-disk rollback XLSM is the pre-run baseline, not a capture of the failed in-memory state. Do not claim that opening this file on disk will reveal the transient rollback mismatch.
+
+**Next safe engineering step:** create a dedicated rollback-only forensic diagnostic (not a rerun of the eight-case suite). It must open a fresh disposable synthetic fixture, execute only the forced post-MASTER-write failure, capture the in-memory raw COM properties for planner B2/C2/D2 (Value, Value2, Text, Formula, NumberFormat), the relevant weekly/master cells, `Application.EnableEvents`, `Workbook.Saved`, and the exact VBA error number/description before closing. Persist the forensic report to a new unique output directory and preserve the generated workbook. First add focused tests for the forensic capture and prove the script selects only rollback; then run only this isolated diagnostic. Do not edit production transaction logic until the mismatching cell/property and VBA rollback error are identified. Keep Grouped Save disabled.
