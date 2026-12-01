@@ -71,6 +71,8 @@ def test_rollback_forensic_instruments_only_disposable_transaction_copy():
     assert "def _install_rollback_trace_channel(workbook)" in source
     assert "actual_lines = source.splitlines()" in source
     assert "expected_lines = PATIENT_PROGRAM_TRANSACTION_MODULE_CODE.splitlines()" in source
+    assert "while actual_lines and not actual_lines[-1].strip()" in source
+    assert "while expected_lines and not expected_lines[-1].strip()" in source
     assert "line-ending normalization" in source
     assert "source != PATIENT_PROGRAM_TRANSACTION_MODULE_CODE" not in source
     assert 'trace.Name = "ROLLBACK_TRACE"' in source
