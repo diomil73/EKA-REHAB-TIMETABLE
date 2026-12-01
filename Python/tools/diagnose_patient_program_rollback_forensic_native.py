@@ -60,8 +60,25 @@ def _install_rollback_trace_channel(workbook) -> None:
     component = workbook.VBProject.VBComponents(PATIENT_PROGRAM_TRANSACTION_MODULE_NAME)
     module = component.CodeModule
     source = module.Lines(1, int(module.CountOfLines))
-    if source != PATIENT_PROGRAM_TRANSACTION_MODULE_CODE:
-        raise SyntheticPatientProgramNativeError("Installed transaction source differs from reviewed source")
+    actual_lines = source.splitlines()
+    expected_lines = PATIENT_PROGRAM_TRANSACTION_MODULE_CODE.splitlines()
+    if actual_lines != expected_lines:
+        first_difference = next(
+            (
+                index + 1
+                for index, (actual, expected) in enumerate(
+                    zip(actual_lines, expected_lines)
+                )
+                if actual != expected
+            ),
+            min(len(actual_lines), len(expected_lines)) + 1,
+        )
+        raise SyntheticPatientProgramNativeError(
+            "Installed transaction source differs from reviewed source after "
+            f"line-ending normalization; actual_lines={len(actual_lines)}; "
+            f"expected_lines={len(expected_lines)}; "
+            f"first_difference_line={first_difference}"
+        )
 
     replacements = [
         ("TransactionError:\n    errorText = Err.Description",
