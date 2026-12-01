@@ -113,3 +113,115 @@ For a safe fast-forward, separately require:
 - then `git merge --ff-only`.
 
 An untracked file is not itself a tracked source modification. A conflicting untracked path is still a hard stop. Compute and display the collision check on the PC; do not infer it from top-level folder names.
+
+
+## 2026-12-01 — Exact safe PC fast-forward block (tracked-only cleanliness; untracked collision gate)
+
+This complete one-submission block replaces the earlier incorrect `git status --porcelain must be empty` preflight. It preserves all untracked files. It does not stash, clean, delete, reset, or overwrite them. It checks every incoming tracked path against every untracked path, case-insensitively, including file/directory ancestor collisions.
+
+Run from the repository root in PowerShell, with Excel closed. Paste the entire block in one submission:
+
+~~~powershell
+& {
+    $ErrorActionPreference = 'Stop'
+    $branch = 'work/afternoon-medical-scope-20261115'
+
+    if (-not (Test-Path -LiteralPath '.git')) {
+        throw 'SAFETY STOP: Not in repository root.'
+    }
+
+    $currentBranch = (git branch --show-current).Trim()
+    if ($LASTEXITCODE -ne 0 -or $currentBranch -ne $branch) {
+        throw "SAFETY STOP: Wrong branch: $currentBranch"
+    }
+
+    git diff --quiet
+    if ($LASTEXITCODE -ne 0) {
+        throw 'SAFETY STOP: Tracked unstaged changes exist.'
+    }
+
+    git diff --cached --quiet
+    if ($LASTEXITCODE -ne 0) {
+        throw 'SAFETY STOP: Tracked staged changes exist.'
+    }
+
+    git fetch origin $branch
+    if ($LASTEXITCODE -ne 0) {
+        throw 'SAFETY STOP: Fetch failed.'
+    }
+
+    git merge-base --is-ancestor HEAD "origin/$branch"
+    if ($LASTEXITCODE -ne 0) {
+        throw 'SAFETY STOP: Local HEAD is not an ancestor of remote. No merge attempted.'
+    }
+
+    $incomingRaw = @(git diff --name-only --diff-filter=ACMRT HEAD "origin/$branch")
+    if ($LASTEXITCODE -ne 0) {
+        throw 'SAFETY STOP: Could not enumerate incoming tracked paths.'
+    }
+
+    $untrackedRaw = @(git ls-files --others --exclude-standard)
+    if ($LASTEXITCODE -ne 0) {
+        throw 'SAFETY STOP: Could not enumerate untracked paths.'
+    }
+
+    $incoming = @($incomingRaw | ForEach-Object {
+        ([string]$_).Replace('', '/').TrimStart('./').TrimEnd('/')
+    } | Where-Object { $_ -ne '' })
+
+    $untracked = @($untrackedRaw | ForEach-Object {
+        ([string]$_).Replace('', '/').TrimStart('./').TrimEnd('/')
+    } | Where-Object { $_ -ne '' })
+
+    $collisions = @()
+    foreach ($trackedPath in $incoming) {
+        foreach ($localPath in $untracked) {
+            $t = $trackedPath.ToLowerInvariant()
+            $u = $localPath.ToLowerInvariant()
+
+            if (($t -eq $u) -or
+                $t.StartsWith($u + '/') -or
+                $u.StartsWith($t + '/')) {
+                $collisions += [PSCustomObject]@{
+                    IncomingTracked = $trackedPath
+                    ExistingUntracked = $localPath
+                }
+            }
+        }
+    }
+
+    Write-Host "LOCAL_HEAD=$((git rev-parse HEAD).Trim())"
+    Write-Host "REMOTE_HEAD=$((git rev-parse "origin/$branch").Trim())"
+    Write-Host "INCOMING_TRACKED_PATHS=$($incoming.Count)"
+    Write-Host "PRESERVED_UNTRACKED_PATHS=$($untracked.Count)"
+    Write-Host "PATH_COLLISIONS=$($collisions.Count)"
+
+    if ($collisions.Count -gt 0) {
+        $collisions | Format-Table -AutoSize | Out-Host
+        throw 'SAFETY STOP: Incoming tracked path conflicts with an untracked local file/directory. Nothing merged.'
+    }
+
+    $excel = @(Get-Process EXCEL -ErrorAction SilentlyContinue)
+    if ($excel.Count -gt 0) {
+        throw 'SAFETY STOP: Excel is running. Nothing merged.'
+    }
+
+    git merge --ff-only "origin/$branch"
+    if ($LASTEXITCODE -ne 0) {
+        throw 'SAFETY STOP: Fast-forward merge failed.'
+    }
+
+    $localAfter = (git rev-parse HEAD).Trim()
+    $remoteAfter = (git rev-parse "origin/$branch").Trim()
+    if ($localAfter -ne $remoteAfter) {
+        throw 'SAFETY STOP: Local HEAD does not equal fetched remote HEAD after merge.'
+    }
+
+    Write-Host "SYNC_STATUS=GREEN"
+    Write-Host "SYNCED_HEAD=$localAfter"
+    Write-Host "UNTRACKED_FILES_PRESERVED=$($untracked.Count)"
+    git status --short
+}
+~~~
+
+Important: this is only the safe source-sync step. It does not run Excel or the eight-output harness. After a successful sync, run the separate native synthetic transaction harness in a new timestamped output directory. If any gate stops, preserve all files and send the complete output. Do not improvise a cleanup.
