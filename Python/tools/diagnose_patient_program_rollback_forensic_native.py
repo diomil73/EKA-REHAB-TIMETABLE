@@ -65,7 +65,7 @@ def _install_rollback_trace_channel(workbook) -> None:
 
     replacements = [
         ("TransactionError:\n    errorText = Err.Description",
-         'TransactionError:\n    ThisWorkbook.Worksheets("ROLLBACK_TRACE").Range("A2").Value = "HANDLER_ENTERED"\n    errorText = Err.Description\n    ThisWorkbook.Worksheets("ROLLBACK_TRACE").Range("B2").Value = errorText'),
+         'TransactionError:\n    errorText = Err.Description\n    ThisWorkbook.Worksheets("ROLLBACK_TRACE").Range("A2").Value = "HANDLER_ENTERED"\n    ThisWorkbook.Worksheets("ROLLBACK_TRACE").Range("B2").Value = errorText'),
         ("TxRestoreSnapshot planner, plannerSnapshot",
          'TxRestoreSnapshot planner, plannerSnapshot\n        ThisWorkbook.Worksheets("ROLLBACK_TRACE").Range("A3").Value = "PLANNER_RESTORE_ATTEMPTED"'),
         ("TxRestoreSnapshot weekly, weeklySnapshot",
