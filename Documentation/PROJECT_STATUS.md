@@ -2696,3 +2696,8 @@ Read-only Excel inspection found the renderer's sole first reported difference a
 New PC-only tool `Python/tools/diagnose_patient_program_vba_source_readback_native.py` installs both modules into a fresh synthetic XLSM, verifies exact source immediately after install and after the second module install, saves/closes, then reopens read-only with macros force-disabled and verifies both modules again. It requires a brand-new output directory and preserves all artifacts. It does not execute the transaction macro or access patient-care workbooks.
 
 Preserve failed first attempt and its XLSM, readback dumps and log in `Excel/previews/DIOMIL_SYNTH_GROUPED_NATIVE_20261201_202437_010` unchanged. The eight-case harness is still incomplete: stopped in first case, seven not run, no success manifest. Run the new source-readback smoke first after safe sync to exact code/test HEAD `9eaddd43393b6770fd9de24162d7cf9fed26b56d`. Only after exact pre-save and post-reopen source checks are GREEN may a new eight-case harness run begin in another fresh output directory. Grouped Save remains disabled; no Gate 2/Apply/Restore or production transaction authorized.
+
+
+## 2026-12-01 — Diagnostic wrapper focused tests reported GREEN
+
+Operator reported `59 passed in 3.46s` and `DIAGNOSTIC_WRAPPER_TESTS=GREEN`. The result is recorded in `Documentation/DIOMIL_OPERATOR_CHECKPOINT_GROUPED_NATIVE_20261201.md`. The supplied console excerpt did not include local HEAD, exact command or test-file list; do not infer them. This is focused Python diagnostic-wrapper evidence only, not native eight-case transaction acceptance. Before the next native run, verify the wrapper source exists at the synchronized live code/test HEAD. Keep Grouped Save disabled.
