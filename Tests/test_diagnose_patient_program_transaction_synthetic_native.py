@@ -274,3 +274,32 @@ def test_synthetic_native_evidence_manifest_never_overwrites_existing_receipt(tm
     with pytest.raises(FileExistsError):
         diagnostic._write_verified_evidence_manifest(output, outputs)
     assert existing.read_bytes() == b"PRIOR-EVIDENCE"
+
+
+def test_forensic_source_comparison_normalizes_excel_newlines():
+    from Python.tools.inspect_patient_program_vba_readback import compare_source
+
+    result = compare_source("Option Explicit\\r\\nPublic Sub X()\\r\\nEnd Sub\\r\\n", "Option Explicit\\nPublic Sub X()\\nEnd Sub")
+    assert result["matches"] is True
+    assert result["expected_sha256"] == result["actual_sha256"]
+
+
+def test_forensic_source_comparison_reports_first_unicode_character_difference():
+    from Python.tools.inspect_patient_program_vba_readback import compare_source
+
+    result = compare_source("Alpha\\nGreek=Π", "Alpha\\nGreek=π")
+    assert result["matches"] is False
+    assert result["first_difference_line"] == 2
+    assert result["first_difference_column"] == 7
+    assert result["expected_character"] == "'Π' U+03A0"
+    assert result["actual_character"] == "'π' U+03C0"
+
+
+def test_forensic_source_comparison_reports_line_count_difference():
+    from Python.tools.inspect_patient_program_vba_readback import compare_source
+
+    result = compare_source("One\\nTwo", "One")
+    assert result["matches"] is False
+    assert result["first_difference_line"] == 2
+    assert result["expected_line"] == "Two"
+    assert result["actual_line"] is None
