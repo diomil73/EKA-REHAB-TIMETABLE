@@ -89,3 +89,12 @@ If an exact forensic file path is not available in the next session, ask the ope
 
 ---
 **Status summary:** native VBA source readback GREEN; focused tests at local `b64777b` GREEN; isolated mixed SLOT+CLEAR native case GREEN; CLEAR+SLOT rejection plus unchanged-state forensic proof GREEN as a behavioral/data-integrity finding, but harness classification not GREEN; complete eight-case transaction, remaining two overlap cases, rollback, UserForm and operational acceptance NOT COMPLETE.
+
+
+## 2026-12-01 — Diagnostic wrapper focused tests
+
+Operator supplied the following local test result after the prior checkpoint:
+- `59 passed in 3.46s`
+- `DIAGNOSTIC_WRAPPER_TESTS=GREEN`
+
+This is recorded as operator-reported focused Python test evidence. The supplied output did not include the local branch name, local HEAD SHA, exact pytest command, or test-file list, so none is inferred here. It validates the diagnostic wrapper test group only; it does not establish that the wrapper is present in the current live branch, that the eight-case native Excel transaction harness passed, or that UserForm/operational acceptance is complete. Before relying on the wrapper for the next native run, reconcile the local checkout with the live branch and verify the exact wrapper source at the resulting code/test HEAD. Preserve the existing native evidence and keep Grouped Save disabled.
