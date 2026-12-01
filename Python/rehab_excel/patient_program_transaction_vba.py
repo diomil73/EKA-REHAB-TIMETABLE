@@ -719,6 +719,9 @@ Public Sub PersistGroupedPatientProgram(ByVal patientId As String, ByVal respons
     Dim legacyDayPattern As String
     Dim legacyProvider As String
     Dim hasLegacyMirror As Boolean
+    Dim rendererErrorNumber As Long
+    Dim rendererErrorSource As String
+    Dim rendererErrorDescription As String
 
     patientId = Trim$(patientId)
     If Len(patientId) = 0 Then Err.Raise vbObjectError + 2984, "PersistGroupedPatientProgram", "PatientID is required"
@@ -911,7 +914,20 @@ Public Sub PersistGroupedPatientProgram(ByVal patientId As String, ByVal respons
         End If
     Next treatment
 
+    ' Application.Run can surface renderer failures across the COM boundary.
+    ' Capture locally, then re-raise inside this procedure so TransactionError
+    ' owns rollback for every partial MASTER write.
+    On Error Resume Next
+    Err.Clear
     Application.Run "'" & ThisWorkbook.Name & "'!RefreshMasterPatientProgram", patientId
+    rendererErrorNumber = Err.Number
+    rendererErrorSource = Err.Source
+    rendererErrorDescription = Err.Description
+    Err.Clear
+    On Error GoTo TransactionError
+    If rendererErrorNumber <> 0 Then
+        Err.Raise rendererErrorNumber, rendererErrorSource, rendererErrorDescription
+    End If
     TxVerifyWeekly weekly, patientId, slots, treatments
 
     For Each treatment In treatments.Keys
