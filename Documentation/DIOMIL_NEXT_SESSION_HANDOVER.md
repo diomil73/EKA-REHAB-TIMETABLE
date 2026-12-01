@@ -1,3 +1,5 @@
+> **LATEST OPERATOR CHECKPOINT — 2026-12-01:** Before following the older handover tasks below, read `Documentation/DIOMIL_OPERATOR_CHECKPOINT_GROUPED_NATIVE_20261201.md`. This captures the newer operator evidence for the grouped native transaction investigation and the current GitHub/local-PC SHA boundary. The handover body below contains historical workstreams and must not override the live SESSION START HERE or the checkpoint. Reconfirm the current branch tip and code/test HEAD before any PC sync. The latest live guide's Robot provider-contract reconciliation is the current blocker; the eight-case native transaction harness and grouped Save acceptance remain incomplete.
+
 # DIOMIL — NEXT SESSION HANDOVER
 
 **Repository:** diomil73/EKA-REHAB-TIMETABLE  
