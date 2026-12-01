@@ -5403,3 +5403,22 @@ These are design gates, not an assertion that Excel's Save is atomic or that a t
 #### All-program-empty policy
 
 Current form, bridge and native parser deliberately reject CLEAR-only / zero-SLOT responses. This remains the correct fail-closed state until the business rule is explicitly decided. A future policy must distinguish (a) removing every treatment assignment while retaining an active patient record, (b) ending/deactivating a patient programme, and (c) deleting/archiving a patient record. These are different business actions with different audit and MASTER/report consequences. Do not silently equate them. Until an explicit rule, authorization and history/audit behavior are approved, CLEAR-only stays rejected and no implementation change is authorized.
+
+
+## 4.291 — First isolated interval-aware therapist conflict primitive (2026-12-01)
+
+**Implementation commit:** `e6b96865da08f2e6f4db91e7035c1608b404cae6`. **Exact-HEAD CI:** run `46688845213`, 4/4 SUCCESS.
+- Windows full regression: **3,213 passed / 31 warnings**.
+- Ubuntu full regression: **3,213 passed / 31 warnings**.
+- Synthetic safety jobs: SUCCESS on Windows and Ubuntu.
+
+Added `find_recurring_therapist_interval_conflicts()` to `Python/rehab_core/recurring_conflicts.py` as a separate primitive, leaving the legacy exact-start-time helper unchanged. It detects cross-patient overlaps for the same normalized therapist and intersecting weekday patterns using half-open appointment intervals:
+- Standard treatment: 45 minutes.
+- Ανακλινόμενο: 30 minutes.
+- Touching endpoints are not overlapping.
+- Same-patient rows are deliberately excluded because the existing grouped draft validator handles intra-patient overlaps.
+- Non-positive incoming duration fails closed; intervals extending beyond midnight are rejected.
+
+Five focused tests cover partial interval overlap, touching endpoints, 30-minute Ανακλινόμενο duration, same-patient exclusion and invalid duration. All five are included in the exact-HEAD full regression.
+
+**Strict integration boundary:** this helper is NOT wired into `patient_program_bridge`, the UserForm, or `PatientProgramTransaction`. It only evaluates the entries supplied by its caller. It does not itself construct the effective all-patient schedule, decide which treatments reserve a provider's time, authorize shared/group slots, enforce per-therapist configured capacity, or guarantee that weekly-backed/legacy-only rows have been correctly overlaid. Those are still required before it can safely gate Grouped Save. No workbook, VBA, or patient-care data was changed. Grouped Save remains disabled.

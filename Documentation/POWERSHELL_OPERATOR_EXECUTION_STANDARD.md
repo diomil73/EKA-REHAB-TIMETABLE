@@ -226,3 +226,10 @@ Run from the repository root in PowerShell, with Excel closed. Paste the entire 
 ~~~
 
 Important: this is only the safe source-sync step. It does not run Excel or the eight-output harness. After a successful sync, run the separate native synthetic transaction harness in a new timestamped output directory. If any gate stops, preserve all files and send the complete output. Do not improvise a cleanup.
+
+
+## 2026-12-01 — Interval-aware recurring therapist conflict primitive
+
+Added and CI-verified the isolated helper `find_recurring_therapist_interval_conflicts()` plus five focused tests. It checks cross-patient overlap by normalized provider, intersecting weekdays and 45/30-minute intervals; touching endpoints are allowed. Exact-HEAD run `46688845213`: 4/4 SUCCESS, Windows 3,213 passed / 31 warnings, Ubuntu 3,213 passed / 31 warnings.
+
+It is not integrated into the bridge/UserForm/native transaction and does not build the effective all-patient schedule or implement shared-slot/capacity policy. Keep Grouped Save disabled. See Master Guide §4.291. No workbook/VBA/patient-care change.

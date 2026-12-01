@@ -832,3 +832,10 @@ H10/H9 source review confirms that a therapist's clock-slot capacity is not the 
 ## 2026-12-01 — Failed-Save durability and all-program-empty gates clarified
 
 Source review confirms the VBA transaction restores three projections only in memory on a caught pre-commit error; it does not persist the restored snapshot after a failed Save and cannot handle process termination. This is not crash-durable rollback. Master Guide §4.290-B records the minimum preimage, commit verification, recovery and fault-injection requirements. CLEAR-only / zero-SLOT remains deliberately rejected; removing all treatment assignments, ending a programme, and deleting/archiving a patient are distinct business actions and must not be conflated. No implementation or workbook change was made.
+
+
+## 2026-12-01 — Interval-aware recurring therapist conflict primitive
+
+Added and CI-verified the isolated helper `find_recurring_therapist_interval_conflicts()` plus five focused tests. It checks cross-patient overlap by normalized provider, intersecting weekdays and 45/30-minute intervals; touching endpoints are allowed. Exact-HEAD run `46688845213`: 4/4 SUCCESS, Windows 3,213 passed / 31 warnings, Ubuntu 3,213 passed / 31 warnings.
+
+It is not integrated into the bridge/UserForm/native transaction and does not build the effective all-patient schedule or implement shared-slot/capacity policy. Keep Grouped Save disabled. See Master Guide §4.291. No workbook/VBA/patient-care change.
