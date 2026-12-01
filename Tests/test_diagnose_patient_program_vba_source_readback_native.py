@@ -34,6 +34,3 @@ def test_source_readback_smoke_uses_distinct_renderer_and_transaction_modules():
     assert "install_patient_program_transaction_module(workbook.VBProject)" in source
     assert "MASTER_AFTER_TRANSACTION_INSTALL" in source
     assert "POST_SAVE_READBACK_BEGIN=YES" in source
-    assert "ReadOnly=True" in Path(
-        diagnostic._inspect_workbook.__globals__["__file__"]
-    ).read_text(encoding="utf-8") if False else True
