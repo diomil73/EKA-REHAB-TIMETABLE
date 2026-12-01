@@ -221,6 +221,8 @@ def test_native_grouped_transaction_blocks_clear_only_all_program_empty_response
 def test_native_grouped_transaction_verifies_clear_source_and_removes_only_that_treatment_partition():
     assert "If clearTreatments.Exists(CStr(treatment)) Then" in CODE
     assert "CLEAR SourceCell does not match PATIENT_PLANNER" in CODE
+    assert 'supplied=[' in CODE
+    assert 'expected=[' in CODE
     assert "oldRows.Add CStr(treatment), rowsForTreatment" in CODE
     assert "CLEAR target treatment has no existing weekly or legacy schedule" in CODE
     assert "If clearTreatments.Exists(CStr(treatment)) And rowsForTreatment.Count = 0 Then" in CODE
