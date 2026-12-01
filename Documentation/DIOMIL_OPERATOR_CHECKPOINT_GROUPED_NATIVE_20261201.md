@@ -1,0 +1,91 @@
+# DIOMIL — Operator checkpoint: grouped native transaction investigation
+**Date:** 2026-12-01  
+**Repository:** `diomil73/EKA-REHAB-TIMETABLE`  
+**Branch:** `work/afternoon-medical-scope-20261115`  
+**Checkpoint applies to:** operator evidence supplied in the 2026-12-01 conversation; it does not override later live code/CI evidence.
+
+## 1. GitHub chronology and synchronization boundary
+
+At the live documentation checkpoint reviewed for this update:
+- Documentation branch HEAD: `5776c3b75a26602379e8f23840135dafc33a4e64`.
+- Latest executable code/test HEAD recorded by the live SESSION START HERE: `6b6f6953c29fbb0fb3d764633f145f128a62cc27`.
+- Exact GitHub Actions run recorded for that code/test HEAD: `46692391925`, 4/4 SUCCESS.
+- Latest documentation-only HEAD recorded there: `5776c3b75a26602379e8f23840135dafc33a4e64`, exact run `46692575785`, 4/4 SUCCESS.
+- The latest live harness at the documentation HEAD does **not** contain the temporary `DIOMILCapturePersistError` wrapper committed in the earlier operator investigation. Do not assume the earlier wrapper is still part of the current harness.
+
+The operator's last confirmed local PC HEAD is `b64777b34a67e12481a7eb1789bb4e0b32df4006`. The operator has not supplied a successful sync after that point. A temporary diagnostic wrapper was committed later at `d48f77e4e7ef29c83bd86fd8cce0d2bd166fa857`, but the live branch has advanced 29 commits beyond that ancestor and its current harness no longer contains that wrapper. **Do not instruct a checkout/pull to the historical d48 commit.** Before the next PC action, follow the current safe fast-forward procedure, inspect the incoming diff, and use only the live branch's current harness and instructions.
+
+## 2. Operator-confirmed native evidence
+
+All files below are synthetic disposable XLSM outputs. No patient-care workbook or real patient data was used.
+
+### 2.1 VBA source readback
+
+At code/test HEAD `0007571feacabaf72b90b82d6a36508cfe94ea0d`, the native VBA source-readback smoke completed GREEN:
+- MASTER renderer module source matched before and after install/save/reopen.
+- PatientProgramTransaction module source matched before and after install/save/reopen.
+- `ALL_MODULES_MATCH=YES`, `POST_SAVE_READBACK_MATCH=YES`, exit code 0.
+- This is source-install/readback evidence, not transaction or UserForm acceptance.
+
+### 2.2 Grouped transaction attempts
+
+- At `771434ee783f8aa6ca73f1711ccd68d2c858edf3`, focused Python regression tests: **58 passed**.
+- First eight-case native attempt stopped at the single-group legacy mirror assertion. The generated synthetic candidates were preserved. Read-only inspection of the first single-group workbook showed PatientID `SYNTH-P001`, ΦΘ time/day/provider in B2/C2/D2, weekly rows for ΔΕ and ΤΕ, and MASTER D2 containing the rendered schedule. A separate forensic readback confirmed Excel COM returns clock values as numeric fractions (for example 0.375 for 09:00) with a time NumberFormat. The harness's cell-text normalization was corrected in the diagnostic only; production VBA time storage was not changed.
+- A subsequent attempt reached the mixed SLOT+CLEAR case and exposed a real VBA parser defect: the CLEAR treatment dictionary was populated but the separate `clearSourceCells` dictionary was not. The VBA parser was corrected to populate both dictionaries. The transaction's source-cell mapping and production schedule rules were not otherwise changed.
+- The source-cell mismatch diagnostics were made more explicit, and the stale source-contract test was aligned with the separated dictionary design.
+- At operator-synced HEAD `b64777b34a67e12481a7eb1789bb4e0b32df4006`, the two focused suites passed **58 passed in 3.10s**, with `CLEAR_FIX_TESTS=GREEN`.
+- An isolated native mixed SLOT+CLEAR case then passed at that same HEAD:
+  `MIXED_CLEAR_RESULT={'mode': 'mixed SLOT+CLEAR', 'remaining_target_weekly_rows': '1'}`,
+  `MIXED_CLEAR_NATIVE_STATUS=GREEN`, exit code 0.
+  This is evidence for that one isolated case, not an eight-case suite or operational acceptance.
+
+### 2.3 Negative CLEAR+SLOT rejection and data integrity
+
+At the same local operator checkpoint, the synthetic CLEAR-then-SLOT-for-the-same-treatment case caused Excel/VBA to display the expected rejection:
+`Treatment cannot contain both SLOT and CLEAR records`.
+
+The generic Python COM caller received only a generic `com_error` tuple and the harness could not match the VBA description, so the harness case was **not** GREEN. A separate forensic invocation then established:
+- `WORKBOOK_SAVED=True`
+- `IN_MEMORY_ORIGINAL_STATE=VERIFIED`
+- `DISK_READBACK_ORIGINAL_STATE=VERIFIED`
+- `FORENSIC_INSPECTION=COMPLETED`
+
+This proves the synthetic workbook's original target state remained intact in memory and after close/reopen for that rejected response. It does not convert the earlier harness run into GREEN, and does not prove all rejection cases or rollback.
+
+A diagnostic wrapper to capture `Err.Description` inside VBA was briefly committed at `d48f77e4e7ef29c83bd86fd8cce0d2bd166fa857`, with a corresponding source/test change. The latest live branch harness at `5776c3b...` does not contain that wrapper. Treat the wrapper as historical investigation, not as the current next-step instruction.
+
+## 3. What is NOT yet proven
+
+- The complete eight-output native grouped transaction harness has **not** completed successfully.
+- The CLEAR+SLOT rejection is behaviorally confirmed and its synthetic workbook integrity was verified, but the original harness did not classify it GREEN because COM suppressed the error description.
+- The two remaining overlap-rejection scenarios and the forced rollback scenario were not completed in the supplied operator run.
+- Native UserForm interaction and the actual form Save-button integration are not proven. Grouped Save remains disabled/unwired.
+- Cross-patient therapist capacity/overlap, Robot provider ownership semantics, shared-slot authorization, all-program-empty policy, failed-Save crash durability and operational acceptance remain open unless a newer live guide explicitly resolves them.
+- No real patient-care workbook was opened or modified in these tests. No production transaction, Gate 2, Apply/Restore or real-data demo acceptance is authorized by this evidence.
+
+## 4. Immediate continuation protocol
+
+1. Read the current live `DIOMIL_SESSION_START_HERE.md`, master guide, next-session handover, current handoff, status, delivery report and integrated baseline matrix.
+2. Reconfirm live branch HEAD, exact code/test HEAD and exact CI. Do not reuse the older local SHA or older test counts as current.
+3. Review the current live diff after the operator's last confirmed local HEAD. Preserve all untracked files and forensic outputs; use tracked-cleanliness, fast-forward ancestry and incoming-path collision checks.
+4. The live SESSION START HERE at this checkpoint identifies the Robot provider-contract reconciliation as a current blocker. Resolve that policy/source-contract discrepancy before treating the grouped transaction as ready for operational integration.
+5. For PC-only work, follow the latest live PowerShell operator standard. Use only a fresh, non-existing output directory and synthetic-only native harness. Never repeat the two native module installation/readback gates; they already passed.
+6. Do not rerun already-green focused suites without a relevant code change. Do not rerun the mixed SLOT+CLEAR native case unless its implementation changes.
+7. Keep grouped Save disabled until the current live guide's native, UserForm, provider-policy and acceptance gates are satisfied.
+
+## 5. Evidence files from the operator session
+
+Preserve unchanged:
+- Source-readback smoke log and folder: `DIOMIL_VBA_SOURCE_READBACK_SMOKE_20261201_205228_855`.
+- First grouped native attempt folder: `Excel/previews/DIOMIL_SYNTH_GROUPED_NATIVE_20261201_210807_999`.
+- First grouped native attempt log: `DIOMIL_SYNTH_GROUPED_NATIVE_20261201_210807_999.log`.
+- Second grouped attempt folder: `Excel/previews/DIOMIL_SYNTH_GROUPED_NATIVE_RETRY_20261201_211834_116`.
+- Second grouped attempt log: `DIOMIL_SYNTH_GROUPED_NATIVE_RETRY_20261201_211834_116.log`.
+- Mixed CLEAR isolated verification folder/log prefix: `DIOMIL_MIXED_CLEAR_VERIFICATION_20261201_213420_060`.
+- Remaining-case attempt folder/log: `Excel/previews/DIOMIL_GROUPED_REMAINING_CASES_20261201_222439_641` and `DIOMIL_GROUPED_REMAINING_CASES_20261201_222439_641.log`.
+- CLEAR+SLOT forensic workbook and its output directory created by the forensic inspection block. Keep its exact path as recorded in the local transcript; do not rename, overwrite or delete it.
+
+If an exact forensic file path is not available in the next session, ask the operator to locate it; never infer or recreate a path.
+
+---
+**Status summary:** native VBA source readback GREEN; focused tests at local `b64777b` GREEN; isolated mixed SLOT+CLEAR native case GREEN; CLEAR+SLOT rejection plus unchanged-state forensic proof GREEN as a behavioral/data-integrity finding, but harness classification not GREEN; complete eight-case transaction, remaining two overlap cases, rollback, UserForm and operational acceptance NOT COMPLETE.
