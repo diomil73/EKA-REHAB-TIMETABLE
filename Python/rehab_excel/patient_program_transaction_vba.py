@@ -767,9 +767,11 @@ Public Sub PersistGroupedPatientProgram(ByVal patientId As String, ByVal respons
             Err.Raise vbObjectError + 2987, "PersistGroupedPatientProgram", "Required PATIENT_PLANNER header missing"
         sourceCell = UCase$(planner.Cells(plannerRow, timeCol).Address(False, False))
         If clearTreatments.Exists(CStr(treatment)) Then
-            If CStr(clearSourceCells(CStr(treatment))) <> sourceCell Then _
+            If StrComp(CStr(clearSourceCells(CStr(treatment))), sourceCell, vbTextCompare) <> 0 Then _
                 Err.Raise vbObjectError + 3014, "PersistGroupedPatientProgram", _
-                    "CLEAR SourceCell does not match PATIENT_PLANNER"
+                    "CLEAR SourceCell does not match PATIENT_PLANNER: treatment=[" & CStr(treatment) & _
+                    "], supplied=[" & CStr(clearSourceCells(CStr(treatment))) & _
+                    "], expected=[" & sourceCell & "]"
         End If
         For Each item In slots
             If StrComp(CStr(item(1)), CStr(treatment), vbTextCompare) = 0 Then
