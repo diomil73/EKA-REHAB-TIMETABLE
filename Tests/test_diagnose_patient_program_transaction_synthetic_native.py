@@ -277,7 +277,7 @@ def test_synthetic_native_evidence_manifest_never_overwrites_existing_receipt(tm
 
 
 def test_forensic_source_comparison_normalizes_excel_newlines():
-    from Python.tools.inspect_patient_program_vba_readback import compare_source
+    from tools.inspect_patient_program_vba_readback import compare_source
 
     result = compare_source("Option Explicit\\r\\nPublic Sub X()\\r\\nEnd Sub\\r\\n", "Option Explicit\\nPublic Sub X()\\nEnd Sub")
     assert result["matches"] is True
@@ -285,7 +285,7 @@ def test_forensic_source_comparison_normalizes_excel_newlines():
 
 
 def test_forensic_source_comparison_reports_first_unicode_character_difference():
-    from Python.tools.inspect_patient_program_vba_readback import compare_source
+    from tools.inspect_patient_program_vba_readback import compare_source
 
     result = compare_source("Alpha\\nGreek=Π", "Alpha\\nGreek=π")
     assert result["matches"] is False
@@ -296,7 +296,7 @@ def test_forensic_source_comparison_reports_first_unicode_character_difference()
 
 
 def test_forensic_source_comparison_reports_line_count_difference():
-    from Python.tools.inspect_patient_program_vba_readback import compare_source
+    from tools.inspect_patient_program_vba_readback import compare_source
 
     result = compare_source("One\\nTwo", "One")
     assert result["matches"] is False
