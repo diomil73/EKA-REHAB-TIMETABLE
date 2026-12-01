@@ -160,6 +160,16 @@ def test_synthetic_native_clear_harness_preserves_unrelated_treatment_projection
     assert "Mixed clear did not render the replacement Εργο MASTER cell" in clear_block
     assert "_assert_other_patient_unchanged(workbook)" in clear_block
 
+def test_rejection_harness_captures_vba_err_description_inside_excel():
+    source = Path(diagnostic.__file__).read_text(encoding="utf-8")
+    assert 'DIAGNOSTIC_ERROR_CAPTURE_MODULE_NAME = "DIOMILDiagnosticCapture"' in source
+    assert "DIOMILCapturePersistError = CStr(Err.Number) & vbTab & Err.Description" in source
+    assert "def _install_diagnostic_error_capture(workbook)" in source
+    assert "def _invoke_with_captured_vba_error(app, workbook, response: str)" in source
+    assert "_invoke_with_captured_vba_error(app, workbook, response)" in source
+    assert "EXCEPTION_ARGS_REPR" not in source
+
+
 def test_synthetic_native_harness_rejects_clear_then_slot_order_before_any_write():
     source = Path(diagnostic.__file__).read_text(encoding="utf-8")
     assert "def _clear_then_slot_same_treatment_response" in source
