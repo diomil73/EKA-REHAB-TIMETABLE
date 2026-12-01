@@ -278,3 +278,22 @@ Commits:
 - `9a52e9206197ce188ad73768709ad3ba58e01ae8`
 
 Next: safe fast-forward to the latest branch tip, run only the six focused rollback-forensic tests, then one fresh native attempt in a new unique output directory. Do not retry old artifacts. The grouped Save button remains unwired; no production VBA/workbook was changed.
+
+
+## Fourth rollback native attempt: COM exception and lost in-memory forensic opportunity
+
+At local HEAD `5f556a1cdb81aa660ab5e227aa35fa8c2ebdccb5`, the injected renderer failure dialog appeared after the partial MASTER write. The Python diagnostic then returned COM exception from `app.Run` at `_invoke_with_captured_vba_error`. JSON stage history confirms the invocation stage was reached; however, the report had no rollback trace or target-cell readback because the exception handler wrote the report and the `finally` block closed the workbook with `SaveChanges=False`. The process was subsequently confirmed absent (`EXCEL_PROCESS_COUNT=0`).
+
+This is not proof of rollback success or failure. It is proof that the diagnostic discarded the most useful in-memory evidence on its COM exception path. The diagnostic has now been corrected to attempt, before closing the disposable workbook:
+- read all `ROLLBACK_TRACE` markers and rollback/cleanup error text;
+- capture raw COM cell properties from the three affected sheets;
+- save the synthetic workbook containing the captured failure state;
+- record separate errors if trace/cell capture or forensic save itself fails.
+
+A focused test now asserts this exception-path evidence preservation.
+
+Commits:
+- Exception-path in-memory capture: `09c3f634d1aea3d511fd0f1a569dcf6920e90a80`
+- Focused test: `0c99388c7370ab7e2b4309a2ef5bb35ebddfbccd`
+
+Next: synchronize the latest branch tip, run the six focused tests, then a fresh single synthetic rollback diagnostic. Inspect its JSON fields `rollback_trace_at_exception`, `cells_at_exception`, and `exception_workbook_save` even if the native command returns exit code 2. Do not reuse the previous Stage 4 artifacts. Production workbook and production VBA remain untouched.
