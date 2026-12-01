@@ -69,7 +69,10 @@ def test_rollback_forensic_records_exact_com_stage_and_partial_report_on_failure
 def test_rollback_forensic_instruments_only_disposable_transaction_copy():
     source = Path(forensic.__file__).read_text(encoding="utf-8")
     assert "def _install_rollback_trace_channel(workbook)" in source
-    assert "source != PATIENT_PROGRAM_TRANSACTION_MODULE_CODE" in source
+    assert "actual_lines = source.splitlines()" in source
+    assert "expected_lines = PATIENT_PROGRAM_TRANSACTION_MODULE_CODE.splitlines()" in source
+    assert "line-ending normalization" in source
+    assert "source != PATIENT_PROGRAM_TRANSACTION_MODULE_CODE" not in source
     assert 'trace.Name = "ROLLBACK_TRACE"' in source
     assert "module.DeleteLines(1, int(module.CountOfLines))" in source
     assert "module.AddFromString(source)" in source
