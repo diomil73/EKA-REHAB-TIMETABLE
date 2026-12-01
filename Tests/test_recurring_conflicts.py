@@ -221,20 +221,3 @@ def test_interval_conflict_normalizes_provider_accent_spacing_and_period():
 
     assert len(conflicts) == 1
     assert conflicts[0].existing_base_entry_id == "E1"
-
-
-def test_interval_conflict_rejects_incoming_interval_past_midnight_even_without_entries():
-    import pytest
-    from rehab_core.recurring_conflicts import (
-        find_recurring_therapist_interval_conflicts,
-    )
-
-    with pytest.raises(ValueError, match="beyond the day"):
-        find_recurring_therapist_interval_conflicts(
-            patient_id="P2",
-            therapist_id="Χρήστου",
-            start_time=time(23, 30),
-            duration_minutes=45,
-            day_pattern="Δ",
-            existing_entries=[],
-        )

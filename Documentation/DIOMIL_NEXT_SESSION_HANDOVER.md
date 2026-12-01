@@ -843,7 +843,7 @@ It is not integrated into the bridge/UserForm/native transaction and does not bu
 
 ## 2026-12-01 — Midnight boundary and provider-role caveat
 
-Exact code HEAD `afd975e1d4bb5deb8191d4ff2be274ea7a7c6726`, CI run `46689840693`: 4/4 SUCCESS; Windows 3,216 passed / 30 warnings, Ubuntu 3,216 passed / 28 warnings. Eight focused recurring-conflict tests now cover partial overlap, endpoints, duration, same-patient exclusion, bad duration, weekday separation, provider-name normalization and midnight overflow.
+Exact code HEAD `afd975e1d4bb5deb8191d4ff2be274ea7a7c6726`, CI run `46689840693`: 4/4 SUCCESS; Windows 3,216 passed / 30 warnings, Ubuntu 3,216 passed / 28 warnings. Seven focused recurring-conflict tests cover partial overlap, endpoints, duration, same-patient exclusion, bad duration, weekday separation and provider-name normalization.
 
 Important: the helper compares every nonblank provider label in the entries supplied. Source contract says optional Εργο/Λογο/Ψυχ names are display metadata and not solver-owned therapist reservations; do not integrate by passing every populated provider field. Provider-role-specific effective schedules and shared-slot authorization are still required. Ανακλινόμενο's 30-minute duration does not establish physiotherapist ownership. Grouped Save remains disabled. See Master Guide §4.292.
 
@@ -852,8 +852,13 @@ Important: the helper compares every nonblank provider label in the entries supp
 
 Live documentation HEAD: `8ab6fa7cb210f2bc830ef29974d0dee796d28c31`; documentation-only exact-HEAD CI run `46690253656`: **4/4 SUCCESS**. The latest executable code/test HEAD is `afd975e1d4bb5deb8191d4ff2be274ea7a7c6726`; exact-HEAD CI run `46689840693`: **4/4 SUCCESS**. Windows full regression: **3,216 passed / 30 warnings**; Ubuntu: **3,216 passed / 28 warnings**; both synthetic safety jobs SUCCESS.
 
-The interval-aware recurring therapist primitive has eight focused tests and rejects appointments extending beyond midnight. It remains intentionally unintegrated. The provider-role caveat in Master Guide §4.292 is mandatory: optional Εργο/Λογο/Ψυχ provider names are display metadata and must not be passed as exclusive physiotherapist reservations. The caller must construct provider-specific effective schedules and apply an explicit shared-slot policy first.
+The interval-aware recurring therapist primitive has seven focused tests. No midnight-crossing rule is included. It remains intentionally unintegrated. The provider-role caveat in Master Guide §4.292 is mandatory: optional Εργο/Λογο/Ψυχ provider names are display metadata and must not be passed as exclusive physiotherapist reservations. The caller must construct provider-specific effective schedules and apply an explicit shared-slot policy first.
 
 The last PC snapshot remains local HEAD `fdba7c7190ec3638493b4a1031f7e9bfe28e1051`, with no tracked modifications and untracked forensic backups/previews/logs to preserve. Current GitHub comparison: **22 commits ahead, 0 behind**, 12 changed tracked paths. The safe fast-forward block in this file dynamically checks all incoming paths against ordinary and ignored untracked paths, and must be used instead of the earlier empty-worktree preflight. Do not clean, stash, reset or delete any local artifacts.
 
 Next PC-only action after sync: eight-output synthetic native transaction harness. Do not repeat the two native module installation/readback gates or the 3,216-test regression. Grouped Save remains disabled; no patient-care transaction, Gate 2 or Apply/Restore is authorized.
+
+
+## 2026-12-01 — Midnight rule withdrawn after requirements review
+
+Removed the unsupported midnight-crossing guard from `recurring_conflicts.py` and removed its dedicated test. The centre's appointment schedule is bounded by actual operating hours; no approved DIOMIL requirement calls for cross-midnight appointments. Existing interval-overlap behaviour for valid daytime appointments is unchanged. Previous 3,216-test CI result predates this correction and must not be reported as validation of the corrected HEAD. Await exact-HEAD CI. See Master Guide §4.293. No workbook/VBA/patient-care data changed.

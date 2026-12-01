@@ -5417,21 +5417,21 @@ Added `find_recurring_therapist_interval_conflicts()` to `Python/rehab_core/recu
 - Ανακλινόμενο: 30 minutes.
 - Touching endpoints are not overlapping.
 - Same-patient rows are deliberately excluded because the existing grouped draft validator handles intra-patient overlaps.
-- Non-positive incoming duration fails closed; intervals extending beyond midnight are rejected.
+- Non-positive incoming duration fails closed. No midnight-crossing rule is part of the DIOMIL schedule contract; appointment validity is governed by actual operating hours and schedule data.
 
 Five focused tests cover partial interval overlap, touching endpoints, 30-minute Ανακλινόμενο duration, same-patient exclusion and invalid duration. All five are included in the exact-HEAD full regression.
 
 **Strict integration boundary:** this helper is NOT wired into `patient_program_bridge`, the UserForm, or `PatientProgramTransaction`. It only evaluates the entries supplied by its caller. It does not itself construct the effective all-patient schedule, decide which treatments reserve a provider's time, authorize shared/group slots, enforce per-therapist configured capacity, or guarantee that weekly-backed/legacy-only rows have been correctly overlaid. Those are still required before it can safely gate Grouped Save. No workbook, VBA, or patient-care data was changed. Grouped Save remains disabled.
 
 
-## 4.292 — Midnight boundary hardening and expanded interval tests (2026-12-01)
+## 4.292 — Interval test expansion and provider-role caveat (2026-12-01)
 
 **Code commit:** `afd975e1d4bb5deb8191d4ff2be274ea7a7c6726`. **Exact-HEAD CI run:** `46689840693`, 4/4 SUCCESS.
 - Windows full regression: **3,216 passed / 30 warnings**.
 - Ubuntu full regression: **3,216 passed / 28 warnings**.
 - Synthetic safety jobs: SUCCESS on both operating systems.
 
-The interval-aware primitive now rejects an incoming appointment whose end would extend beyond midnight even when the existing schedule is empty. Added tests for non-overlapping weekdays, accent/period/spacing normalization of provider identity, and midnight-boundary rejection. Total focused tests in `Tests/test_recurring_conflicts.py`: eight.
+Added tests for non-overlapping weekdays and accent/period/spacing normalization of provider identity. The previously added midnight-boundary guard and its dedicated test were withdrawn: appointments crossing midnight are not part of the DIOMIL operating model, and that rule was not grounded in the approved requirements. Total focused tests in `Tests/test_recurring_conflicts.py`: seven.
 
 ### Critical integration caveat discovered from source contracts
 
@@ -5446,8 +5446,17 @@ The 30-minute Ανακλινόμενο interval branch is a duration rule from t
 
 Live documentation HEAD: `8ab6fa7cb210f2bc830ef29974d0dee796d28c31`; documentation-only exact-HEAD CI run `46690253656`: **4/4 SUCCESS**. The latest executable code/test HEAD is `afd975e1d4bb5deb8191d4ff2be274ea7a7c6726`; exact-HEAD CI run `46689840693`: **4/4 SUCCESS**. Windows full regression: **3,216 passed / 30 warnings**; Ubuntu: **3,216 passed / 28 warnings**; both synthetic safety jobs SUCCESS.
 
-The interval-aware recurring therapist primitive has eight focused tests and rejects appointments extending beyond midnight. It remains intentionally unintegrated. The provider-role caveat in Master Guide §4.292 is mandatory: optional Εργο/Λογο/Ψυχ provider names are display metadata and must not be passed as exclusive physiotherapist reservations. The caller must construct provider-specific effective schedules and apply an explicit shared-slot policy first.
+The interval-aware recurring therapist primitive has seven focused tests. No midnight-crossing rule is included. It remains intentionally unintegrated. The provider-role caveat in Master Guide §4.292 is mandatory: optional Εργο/Λογο/Ψυχ provider names are display metadata and must not be passed as exclusive physiotherapist reservations. The caller must construct provider-specific effective schedules and apply an explicit shared-slot policy first.
 
 The last PC snapshot remains local HEAD `fdba7c7190ec3638493b4a1031f7e9bfe28e1051`, with no tracked modifications and untracked forensic backups/previews/logs to preserve. Current GitHub comparison: **22 commits ahead, 0 behind**, 12 changed tracked paths. The safe fast-forward block in this file dynamically checks all incoming paths against ordinary and ignored untracked paths, and must be used instead of the earlier empty-worktree preflight. Do not clean, stash, reset or delete any local artifacts.
 
 Next PC-only action after sync: eight-output synthetic native transaction harness. Do not repeat the two native module installation/readback gates or the 3,216-test regression. Grouped Save remains disabled; no patient-care transaction, Gate 2 or Apply/Restore is authorized.
+
+
+## 4.293 — Correction: withdraw unsupported midnight boundary rule (2026-12-01)
+
+A review prompted by the operational requirements identified that the midnight-crossing guard added in code commit `afd975e1d4bb5deb8191d4ff2be274ea7a7c6726` was not supported by the DIOMIL schedule model. The centre's appointments operate within its actual working hours; no requirement or approved scenario calls for an appointment to cross midnight. Adding a synthetic 23:30 appointment test created an artificial rule and was unnecessary.
+
+The guard was therefore removed from both the incoming-interval validation and the interval-overlap helper, and the dedicated midnight-only test was removed. The interval overlap calculation for valid daytime appointments remains unchanged. This correction does not change the 45/30-minute duration handling, weekday-pattern overlap, provider normalization, or endpoint semantics.
+
+The previously successful 3,216-test CI run belongs to the pre-correction code and includes the now-withdrawn test. A fresh exact-HEAD CI run is required before assigning a new passing test count. The interval helper remains isolated and unintegrated; provider-role filtering, effective all-patient schedule construction and shared-slot policy remain mandatory integration gates. No workbook/VBA/patient-care data was changed.

@@ -131,8 +131,6 @@ def _intervals_overlap(
     second_start_minutes = second_start.hour * 60 + second_start.minute
     first_end_minutes = first_start_minutes + first_duration_minutes
     second_end_minutes = second_start_minutes + second_duration_minutes
-    if first_end_minutes > 24 * 60 or second_end_minutes > 24 * 60:
-        raise ValueError("Recurring appointment interval extends beyond the day")
     return (
         first_start_minutes < second_end_minutes
         and second_start_minutes < first_end_minutes
@@ -163,11 +161,6 @@ def find_recurring_therapist_interval_conflicts(
         return ()
     if duration_minutes <= 0:
         raise ValueError("Appointment duration must be positive")
-    if (
-        start_time.hour * 60 + start_time.minute + duration_minutes
-        > 24 * 60
-    ):
-        raise ValueError("Recurring appointment interval extends beyond the day")
 
     patient_key = patient_id.strip()
     patient_names = {
