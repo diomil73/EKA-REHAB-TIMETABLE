@@ -5317,3 +5317,50 @@ Require the correct branch and no staged/unstaged tracked changes; fetch the bra
 The two native module install/readback gates remain GREEN and must not be repeated. The eight-output native synthetic transaction harness is the next PC-only diagnostic, using only fresh fictional-ID XLSM candidates, with all Excel windows closed. Preserve every output and the complete log. Never run against H10 or a patient-care workbook.
 
 The harness's forced post-write failure proves in-memory pre-save restoration and unchanged disk readback for its synthetic fixture, not crash durability during Save. Still open: native UserForm interaction, cross-patient therapist capacity/overlap, all-program-empty policy, failed-Save crash durability and operational acceptance. Grouped Save remains unwired/disabled. No Gate 2, Apply/Restore or patient-care transaction is authorized.
+
+
+## 4.290 — Cross-patient therapist overlap and remaining grouped-save policy gaps (read-only design review)
+
+**Review date:** 2026-12-01. **Code/test baseline:** `d4ef34ee7ae889c547e7f41eedc12c39631ca244`, exact CI run `46522096891`, 4/4 SUCCESS. **Documentation HEAD at review:** `596e48fc10d67cd507535b31ad5c13c976c2e122`, exact CI run `46679513691`, 4/4 SUCCESS. This section records source findings and acceptance requirements only. No code, tests, VBA, workbook, or business policy was changed.
+
+### Source findings: current grouped transaction scope
+
+1. `PatientProgramTransaction.TxValidateCandidatePatientSlots` assembles incoming SLOTs, unchanged weekly partitions and legacy-only PATIENT_PLANNER entries for the **target PatientID**. `TxValidateSlotIntervals` compares intervals only when both records have the same PatientID. This protects one patient's full treatment schedule; it does not prevent assigning one therapist to overlapping appointments for two different patients.
+2. `Python/tools/patient_program_bridge.py` emits CURRENT rows for the selected patient's authoritative treatments only. Its grouped-draft overlap validation calls `_program_conflicts()` over that patient's proposed records. It does not validate the candidate against every other patient's effective schedule.
+3. Existing `rehab_core.recurring_conflicts.find_recurring_therapist_conflicts()` normalizes provider names and checks an exact same start time plus overlapping weekday patterns. It does not compare different start times whose 45/30-minute intervals overlap. It is not called by the new grouped transaction.
+4. `programme_mapping.validate_weekly_entry_consistency()` groups by PatientID, weekday and exact start time. Its explicit combined-slot exception is only for the same patient's ΦΘ + Ρομποτικό pair, same named provider and exact source-bound confirmation. It is not a general cross-patient shared-slot authorization.
+5. The read-only therapist daily-capacity audit explicitly separates occupied clock slots, delivered sessions and unique patients. Multiple sessions/patients can share one clock slot; a count of sessions or patients greater than occupied slots is not by itself proof of excess capacity. A historical capacity anomaly must be checked against configured capacity and approved shared exceptions. Do not impose a guessed universal six- or eight-slot limit on the recurring program.
+
+### Required design before implementation
+
+A future cross-patient candidate validator must first build the **effective final schedule for all patients** using the same overlay rule as the production reader: granular weekly rows supersede only the matching patient+treatment legacy cell; unaffected weekly and legacy-only entries remain active. It must then compare provider identity, weekday and actual appointment intervals, not only exact start times. Name normalization must be consistent with the existing provider key rules.
+
+Before coding, the business policy must define:
+- which treatments/providers consume an exclusive therapist appointment versus optional/display-only provider labels;
+- whether a same-time appointment for another patient is always blocked or can be explicitly approved as a shared/group slot;
+- who may authorize a shared exception, how it is bound to the exact patient/provider/day/time/treatment pair, and how stale/third-party collisions fail closed;
+- whether 45-minute standard and 30-minute Ανακλινόμενο durations apply to every provider-owned appointment in this validator;
+- the authoritative source of any per-therapist recurring capacity, if capacity is more than simple interval exclusivity.
+
+Do not reuse the finalized-history capacity metric as a recurring schedule capacity source without proving the schema and meaning match.
+
+### Focused test matrix required
+
+- Two patients, same normalized therapist, same weekday and same start time: reject unless an exact approved shared-slot rule exists.
+- Two patients, same therapist, different starts with a 45/30-minute interval overlap: reject.
+- Touching endpoints: allow if the agreed rule is non-overlap.
+- Non-overlapping weekdays: allow.
+- Accent/spacing/period variants of the same provider: normalize to the same identity.
+- Weekly-backed and legacy-only schedules both participate; matching weekly overlay must suppress only its own legacy mirror.
+- A same-patient ΦΘ/Ρομποτικό combined exception must not accidentally authorize another patient or a third appointment.
+- Missing/ambiguous provider identity or malformed legacy day/time data: fail closed.
+- Validation must run before `writesStarted = True` and preserve all three projections on rejection.
+
+### Other remaining policy and durability gaps
+
+- **All-program-empty:** CLEAR-only remains deliberately rejected. No policy is approved for an active patient with zero remaining treatments. Keep blocked; do not infer that a set of treatment-level CLEAR permissions authorizes deleting the complete patient program.
+- **Failed-Save crash durability:** the eight-output harness's forced post-write failure exercises in-memory restoration before commit and verifies the saved synthetic workbook remains unchanged. It does not simulate Excel/process failure during the Save operation. Do not describe this as crash-durable rollback. A separate disposable-only persistence/crash design and native test is required.
+- **Native UserForm interaction:** still not accepted.
+- **Grouped Save:** remains unwired/disabled until native synthetic transaction, cross-patient conflict policy/validation, all-empty policy, Save durability and UserForm gates are resolved.
+
+No patient-care workbook transaction, Gate 2, Apply/Restore or operational acceptance is authorized.
