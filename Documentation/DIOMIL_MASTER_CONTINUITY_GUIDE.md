@@ -5364,3 +5364,20 @@ Do not reuse the finalized-history capacity metric as a recurring schedule capac
 - **Grouped Save:** remains unwired/disabled until native synthetic transaction, cross-patient conflict policy/validation, all-empty policy, Save durability and UserForm gates are resolved.
 
 No patient-care workbook transaction, Gate 2, Apply/Restore or operational acceptance is authorized.
+
+
+### 4.290-A — Capacity semantics clarified from H10/H9 source contracts
+
+The existing finalized therapist/day history contract explicitly distinguishes:
+- `capacity_timeslots`: configured clock-slot capacity;
+- `planned_occupied_timeslots` / `final_occupied_timeslots`: distinct clock times;
+- `planned_sessions` / `final_active_sessions`: patient sessions;
+- `approved_shared_or_over_capacity_events`: separately supplied approved exception-event count.
+
+The H10 user-requirements record explicitly warns that multiple sessions/patients may legitimately share one clock slot. Its documented typical ceiling of six is not a universal validated capacity value. The read-only audit flags only actual distinct occupied clock slots above a configured capacity; missing/zero capacity is unverified, not an assumed six. Therefore a future recurring validator must not equate “two patients at one time” or “sessions > occupied slots” with a capacity violation.
+
+**Important boundary:** finalized historical approved-exception counts are aggregate evidence for a completed therapist/day. They are not themselves a permission token for a future recurring shared appointment. The recurring-program feature needs its own exact, source-bound authorization for a shared slot (specific patients, provider, weekday/date pattern, start time, treatments, and any allowed duration/capacity semantics). A historical aggregate count cannot authorize a new recurring exception.
+
+The bridge currently has treatment-duration helpers: standard treatment = 45 minutes and Ανακλινόμενο = 30 minutes. Its `_overlap` interval predicate correctly treats touching endpoints as non-overlapping for the same patient's draft. A cross-patient provider validator should reuse the established duration mapping only after confirming which treatment types actually reserve that provider's time. It must compare real intervals, not only identical start times.
+
+**No new policy was invented and no code/tests/workbooks were changed by this clarification.**
