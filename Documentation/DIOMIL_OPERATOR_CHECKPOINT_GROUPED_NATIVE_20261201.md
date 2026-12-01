@@ -98,3 +98,16 @@ Operator supplied the following local test result after the prior checkpoint:
 - `DIAGNOSTIC_WRAPPER_TESTS=GREEN`
 
 This is recorded as operator-reported focused Python test evidence. The supplied output did not include the local branch name, local HEAD SHA, exact pytest command, or test-file list, so none is inferred here. It validates the diagnostic wrapper test group only; it does not establish that the wrapper is present in the current live branch, that the eight-case native Excel transaction harness passed, or that UserForm/operational acceptance is complete. Before relying on the wrapper for the next native run, reconcile the local checkout with the live branch and verify the exact wrapper source at the resulting code/test HEAD. Preserve the existing native evidence and keep Grouped Save disabled.
+
+
+## 2026-12-01 — Diagnostic wrapper exact live source and CI reconciliation
+
+After the operator's 59-test report, the live branch was rechecked:
+- Live branch tip after the continuation-document updates: `7feb76f0468f70b0f632e2b8d0478995ebd0ffc8`.
+- Latest executable code/test commit: `d48f77e4e7ef29c83bd86fd8cce0d2bd166fa857`.
+- The nine commits after that executable commit are documentation-only; compare reports 9 ahead, 0 behind, with no executable paths changed.
+- The current live `diagnose_patient_program_transaction_synthetic_native.py` **does contain** the in-process VBA error-capture wrapper, and its matching test file contains `test_rejection_harness_captures_vba_err_description_inside_excel`. This supersedes the earlier historical observation that the wrapper was absent at documentation HEAD `5776c3b...`.
+- Exact GitHub Actions run `46738462123` for executable HEAD `d48f77e...`: **4/4 jobs SUCCESS** (Windows and Ubuntu full regression plus Windows and Ubuntu synthetic safety).
+- Operator-local result: **59 passed in 3.46s**, `DIAGNOSTIC_WRAPPER_TESTS=GREEN`. The user did not include the local HEAD or exact command, so the local run is not independently bound to a SHA; the matching wrapper source/test and exact-HEAD CI are independently verified on GitHub.
+
+**Next PC gate:** use the complete safe fast-forward block in `POWERSHELL_OPERATOR_EXECUTION_STANDARD.md` to synchronize to the live branch tip `7feb76f...` (the nine commits after `d48f77e...` are documentation-only). Preserve all untracked evidence. Once sync is GREEN and Excel is closed, run the eight-output native synthetic transaction harness exactly once in a fresh, non-existing output directory. Command shape: `python Python/tools/diagnose_patient_program_transaction_synthetic_native.py --output-dir <new-non-existing-unique-directory-under-Excel/previews>`. Preserve all eight XLSM candidates, evidence manifest and full console log. Any SAFETY STOP means freeze the artifacts and report the full output; do not retry or clean up. This native run remains synthetic-only and does not resolve Robot provider semantics, UserForm integration, cross-patient capacity policy, crash durability or operational acceptance. Grouped Save stays disabled.
