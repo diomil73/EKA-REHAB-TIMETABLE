@@ -1,3 +1,5 @@
+> **LIVE CHECKPOINT POINTER — 2026-12-01:** For the operator's latest grouped Patient Program native evidence and exact limits, read `Documentation/DIOMIL_OPERATOR_CHECKPOINT_GROUPED_NATIVE_20261201.md`. This is newer than the historical opening summary below. Reconcile it with the live `DIOMIL_SESSION_START_HERE.md` before action. The operator PC was last confirmed at `b64777b34a67e12481a7eb1789bb4e0b32df4006`; current live branch/code/test heads have advanced, so do not assume local synchronization. Grouped Save remains disabled; no eight-case native acceptance or real-data demo is established.
+
 # Project Status
 
 
