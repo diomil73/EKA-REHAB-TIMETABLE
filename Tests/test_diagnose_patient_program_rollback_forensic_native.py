@@ -44,3 +44,23 @@ def test_rollback_forensic_refuses_existing_output_and_never_accepts_a_source_wo
     assert '"--output-dir"' in source
     assert '"--source"' not in source
     assert "_build_synthetic_xlsx(source)" in source
+
+
+def test_rollback_forensic_records_exact_com_stage_and_partial_report_on_failure():
+    source = Path(forensic.__file__).read_text(encoding="utf-8")
+    for stage in (
+        "build synthetic XLSX",
+        "create Excel fixture, install rollback renderer and transaction module",
+        "configure Excel automation and install error-capture wrapper",
+        "invoke one rollback-only VBA transaction",
+        "read forensic worksheet references",
+        "capture raw COM cell properties",
+        "save synthetic in-memory forensic workbook",
+    ):
+        assert stage in source
+    assert '"stage_history"' in source
+    assert '"exception_type"' in source
+    assert '"exception_args_repr"' in source
+    assert '"exception_traceback"' in source
+    assert "report_path.write_text(" in source
+    assert "workbook_exists_at_failure" in source
