@@ -324,7 +324,7 @@ def test_transaction_local_identifier_does_not_collide_with_master_renderer_firs
     assert "Dim txMasterPatientFirstLine As String" in CODE
     assert "txMasterPatientFirstLine = TxNormalizeCellText" in CODE
     assert "parts = Split(txMasterPatientFirstLine, vbLf)" in CODE
-    assert re.search(r"(?i)\\bfirstline\\b", CODE) is None
+    assert "firstline" not in CODE.lower()
 
 
 def test_excel_numeric_time_serials_are_validated_and_coerced_as_clock_times():
