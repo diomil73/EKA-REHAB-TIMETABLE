@@ -246,6 +246,64 @@ def diagnose_rollback_forensic(output_dir: Path) -> dict[str, object]:
             report["forensic_capture"] = "COMPLETED"
 
     except Exception as exc:
+        # Capture the disposable workbook's in-memory trace BEFORE finally closes
+        # it with SaveChanges=False. This is essential when Excel raises a COM
+        # exception from Application.Run after the injected VBA failure.
+        if workbook is not None:
+            try:
+                trace = workbook.Worksheets("ROLLBACK_TRACE")
+                report["rollback_trace_at_exception"] = {
+                    "handler_entered": _read_property(trace.Range("A2"), "Value"),
+                    "original_error": _read_property(trace.Range("B2"), "Value"),
+                    "planner_restore": _read_property(trace.Range("A3"), "Value"),
+                    "weekly_restore": _read_property(trace.Range("A4"), "Value"),
+                    "master_restore": _read_property(trace.Range("A5"), "Value"),
+                    "planner_verify": _read_property(trace.Range("A6"), "Value"),
+                    "weekly_verify": _read_property(trace.Range("A7"), "Value"),
+                    "master_verify": _read_property(trace.Range("A8"), "Value"),
+                    "rollback_failure": _read_property(trace.Range("B3"), "Value"),
+                    "cleanup_failure": _read_property(trace.Range("B4"), "Value"),
+                    "handler_completed": _read_property(trace.Range("A9"), "Value"),
+                }
+            except Exception as trace_exc:
+                report["rollback_trace_capture_error"] = (
+                    f"{type(trace_exc).__name__}: {trace_exc}"
+                )
+            try:
+                sheets = {
+                    "PATIENT_PLANNER": workbook.Worksheets("PATIENT_PLANNER"),
+                    "PROGRAM_WEEKLY_SLOTS": workbook.Worksheets("PROGRAM_WEEKLY_SLOTS"),
+                    "MASTER_SCHEDULE": workbook.Worksheets("MASTER_SCHEDULE"),
+                }
+                report["cells_at_exception"] = {
+                    "PATIENT_PLANNER": [
+                        _capture_cell(sheets["PATIENT_PLANNER"], address)
+                        for address in ("B2", "C2", "D2")
+                    ],
+                    "PROGRAM_WEEKLY_SLOTS": [
+                        _capture_cell(sheets["PROGRAM_WEEKLY_SLOTS"], address)
+                        for address in (
+                            "A2", "B2", "C2", "D2", "E2", "F2",
+                            "A3", "D3", "A4", "D4",
+                        )
+                    ],
+                    "MASTER_SCHEDULE": [
+                        _capture_cell(sheets["MASTER_SCHEDULE"], address)
+                        for address in ("D2", "L2")
+                    ],
+                }
+            except Exception as cell_exc:
+                report["cell_capture_error"] = (
+                    f"{type(cell_exc).__name__}: {cell_exc}"
+                )
+            try:
+                workbook.Save()
+                report["exception_workbook_save"] = "COMPLETED"
+            except Exception as save_exc:
+                report["exception_workbook_save"] = (
+                    f"FAILED: {type(save_exc).__name__}: {save_exc}"
+                )
+
         report["exception_type"] = type(exc).__name__
         report["exception_repr"] = repr(exc)
         report["exception_args_repr"] = repr(getattr(exc, "args", None))
