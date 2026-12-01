@@ -185,3 +185,21 @@ The diagnostic has now been updated to mark every COM stage and persist a partia
 - The new fifth test verifies stage markers and partial report persistence. It has not yet been run by the operator. CI status for the latest code/test SHA has not yet been confirmed.
 
 **Next PC step:** safely fast-forward to the latest branch tip, verify Excel is closed, run only `python -m pytest -q Tests/test_diagnose_patient_program_rollback_forensic_native.py`. If all five pass, run the instrumented rollback-only diagnostic once in a fresh unique output directory. Preserve the partial JSON, XLSM and log if it stops. Do not retry the earlier directory or any prior diagnostic output. Read the reported last stage before deciding any further action. Grouped Save remains disabled.
+
+
+## VBA Error Trapping setting verified; rollback code path reviewed
+
+Operator opened the disposable synthetic workbook `DIOMIL_SYNTH_ROLLBACK_FORENSIC.xlsm` and verified VBA Editor `Tools > Options > General > Error Trapping` is set to **Break on Unhandled Errors** (third option). No setting was changed. This removes the obvious `Break on All Errors` configuration as an explanation; it does not prove that the error is correctly handled.
+
+The full current transaction VBA source was re-read from branch:
+`Python/rehab_excel/patient_program_transaction_vba.py`, Git blob SHA `49cee7a5b1d2e0759cf29842e19af52e6b953e27`.
+Relevant verified behavior:
+- `TxRestoreSnapshot` restores each snapshotted cell's `Formula`, `NumberFormat`, `WrapText`, `HorizontalAlignment`, and `VerticalAlignment`.
+- `TxVerifySnapshot` compares those five properties and raises `vbObjectError + 3020` on mismatch.
+- `TransactionError` captures the original `Err.Description`, attempts restoration and readback for PATIENT_PLANNER, PROGRAM_WEEKLY_SLOTS and MASTER_SCHEDULE, restores `Application.EnableEvents`, then raises a distinct final error: `vbObjectError + 2993` if rollback/readback/cleanup succeeded, or `vbObjectError + 3023` if rollback could not be verified.
+- The synthetic renderer intentionally writes `PARTIAL-WRITE` and `INJECTED-FAILURE-SEEN` to MASTER_SCHEDULE before raising its injected error.
+- Python traceback fails at the outer `app.Run(...DIOMILCapturePersistError...)`; JSON's last stage is the invocation stage. The VBA Error Trapping preference is not the obvious misconfiguration.
+
+**Still unknown:** whether the transaction's internal `TransactionError` handler executes to completion, whether the snapshot restore/readback succeeds, and whether the outer VBA capture function is interrupted by the nested `Application.Run` error path. No cell-level post-failure readback exists yet.
+
+**Next safe diagnostic design:** avoid relying solely on a VBA function return after the nested error. Add a diagnostic-only VBA capture channel that records, in a dedicated diagnostic worksheet or named cells, (a) entry into TransactionError, (b) original Err.Number/Description before cleanup, (c) each restore and verify result, (d) final rollbackFailure/cleanupFailure, and (e) final handler completion marker. Have the outer wrapper return normally without re-raising in diagnostic mode, then Python reads the capture channel and workbook cells. Keep this instrumentation confined to synthetic diagnostic modules/fixtures; do not modify the production transaction VBA. First add focused tests and review the generated VBA source. Only then run one new rollback-only synthetic case. The existing failed artifacts remain frozen. Grouped Save remains disabled.
