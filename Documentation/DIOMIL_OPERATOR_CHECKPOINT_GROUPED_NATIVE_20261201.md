@@ -240,3 +240,20 @@ New commits:
 - Update focused test for normalized exact line comparison: `b7eaffd3b11cd4f243a0a94cd006b7463709b1f2`
 
 **Next step:** synchronize this latest branch state on the PC, rerun only `Tests/test_diagnose_patient_program_rollback_forensic_native.py`, and if green run one fresh rollback-only native diagnostic. Do not reuse or overwrite the preserved output directory. No production VBA or production workbook was modified. Grouped Save remains disabled.
+
+
+## Second rollback trace native attempt: terminal blank-line representation
+
+After the first line-ending normalization fix, the second native attempt stopped at the same pre-invocation source guard. The JSON reported:
+`actual_lines=987; expected_lines=986; first_difference_line=987`.
+The first difference is one extra terminal line in the Excel CodeModule readback, not a differing source line. The rollback transaction was **not invoked**. Artifacts preserved in:
+`Excel/previews/DIOMIL_ROLLBACK_TRACE_RETRY_20261201_232826_764/`.
+Excel process count was zero after the attempt.
+
+The guard now removes trailing whitespace-only/blank lines from both source line arrays before exact comparison. It still compares every non-terminal line byte-for-byte at the Python string level and retains first-difference diagnostics. Focused test now asserts this terminal-blank normalization. Production VBA and production workbooks remain untouched.
+
+Commits:
+- Guard adjustment: `fe066bc8438174465b6d07387d4c8687bd548d23`
+- Focused test: `eda6d4af243be4a7350b28b5f7a70bf38a4b6813`
+
+Next: safe fast-forward to the latest branch tip, rerun the six focused tests, then run one new native rollback forensic attempt in a fresh directory. Do not reuse previous forensic artifacts. No rollback outcome has yet been tested or established.
