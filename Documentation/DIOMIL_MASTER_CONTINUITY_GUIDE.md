@@ -5431,7 +5431,7 @@ Five focused tests cover partial interval overlap, touching endpoints, 30-minute
 - Ubuntu full regression: **3,216 passed / 28 warnings**.
 - Synthetic safety jobs: SUCCESS on both operating systems.
 
-Added tests for non-overlapping weekdays and accent/period/spacing normalization of provider identity. The previously added midnight-boundary guard and its dedicated test were withdrawn: appointments crossing midnight are not part of the DIOMIL operating model, and that rule was not grounded in the approved requirements. Total focused tests in `Tests/test_recurring_conflicts.py`: seven.
+Added tests for non-overlapping weekdays and accent/period/spacing normalization of provider identity. The previously added midnight-boundary guard and its dedicated test were withdrawn: appointments crossing midnight are not part of the DIOMIL operating model, and that rule was not grounded in the approved requirements. The module contains 11 tests in total: four pre-existing exact-start-time tests and seven interval-aware tests.
 
 ### Critical integration caveat discovered from source contracts
 
@@ -5446,7 +5446,7 @@ The 30-minute Ανακλινόμενο interval branch is a duration rule from t
 
 Live documentation HEAD: `8ab6fa7cb210f2bc830ef29974d0dee796d28c31`; documentation-only exact-HEAD CI run `46690253656`: **4/4 SUCCESS**. The latest executable code/test HEAD is `afd975e1d4bb5deb8191d4ff2be274ea7a7c6726`; exact-HEAD CI run `46689840693`: **4/4 SUCCESS**. Windows full regression: **3,216 passed / 30 warnings**; Ubuntu: **3,216 passed / 28 warnings**; both synthetic safety jobs SUCCESS.
 
-The interval-aware recurring therapist primitive has seven focused tests. No midnight-crossing rule is included. It remains intentionally unintegrated. The provider-role caveat in Master Guide §4.292 is mandatory: optional Εργο/Λογο/Ψυχ provider names are display metadata and must not be passed as exclusive physiotherapist reservations. The caller must construct provider-specific effective schedules and apply an explicit shared-slot policy first.
+The recurring-conflict test module contains 11 tests in total, including seven interval-aware tests. No midnight-crossing rule is included. It remains intentionally unintegrated. The provider-role caveat in Master Guide §4.292 is mandatory: optional Εργο/Λογο/Ψυχ provider names are display metadata and must not be passed as exclusive physiotherapist reservations. The caller must construct provider-specific effective schedules and apply an explicit shared-slot policy first.
 
 The last PC snapshot remains local HEAD `fdba7c7190ec3638493b4a1031f7e9bfe28e1051`, with no tracked modifications and untracked forensic backups/previews/logs to preserve. Current GitHub comparison: **22 commits ahead, 0 behind**, 12 changed tracked paths. The safe fast-forward block in this file dynamically checks all incoming paths against ordinary and ignored untracked paths, and must be used instead of the earlier empty-worktree preflight. Do not clean, stash, reset or delete any local artifacts.
 
