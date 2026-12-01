@@ -64,6 +64,10 @@ def test_rollback_forensic_records_exact_com_stage_and_partial_report_on_failure
     assert '"exception_traceback"' in source
     assert "report_path.write_text(" in source
     assert "workbook_exists_at_failure" in source
+    assert '"rollback_trace_at_exception"' in source
+    assert '"cells_at_exception"' in source
+    assert '"exception_workbook_save"' in source
+    assert "Capture the disposable workbook's in-memory trace BEFORE finally closes" in source
 
 
 def test_rollback_forensic_instruments_only_disposable_transaction_copy():
