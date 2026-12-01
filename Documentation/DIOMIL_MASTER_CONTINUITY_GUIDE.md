@@ -5490,3 +5490,12 @@ No source code, tests, VBA, workbook, patient data or save wiring changed in thi
 
 The separate PC gate remains unchanged: safe fast-forward using `POWERSHELL_OPERATOR_EXECUTION_STANDARD.md`, then the eight-output from-scratch synthetic native transaction harness in a fresh directory with all Excel windows closed. Do not repeat the two native module installation/readback gates or the completed Python regression. The harness does not prove cross-patient therapist policy or failed-Save crash durability.
 
+
+
+## 4.295 — Synthetic native transaction harness fresh-output-directory gate (2026-12-01)
+
+**Code/test commit:** `6a2bc883ed8311c615d87c0b9cc08bcca535dc31`. A mobile-safe review of the next PC diagnostic found `Python/tools/diagnose_patient_program_transaction_synthetic_native.py` allowed an already existing `--output-dir` via `mkdir(parents=True, exist_ok=True)`. Although individual output names included timestamps, this allowed mixing a new native attempt with preserved prior failure/forensic evidence. The harness now creates the folder with `exist_ok=False`, failing before the first Excel instance if it already exists, whether empty or populated. No path is cleaned, deleted, reset, overwritten or reused. The caller must pass a unique **non-existing** directory; do not pre-create it.
+
+Two focused tests in `Tests/test_diagnose_patient_program_transaction_synthetic_native.py` exercise existing-empty and existing-populated directory rejection. The populated-case test also verifies the prior XLSM evidence bytes remain unchanged. The already-established collision checks for eight candidate filenames are retained. The change is limited to the Python diagnostic and its tests; native VBA, grouped save, workbook schemas, patient data and unrelated code remain untouched.
+
+**CI evidence:** GitHub Actions run `46701066783` was queued/running when recorded, so this new exact code/test SHA is **NOT YET CI GREEN**. Do not copy the earlier 3,215/OS result onto it. Once the exact run completes, record its four conclusions and test counts. The two native module installation/readback gates remain GREEN without rerun; the eight-output synthetic native transaction harness remains PENDING PC execution. No cross-patient provider/capacity policy, native UserForm, crash-durable rollback, operational acceptance, Gate 2 or Apply/Restore is proven or authorized.
