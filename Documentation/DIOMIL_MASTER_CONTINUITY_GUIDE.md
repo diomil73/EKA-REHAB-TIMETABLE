@@ -5422,3 +5422,21 @@ Added `find_recurring_therapist_interval_conflicts()` to `Python/rehab_core/recu
 Five focused tests cover partial interval overlap, touching endpoints, 30-minute Ανακλινόμενο duration, same-patient exclusion and invalid duration. All five are included in the exact-HEAD full regression.
 
 **Strict integration boundary:** this helper is NOT wired into `patient_program_bridge`, the UserForm, or `PatientProgramTransaction`. It only evaluates the entries supplied by its caller. It does not itself construct the effective all-patient schedule, decide which treatments reserve a provider's time, authorize shared/group slots, enforce per-therapist configured capacity, or guarantee that weekly-backed/legacy-only rows have been correctly overlaid. Those are still required before it can safely gate Grouped Save. No workbook, VBA, or patient-care data was changed. Grouped Save remains disabled.
+
+
+## 4.292 — Midnight boundary hardening and expanded interval tests (2026-12-01)
+
+**Code commit:** `afd975e1d4bb5deb8191d4ff2be274ea7a7c6726`. **Exact-HEAD CI run:** `46689840693`, 4/4 SUCCESS.
+- Windows full regression: **3,216 passed / 30 warnings**.
+- Ubuntu full regression: **3,216 passed / 28 warnings**.
+- Synthetic safety jobs: SUCCESS on both operating systems.
+
+The interval-aware primitive now rejects an incoming appointment whose end would extend beyond midnight even when the existing schedule is empty. Added tests for non-overlapping weekdays, accent/period/spacing normalization of provider identity, and midnight-boundary rejection. Total focused tests in `Tests/test_recurring_conflicts.py`: eight.
+
+### Critical integration caveat discovered from source contracts
+
+`patient_program_draft.py` distinguishes actual provider ownership from optional provider display metadata. ΦΘ and Ρομποτικό are the physiotherapist-owned solver treatments; Εργο, Λογο and Ψυχ can carry optional occupational/speech/psychologist names, but those names are explicitly described as display metadata, not solver constraints. `TxProviderHeader` persists provider columns for these categories, while `TxRequiredProvider` only requires ΦΘ and Ρομποτικό. Therefore a future caller must not blindly pass every non-empty `BaseScheduleEntry.therapist_id` as an exclusive physiotherapist reservation. It must build and pass provider-specific resource schedules, with explicit rules for each provider class and treatment. The helper itself currently compares every supplied nonblank provider label; caller-side filtering is mandatory before operational integration.
+
+The 30-minute Ανακλινόμενο interval branch is a duration rule from the existing schedule validation contract, but the current patient-program provider mapping does not assign it a named provider. Its presence in a synthetic interval-helper test is not evidence that it reserves a physiotherapist. Do not infer provider ownership from duration alone.
+
+**No integration into bridge/UserForm/PatientProgramTransaction.** The helper remains a tested primitive only. Cross-patient candidate schedule assembly, provider-role filtering, explicit shared-slot authorization, capacity semantics and operational wiring remain open. Grouped Save remains disabled.

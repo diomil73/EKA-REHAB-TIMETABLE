@@ -586,3 +586,10 @@ The eight-output synthetic native transaction harness remains the next PC-only s
 Added and CI-verified the isolated helper `find_recurring_therapist_interval_conflicts()` plus five focused tests. It checks cross-patient overlap by normalized provider, intersecting weekdays and 45/30-minute intervals; touching endpoints are allowed. Exact-HEAD run `46688845213`: 4/4 SUCCESS, Windows 3,213 passed / 31 warnings, Ubuntu 3,213 passed / 31 warnings.
 
 It is not integrated into the bridge/UserForm/native transaction and does not build the effective all-patient schedule or implement shared-slot/capacity policy. Keep Grouped Save disabled. See Master Guide §4.291. No workbook/VBA/patient-care change.
+
+
+## 2026-12-01 — Midnight boundary and provider-role caveat
+
+Exact code HEAD `afd975e1d4bb5deb8191d4ff2be274ea7a7c6726`, CI run `46689840693`: 4/4 SUCCESS; Windows 3,216 passed / 30 warnings, Ubuntu 3,216 passed / 28 warnings. Eight focused recurring-conflict tests now cover partial overlap, endpoints, duration, same-patient exclusion, bad duration, weekday separation, provider-name normalization and midnight overflow.
+
+Important: the helper compares every nonblank provider label in the entries supplied. Source contract says optional Εργο/Λογο/Ψυχ names are display metadata and not solver-owned therapist reservations; do not integrate by passing every populated provider field. Provider-role-specific effective schedules and shared-slot authorization are still required. Ανακλινόμενο's 30-minute duration does not establish physiotherapist ownership. Grouped Save remains disabled. See Master Guide §4.292.
