@@ -167,11 +167,11 @@ Run from the repository root in PowerShell, with Excel closed. Paste the entire 
     }
 
     $incoming = @($incomingRaw | ForEach-Object {
-        ([string]$_).Replace('', '/').TrimStart('./').TrimEnd('/')
+        ([string]$_).Replace([string][char]92, '/').TrimStart([char[]]@([char]46, [char]47)).TrimEnd('/')
     } | Where-Object { $_ -ne '' })
 
     $untracked = @($untrackedRaw | ForEach-Object {
-        ([string]$_).Replace('', '/').TrimStart('./').TrimEnd('/')
+        ([string]$_).Replace([string][char]92, '/').TrimStart([char[]]@([char]46, [char]47)).TrimEnd('/')
     } | Where-Object { $_ -ne '' })
 
     $collisions = @()
