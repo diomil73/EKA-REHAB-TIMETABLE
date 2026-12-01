@@ -303,3 +303,42 @@ def test_forensic_source_comparison_reports_line_count_difference():
     assert result["first_difference_line"] == 2
     assert result["expected_line"] == "Two"
     assert result["actual_line"] is None
+
+
+class _FakeCell:
+    def __init__(self, value, number_format="General"):
+        self.Value = value
+        self.NumberFormat = number_format
+
+
+class _FakeCells:
+    def __init__(self, cells):
+        self._cells = cells
+
+    def __call__(self, row, column):
+        return self._cells[(row, column)]
+
+
+class _FakeWorksheet:
+    def __init__(self, cells):
+        self.Cells = _FakeCells(cells)
+
+
+def test_cell_text_formats_excel_com_fractional_time_as_clock():
+    worksheet = _FakeWorksheet({
+        (2, 2): _FakeCell(0.375, "hh:mm"),
+        (2, 3): _FakeCell("Δε-Τε"),
+        (2, 4): _FakeCell("New Synthetic Therapist"),
+    })
+
+    assert diagnostic._cell_text(worksheet, 2, 2) == "09:00"
+    assert diagnostic._cell_text(worksheet, 2, 3) == "Δε-Τε"
+    assert diagnostic._cell_text(worksheet, 2, 4) == "New Synthetic Therapist"
+
+
+def test_cell_text_does_not_treat_unformatted_fraction_as_clock():
+    worksheet = _FakeWorksheet({
+        (2, 2): _FakeCell(0.375, "General"),
+    })
+
+    assert diagnostic._cell_text(worksheet, 2, 2) == "0.375"
