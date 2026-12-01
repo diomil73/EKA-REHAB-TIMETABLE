@@ -8,10 +8,13 @@ It never opens a patient-care workbook or accepts a source-workbook argument.
 from __future__ import annotations
 
 import argparse
+import hashlib
+import json
 from datetime import datetime, time
 from pathlib import Path
 import sys
 import tempfile
+import zipfile
 
 from openpyxl import Workbook, load_workbook
 
@@ -855,6 +858,74 @@ def _run_rollback_case(output: Path) -> None:
         app.Quit()
 
 
+
+def _write_verified_evidence_manifest(
+    output_dir: Path,
+    outputs: dict[str, Path],
+) -> Path:
+    """Record the exact eight closed native XLSM artifacts after all cases pass.
+
+    A digest/ZIP-integrity manifest is mechanical evidence only: it is not
+    operational approval or proof of a crash-durable Excel transaction.
+    """
+    if len(outputs) != 8 or len({str(p.resolve()) for p in outputs.values()}) != 8:
+        raise SyntheticPatientProgramNativeError(
+            "Expected eight distinct native synthetic output files"
+        )
+    evidence = {}
+    for case, path in outputs.items():
+        candidate = path.resolve()
+        if candidate.parent != output_dir.resolve() or candidate.suffix.lower() != ".xlsm":
+            raise SyntheticPatientProgramNativeError(
+                "Synthetic evidence file is outside the expected output directory"
+            )
+        if not candidate.is_file() or candidate.stat().st_size <= 0:
+            raise SyntheticPatientProgramNativeError(
+                f"Native synthetic output is missing or empty for {case}"
+            )
+        try:
+            with zipfile.ZipFile(candidate, "r") as package:
+                if "xl/vbaProject.bin" not in package.namelist():
+                    raise SyntheticPatientProgramNativeError(
+                        f"Native XLSM output does not contain its VBA project for {case}"
+                    )
+                corrupt = package.testzip()
+                if corrupt is not None:
+                    raise SyntheticPatientProgramNativeError(
+                        f"Native XLSM output contains a corrupt ZIP member for {case}"
+                    )
+        except (OSError, zipfile.BadZipFile, zipfile.LargeZipFile) as exc:
+            raise SyntheticPatientProgramNativeError(
+                f"Native XLSM output package cannot be verified for {case}"
+            ) from exc
+        digest = hashlib.sha256()
+        with candidate.open("rb") as stream:
+            for chunk in iter(lambda: stream.read(1024 * 1024), b""):
+                digest.update(chunk)
+        evidence[case] = {
+            "filename": candidate.name,
+            "size_bytes": candidate.stat().st_size,
+            "sha256": digest.hexdigest(),
+            "zip_integrity": "GREEN",
+            "vba_project_present": True,
+        }
+
+    manifest_path = output_dir / "DIOMIL_SYNTH_GROUPED_EVIDENCE.json"
+    payload = {
+        "schema_version": 1,
+        "scope": "EIGHT_SYNTHETIC_NATIVE_CASES_ONLY",
+        "operational_acceptance": False,
+        "crash_durable_save_proven": False,
+        "case_count": 8,
+        "outputs": evidence,
+    }
+    # Exclusive creation preserves any prior diagnostic evidence, including on retry.
+    with manifest_path.open("x", encoding="utf-8") as target:
+        json.dump(payload, target, ensure_ascii=False, indent=2, sort_keys=True)
+        target.write("\n")
+    return manifest_path
+
+
 def diagnose_synthetic_grouped_transaction(output_dir: str | Path) -> dict[str, object]:
     if sys.platform != "win32":
         raise SyntheticPatientProgramNativeError("Windows + native Excel required")
@@ -893,7 +964,9 @@ def diagnose_synthetic_grouped_transaction(output_dir: str | Path) -> dict[str, 
         outputs["reject_legacy_only_overlap"],
     )
     _run_rollback_case(outputs["rollback"])
+    evidence_manifest = _write_verified_evidence_manifest(output, outputs)
     return {
+        "evidence_manifest": str(evidence_manifest),
         "single_group": single,
         "multi_group": multi,
         "efa_same_weekday_distinct_times": efa_repeat,
@@ -934,6 +1007,7 @@ def main(argv: list[str] | None = None) -> int:
     print("Read-only disk reopen after rollback unchanged: YES")
     for key, path in result["outputs"].items():
         print(f"{key.upper()}_SYNTHETIC_XLSM={path}")
+    print(f"EVIDENCE_MANIFEST={result['evidence_manifest']}")
     return 0
 
 

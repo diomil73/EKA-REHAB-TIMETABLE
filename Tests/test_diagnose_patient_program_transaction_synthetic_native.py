@@ -1,4 +1,7 @@
 from pathlib import Path
+import hashlib
+import json
+import zipfile
 
 import pytest
 
@@ -200,3 +203,74 @@ def test_synthetic_native_harness_refuses_preexisting_empty_output_directory(tmp
         diagnostic.diagnose_synthetic_grouped_transaction(existing_empty)
 
     assert list(existing_empty.iterdir()) == []
+
+
+def _small_macro_enabled_zip(path: Path) -> None:
+    with zipfile.ZipFile(path, "w") as archive:
+        archive.writestr("xl/vbaProject.bin", b"SYNTHETIC-MACRO-PROJECT")
+        archive.writestr("xl/workbook.xml", b"<workbook/>")
+
+
+def test_synthetic_native_evidence_manifest_hashes_exact_eight_outputs(tmp_path):
+    output = tmp_path / "synthetic-native"
+    output.mkdir()
+    outputs = {}
+    for i in range(8):
+        path = output / f"CASE_{i}.xlsm"
+        _small_macro_enabled_zip(path)
+        outputs[f"case_{i}"] = path
+    manifest = diagnostic._write_verified_evidence_manifest(output, outputs)
+    data = json.loads(manifest.read_text(encoding="utf-8"))
+    assert data["case_count"] == 8
+    assert data["operational_acceptance"] is False
+    assert data["crash_durable_save_proven"] is False
+    for case, path in outputs.items():
+        actual = data["outputs"][case]
+        assert actual["sha256"] == hashlib.sha256(path.read_bytes()).hexdigest()
+        assert actual["size_bytes"] == path.stat().st_size
+        assert actual["vba_project_present"] is True
+    assert len(tuple(output.glob("*.xlsm"))) == 8
+
+
+def test_synthetic_native_evidence_manifest_rejects_missing_case_without_receipt(tmp_path):
+    output = tmp_path / "synthetic-native"
+    output.mkdir()
+    outputs = {}
+    for i in range(7):
+        path = output / f"CASE_{i}.xlsm"
+        _small_macro_enabled_zip(path)
+        outputs[f"case_{i}"] = path
+    with pytest.raises(diagnostic.SyntheticPatientProgramNativeError, match="eight"):
+        diagnostic._write_verified_evidence_manifest(output, outputs)
+    assert not (output / "DIOMIL_SYNTH_GROUPED_EVIDENCE.json").exists()
+
+
+def test_synthetic_native_evidence_manifest_rejects_corrupt_xlsm_and_preserves_it(tmp_path):
+    output = tmp_path / "synthetic-native"
+    output.mkdir()
+    outputs = {}
+    for i in range(8):
+        path = output / f"CASE_{i}.xlsm"
+        _small_macro_enabled_zip(path)
+        outputs[f"case_{i}"] = path
+    broken = outputs["case_5"]
+    broken.write_bytes(b"FORENSIC-INVALID-XLSM")
+    with pytest.raises(diagnostic.SyntheticPatientProgramNativeError, match="cannot be verified"):
+        diagnostic._write_verified_evidence_manifest(output, outputs)
+    assert broken.read_bytes() == b"FORENSIC-INVALID-XLSM"
+    assert not (output / "DIOMIL_SYNTH_GROUPED_EVIDENCE.json").exists()
+
+
+def test_synthetic_native_evidence_manifest_never_overwrites_existing_receipt(tmp_path):
+    output = tmp_path / "synthetic-native"
+    output.mkdir()
+    outputs = {}
+    for i in range(8):
+        path = output / f"CASE_{i}.xlsm"
+        _small_macro_enabled_zip(path)
+        outputs[f"case_{i}"] = path
+    existing = output / "DIOMIL_SYNTH_GROUPED_EVIDENCE.json"
+    existing.write_bytes(b"PRIOR-EVIDENCE")
+    with pytest.raises(FileExistsError):
+        diagnostic._write_verified_evidence_manifest(output, outputs)
+    assert existing.read_bytes() == b"PRIOR-EVIDENCE"
