@@ -95,9 +95,13 @@ APPROVAL_RECORD_FIELDS = (
 
 def _approval_time(value: object) -> time:
     if isinstance(value, time):
-        return value.replace(second=0, microsecond=0)
+        if value.second or value.microsecond:
+            raise RecurringSharedSlotError("Approval times must be minute-precision")
+        return value
     if isinstance(value, datetime):
-        return value.time().replace(second=0, microsecond=0)
+        if value.second or value.microsecond:
+            raise RecurringSharedSlotError("Approval times must be minute-precision")
+        return value.time()
     if isinstance(value, str):
         try:
             parsed = time.fromisoformat(value.strip())
@@ -112,8 +116,14 @@ def _approval_time(value: object) -> time:
 def _approval_tokens(value: object, *, field_name: str) -> frozenset[str]:
     if not isinstance(value, str) or not value.strip():
         raise RecurringSharedSlotError(f"Invalid shared-slot approval {field_name}")
-    tokens = tuple(token.strip() for token in value.split(";"))
-    if any(not token for token in tokens) or len(set(tokens)) != len(tokens):
+    raw_tokens = tuple(value.split(";"))
+    if any(not token or token != token.strip() for token in raw_tokens):
+        raise RecurringSharedSlotError(f"Invalid shared-slot approval {field_name}")
+    tokens = raw_tokens
+    if (
+        len(set(tokens)) != len(tokens)
+        or len({token.casefold() for token in tokens}) != len(tokens)
+    ):
         raise RecurringSharedSlotError(f"Invalid shared-slot approval {field_name}")
     return frozenset(tokens)
 
