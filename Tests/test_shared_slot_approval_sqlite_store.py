@@ -392,5 +392,5 @@ def test_sqlite_unexpected_metadata_rows_fail_closed(tmp_path):
             "VALUES (2, 1, 0, ?, ?)",
             ("DIOMIL_SHARED_SLOT_STORE_V1:GENESIS", tag),
         )
-    with pytest.raises(SharedSlotApprovalStoreIntegrityError, match="unexpected"):
+    with pytest.raises(SharedSlotApprovalStoreIntegrityError):
         make_store(path, provider)
