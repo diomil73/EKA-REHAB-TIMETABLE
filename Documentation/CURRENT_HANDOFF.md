@@ -3568,3 +3568,8 @@ Added a synthetic test that restores a complete older valid SQLite snapshot and 
 ## Anti-rollback architecture and integration blockers
 
 New decision record: `Documentation/SHARED_SLOT_APPROVAL_ANTI_ROLLBACK_ARCHITECTURE_20261202.md`. It recommends evaluating a local Windows service as the authoritative approval writer, with remote service as stronger alternative. Before service composition, resolve schedule-fingerprint epoch transitions, persist historical issuer/subject/authentication/policy-version evidence, define encryption/ACL/backup/retention for patient identifiers, and semantically validate approval events before generic-store append. SQLite prototype remains non-production. Exact-head CI for code commit `114d628c729196c3b6dec0b7317e35d428320701` passed 4/4: 3,388 full-suite tests on Windows and Ubuntu; 233 synthetic safety tests on each OS. Documentation-only architecture follow-up is pending exact-head CI.
+
+
+### Windows service feasibility preflight
+
+Prepared read-only diagnostic `Python/tools/diagnose_shared_slot_service_prerequisites.py` with mocked tests in `Tests/test_diagnose_shared_slot_service_prerequisites.py`. At the next Windows-PC session run `python Python/tools/diagnose_shared_slot_service_prerequisites.py`. It performs no installation or modification and does not expose username, SID or local paths. Result informs whether local Windows service architecture is feasible; it does not itself approve or install the service.
