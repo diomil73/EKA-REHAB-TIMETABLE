@@ -142,7 +142,12 @@ def test_robot_provider_uses_same_physiotherapist_shared_slot_rule():
         entry("SYNTH-P2", treatment="ΦΘ"),
     )
     report = review_recurring_shared_slots(
-        rows, (approval("SYNTH-P1", "SYNTH-P2"),)
+        rows,
+        (approval(
+            "SYNTH-P1",
+            "SYNTH-P2",
+            treatment_classes=frozenset({"ΦΘ", "Ρομποτικό"}),
+        ),),
     )
     assert report.ready
 
