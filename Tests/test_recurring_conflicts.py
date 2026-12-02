@@ -221,3 +221,49 @@ def test_interval_conflict_normalizes_provider_accent_spacing_and_period():
 
     assert len(conflicts) == 1
     assert conflicts[0].existing_base_entry_id == "E1"
+
+
+def test_interval_conflict_treats_robot_provider_as_reserved_physiotherapist_capacity():
+    from rehab_core.recurring_conflicts import (
+        find_recurring_therapist_interval_conflicts,
+    )
+
+    entries = [
+        BaseScheduleEntry("ROBOT-E1", "P1", "Ρομποτικό", time(9, 0), "Δ-Τε", "Χρήστου"),
+    ]
+
+    conflicts = find_recurring_therapist_interval_conflicts(
+        patient_id="P2",
+        therapist_id="Χρήστου",
+        start_time=time(9, 15),
+        duration_minutes=45,
+        day_pattern="Δ-Π",
+        existing_entries=entries,
+    )
+
+    assert len(conflicts) == 1
+    assert conflicts[0].existing_base_entry_id == "ROBOT-E1"
+    assert conflicts[0].existing_patient_id == "P1"
+
+
+def test_interval_conflict_does_not_treat_optional_display_provider_as_physio_reservation():
+    from rehab_core.recurring_conflicts import (
+        find_recurring_therapist_interval_conflicts,
+    )
+
+    entries = [
+        BaseScheduleEntry("OT-E1", "P1", "Εργοθεραπεία", time(9, 0), "Δ-Τε", "Χρήστου"),
+        BaseScheduleEntry("ST-E1", "P3", "Λογοθεραπεία", time(9, 0), "Δ-Τε", "Χρήστου"),
+        BaseScheduleEntry("PSY-E1", "P4", "Ψυχολογία", time(9, 0), "Δ-Τε", "Χρήστου"),
+    ]
+
+    conflicts = find_recurring_therapist_interval_conflicts(
+        patient_id="P2",
+        therapist_id="Χρήστου",
+        start_time=time(9, 15),
+        duration_minutes=45,
+        day_pattern="Δ-Π",
+        existing_entries=entries,
+    )
+
+    assert conflicts == ()
