@@ -802,3 +802,6 @@ Send complete output. Only if `NATIVE_SOURCE_READBACK_STATUS=GREEN` and both pre
 
 
 > **LATEST CI CHECKPOINT — 2026-12-02:** Exact branch-tip commit `470c366da9403ca1a19e604e6ea5b6b875a7b41f`, run `46979777200`, 4/4 SUCCESS. Windows full suite including native read-only service preflight: 3,396 passed / 29 warnings. Ubuntu: 3,395 passed / 1 Windows-only skip / 31 warnings. Synthetic safety: 233 passed on each OS. Actual target-PC service permissions remain unverified. Next PC-only task is to run `python Python/tools/diagnose_shared_slot_service_prerequisites.py`; it is read-only. Grouped Save remains disabled pending the production trust/service and domain integration gates.
+
+
+> **EVENT EPOCH / HISTORICAL IDENTITY DESIGN ADDED:** Read `Documentation/SHARED_SLOT_APPROVAL_EVENT_EPOCH_AND_PROVENANCE_20261202.md` before changing the ledger schema. It defines a trusted schedule-epoch transition so legitimate schedule changes do not leave stale events blocking every future approval, and it separates current authorization from historical policy-version evidence. It also specifies encrypted patient payloads and versioned migration. This is design only; current fail-closed resolver and event schema remain unchanged.
