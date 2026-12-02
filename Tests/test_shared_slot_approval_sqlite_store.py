@@ -325,3 +325,54 @@ def test_sqlite_extra_column_fails_schema_validation(tmp_path):
         )
     with pytest.raises(SharedSlotApprovalStoreIntegrityError, match="schema differs"):
         make_store(path, provider)
+
+
+def test_sqlite_uses_wal_and_full_synchronous_commit_settings(tmp_path):
+    import sqlite3
+    path = tmp_path / "approval-ledger.sqlite3"
+    store = make_store(path)
+    connection = store._connect()
+    try:
+        assert connection.execute("PRAGMA journal_mode").fetchone()[0].casefold() == "wal"
+        assert connection.execute("PRAGMA synchronous").fetchone()[0] == 2
+    finally:
+        connection.close()
+
+
+def test_sqlite_checkpoint_signing_failure_rolls_back_append(tmp_path):
+    class IntermittentProvider(SyntheticCheckpointProvider):
+        fail_seal = False
+
+        def seal(self, sequence, head_hash):
+            if self.fail_seal:
+                raise RuntimeError("synthetic checkpoint signing outage")
+            return super().seal(sequence, head_hash)
+
+    path = tmp_path / "approval-ledger.sqlite3"
+    provider = IntermittentProvider()
+    store = make_store(path, provider)
+    before = store.read_verified_snapshot()
+    provider.fail_seal = True
+    with pytest.raises(RuntimeError, match="signing outage"):
+        store.append_if_head_matches(make_request(store))
+    provider.fail_seal = False
+    reopened = make_store(path, provider)
+    assert reopened.read_verified_snapshot() == before
+
+
+def test_sqlite_checkpoint_verification_failure_fails_closed(tmp_path):
+    class IntermittentProvider(SyntheticCheckpointProvider):
+        fail_verify = False
+
+        def verify(self, sequence, head_hash, tag):
+            if self.fail_verify:
+                return False
+            return super().verify(sequence, head_hash, tag)
+
+    path = tmp_path / "approval-ledger.sqlite3"
+    provider = IntermittentProvider()
+    store = make_store(path, provider)
+    store.append_if_head_matches(make_request(store))
+    provider.fail_verify = True
+    with pytest.raises(SharedSlotApprovalStoreIntegrityError, match="authenticated checkpoint"):
+        store.read_verified_snapshot()
