@@ -3528,3 +3528,12 @@ Operator PC focused verification: **95 passed in 1.26s**, actual pytest exit cod
 Added source-only architecture proposal `Documentation/SHARED_SLOT_APPROVAL_TRUST_AND_PERSISTENCE_DESIGN_20261202.md`. It documents the current trust boundary (caller-supplied approver allowlist, plain SHA-256 chain), reviews existing workbook event-store and verifier-attestation patterns, and specifies candidate protected Windows identity + external durable store requirements, atomic append/recovery semantics and synthetic failure tests. No runtime identity or persistence adapter was implemented. The deployment choice remains unresolved: separate Windows accounts vs shared login, and single-PC vs multi-PC approval use.
 
 Next step: obtain only those two deployment facts before selecting an identity/storage implementation. Until then, keep all current approval logic disconnected from Excel persistence and Grouped Save. No workbook/VBA/patient data changed; Grouped Save remains disabled.
+
+
+## 2026-12-02 — Fail-closed approver trust contract CI GREEN; PC focused gate next
+
+Added pure adapter contract `Python/rehab_core/shared_slot_approval_trust.py` and tests `Tests/test_shared_slot_approval_trust.py`. It models an immutable authenticated principal and provider-issued authorization decision bound to issuer, immutable subject ID and requested action; missing, malformed, mismatched, denied or unavailable trust fails closed. The default provider is deliberately unavailable. This is not a real identity adapter and is not connected to the approval ledger or workbook.
+
+Exact-HEAD CI run `46975472193`, executable commit `d6e27db6f64734fe6a14960ed63b9a1a917390fe`: **4/4 SUCCESS**; full regression **3,339 passed / 31 warnings** on Windows and Ubuntu; both synthetic safety jobs **233 passed**. Documentation updates follow; latest branch tip must be read from GitHub before PC sync.
+
+Next PC action: safely fast-forward to the latest branch tip using `POWERSHELL_OPERATOR_EXECUTION_STANDARD.md` and run only `Tests/test_shared_slot_approval_trust.py`, preserving full output and actual exit code. The previous 95-pass ledger/codec tests are already verified and should not be repeated. Real OS identity acquisition, protected role registry, external key custody and durable storage remain unimplemented. No Excel/VBA/workbook/bridge/UserForm/Grouped Save integration. Grouped Save remains disabled.
