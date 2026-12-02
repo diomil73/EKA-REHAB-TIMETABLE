@@ -44,16 +44,24 @@ class RecurringSharedSlotApproval:
             or self.duration_minutes <= 0
             or not isinstance(self.patient_ids, frozenset)
             or len(self.patient_ids) < 2
-            or any(not isinstance(pid, str) or not pid.strip() for pid in self.patient_ids)
+            or any(
+                not isinstance(pid, str) or not pid.strip() or pid != pid.strip()
+                for pid in self.patient_ids
+            )
+            or len({pid.casefold() for pid in self.patient_ids}) != len(self.patient_ids)
             or not isinstance(self.treatment_classes, frozenset)
             or not self.treatment_classes
             or any(
-                treatment not in PHYSIOTHERAPIST_RESOURCE_TREATMENTS
+                not isinstance(treatment, str)
+                or treatment not in PHYSIOTHERAPIST_RESOURCE_TREATMENTS
+                or treatment != treatment.strip()
                 for treatment in self.treatment_classes
             )
             or self.decision != "APPROVED_SHARED"
             or not isinstance(self.provenance, str)
             or not self.provenance.strip()
+            or self.provenance != self.provenance.strip()
+            or self.therapist_id != self.therapist_id.strip()
             or self.resource_role != "PHYSIOTHERAPIST"
         ):
             raise RecurringSharedSlotError("Invalid recurring shared-slot approval")
@@ -163,6 +171,16 @@ def parse_recurring_shared_slot_approvals(
     except (AttributeError, TypeError, ValueError) as exc:
         raise RecurringSharedSlotError("Invalid shared-slot approval record") from exc
     return tuple(parsed)
+
+
+
+def review_recurring_shared_slot_records(
+    entries: Iterable[BaseScheduleEntry],
+    records: Iterable[Mapping[str, object]],
+) -> RecurringSharedSlotReport:
+    """Parse canonical approval records and review them against effective entries."""
+    approvals = parse_recurring_shared_slot_approvals(records)
+    return review_recurring_shared_slots(entries, approvals)
 
 
 def review_recurring_shared_slots(
