@@ -166,3 +166,43 @@ A further source review identified fail-open canonicalization details in the par
 Latest strictness commits: implementation `771153a464f02e741a21119733fd22d7110307e8`; tests `f649cba2b06cf474b6b37b55d2e45be24e586913`, cleanup `519d562395eaa9dd5258617295d1c5bb2c327320`.
 
 **Verification boundary:** operator GREEN and 3,286-pass CI apply to the immediately preceding composed-review version, not these newest parser strictness changes. No workflow run was returned for the newest commits when checked. Next PC gate is safe fast-forward to the exact branch tip, then run only `Tests/test_recurring_shared_slots.py` and `Tests/test_recurring_conflicts.py`, recording full output and actual exit code. This remains a pure parser/review primitive: no worksheet persistence, approver authentication, Excel reader integration, bridge, UserForm or Grouped Save. No patient-care workbook changed. Grouped Save remains disabled.
+
+
+## 2026-12-02 — Read-only audit of existing approval persistence precedents
+
+Reviewed the actual source and synthetic tests for:
+- `Python/rehab_excel/trial_admission_gate.py` and `Tests/test_trial_admission_gate.py`;
+- `Python/rehab_excel/afternoon_shared_slot_gate.py` and `Tests/test_afternoon_shared_slot_gate.py`.
+
+### What already exists
+
+The trial-admission review format has an optional local-only `ΕΓΚΡΙΣΕΙΣ_ΚΟΙΝΩΝ_SLOTS` worksheet with the five-field contract:
+`Therapist | Weekday | StartTime | PatientIDs | Decision`.
+Its admission gate validates exact patient membership, provider, weekday and start time, and rejects stale, partial, duplicated or malformed approvals. The afternoon gate has a separate in-memory exact-membership approval model and edit-plan review. These are useful precedents and have their own distinct scopes.
+
+### Why neither can be wired unchanged
+
+The morning Patient Program approval contract intentionally requires more dimensions: provider/resource identity, resource role, weekday, exact start, duration, exact PatientID set, treatment/resource class, explicit `APPROVED_SHARED` decision and provenance. The trial worksheet lacks role, duration, treatment class and provenance. The afternoon model is afternoon-only and does not persist approvals. Reusing either as-is would silently weaken the morning approval contract or conflate distinct workflows.
+
+### Persistence design decision (source-only; no workbook action)
+
+Do not create a worksheet in a live/patient-care workbook yet. First specify a persistence adapter contract independent of Excel, with:
+1. a canonical immutable approval record (the parser schema already exists);
+2. a distinct approval event identity and version/revision;
+3. approver identity and authorization source (the current `Provenance` text field is not authentication);
+4. effective-from / recorded-at timestamp and revocation/supersession state;
+5. exact schedule fingerprint or enough canonical fields to detect stale membership/provider/day/time/duration/treatment-class changes;
+6. duplicate detection and append-only audit history; revocation must invalidate the approval rather than silently delete evidence;
+7. a fail-closed read interface that returns current active approvals only, while retaining revoked/superseded events for audit.
+
+The parser currently checks a canonical data shape but does not authenticate who approved, prove when approval was made, persist or revoke it, or identify a trusted source. Those capabilities must not be inferred from a nonblank `Provenance` string.
+
+### Next safe implementation step
+
+Build and test a pure, storage-independent approval event model and reducer:
+- create/validate an approval event;
+- supersede/revoke an event without erasing its history;
+- resolve active approvals for a supplied effective schedule fingerprint;
+- reject duplicate event IDs, duplicate active approval keys, unknown event types, malformed timestamps, unauthorized/missing approver identity, and stale schedule fingerprints.
+
+Only after that contract is independently tested should we choose a storage adapter. Excel sheet layout and native VBA/COM integration remain later, separately gated work. This audit changed documentation only; no workbook, VBA, Patient Program, bridge, UserForm or Grouped Save was touched. Grouped Save remains disabled.
