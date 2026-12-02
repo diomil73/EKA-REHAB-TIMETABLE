@@ -8,6 +8,7 @@ from rehab_core.recurring_shared_slots import (
     RecurringSharedSlotApproval,
     RecurringSharedSlotError,
     parse_recurring_shared_slot_approvals,
+    review_recurring_shared_slot_records,
     review_recurring_shared_slots,
 )
 
@@ -291,3 +292,23 @@ def test_canonical_approval_record_parser_ignores_blank_rows():
         (approval_record(), {key: None for key in approval_record()})
     )
     assert len(parsed) == 1
+
+
+def test_approval_rejects_noncanonical_patient_identifiers():
+    with pytest.raises(RecurringSharedSlotError, match="Invalid"):
+        approval("SYNTH-P1", " SYNTH-P2")
+
+
+def test_approval_rejects_casefold_duplicate_patient_identifiers():
+    with pytest.raises(RecurringSharedSlotError, match="Invalid"):
+        approval("SYNTH-P1", "synth-p1")
+
+
+def test_record_review_entrypoint_composes_parser_and_shared_slot_validator():
+    rows = (entry("SYNTH-P1"), entry("SYNTH-P2"))
+    report = review_recurring_shared_slot_records(
+        rows, (approval_record(),)
+    )
+    assert report.ready
+    with pytest.raises(RecurringSharedSlotError):
+        review_recurring_shared_slot_records(rows, ())
