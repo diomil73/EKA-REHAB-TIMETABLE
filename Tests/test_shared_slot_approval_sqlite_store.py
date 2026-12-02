@@ -277,8 +277,13 @@ def test_restoring_an_older_complete_valid_database_is_not_detected_without_mono
     provider = SyntheticCheckpointProvider()
     store = make_store(path, provider)
 
-    with sqlite3.connect(path) as source, sqlite3.connect(backup_path) as backup:
+    source = sqlite3.connect(path)
+    backup = sqlite3.connect(backup_path)
+    try:
         source.backup(backup)
+    finally:
+        backup.close()
+        source.close()
 
     store.append_if_head_matches(make_request(store, "EV-1", b"newer committed event"))
     assert store.read_verified_snapshot().sequence == 1
