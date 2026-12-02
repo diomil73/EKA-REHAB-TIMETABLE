@@ -432,3 +432,14 @@ Commits:
 **Status:** implementation is committed to the active branch. The operator has not yet synchronized this code or run its focused tests; no local Windows/Excel result or CI GREEN is claimed for these commits.
 
 **Next PC gate:** verify Excel is closed, safe fast-forward to the active branch tip (expected to include `b1853b834a0383f8426f508597e619c247f17001`), run only `Tests/test_diagnose_patient_program_transaction_synthetic_native.py` plus the relevant transaction VBA test if the source changed (it did not in this selector change), then run the native harness with `--non-rollback-only` into a brand-new output directory. Preserve all seven XLSM files and the seven-case evidence manifest. If any case fails, stop and preserve all artifacts; do not invoke the full eight-case suite. The rollback-only Stage 7 evidence remains separate and must not be relabeled as full-suite acceptance. Grouped Save remains disabled.
+
+
+### Follow-up: focused selector tests exposed two small contract mismatches
+
+The operator ran the focused test file after synchronizing the selector. Result: 30 passed, 2 failed. Both failures were test/implementation contract mismatches, not native Excel transaction failures:
+1. Generalized manifest validation changed the legacy eight-case error wording from "eight" to "8", breaking an existing regression assertion. Restored the word "eight" for the unchanged default eight-case path; the seven-case path still reports "7".
+2. The seven-case runner called the legacy-only overlap rejection helper across multiple formatted lines, while the source-contract test asserted the exact one-line call. Normalized that invocation to the asserted one-line form without changing behavior.
+
+Fix commit: `317370f09b48f7af7c6c78fa1cc58612e8801d10`.
+
+**Next:** synchronize this commit and rerun only `Tests/test_diagnose_patient_program_transaction_synthetic_native.py`. Do not run native Excel until it passes. If green, run the seven-case native selector once in a fresh output directory. No native test was run as part of this correction. No rollback case was invoked and Grouped Save remains disabled.
