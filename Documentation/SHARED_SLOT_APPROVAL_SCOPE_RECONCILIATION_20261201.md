@@ -87,3 +87,12 @@ Implementation commit: `ce7a22193228a7ad89e8adcfcc4d9025170c21d9`.
 Focused test commit: `7279d84e842dc2526bae9870dcc60d142e48c107`.
 
 **Verification status:** the new tests have not yet been executed locally or confirmed by CI. Treat the primitive as unverified. It does not persist approval records, identify an approval source/provenance, or prove that capacity is counted once. It must not be wired into Grouped Save until the operator runs the focused tests and a code review confirms the exact semantics. The afternoon gate remains separate and unchanged. Production workbook, VBA, UserForm and grouped transaction were not modified.
+
+
+## 2026-12-02 — Test-source review after operator reported focused-suite failure
+
+The operator reported that the focused pytest command exited nonzero, but did not provide the pytest failure body. Source review independently identified one deterministic invalid test assumption: the original duration-mismatch test paired `ΦΘ` with `Ανακλινόμενο`, which is outside the physiotherapist resource-owning set and is therefore correctly filtered out before shared-slot comparison. The test did not exercise a duration mismatch between two resource bookings.
+
+Corrected the test to instead verify that an approval carrying a stale/wrong duration (30 minutes against the actual slot duration) is rejected. Test correction commit: `ba8f565f7f5231ff7b460fa5352668871d06829e`.
+
+**Important:** this correction does not establish that the full focused suite passes. The exact operator pytest failure output remains unavailable, and the corrected tests have not been run. Other failures may remain. Do not print a GREEN marker unconditionally after a failed pytest command; preserve and inspect the actual pytest exit code. Next operator run should sync the latest branch and execute the two focused files, capturing full output and exit code. No production workbook, VBA, UserForm or grouped transaction changed.
