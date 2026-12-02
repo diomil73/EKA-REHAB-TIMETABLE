@@ -3505,3 +3505,10 @@ Send complete output. Only if `NATIVE_SOURCE_READBACK_STATUS=GREEN` and both pre
 ## 2026-12-01 — Diagnostic wrapper focused tests reported GREEN
 
 Operator reported `59 passed in 3.46s` and `DIAGNOSTIC_WRAPPER_TESTS=GREEN`. The result is recorded in `Documentation/DIOMIL_OPERATOR_CHECKPOINT_GROUPED_NATIVE_20261201.md`. The supplied console excerpt did not include local HEAD, exact command or test-file list; do not infer them. This is focused Python diagnostic-wrapper evidence only, not native eight-case transaction acceptance. Before the next native run, verify the wrapper source exists at the synchronized live code/test HEAD. Keep Grouped Save disabled.
+
+
+## 2026-12-02 — Shared-slot approval event-history codec CI GREEN; PC gate next
+
+Live code/test commit `645d46f4c3e23bc54de4abdb705bd628a85811ea`; exact CI run `46971616709`: **4/4 SUCCESS**. Full Python regression **3,325 passed / 31 warnings** on Windows and **3,325 passed / 31 warnings** on Ubuntu; both synthetic safety jobs SUCCESS. The second codec failure was the missing `time` import in the decoder and was fixed narrowly; no tests removed or relaxed. Documentation checkpoints follow at `59ec4eb558ad436c4a3183dfbbed031f7fd0a0d6` and `f8ed57093ba3f9a7b371229158b4bdded84fcbed`; current live branch HEAD is `f8ed57093ba3f9a7b371229158b4bdded84fcbed`.
+
+**Next PC action:** use the collision-guarded fast-forward procedure in `POWERSHELL_OPERATOR_EXECUTION_STANDARD.md` to sync to the live branch tip, then run only `Tests/test_shared_slot_approval_ledger.py`, `Tests/test_recurring_shared_slots.py`, and `Tests/test_recurring_conflicts.py`. Capture complete output and actual pytest exit code. The earlier 86-pass focused result predates the event-history codec. Keep all existing untracked artifacts; no clean/stash/reset/delete. Excel must be closed for sync. No Excel/VBA/workbook/worksheet/bridge/UserForm/Grouped Save integration is authorized by this checkpoint. Grouped Save remains disabled; trusted identity and durable approval storage remain unresolved.
