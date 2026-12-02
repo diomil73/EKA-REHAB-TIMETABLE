@@ -1,4 +1,3 @@
-from rehab_core import __name__ as _rehab_core_name  # noqa: F401
 from tools.diagnose_shared_slot_service_prerequisites import collect_report
 
 
