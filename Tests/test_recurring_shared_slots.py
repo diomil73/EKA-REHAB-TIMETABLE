@@ -22,13 +22,25 @@ def entry(patient, *, treatment="ΦΘ", start=time(9), days="Δ", provider="SYNT
     )
 
 
-def approval(*patients, weekday=RehabWeekday.MONDAY, start=time(9), duration=45, provider="SYNTH-PT"):
+def approval(
+    *patients,
+    weekday=RehabWeekday.MONDAY,
+    start=time(9),
+    duration=45,
+    provider="SYNTH-PT",
+    treatment_classes=frozenset({"ΦΘ"}),
+    decision="APPROVED_SHARED",
+    provenance="SYNTHETIC-OPERATOR-APPROVAL-001",
+):
     return RecurringSharedSlotApproval(
         provider,
         weekday,
         start,
         duration,
         frozenset(patients),
+        treatment_classes,
+        decision,
+        provenance,
     )
 
 
@@ -161,3 +173,47 @@ def test_patient_identifiers_are_not_disclosed_in_failure_message():
         review_recurring_shared_slots((entry("SYNTH-P1"), entry("SYNTH-P2")))
     assert "SYNTH-P1" not in str(failure.value)
     assert "SYNTH-P2" not in str(failure.value)
+
+    
+def test_approval_is_bound_to_exact_treatment_class_set():
+    rows = (
+        entry("SYNTH-P1", treatment="Ρομποτικό"),
+        entry("SYNTH-P2", treatment="ΦΘ"),
+    )
+    with pytest.raises(RecurringSharedSlotError):
+        review_recurring_shared_slots(
+            rows,
+            (approval(
+                "SYNTH-P1",
+                "SYNTH-P2",
+                treatment_classes=frozenset({"ΦΘ"}),
+            ),),
+        )
+    report = review_recurring_shared_slots(
+        rows,
+        (approval(
+            "SYNTH-P1",
+            "SYNTH-P2",
+            treatment_classes=frozenset({"ΦΘ", "Ρομποτικό"}),
+        ),),
+    )
+    assert report.ready
+
+
+@pytest.mark.parametrize("decision,provenance", [
+    ("PENDING", "SYNTHETIC-APPROVAL-002"),
+    ("APPROVED_SHARED", ""),
+])
+def test_approval_requires_explicit_approved_decision_and_provenance(decision, provenance):
+    with pytest.raises(RecurringSharedSlotError, match="Invalid"):
+        approval(
+            "SYNTH-P1",
+            "SYNTH-P2",
+            decision=decision,
+            provenance=provenance,
+        )
+
+
+def test_approval_cannot_use_boolean_as_duration():
+    with pytest.raises(RecurringSharedSlotError, match="Invalid"):
+        approval("SYNTH-P1", "SYNTH-P2", duration=True)
