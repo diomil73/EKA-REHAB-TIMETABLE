@@ -161,3 +161,22 @@ Added `Python/rehab_core/shared_slot_approval_store_contract.py` with:
 Added `Tests/test_shared_slot_approval_store_contract.py` with synthetic HMAC checkpoint keys and fault injection for before insert, after staging, before head update, transaction rollback, and commit-before-response loss; it also exercises retry reconciliation, same-head concurrent writers, tampering, deletion/truncation, checkpoint/head alteration, key rotation, duplicate identities and malformed requests.
 
 **Strict limitation:** the in-memory reference is not persistent and the test HMAC key is not production key custody. This does not prove crash durability, filesystem/database atomicity, backup/restore, Windows ACLs, a real key provider, or integration with authenticated approver evidence. It is a contract/reference model only. The new focused test file must pass CI and the operator PC before its gate is closed. No Excel/VBA/workbook/patient data changed; Grouped Save remains disabled.
+
+
+## 14. SQLite durable adapter prototype added — not production-approved
+
+Added `Python/rehab_core/shared_slot_approval_sqlite_store.py` implementing the backend-neutral append-store protocol with:
+- SQLite WAL mode and FULL synchronous setting;
+- one `BEGIN IMMEDIATE` transaction per append;
+- sequence/head compare-and-swap and unique case-folded event identity;
+- append-only record chain and independently keyed checkpoint tag;
+- complete pre-commit semantic readback;
+- explicit uncertain-commit result, requiring reopen and idempotent event-ID reconciliation;
+- fail-closed schema, sequence, chain, checkpoint, and unknown-table validation.
+
+Added `Tests/test_shared_slot_approval_sqlite_store.py` for close/reopen persistence, monotonic chaining, idempotency, stale-head rejection, two-connection concurrent writers, pre-commit rollback, commit-before-response loss, payload/deletion/checkpoint tampering, key rotation, malformed database and schema rejection.
+
+### Security limitation that remains open
+The current `ApprovalStoreIntegrityProvider` interface is a stateless seal/verify boundary. A valid older copy of the complete SQLite database can be restored with its older valid checkpoint tag. Therefore this prototype detects content tampering and partial truncation against the current metadata, but it does **not** prevent full-database rollback/replay. A production design still needs an independently maintained monotonic checkpoint/anti-rollback anchor, provisioned and protected outside the SQLite file, with explicit recovery and backup semantics. Production Windows key custody, ACL policy, backup/restore, operational recovery, and application composition are also absent. The synthetic HMAC key in tests is test-only.
+
+This adapter is a durable backend prototype, not approval-service authorization and not a production approval gate. Do not connect it to Excel, VBA, UserForms, Grouped Save or real approval actions. The new SQLite test suite must pass exact-head CI and operator-PC focused tests before this implementation stage can be closed.
