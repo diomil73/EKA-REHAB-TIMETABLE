@@ -213,7 +213,7 @@ def test_sqlite_checkpoint_tag_tampering_fails_closed(tmp_path):
         connection.execute(
             "UPDATE shared_slot_approval_meta SET checkpoint_tag='forged'"
         )
-    with pytest.raises(SharedSlotApprovalStoreIntegrityError, match="authenticated checkpoint"):
+    with pytest.raises(SharedSlotApprovalStoreIntegrityError, match="(?i)authenticated checkpoint"):
         make_store(path, provider)
 
 
@@ -223,7 +223,7 @@ def test_sqlite_key_rotation_fails_closed(tmp_path):
     store = make_store(path, provider)
     store.append_if_head_matches(make_request(store))
     provider.key = b"rotated-test-key"
-    with pytest.raises(SharedSlotApprovalStoreIntegrityError, match="authenticated checkpoint"):
+    with pytest.raises(SharedSlotApprovalStoreIntegrityError, match="(?i)authenticated checkpoint"):
         make_store(path, provider)
 
 
