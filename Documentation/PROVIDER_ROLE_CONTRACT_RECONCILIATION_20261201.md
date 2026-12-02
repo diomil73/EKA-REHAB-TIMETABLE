@@ -63,3 +63,12 @@ The operator explicitly selected **A**: when a provider is recorded for Ρομπ
 Implementation consequence: include Ρομποτικό in the physiotherapist resource-owning treatment set for the Patient Program cross-patient validator, using the provider identity and the applicable Robot treatment interval. Do not treat optional Εργο/Λογο/Ψυχ display labels as physiotherapist reservations. Do not infer duration from the provider rule; use the authoritative treatment-duration contract already defined for the relevant schedule path and test boundary/overlap cases against it.
 
 This resolves the Robot ownership ambiguity only. It does **not** approve shared appointments or same-provider overlaps. Same provider + overlapping weekday interval across patients remains a conflict unless a separate exact-member, role/resource-bound approval policy is explicitly satisfied. That approval policy, all-program-empty semantics, crash-durable Save recovery, and native UserForm acceptance remain open. Grouped Save stays disabled until those gates pass.
+
+
+## 2026-12-02 — Isolated regression coverage for Robot capacity ownership
+
+The recurring interval conflict primitive now explicitly filters resource-owning treatments to `ΦΘ` and `Ρομποτικό`. Two focused tests were added:
+- A persisted Robot row with a named provider blocks another patient's overlapping interval with that provider.
+- Optional Εργοθεραπεία, Λογοθεραπεία and Ψυχολογία display-provider labels do not reserve physiotherapist capacity in this validator.
+
+Test commit: `c40c88d5b66c3a114ce8214e240a2dc3ada81b4d`. These tests have been added but **have not yet been run on the operator's PC or confirmed by CI**. No shared-slot approval bypass has been implemented. The exact-member shared-slot gate remains a separate next task; the existing afternoon gate is precedent only and remains afternoon-scoped. No UserForm, grouped transaction, production workbook or patient data was changed.
