@@ -3578,3 +3578,8 @@ Prepared read-only diagnostic `Python/tools/diagnose_shared_slot_service_prerequ
 ## Latest verified checkpoint — 2026-12-02
 
 Branch tip `8c8f85773b71debafadc3329e09b509aed74b832`, GitHub Actions run `46979394794`: **4/4 jobs SUCCESS**. Windows full regression 3,395 passed / 30 warnings; Ubuntu full regression 3,395 passed / 32 warnings; synthetic safety 233 passed on each OS. This includes the SQLite adapter prototype, explicit full-snapshot rollback limitation test, stricter SQLite schema/WAL/quick-check validation, and mocked read-only Windows service preflight. No operator-PC verification or production service integration has occurred. Next PC-only action is the read-only command `python Python/tools/diagnose_shared_slot_service_prerequisites.py`. Do not repeat the completed full CI suites without relevant code changes. Grouped Save remains disabled.
+
+
+## Latest exact-head CI checkpoint — 2026-12-02
+
+Commit `470c366da9403ca1a19e604e6ea5b6b875a7b41f`, run `46979777200`: **4/4 jobs SUCCESS**. Windows full regression including the native read-only Windows service preflight: 3,396 passed / 29 warnings. Ubuntu full regression: 3,395 passed / 1 Windows-only test skipped / 31 warnings. Synthetic safety: 233 passed on both OSes. The preflight was exercised on Windows CI but target-PC permissions are still unknown. Next PC-only step: run `python Python/tools/diagnose_shared_slot_service_prerequisites.py`. No service installed; no Excel/VBA integration; Grouped Save remains disabled.
