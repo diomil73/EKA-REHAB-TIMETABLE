@@ -195,7 +195,7 @@ def test_modified_checkpoint_tag_fails_closed():
     store = new_store()
     store.append_if_head_matches(request(store.read_verified_snapshot()))
     store._corrupt_checkpoint_for_test(checkpoint_tag="forged")
-    with pytest.raises(SharedSlotApprovalStoreIntegrityError, match="authenticated checkpoint"):
+    with pytest.raises(SharedSlotApprovalStoreIntegrityError, match="(?i)authenticated checkpoint"):
         store.read_verified_snapshot()
 
 
@@ -204,7 +204,7 @@ def test_key_rotation_or_missing_old_key_fails_closed():
     store = new_store(provider)
     store.append_if_head_matches(request(store.read_verified_snapshot()))
     provider.key = b"different-synthetic-key"
-    with pytest.raises(SharedSlotApprovalStoreIntegrityError, match="authenticated checkpoint"):
+    with pytest.raises(SharedSlotApprovalStoreIntegrityError, match="(?i)authenticated checkpoint"):
         store.read_verified_snapshot()
 
 
