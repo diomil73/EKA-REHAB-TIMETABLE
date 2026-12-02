@@ -895,15 +895,15 @@ def _run_rollback_case(output: Path) -> None:
 def _write_verified_evidence_manifest(
     output_dir: Path,
     outputs: dict[str, Path],
+    *,
+    expected_count: int = 8,
+    manifest_name: str = "DIOMIL_SYNTH_GROUPED_EVIDENCE.json",
+    scope: str = "EIGHT_SYNTHETIC_NATIVE_CASES_ONLY",
 ) -> Path:
-    """Record the exact eight closed native XLSM artifacts after all cases pass.
-
-    A digest/ZIP-integrity manifest is mechanical evidence only: it is not
-    operational approval or proof of a crash-durable Excel transaction.
-    """
-    if len(outputs) != 8 or len({str(p.resolve()) for p in outputs.values()}) != 8:
+    """Record closed native XLSM artifacts; this is not operational acceptance."""
+    if len(outputs) != expected_count or len({str(p.resolve()) for p in outputs.values()}) != expected_count:
         raise SyntheticPatientProgramNativeError(
-            "Expected eight distinct native synthetic output files"
+            f"Expected {expected_count} distinct native synthetic output files"
         )
     evidence = {}
     for case, path in outputs.items():
@@ -943,13 +943,13 @@ def _write_verified_evidence_manifest(
             "vba_project_present": True,
         }
 
-    manifest_path = output_dir / "DIOMIL_SYNTH_GROUPED_EVIDENCE.json"
+    manifest_path = output_dir / manifest_name
     payload = {
         "schema_version": 1,
-        "scope": "EIGHT_SYNTHETIC_NATIVE_CASES_ONLY",
+        "scope": scope,
         "operational_acceptance": False,
         "crash_durable_save_proven": False,
-        "case_count": 8,
+        "case_count": expected_count,
         "outputs": evidence,
     }
     # Exclusive creation preserves any prior diagnostic evidence, including on retry.
@@ -1012,14 +1012,79 @@ def diagnose_synthetic_grouped_transaction(output_dir: str | Path) -> dict[str, 
     }
 
 
+def diagnose_synthetic_grouped_nonrollback_transaction(
+    output_dir: str | Path,
+) -> dict[str, object]:
+    """Run the seven success/rejection cases only; deliberately omit rollback."""
+    if sys.platform != "win32":
+        raise SyntheticPatientProgramNativeError("Windows + native Excel required")
+    output = Path(output_dir).resolve()
+    output.mkdir(parents=True, exist_ok=False)
+    stamp = datetime.now().strftime("%Y%m%d_%H%M%S_%f")
+    outputs = {
+        "single": output / f"DIOMIL_SYNTH_GROUPED_SINGLE_{stamp}.xlsm",
+        "multi": output / f"DIOMIL_SYNTH_GROUPED_MULTI_{stamp}.xlsm",
+        "efa_repeat": output / f"DIOMIL_SYNTH_GROUPED_EFA_REPEAT_{stamp}.xlsm",
+        "mixed_clear": output / f"DIOMIL_SYNTH_GROUPED_MIXED_CLEAR_{stamp}.xlsm",
+        "reject_clear_slot_order": output / f"DIOMIL_SYNTH_GROUPED_REJECT_CLEAR_SLOT_{stamp}.xlsm",
+        "reject_unchanged_overlap": output / f"DIOMIL_SYNTH_GROUPED_REJECT_UNCHANGED_OVERLAP_{stamp}.xlsm",
+        "reject_legacy_only_overlap": output / f"DIOMIL_SYNTH_GROUPED_REJECT_LEGACY_ONLY_OVERLAP_{stamp}.xlsm",
+    }
+    if any(path.exists() for path in outputs.values()):
+        raise SyntheticPatientProgramNativeError("Synthetic output collision; no overwrite")
+    single = _run_success_case(outputs["single"], multi_group=False)
+    multi = _run_success_case(outputs["multi"], multi_group=True)
+    efa_repeat = _run_efa_repeated_day_case(outputs["efa_repeat"])
+    mixed_clear = _run_mixed_clear_case(outputs["mixed_clear"])
+    clear_slot_rejection = _run_rejection_case(
+        outputs["reject_clear_slot_order"],
+        _clear_then_slot_same_treatment_response(),
+        "Treatment cannot contain both SLOT and CLEAR records",
+    )
+    unchanged_overlap_rejection = _run_rejection_case(
+        outputs["reject_unchanged_overlap"],
+        _overlap_with_unchanged_treatment_response(),
+        "Grouped patient programme contains overlapping treatment intervals",
+    )
+    legacy_only_overlap_rejection = _run_legacy_only_overlap_rejection(
+        outputs["reject_legacy_only_overlap"],
+    )
+    evidence_manifest = _write_verified_evidence_manifest(
+        output,
+        outputs,
+        expected_count=7,
+        manifest_name="DIOMIL_SYNTH_GROUPED_NONROLLBACK_EVIDENCE.json",
+        scope="SEVEN_SYNTHETIC_NONROLLBACK_CASES_ONLY",
+    )
+    return {
+        "evidence_manifest": str(evidence_manifest),
+        "single_group": single,
+        "multi_group": multi,
+        "efa_same_weekday_distinct_times": efa_repeat,
+        "mixed_slot_and_clear": mixed_clear,
+        "clear_then_slot_same_treatment_rejection": clear_slot_rejection,
+        "incoming_vs_unchanged_partition_overlap_rejection": unchanged_overlap_rejection,
+        "incoming_vs_legacy_only_partition_overlap_rejection": legacy_only_overlap_rejection,
+        "outputs": {key: str(value) for key, value in outputs.items()},
+    }
+
+
 def main(argv: list[str] | None = None) -> int:
     parser = argparse.ArgumentParser(
         description="Run native grouped transaction success and rollback on synthetic XLSM fixtures"
     )
     parser.add_argument("--output-dir", required=True, type=Path)
+    parser.add_argument(
+        "--non-rollback-only",
+        action="store_true",
+        help="Run the seven success/rejection cases without invoking rollback",
+    )
     args = parser.parse_args(argv)
     try:
-        result = diagnose_synthetic_grouped_transaction(args.output_dir)
+        if args.non_rollback_only:
+            result = diagnose_synthetic_grouped_nonrollback_transaction(args.output_dir)
+        else:
+            result = diagnose_synthetic_grouped_transaction(args.output_dir)
     except Exception as exc:
         print(
             "SAFETY STOP: SYNTHETIC GROUPED TRANSACTION NATIVE DIAGNOSTIC FAILED "
@@ -1027,6 +1092,13 @@ def main(argv: list[str] | None = None) -> int:
         )
         print("All generated XLSM candidates are synthetic only; freeze them for inspection.")
         return 2
+    if args.non_rollback_only:
+        print("SEVEN NON-ROLLBACK SYNTHETIC GROUPED CASES GREEN")
+        print("Rollback case was NOT invoked: YES")
+        print(f"EVIDENCE_MANIFEST={result['evidence_manifest']}")
+        for key, path in result["outputs"].items():
+            print(f"{key.upper()}_SYNTHETIC_XLSM={path}")
+        return 0
     print("SYNTHETIC GROUPED PATIENT-PROGRAM NATIVE TRANSACTION GREEN")
     print("Single-group legacy mirror + MASTER readback: YES")
     print("Multi-group legacy clear + MASTER readback: YES")
