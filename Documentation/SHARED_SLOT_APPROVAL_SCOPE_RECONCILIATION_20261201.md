@@ -248,3 +248,21 @@ The operator reports the focused command covering `Tests/test_shared_slot_approv
 The exact branch tip at this checkpoint is documentation commit `5e953f9f6b7b22750fb96dc5ce4c225a2bfd4c68`; the fingerprint executable/test commits are `9e9c7e0e109cfd3fc87b02df6079ddd54c64040f` and `1b702abdc946b157964d8de3ac7fb3872c94bc68`. Exact CI run `46969752161`: 4/4 SUCCESS, **3,316 passed** on Windows and **3,316 passed** on Ubuntu; synthetic safety succeeded on both.
 
 Next source-only hardening candidate: define a versioned canonical event-history encoding/decoder (and tamper-evident chain if its contract can be made deterministic) with strict schema, duplicate/unknown-field rejection, round-trip and corruption tests. It must remain explicit that hashes detect accidental/unauthorized edits only when the trusted head is protected; they do not authenticate the approver or make a local workbook a secure store. No Excel worksheet/persistence adapter should be connected until the trusted identity source, storage ownership, atomic append semantics and recovery policy are specified. Grouped Save remains disabled.
+
+
+## 2026-12-02 — Versioned tamper-evident event-history codec added (verification pending)
+
+After the operator's 86-pass focused GREEN, added a storage-independent JSON codec to `shared_slot_approval_ledger.py`:
+- schema-versioned envelope with exact required fields;
+- canonical JSON representation for each event payload;
+- sequential SHA-256 chain linking each event to the previous hash, plus a head hash;
+- strict field-set checks at envelope, event, record and approval levels;
+- duplicate JSON object-key rejection and case-insensitive duplicate event-ID rejection;
+- strict decode back into immutable approval/revocation event objects;
+- empty-history support and round-trip determinism.
+
+Tests cover approval/revocation round-trip, empty history, event payload tampering, truncation/head mismatch, unknown envelope/event fields, duplicate JSON keys, modified chain links and duplicate event IDs at serialization.
+
+Implementation commit: `08ad7bc2c948910da556817ad5ed628c7e8bb4bd`; tests commit: `0a0cead1662837a035f3923b4f7b67f7383ab25c`. GitHub Actions run `46970835948` was in progress when this note was written; do not treat this codec delta as verified until all four jobs complete successfully and the full-regression counts are inspected. Operator PC focused tests for this new codec are also pending.
+
+**Security boundary:** a plain SHA-256 chain is tamper-evident only if the expected head hash is retained independently in a trusted location. Anyone able to rewrite the entire file and its head can recompute the chain. It is not a digital signature, approver authentication, authorization, secure storage, atomic append, crash durability or a workbook persistence adapter. No Excel/VBA/workbook/bridge/UserForm/Grouped Save integration. Grouped Save remains disabled.
