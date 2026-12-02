@@ -352,3 +352,67 @@ def test_cell_text_does_not_treat_unformatted_fraction_as_clock():
     })
 
     assert diagnostic._cell_text(worksheet, 2, 2) == "0.375"
+
+
+def test_nonrollback_native_selector_runs_exactly_seven_success_and_rejection_cases():
+    source = Path(diagnostic.__file__).read_text(encoding="utf-8")
+    assert '"--non-rollback-only"' in source
+    assert "def diagnose_synthetic_grouped_nonrollback_transaction" in source
+    block = source[
+        source.index("def diagnose_synthetic_grouped_nonrollback_transaction"):
+        source.index("def main(argv")
+    ]
+    assert '_run_success_case(outputs["single"], multi_group=False)' in block
+    assert '_run_success_case(outputs["multi"], multi_group=True)' in block
+    assert '_run_efa_repeated_day_case(outputs["efa_repeat"])' in block
+    assert '_run_mixed_clear_case(outputs["mixed_clear"])' in block
+    assert '_run_rejection_case(' in block
+    assert '_run_legacy_only_overlap_rejection(outputs["reject_legacy_only_overlap"])' in block
+    assert "_run_rollback_case" not in block
+    assert "SEVEN_SYNTHETIC_NONROLLBACK_CASES_ONLY" in block
+
+
+def test_seven_case_evidence_manifest_hashes_only_nonrollback_outputs(tmp_path):
+    output = tmp_path / "synthetic-native"
+    output.mkdir()
+    outputs = {}
+    for i in range(7):
+        path = output / f"CASE_{i}.xlsm"
+        _small_macro_enabled_zip(path)
+        outputs[f"case_{i}"] = path
+    manifest = diagnostic._write_verified_evidence_manifest(
+        output,
+        outputs,
+        expected_count=7,
+        manifest_name="DIOMIL_SYNTH_GROUPED_NONROLLBACK_EVIDENCE.json",
+        scope="SEVEN_SYNTHETIC_NONROLLBACK_CASES_ONLY",
+    )
+    data = json.loads(manifest.read_text(encoding="utf-8"))
+    assert data["case_count"] == 7
+    assert data["scope"] == "SEVEN_SYNTHETIC_NONROLLBACK_CASES_ONLY"
+    assert data["operational_acceptance"] is False
+    assert data["crash_durable_save_proven"] is False
+    for case, path in outputs.items():
+        actual = data["outputs"][case]
+        assert actual["sha256"] == hashlib.sha256(path.read_bytes()).hexdigest()
+        assert actual["size_bytes"] == path.stat().st_size
+        assert actual["vba_project_present"] is True
+
+
+def test_seven_case_manifest_rejects_missing_or_duplicate_outputs_without_receipt(tmp_path):
+    output = tmp_path / "synthetic-native"
+    output.mkdir()
+    outputs = {}
+    for i in range(6):
+        path = output / f"CASE_{i}.xlsm"
+        _small_macro_enabled_zip(path)
+        outputs[f"case_{i}"] = path
+    with pytest.raises(diagnostic.SyntheticPatientProgramNativeError, match="7 distinct"):
+        diagnostic._write_verified_evidence_manifest(
+            output,
+            outputs,
+            expected_count=7,
+            manifest_name="DIOMIL_SYNTH_GROUPED_NONROLLBACK_EVIDENCE.json",
+            scope="SEVEN_SYNTHETIC_NONROLLBACK_CASES_ONLY",
+        )
+    assert not (output / "DIOMIL_SYNTH_GROUPED_NONROLLBACK_EVIDENCE.json").exists()
