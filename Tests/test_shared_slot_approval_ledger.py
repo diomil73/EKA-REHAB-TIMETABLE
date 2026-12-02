@@ -174,3 +174,31 @@ def test_empty_trusted_allowlist_is_rejected():
             authorized_approver_ids=frozenset(),
             current_schedule_fingerprint=FINGERPRINT,
         )
+
+
+def test_event_ids_are_unique_case_insensitively():
+    with pytest.raises(SharedSlotLedgerError, match="Duplicate"):
+        resolve((
+            approve("EV-1"),
+            approve("ev-1", at="2026-12-02T09:01:00+02:00"),
+        ))
+
+
+def test_only_original_approver_may_revoke_an_approval():
+    history = (
+        approve(approver=APPROVER),
+        revoke(approver="SYNTH-OTHER-AUTHORIZED-APPROVER"),
+    )
+    with pytest.raises(SharedSlotLedgerError, match="original approver"):
+        resolve_active_shared_slot_approvals(
+            history,
+            authorized_approver_ids=frozenset({
+                APPROVER, "SYNTH-OTHER-AUTHORIZED-APPROVER"
+            }),
+            current_schedule_fingerprint=FINGERPRINT,
+        )
+
+
+def test_revoked_event_id_preserves_original_canonical_case():
+    report = resolve((approve("Ev-MixedCase"), revoke(target="ev-mixedcase")))
+    assert report.revoked_event_ids == ("Ev-MixedCase",)
