@@ -68,3 +68,22 @@ The operator explicitly reconfirmed the previously documented exact-member model
 This confirms the policy direction already described in this document and in the afternoon exact-member precedent. It does not mean the existing trial-admission or afternoon worksheet is already wired or can be copied unchanged into morning Patient Program. A role-aware approval record and validator must be implemented and tested independently. The operator's Robot decision A also applies: a named Robot provider reserves physiotherapist capacity, and therefore participates in this same conflict/approval model.
 
 No shared-slot approval data was created or changed. No production workbook, patient data, UserForm or transaction wiring was changed by this policy confirmation. Grouped Save remains disabled.
+
+
+## 2026-12-02 — Isolated morning recurring approval primitive added (not integrated)
+
+Added `Python/rehab_core/recurring_shared_slots.py` and focused tests `Tests/test_recurring_shared_slots.py`.
+
+The pure review primitive:
+- considers only `ΦΘ` and `Ρομποτικό` entries with a named provider as physiotherapist-resource bookings;
+- expands day patterns into exact weekdays;
+- requires approval keyed by normalized provider identity, exact weekday, exact start time, resource role, and duration;
+- requires the exact current patient-ID member set;
+- rejects missing, stale, duplicate or mismatched approvals;
+- rejects staggered/partial interval overlaps and same-start duration mismatches even if a same-time approval is supplied;
+- performs no workbook I/O and is not called by UserForm, bridge or grouped transaction.
+
+Implementation commit: `ce7a22193228a7ad89e8adcfcc4d9025170c21d9`.
+Focused test commit: `7279d84e842dc2526bae9870dcc60d142e48c107`.
+
+**Verification status:** the new tests have not yet been executed locally or confirmed by CI. Treat the primitive as unverified. It does not persist approval records, identify an approval source/provenance, or prove that capacity is counted once. It must not be wired into Grouped Save until the operator runs the focused tests and a code review confirms the exact semantics. The afternoon gate remains separate and unchanged. Production workbook, VBA, UserForm and grouped transaction were not modified.
