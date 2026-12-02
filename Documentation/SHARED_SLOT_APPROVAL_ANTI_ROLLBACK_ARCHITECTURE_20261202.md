@@ -116,3 +116,14 @@ Approval payloads contain patient identifiers. The SQLite prototype stores paylo
 ### 9.4 Store-to-ledger composition
 
 The SQLite adapter accepts opaque bytes and does not itself parse or semantically validate `SharedSlotApprovalEvent` records. A future trusted service must canonicalize each event, verify event type/identity/timestamp/fingerprint and append it under the same authoritative trust boundary. The generic store passing tests is not proof that the approval domain rules are correctly composed.
+
+
+## 10. Read-only Windows deployment preflight prepared
+
+Added `Python/tools/diagnose_shared_slot_service_prerequisites.py` and `Tests/test_diagnose_shared_slot_service_prerequisites.py`. When the operator is next at the Windows PC, the command is:
+
+```powershell
+python Python/tools/diagnose_shared_slot_service_prerequisites.py
+```
+
+The diagnostic only checks Windows platform, elevated admin token, permission to open the Service Control Manager with create-service access (query handle only), ProgramData availability, presence of `sc.exe`, and whether pywin32 service bindings are importable. It does not install or change a service, create folders, inspect workbooks, or print account names/SIDs/paths. It is a feasibility preflight only, not a service installer and not proof that the service design is secure. Its CI tests use mocked probes and do not claim to verify the operator PC's actual rights.
