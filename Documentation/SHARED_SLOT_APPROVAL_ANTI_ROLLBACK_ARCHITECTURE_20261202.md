@@ -132,3 +132,13 @@ The diagnostic only checks Windows platform, elevated admin token, permission to
 ### Exact-head CI result
 
 The exact branch-tip run `46979394794` at `8c8f85773b71debafadc3329e09b509aed74b832` passed 4/4 jobs: Windows and Ubuntu full regression each **3,395 passed** (30/32 warnings respectively), and synthetic safety each **233 passed**. This verifies the current prototype and mocked read-only preflight on CI only. Actual Windows-PC permissions and deployment feasibility remain unverified until the operator runs the preflight on the target PC.
+
+
+### Native Windows preflight CI verification
+
+Added a Windows-only CI test that invokes the real read-only preflight probes on the Windows runner (admin-token query, Service Control Manager create-access handle open/close, ProgramData presence, `sc.exe`, and pywin32 module availability). Exact-head run `46979777200`, head `470c366da9403ca1a19e604e6ea5b6b875a7b41f`, passed 4/4 jobs:
+- Windows full regression, including native preflight: **3,396 passed, 29 warnings**.
+- Ubuntu full regression: **3,395 passed, 1 skipped, 31 warnings** (the Windows-only native probe is skipped).
+- Synthetic safety: **233 passed** on Windows and Ubuntu.
+
+This confirms the diagnostic executes on a Windows CI host without modifying services. It does not reveal the operator PC's permissions. Run the same command on the target PC before deciding whether local service deployment is feasible.
