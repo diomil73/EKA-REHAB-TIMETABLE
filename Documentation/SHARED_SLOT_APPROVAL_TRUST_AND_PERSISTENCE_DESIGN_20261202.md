@@ -203,3 +203,13 @@ This closes the CI verification gate for the current SQLite adapter prototype, e
 ## 15. Event lifecycle and historical provenance design
 
 See `Documentation/SHARED_SLOT_APPROVAL_EVENT_EPOCH_AND_PROVENANCE_20261202.md` before any event-schema or resolver changes. It specifies an auditable schedule-epoch transition, current-versus-historical authorization evidence, encrypted patient payloads and versioned legacy migration. This is design only; the existing fail-closed resolver and event schema are unchanged.
+
+
+### Final SQLite hardening exact-head CI checkpoint
+
+After adding the metadata-row integrity guard and its fail-closed regression, exact-head run `46980616723`, commit `834bd0930d8125bdc8904984cd6110485b4dd85f`, completed **4/4 jobs SUCCESS**:
+- Windows full regression: **3,397 passed, 29 warnings**.
+- Ubuntu full regression: **3,396 passed, 1 skipped, 31 warnings** (the Windows-only native preflight is skipped).
+- Synthetic safety: **233 passed** on Windows and Ubuntu.
+
+This is the current verified code checkpoint. The remaining work is not another full-suite repetition: it is the target-PC read-only preflight, then service feasibility/identity/key/ACL design and the approval-domain gates already documented. Operator-PC tests have not yet been run.
