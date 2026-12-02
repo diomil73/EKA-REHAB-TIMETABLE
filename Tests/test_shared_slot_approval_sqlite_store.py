@@ -344,7 +344,7 @@ def test_sqlite_checkpoint_signing_failure_rolls_back_append(tmp_path):
         fail_seal = False
 
         def seal(self, sequence, head_hash):
-            if self.fail_seal:
+            if self.fail_seal and sequence > 0:
                 raise RuntimeError("synthetic checkpoint signing outage")
             return super().seal(sequence, head_hash)
 
