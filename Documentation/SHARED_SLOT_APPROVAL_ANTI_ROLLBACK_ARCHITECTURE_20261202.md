@@ -127,3 +127,8 @@ python Python/tools/diagnose_shared_slot_service_prerequisites.py
 ```
 
 The diagnostic only checks Windows platform, elevated admin token, permission to open the Service Control Manager with create-service access (query handle only), ProgramData availability, presence of `sc.exe`, and whether pywin32 service bindings are importable. It does not install or change a service, create folders, inspect workbooks, or print account names/SIDs/paths. It is a feasibility preflight only, not a service installer and not proof that the service design is secure. Its CI tests use mocked probes and do not claim to verify the operator PC's actual rights.
+
+
+### Exact-head CI result
+
+The exact branch-tip run `46979394794` at `8c8f85773b71debafadc3329e09b509aed74b832` passed 4/4 jobs: Windows and Ubuntu full regression each **3,395 passed** (30/32 warnings respectively), and synthetic safety each **233 passed**. This verifies the current prototype and mocked read-only preflight on CI only. Actual Windows-PC permissions and deployment feasibility remain unverified until the operator runs the preflight on the target PC.
