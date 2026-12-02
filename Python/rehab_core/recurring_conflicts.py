@@ -8,6 +8,11 @@ from .day_patterns import patterns_overlap
 from .models import BaseScheduleEntry, Patient
 
 
+# Only these treatments reserve physiotherapist capacity in the recurring
+# schedule. Optional OT/ST/psychologist labels are display metadata here.
+PHYSIOTHERAPIST_RESOURCE_TREATMENTS = frozenset({"ΦΘ", "Ρομποτικό"})
+
+
 @dataclass(frozen=True)
 class RecurringTherapistConflict:
     therapist_id: str
@@ -77,6 +82,8 @@ def find_recurring_therapist_conflicts(
     conflicts: list[RecurringTherapistConflict] = []
     for entry in existing_entries:
         if ignore_base_entry_id and entry.base_entry_id == ignore_base_entry_id:
+            continue
+        if entry.treatment not in PHYSIOTHERAPIST_RESOURCE_TREATMENTS:
             continue
         if not entry.therapist_id:
             continue
@@ -152,6 +159,8 @@ def find_recurring_therapist_interval_conflicts(
 
     Unlike the legacy exact-start-time helper, this function detects partial
     interval overlaps (for example 09:00-09:45 against 09:30-10:15).
+    Only ΦΘ and Ρομποτικό entries reserve physiotherapist capacity; optional
+    occupational, speech and psychology labels are not treated as this resource.
     It is an isolated validation primitive; callers must supply the effective
     all-patient schedule and an approved shared-slot policy before integration.
     """
