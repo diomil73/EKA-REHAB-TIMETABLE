@@ -187,3 +187,14 @@ This adapter is a durable backend prototype, not approval-service authorization 
 Added `test_restoring_an_older_complete_valid_database_is_not_detected_without_monotonic_anchor`. It takes a valid SQLite backup at sequence 0, commits a new event at sequence 1, restores the complete older database, and asserts that the stateless checkpoint provider accepts the restored sequence-0 state. This is an intentional passing test documenting a known security limitation, not an accepted production behavior. The monotonic external anchor remains a hard prerequisite for production approval use.
 
 The first SQLite CI attempt exposed two test/exception-classification issues: a pre-COMMIT injected Python exception was incorrectly wrapped as an uncertain SQLite commit, and a malformed SQLite file raised before the adapter translated it into a fail-closed store error. The adapter now classifies only SQLite database exceptions at COMMIT as uncertain outcomes and maps malformed database errors to an integrity failure. The post-fix exact-head CI is pending.
+
+
+### Exact-head CI closure for the SQLite prototype and service preflight
+
+Exact branch-tip CI run `46979394794`, head `8c8f85773b71debafadc3329e09b509aed74b832`, completed **4/4 jobs SUCCESS**:
+- Full Windows regression: **3,395 passed, 30 warnings**.
+- Full Ubuntu regression: **3,395 passed, 32 warnings**.
+- Synthetic Windows safety: **233 passed**.
+- Synthetic Ubuntu safety: **233 passed**.
+
+This closes the CI verification gate for the current SQLite adapter prototype, explicit rollback-limitation test, strict SQLite schema/WAL/quick-check guards and read-only Windows service preflight. It does **not** close the operator-PC gate, production key custody, anti-rollback service, patient-data protection, domain-event composition, or Excel integration. Do not repeat these full CI suites unless relevant code changes.
