@@ -312,3 +312,26 @@ def test_record_review_entrypoint_composes_parser_and_shared_slot_validator():
     assert report.ready
     with pytest.raises(RecurringSharedSlotError):
         review_recurring_shared_slot_records(rows, ())
+
+
+@pytest.mark.parametrize("changes", [
+    {"PatientIDs": "SYNTH-P1; SYNTH-P2"},
+    {"PatientIDs": "SYNTH-P1;synth-p1"},
+    {"TreatmentClasses": "ΦΘ;φθ"},
+    {"TreatmentClasses": "ΦΘ; Ρομποτικό"},
+])
+def test_canonical_parser_rejects_noncanonical_or_casefold_duplicate_tokens(changes):
+    with pytest.raises(RecurringSharedSlotError):
+        parse_recurring_shared_slot_approvals((approval_record(**changes),))
+
+
+@pytest.mark.parametrize("time_value", [
+    __import__("datetime").time(9, 0, 1),
+    __import__("datetime").time(9, 0, 0, 1),
+    __import__("datetime").datetime(2026, 12, 2, 9, 0, 1),
+])
+def test_canonical_parser_rejects_second_or_microsecond_time_objects(time_value):
+    with pytest.raises(RecurringSharedSlotError, match="minute-precision"):
+        parse_recurring_shared_slot_approvals(
+            (approval_record(StartTime=time_value),)
+        )
