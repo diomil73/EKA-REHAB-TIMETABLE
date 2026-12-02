@@ -1,0 +1,176 @@
+from datetime import time
+
+import pytest
+
+from rehab_core.day_patterns import RehabWeekday
+from rehab_core.recurring_shared_slots import RecurringSharedSlotApproval
+from rehab_core.shared_slot_approval_ledger import (
+    SharedSlotApprovalEvent,
+    SharedSlotLedgerError,
+    resolve_active_shared_slot_approvals,
+)
+
+
+APPROVER = "SYNTH-AUTHORIZED-APPROVER"
+FINGERPRINT = "sha256:SYNTHETIC-SCHEDULE-001"
+
+
+def approval(*patients):
+    return RecurringSharedSlotApproval(
+        therapist_id="SYNTH-PT",
+        weekday=RehabWeekday.MONDAY,
+        start_time=time(9),
+        duration_minutes=45,
+        patient_ids=frozenset(patients),
+        treatment_classes=frozenset({"ΦΘ"}),
+        decision="APPROVED_SHARED",
+        provenance="SYNTHETIC-SOURCE-ONLY",
+    )
+
+
+def approve(event_id="EV-1", *, at="2026-12-02T09:00:00+02:00", value=None,
+            fingerprint=FINGERPRINT, approver=APPROVER):
+    return SharedSlotApprovalEvent(
+        event_id=event_id,
+        event_type="APPROVE",
+        occurred_at=at,
+        approver_id=approver,
+        schedule_fingerprint=fingerprint,
+        approval=value or approval("SYNTH-P1", "SYNTH-P2"),
+    )
+
+
+def revoke(event_id="EV-2", *, target="EV-1",
+           at="2026-12-02T09:05:00+02:00", fingerprint=FINGERPRINT,
+           approver=APPROVER):
+    return SharedSlotApprovalEvent(
+        event_id=event_id,
+        event_type="REVOKE",
+        occurred_at=at,
+        approver_id=approver,
+        schedule_fingerprint=fingerprint,
+        target_event_id=target,
+    )
+
+
+def resolve(events):
+    return resolve_active_shared_slot_approvals(
+        events,
+        authorized_approver_ids=frozenset({APPROVER}),
+        current_schedule_fingerprint=FINGERPRINT,
+    )
+
+
+def test_approval_event_resolves_as_active():
+    report = resolve((approve(),))
+    assert report.active_event_ids == ("EV-1",)
+    assert report.active_approvals == (approval("SYNTH-P1", "SYNTH-P2"),)
+    assert report.revoked_event_ids == ()
+
+
+def test_revocation_is_append_only_and_removes_only_active_projection():
+    history = (approve(), revoke())
+    report = resolve(history)
+    assert len(history) == 2
+    assert report.active_approvals == ()
+    assert report.active_event_ids == ()
+    assert report.revoked_event_ids == ("EV-1",)
+
+
+def test_new_approval_after_revocation_becomes_active():
+    history = (
+        approve(),
+        revoke(),
+        approve("EV-3", at="2026-12-02T09:06:00+02:00"),
+    )
+    report = resolve(history)
+    assert report.active_event_ids == ("EV-3",)
+    assert report.revoked_event_ids == ("EV-1",)
+
+
+def test_duplicate_event_identity_is_rejected():
+    with pytest.raises(SharedSlotLedgerError, match="Duplicate"):
+        resolve((approve(), approve()))
+
+
+def test_unknown_approver_is_rejected_even_with_nonblank_provenance():
+    with pytest.raises(SharedSlotLedgerError, match="authorized approver"):
+        resolve((approve(approver="UNTRUSTED-USER"),))
+
+
+def test_naive_timestamp_is_rejected():
+    with pytest.raises(SharedSlotLedgerError, match="timezone"):
+        approve(at="2026-12-02T09:00:00")
+
+
+def test_malformed_timestamp_is_rejected():
+    with pytest.raises(SharedSlotLedgerError, match="timestamp"):
+        approve(at="not-a-timestamp")
+
+
+def test_out_of_order_history_is_rejected():
+    with pytest.raises(SharedSlotLedgerError, match="chronological"):
+        resolve((
+            approve(at="2026-12-02T09:10:00+02:00"),
+            revoke(at="2026-12-02T09:05:00+02:00"),
+        ))
+
+
+def test_stale_schedule_fingerprint_is_rejected():
+    with pytest.raises(SharedSlotLedgerError, match="Stale"):
+        resolve((approve(fingerprint="sha256:OLD-SCHEDULE"),))
+
+
+def test_revocation_must_match_original_fingerprint():
+    with pytest.raises(SharedSlotLedgerError, match="fingerprint"):
+        resolve((
+            approve(),
+            revoke(fingerprint="sha256:OTHER-SCHEDULE"),
+        ))
+
+
+def test_revocation_must_target_an_existing_approval():
+    with pytest.raises(SharedSlotLedgerError, match="target"):
+        resolve((revoke(target="MISSING"),))
+
+
+def test_duplicate_revocation_is_rejected():
+    with pytest.raises(SharedSlotLedgerError, match="already revoked"):
+        resolve((approve(), revoke(), revoke(
+            "EV-3", at="2026-12-02T09:06:00+02:00"
+        )))
+
+
+def test_duplicate_active_approval_is_rejected():
+    with pytest.raises(SharedSlotLedgerError, match="Duplicate active"):
+        resolve((
+            approve(),
+            approve("EV-2", at="2026-12-02T09:01:00+02:00"),
+        ))
+
+
+@pytest.mark.parametrize("event_type,approval_value,target", [
+    ("APPROVE", None, None),
+    ("REVOKE", approval("SYNTH-P1", "SYNTH-P2"), None),
+    ("REVOKE", None, ""),
+])
+def test_event_shape_is_strict(event_type, approval_value, target):
+    with pytest.raises(SharedSlotLedgerError):
+        SharedSlotApprovalEvent(
+            event_id="EV-X",
+            event_type=event_type,
+            occurred_at="2026-12-02T09:00:00+02:00",
+            approver_id=APPROVER,
+            schedule_fingerprint=FINGERPRINT,
+            approval=approval_value,
+            target_event_id=target,
+        )
+
+
+def test_empty_trusted_allowlist_is_rejected():
+    with pytest.raises(SharedSlotLedgerError, match="allowlist"):
+        resolve_active_shared_slot_approvals(
+            (approve(),),
+            authorized_approver_ids=frozenset(),
+            current_schedule_fingerprint=FINGERPRINT,
+        )
