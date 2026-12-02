@@ -53,3 +53,18 @@ This audit does not claim that a morning shared-slot policy is approved. It iden
 - no shared slot is authorized merely because it appears in historical data or a different workflow's approval sheet.
 
 No code, tests, VBA, workbook or patient data changed.
+
+
+## 2026-12-02 — Operator confirms the exact morning shared-slot exception rule
+
+The operator explicitly reconfirmed the previously documented exact-member model:
+- Default rule: the same physiotherapist/resource cannot serve two different patients in an overlapping recurring interval on an overlapping weekday.
+- Exception: the operator may explicitly approve **exactly two (or the explicitly named set of) patients at the exact same start time**, with the same provider/resource identity and role, on the specifically approved weekdays.
+- Approval is bound to the exact current PatientID member set. Adding/removing/replacing a patient, changing provider/resource, changing role/treatment class, changing start time or changing approved weekday invalidates the approval and returns the case to the default conflict rejection.
+- This is not a blanket permission for that therapist, those patients or other hours.
+- Staggered starts / partial interval overlaps remain rejected even if the operator approved a same-time shared slot. The approval is for the exact shared clock slot, not a general overlap waiver.
+- Capacity accounting is separate: an explicitly approved shared clock slot counts once as one occupied clock timeslot, while all involved patient rows remain represented.
+
+This confirms the policy direction already described in this document and in the afternoon exact-member precedent. It does not mean the existing trial-admission or afternoon worksheet is already wired or can be copied unchanged into morning Patient Program. A role-aware approval record and validator must be implemented and tested independently. The operator's Robot decision A also applies: a named Robot provider reserves physiotherapist capacity, and therefore participates in this same conflict/approval model.
+
+No shared-slot approval data was created or changed. No production workbook, patient data, UserForm or transaction wiring was changed by this policy confirmation. Grouped Save remains disabled.
