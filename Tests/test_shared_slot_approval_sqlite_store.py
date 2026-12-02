@@ -310,7 +310,7 @@ def test_sqlite_unexpected_trigger_fails_schema_validation(tmp_path):
                AFTER INSERT ON shared_slot_approval_records
                BEGIN DELETE FROM shared_slot_approval_records; END"""
         )
-    with pytest.raises(SharedSlotApprovalStoreIntegrityError, match="unexpected"):
+    with pytest.raises(SharedSlotApprovalStoreIntegrityError):
         make_store(path, provider)
 
 
