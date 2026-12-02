@@ -489,3 +489,10 @@ Before wiring, the following operational contracts remain unresolved and must no
 5. Current in-memory rollback does not cover failure of `ThisWorkbook.Save` or process crash; do not claim crash durability.
 
 Next safe sequence: document/settle the business rules; implement role-aware all-patient validation with positive/negative synthetic tests; design explicit Save-failure recovery; build a disposable native UserForm interaction diagnostic that exercises validation and save/reopen without production data; only then wire the production form Save path and run the complete disposable round trip. Keep multi-group Save disabled until all gates pass.
+
+
+## 2026-12-02 — Robot provider resource rule decided by operator
+
+The operator explicitly chose **A**: a named provider on a persisted Ρομποτικό entry reserves physiotherapist capacity for cross-patient recurring conflict checks. This resolves the prior Robot ownership ambiguity. Future validator scope must include both ΦΘ and Ρομποτικό as resource-owning treatments, while optional Εργο/Λογο/Ψυχ names remain display-only. Use the authoritative duration for each treatment; the decision does not itself define duration.
+
+This is not approval for shared appointments. Exact-member shared-slot authorization remains a separate unresolved policy. All-program-empty semantics, Save/process-crash recovery and disposable native UserForm-to-disk acceptance also remain open. Grouped Save remains disabled. Do not repeat Stage 7 rollback or Stage 8 seven-case native tests unchanged.
