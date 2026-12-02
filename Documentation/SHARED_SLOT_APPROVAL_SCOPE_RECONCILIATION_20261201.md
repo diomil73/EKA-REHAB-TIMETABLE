@@ -232,3 +232,10 @@ Continued with a deterministic read-only fingerprint helper, `fingerprint_effect
 Implementation commit: `9e9c7e0e109cfd3fc87b02df6079ddd54c64040f`; tests commit: `1b702abdc946b157964d8de3ac7fb3872c94bc68`.
 
 **Verification boundary:** the 3,313-pass CI run predates the new fingerprint helper/tests. GitHub Actions run `46969752161` was queued when this note was written. Operator local focused tests also remain pending for the newest ledger changes. Next PC gate: safely sync to current branch tip, then run only `Tests/test_shared_slot_approval_ledger.py`, `Tests/test_recurring_shared_slots.py`, and `Tests/test_recurring_conflicts.py`; preserve full output and actual exit code. The fingerprint helper must be used only with a trusted effective schedule source and paired with the full recurring shared-slot validator. Still no persistent storage, trusted identity adapter, workbook/VBA/bridge/UserForm/Grouped Save integration. Grouped Save remains disabled.
+
+
+### CI completion update — fingerprint helper verified
+
+GitHub Actions run `46969752161` completed **4/4 jobs SUCCESS** after the fingerprint implementation and tests. Full Python regression: **3,316 passed** on Windows and **3,316 passed** on Ubuntu; both synthetic safety jobs succeeded. This verifies the new deterministic fingerprint helper and its focused tests at CI level.
+
+The remaining immediate verification gate is operator-local focused testing on the synchronized PC checkout. The latest source/test commits are `9e9c7e0e109cfd3fc87b02df6079ddd54c64040f` and `1b702abdc946b157964d8de3ac7fb3872c94bc68`; documentation checkpoints follow. This does not yet verify the local PC environment or any Excel/COM integration.
