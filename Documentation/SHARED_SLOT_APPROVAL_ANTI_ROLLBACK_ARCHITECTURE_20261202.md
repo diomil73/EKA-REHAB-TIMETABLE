@@ -97,3 +97,22 @@ The existing `SQLiteSharedSlotApprovalStore` remains a persistence prototype and
 - Backend-neutral append-store contract and synthetic reference: existing.
 - SQLite persistent adapter prototype: existing; exact-head CI still being completed after schema and rollback-test additions.
 - Monotonic service/anchor, Windows SID provider, protected policy, production key custody, backup/recovery and Excel bridge: not implemented.
+
+
+## 9. Additional integration gates found during source review
+
+### 9.1 Schedule-fingerprint epoch semantics
+
+The current `resolve_active_shared_slot_approvals` rejects any APPROVE event whose fingerprint differs from the one current fingerprint supplied to the resolver. This correctly fails closed for stale approval, but it also means a historical stale event remains in the append-only history and prevents the entire history from resolving under a newer fingerprint. The current event vocabulary has no explicit schedule-epoch transition/archive/revalidation event. Before building a service coordinator, specify how schedule changes invalidate only the affected approval(s), how fresh approvals can be issued without rewriting history, and how stale approvals can be revoked or superseded. Do not silently drop old events or reset the ledger.
+
+### 9.2 Historical authorization provenance
+
+The trust provider returns a policy version in `ApprovalAuthorizationDecision`, but `SharedSlotApprovalEvent` currently persists only `approver_id`, not issuer, immutable subject identifier, authentication method, or policy version. The resolver's allowlist is supplied externally. The service design must distinguish current permission to perform a new action from historical evidence that the original event was authorized under the policy version active at that time. A removed approver must not make legitimate historical records unverifiable, and current authorization must not be inferred from a historical allowlist.
+
+### 9.3 Patient-data protection
+
+Approval payloads contain patient identifiers. The SQLite prototype stores payload bytes without encryption. All test records are synthetic. Before any real patient identifiers are persisted, specify data minimization, encryption at rest, key custody, service/database ACLs, encrypted backups, retention, access auditing and breach recovery. Do not place real patient data in GitHub tests, source fixtures, logs or diagnostic output.
+
+### 9.4 Store-to-ledger composition
+
+The SQLite adapter accepts opaque bytes and does not itself parse or semantically validate `SharedSlotApprovalEvent` records. A future trusted service must canonicalize each event, verify event type/identity/timestamp/fingerprint and append it under the same authoritative trust boundary. The generic store passing tests is not proof that the approval domain rules are correctly composed.
