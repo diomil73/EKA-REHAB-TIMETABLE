@@ -3519,3 +3519,12 @@ Live code/test commit `645d46f4c3e23bc54de4abdb705bd628a85811ea`; exact CI run `
 Operator synced safely to the branch tip and ran the three focused test files: `Tests/test_shared_slot_approval_ledger.py`, `Tests/test_recurring_shared_slots.py`, `Tests/test_recurring_conflicts.py`. Result: **95 passed in 1.26s**, actual pytest exit code **0**, `SHARED_SLOT_APPROVAL_FINAL_TESTS=GREEN`. This closes the focused PC verification gate for the current pure-Python shared-slot approval model and canonical hash-chained event-history codec.
 
 Next source-only step: specify trusted approver identity/authorization and durable append-only storage/recovery contracts before implementing adapters. Required boundaries include independent protection of the event-chain head, exclusive storage ownership, atomic append/commit, replay/idempotency, and fail-closed recovery from partial/corrupt writes. The existing SHA-256 chain alone is not authentication or secure persistence. No Excel/VBA/workbook/worksheet/bridge/UserForm/Grouped Save integration; no production workbook or patient data touched. Grouped Save remains disabled.
+
+
+## 2026-12-02 — Approval codec PC GREEN; trust/persistence architecture proposal added
+
+Operator PC focused verification: **95 passed in 1.26s**, actual pytest exit code 0, `SHARED_SLOT_APPROVAL_FINAL_TESTS=GREEN`, after safe sync. This verifies the current pure-Python approval ledger, recurring shared-slot validator/conflict tests, effective-schedule fingerprint and canonical event-history codec. Three focused files only; no full regression rerun.
+
+Added source-only architecture proposal `Documentation/SHARED_SLOT_APPROVAL_TRUST_AND_PERSISTENCE_DESIGN_20261202.md`. It documents the current trust boundary (caller-supplied approver allowlist, plain SHA-256 chain), reviews existing workbook event-store and verifier-attestation patterns, and specifies candidate protected Windows identity + external durable store requirements, atomic append/recovery semantics and synthetic failure tests. No runtime identity or persistence adapter was implemented. The deployment choice remains unresolved: separate Windows accounts vs shared login, and single-PC vs multi-PC approval use.
+
+Next step: obtain only those two deployment facts before selecting an identity/storage implementation. Until then, keep all current approval logic disconnected from Excel persistence and Grouped Save. No workbook/VBA/patient data changed; Grouped Save remains disabled.
