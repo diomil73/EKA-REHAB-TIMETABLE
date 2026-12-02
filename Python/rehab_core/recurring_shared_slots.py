@@ -29,6 +29,9 @@ class RecurringSharedSlotApproval:
     start_time: time
     duration_minutes: int
     patient_ids: frozenset[str] = field(repr=False)
+    treatment_classes: frozenset[str] = field(default_factory=lambda: frozenset({"ΦΘ"}))
+    decision: str = "APPROVED_SHARED"
+    provenance: str = ""
     resource_role: str = "PHYSIOTHERAPIST"
 
     def __post_init__(self) -> None:
@@ -37,11 +40,20 @@ class RecurringSharedSlotApproval:
             or not self.therapist_id.strip()
             or not isinstance(self.weekday, RehabWeekday)
             or not isinstance(self.start_time, time)
-            or not isinstance(self.duration_minutes, int)
+            or type(self.duration_minutes) is not int
             or self.duration_minutes <= 0
             or not isinstance(self.patient_ids, frozenset)
             or len(self.patient_ids) < 2
             or any(not isinstance(pid, str) or not pid.strip() for pid in self.patient_ids)
+            or not isinstance(self.treatment_classes, frozenset)
+            or not self.treatment_classes
+            or any(
+                treatment not in PHYSIOTHERAPIST_RESOURCE_TREATMENTS
+                for treatment in self.treatment_classes
+            )
+            or self.decision != "APPROVED_SHARED"
+            or not isinstance(self.provenance, str)
+            or not self.provenance.strip()
             or self.resource_role != "PHYSIOTHERAPIST"
         ):
             raise RecurringSharedSlotError("Invalid recurring shared-slot approval")
@@ -85,7 +97,10 @@ def review_recurring_shared_slots(
     except (AttributeError, TypeError, ValueError) as exc:
         raise RecurringSharedSlotError("Invalid recurring schedule entry") from exc
 
-    groups: dict[tuple[str, RehabWeekday, time, int, str], set[str]] = {}
+    groups: dict[
+        tuple[str, RehabWeekday, time, int, str],
+        tuple[set[str], set[str]],
+    ] = {}
     for index, (left, day, left_duration, provider) in enumerate(expanded):
         for right, right_day, right_duration, right_provider in expanded[index + 1:]:
             if day != right_day or provider != right_provider:
@@ -101,15 +116,19 @@ def review_recurring_shared_slots(
                     "SAFETY STOP: Staggered or duration-mismatched provider overlap"
                 )
             key = (provider, day, left.start_time, left_duration, "PHYSIOTHERAPIST")
-            groups.setdefault(key, set()).update(
-                (left.patient_id.strip(), right.patient_id.strip())
-            )
+            members, treatment_classes = groups.setdefault(key, (set(), set()))
+            members.update((left.patient_id.strip(), right.patient_id.strip()))
+            treatment_classes.update((left.treatment, right.treatment))
 
     collisions = {
-        key: frozenset(members)
-        for key, members in groups.items() if len(members) > 1
+        key: (frozenset(members), frozenset(treatment_classes))
+        for key, (members, treatment_classes) in groups.items()
+        if len(members) > 1
     }
-    accepted: dict[tuple[str, RehabWeekday, time, int, str], frozenset[str]] = {}
+    accepted: dict[
+        tuple[str, RehabWeekday, time, int, str],
+        tuple[frozenset[str], frozenset[str]],
+    ] = {}
     rejected = 0
     for approval in approvals:
         if not isinstance(approval, RecurringSharedSlotApproval):
@@ -125,18 +144,23 @@ def review_recurring_shared_slots(
         if key in accepted:
             rejected += 1
         else:
-            accepted[key] = frozenset(pid.strip() for pid in approval.patient_ids)
+            accepted[key] = (
+                frozenset(pid.strip() for pid in approval.patient_ids),
+                frozenset(approval.treatment_classes),
+            )
 
     rejected += sum(
-        members != collisions.get(key) for key, members in accepted.items()
+        approval_value != collisions.get(key)
+        for key, approval_value in accepted.items()
     )
     missing = sum(
-        accepted.get(key) != members for key, members in collisions.items()
+        accepted.get(key) != expected
+        for key, expected in collisions.items()
     )
     report = RecurringSharedSlotReport(
         shared_slot_count=len(collisions),
         matched_approval_count=sum(
-            accepted.get(key) == members for key, members in collisions.items()
+            accepted.get(key) == expected for key, expected in collisions.items()
         ),
         rejected_approval_count=rejected,
         unapproved_slot_count=missing,
