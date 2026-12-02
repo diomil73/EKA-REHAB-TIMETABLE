@@ -5,8 +5,8 @@ Pure validation only: no Excel I/O, persistence, or Grouped Save integration.
 from __future__ import annotations
 
 from dataclasses import dataclass, field
-from datetime import time
-from typing import Iterable
+from datetime import datetime, time
+from typing import Iterable, Mapping
 
 from .day_patterns import RehabWeekday, parse_day_pattern
 from .models import BaseScheduleEntry
@@ -69,6 +69,97 @@ class RecurringSharedSlotReport:
     @property
     def ready(self) -> bool:
         return not self.rejected_approval_count and not self.unapproved_slot_count
+
+
+
+APPROVAL_RECORD_FIELDS = (
+    "Therapist",
+    "Weekday",
+    "StartTime",
+    "DurationMinutes",
+    "PatientIDs",
+    "ResourceRole",
+    "TreatmentClasses",
+    "Decision",
+    "Provenance",
+)
+
+
+def _approval_time(value: object) -> time:
+    if isinstance(value, time):
+        return value.replace(second=0, microsecond=0)
+    if isinstance(value, datetime):
+        return value.time().replace(second=0, microsecond=0)
+    if isinstance(value, str):
+        try:
+            return time.fromisoformat(value.strip())
+        except ValueError as exc:
+            raise RecurringSharedSlotError("Invalid shared-slot approval time") from exc
+    raise RecurringSharedSlotError("Invalid shared-slot approval time")
+
+
+def _approval_tokens(value: object, *, field_name: str) -> frozenset[str]:
+    if not isinstance(value, str) or not value.strip():
+        raise RecurringSharedSlotError(f"Invalid shared-slot approval {field_name}")
+    tokens = tuple(token.strip() for token in value.split(";"))
+    if any(not token for token in tokens) or len(set(tokens)) != len(tokens):
+        raise RecurringSharedSlotError(f"Invalid shared-slot approval {field_name}")
+    return frozenset(tokens)
+
+
+def parse_recurring_shared_slot_approvals(
+    records: Iterable[Mapping[str, object]],
+) -> tuple[RecurringSharedSlotApproval, ...]:
+    """Parse canonical approval records without reading or writing a workbook.
+
+    Each record must have exactly APPROVAL_RECORD_FIELDS. PatientIDs and
+    TreatmentClasses are semicolon-separated exact sets. Blank rows are ignored;
+    malformed, partial, extra-field or duplicate-token rows fail closed.
+    """
+    parsed: list[RecurringSharedSlotApproval] = []
+    try:
+        for record in records:
+            if not isinstance(record, Mapping):
+                raise RecurringSharedSlotError("Invalid shared-slot approval record")
+            if all(value is None or str(value).strip() == "" for value in record.values()):
+                continue
+            if set(record) != set(APPROVAL_RECORD_FIELDS):
+                raise RecurringSharedSlotError("Shared-slot approval fields differ from contract")
+            weekday_value = record["Weekday"]
+            if isinstance(weekday_value, RehabWeekday):
+                weekday = weekday_value
+            elif isinstance(weekday_value, str):
+                days = parse_day_pattern(weekday_value)
+                if len(days) != 1:
+                    raise RecurringSharedSlotError("Approval must name exactly one weekday")
+                weekday = next(iter(days))
+            else:
+                raise RecurringSharedSlotError("Invalid shared-slot approval weekday")
+            duration = record["DurationMinutes"]
+            if type(duration) is not int:
+                raise RecurringSharedSlotError("Invalid shared-slot approval duration")
+            patient_ids = _approval_tokens(record["PatientIDs"], field_name="PatientIDs")
+            treatment_classes = _approval_tokens(
+                record["TreatmentClasses"], field_name="TreatmentClasses"
+            )
+            parsed.append(
+                RecurringSharedSlotApproval(
+                    therapist_id=str(record["Therapist"] or ""),
+                    weekday=weekday,
+                    start_time=_approval_time(record["StartTime"]),
+                    duration_minutes=duration,
+                    patient_ids=patient_ids,
+                    treatment_classes=treatment_classes,
+                    decision=str(record["Decision"] or ""),
+                    provenance=str(record["Provenance"] or ""),
+                    resource_role=str(record["ResourceRole"] or ""),
+                )
+            )
+    except RecurringSharedSlotError:
+        raise
+    except (AttributeError, TypeError, ValueError) as exc:
+        raise RecurringSharedSlotError("Invalid shared-slot approval record") from exc
+    return tuple(parsed)
 
 
 def review_recurring_shared_slots(
