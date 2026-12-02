@@ -902,8 +902,9 @@ def _write_verified_evidence_manifest(
 ) -> Path:
     """Record closed native XLSM artifacts; this is not operational acceptance."""
     if len(outputs) != expected_count or len({str(p.resolve()) for p in outputs.values()}) != expected_count:
+        expected_label = "eight" if expected_count == 8 else str(expected_count)
         raise SyntheticPatientProgramNativeError(
-            f"Expected {expected_count} distinct native synthetic output files"
+            f"Expected {expected_label} distinct native synthetic output files"
         )
     evidence = {}
     for case, path in outputs.items():
@@ -1046,9 +1047,7 @@ def diagnose_synthetic_grouped_nonrollback_transaction(
         _overlap_with_unchanged_treatment_response(),
         "Grouped patient programme contains overlapping treatment intervals",
     )
-    legacy_only_overlap_rejection = _run_legacy_only_overlap_rejection(
-        outputs["reject_legacy_only_overlap"],
-    )
+    legacy_only_overlap_rejection = _run_legacy_only_overlap_rejection(outputs["reject_legacy_only_overlap"])
     evidence_manifest = _write_verified_evidence_manifest(
         output,
         outputs,
