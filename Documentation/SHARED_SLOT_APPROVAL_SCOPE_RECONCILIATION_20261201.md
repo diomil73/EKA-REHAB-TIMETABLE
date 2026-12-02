@@ -239,3 +239,12 @@ Implementation commit: `9e9c7e0e109cfd3fc87b02df6079ddd54c64040f`; tests commit:
 GitHub Actions run `46969752161` completed **4/4 jobs SUCCESS** after the fingerprint implementation and tests. Full Python regression: **3,316 passed** on Windows and **3,316 passed** on Ubuntu; both synthetic safety jobs succeeded. This verifies the new deterministic fingerprint helper and its focused tests at CI level.
 
 The remaining immediate verification gate is operator-local focused testing on the synchronized PC checkout. The latest source/test commits are `9e9c7e0e109cfd3fc87b02df6079ddd54c64040f` and `1b702abdc946b157964d8de3ac7fb3872c94bc68`; documentation checkpoints follow. This does not yet verify the local PC environment or any Excel/COM integration.
+
+
+### Operator PC focused verification — 2026-12-02
+
+The operator reports the focused command covering `Tests/test_shared_slot_approval_ledger.py`, `Tests/test_recurring_shared_slots.py`, and `Tests/test_recurring_conflicts.py` completed with **86 passed in 1.73s**, actual pytest exit code **0**, and `SHARED_SLOT_FINAL_FOCUSED_TESTS=GREEN`. This is the first operator-PC confirmation for the effective-schedule fingerprint helper and the current three-module approval/conflict selection. It is not Excel COM, persistent storage, trusted approver authentication, bridge/UserForm integration or operational acceptance.
+
+The exact branch tip at this checkpoint is documentation commit `5e953f9f6b7b22750fb96dc5ce4c225a2bfd4c68`; the fingerprint executable/test commits are `9e9c7e0e109cfd3fc87b02df6079ddd54c64040f` and `1b702abdc946b157964d8de3ac7fb3872c94bc68`. Exact CI run `46969752161`: 4/4 SUCCESS, **3,316 passed** on Windows and **3,316 passed** on Ubuntu; synthetic safety succeeded on both.
+
+Next source-only hardening candidate: define a versioned canonical event-history encoding/decoder (and tamper-evident chain if its contract can be made deterministic) with strict schema, duplicate/unknown-field rejection, round-trip and corruption tests. It must remain explicit that hashes detect accidental/unauthorized edits only when the trusted head is protected; they do not authenticate the approver or make a local workbook a secure store. No Excel worksheet/persistence adapter should be connected until the trusted identity source, storage ownership, atomic append semantics and recovery policy are specified. Grouped Save remains disabled.
