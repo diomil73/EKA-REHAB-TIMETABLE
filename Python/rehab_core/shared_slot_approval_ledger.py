@@ -140,7 +140,6 @@ def resolve_active_shared_slot_approvals(
         (event.event_id, event.approval)
         for event_id, event in approval_events.items()
         if event_id not in revoked
-        for event in (approval_events[event_id],)
     ]
     keys: set[tuple[object, ...]] = set()
     for _, approval in active:
