@@ -132,3 +132,18 @@ The new module defines immutable `AuthenticatedApprover` and `ApprovalAuthorizat
 Exact-HEAD CI run `46975472193`, commit `d6e27db6f64734fe6a14960ed63b9a1a917390fe`: **4/4 SUCCESS**. Full Python regression: **3,339 passed / 31 warnings on Windows** and **3,339 passed / 31 warnings on Ubuntu**. Both synthetic safety jobs: **233 passed** each. The prior operator-PC 95-pass result covers the ledger/codec, not this newly added trust adapter contract. Next PC gate: safely sync to the latest documentation-updated branch tip and run only `Tests/test_shared_slot_approval_trust.py`; preserve full output and actual exit code.
 
 **Important boundary:** no real Windows SID reader, external identity provider, protected role registry, signing/HMAC key provider or persistence adapter has been implemented. The protocol is a seam and a fail-closed default, not authentication. The provider object must be installed by trusted application composition, never supplied by workbook/UI data. The module is not wired to the approval ledger, workbook, bridge, UserForm or Grouped Save.
+
+
+## 11. Operator PC verification of trust adapter contract
+
+After collision-guarded fast-forward to branch tip `c51a3c87d10fb01f398562feffc79baf4bf5e91f`, operator ran only `Tests/test_shared_slot_approval_trust.py`: **14 passed in 0.71s**, actual exit code **0**, marker `SHARED_SLOT_TRUST_CONTRACT=GREEN`. This closes the focused operator-PC gate for the fail-closed adapter contract. The 95 approval-ledger/codec tests and this 14-test trust-contract suite are separate verification scopes and should not be repeated absent relevant code changes.
+
+The implementation is deliberately only an interface seam plus unavailable default. It does not authenticate a Windows user, consult a protected role registry, verify a cryptographic assertion, or persist an approval. It is not connected to the approval ledger or workbook.
+
+## 12. Next source-only storage contract scope
+
+Before choosing SQLite, a network service or another backend, define a backend-neutral append-store protocol and synthetic reference model. The contract must require an expected-head compare-and-append, unique event IDs, monotonically increasing sequence, atomic event+head commit, deterministic duplicate-event retry, serialized concurrent writers, verified readback, and fail-closed recovery for uncertain commits. The store must bind each event to the authenticated principal and authorization decision produced by the trust boundary; it must not accept actor identity from UI data.
+
+Synthetic fault injection must cover failure before insert, after event staging, before head update, at commit, and after commit before response; reopening must yield either the complete old state or complete new state. Concurrency with the same expected head must allow exactly one writer to commit. A stale/rollback checkpoint, missing integrity key, malformed chain or unavailable trust service must deny approvals. This contract can be specified and tested without deciding a production storage backend.
+
+The deployment questions remain unresolved: separate Windows accounts or shared login; single workstation or multiple workstations. Do not implement a real Windows identity adapter, select local SQLite as production authority, or connect to Excel until those facts and the threat model are confirmed.
