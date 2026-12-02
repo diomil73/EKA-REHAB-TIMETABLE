@@ -22,7 +22,6 @@ from .shared_slot_approval_store_contract import (
     ApprovalStoreRecord,
     ApprovalStoreSnapshot,
     GENESIS_HEAD,
-    SharedSlotApprovalAppendStore,
     SharedSlotApprovalCommitOutcomeUnknown,
     SharedSlotApprovalStoreConflict,
     SharedSlotApprovalStoreError,
@@ -235,7 +234,6 @@ class SQLiteSharedSlotApprovalStore:
             raise SharedSlotApprovalStoreError("Invalid SQLite append request")
 
         connection = self._connect()
-        commit_started = False
         try:
             connection.execute("BEGIN IMMEDIATE")
             snapshot = self._read_snapshot(connection)
@@ -296,7 +294,6 @@ class SQLiteSharedSlotApprovalStore:
                 raise SharedSlotApprovalStoreIntegrityError(
                     "SQLite pre-commit semantic readback mismatch"
                 )
-            commit_started = True
             try:
                 self._commit_transaction(connection)
             except Exception as exc:
