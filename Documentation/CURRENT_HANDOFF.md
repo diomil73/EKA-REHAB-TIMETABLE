@@ -3573,3 +3573,8 @@ New decision record: `Documentation/SHARED_SLOT_APPROVAL_ANTI_ROLLBACK_ARCHITECT
 ### Windows service feasibility preflight
 
 Prepared read-only diagnostic `Python/tools/diagnose_shared_slot_service_prerequisites.py` with mocked tests in `Tests/test_diagnose_shared_slot_service_prerequisites.py`. At the next Windows-PC session run `python Python/tools/diagnose_shared_slot_service_prerequisites.py`. It performs no installation or modification and does not expose username, SID or local paths. Result informs whether local Windows service architecture is feasible; it does not itself approve or install the service.
+
+
+## Latest verified checkpoint — 2026-12-02
+
+Branch tip `8c8f85773b71debafadc3329e09b509aed74b832`, GitHub Actions run `46979394794`: **4/4 jobs SUCCESS**. Windows full regression 3,395 passed / 30 warnings; Ubuntu full regression 3,395 passed / 32 warnings; synthetic safety 233 passed on each OS. This includes the SQLite adapter prototype, explicit full-snapshot rollback limitation test, stricter SQLite schema/WAL/quick-check validation, and mocked read-only Windows service preflight. No operator-PC verification or production service integration has occurred. Next PC-only action is the read-only command `python Python/tools/diagnose_shared_slot_service_prerequisites.py`. Do not repeat the completed full CI suites without relevant code changes. Grouped Save remains disabled.
