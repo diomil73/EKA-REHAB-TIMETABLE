@@ -265,3 +265,25 @@ def test_sqlite_duplicate_event_identity_casefolds_unicode(tmp_path):
     assert store.append_if_head_matches(
         ApprovalStoreAppend("STRASSE", b"same", snapshot.sequence, snapshot.head_hash)
     ).event_id == "Straße"
+
+
+def test_restoring_an_older_complete_valid_database_is_not_detected_without_monotonic_anchor(tmp_path):
+    """Executable evidence of the documented anti-rollback limitation."""
+    import sqlite3
+    import shutil
+
+    path = tmp_path / "approval-ledger.sqlite3"
+    backup_path = tmp_path / "older-valid-backup.sqlite3"
+    provider = SyntheticCheckpointProvider()
+    store = make_store(path, provider)
+
+    with sqlite3.connect(path) as source, sqlite3.connect(backup_path) as backup:
+        source.backup(backup)
+
+    store.append_if_head_matches(make_request(store, "EV-1", b"newer committed event"))
+    assert store.read_verified_snapshot().sequence == 1
+
+    # Simulate restoration of a complete, internally valid older DB snapshot.
+    shutil.copyfile(backup_path, path)
+    reopened = make_store(path, provider)
+    assert reopened.read_verified_snapshot().sequence == 0
