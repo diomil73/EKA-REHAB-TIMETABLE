@@ -7,7 +7,7 @@ from an independently protected identity/authorization source.
 from __future__ import annotations
 
 from dataclasses import dataclass
-from datetime import datetime
+from datetime import datetime, time
 import hashlib
 import json
 from typing import Iterable
