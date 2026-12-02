@@ -3563,3 +3563,8 @@ Added `Python/rehab_core/shared_slot_approval_sqlite_store.py` and `Tests/test_s
 ### Anti-rollback gap explicitly tested
 
 Added a synthetic test that restores a complete older valid SQLite snapshot and demonstrates that the current stateless checkpoint provider cannot detect full-database rollback. This is a deliberately passing test documenting a production-blocking limitation. A protected monotonic anchor and crash-recovery protocol remain required. First SQLite CI exposed two classification issues, now corrected; rerun exact-head CI is pending.
+
+
+## Anti-rollback architecture and integration blockers
+
+New decision record: `Documentation/SHARED_SLOT_APPROVAL_ANTI_ROLLBACK_ARCHITECTURE_20261202.md`. It recommends evaluating a local Windows service as the authoritative approval writer, with remote service as stronger alternative. Before service composition, resolve schedule-fingerprint epoch transitions, persist historical issuer/subject/authentication/policy-version evidence, define encryption/ACL/backup/retention for patient identifiers, and semantically validate approval events before generic-store append. SQLite prototype remains non-production. Exact-head CI for code commit `114d628c729196c3b6dec0b7317e35d428320701` passed 4/4: 3,388 full-suite tests on Windows and Ubuntu; 233 synthetic safety tests on each OS. Documentation-only architecture follow-up is pending exact-head CI.
