@@ -160,7 +160,8 @@ def test_sqlite_commit_then_lost_response_reconciles_by_event_id(tmp_path):
     class CommitThenLoseResponseStore(SQLiteSharedSlotApprovalStore):
         def _commit_transaction(self, connection):
             connection.execute("COMMIT")
-            raise RuntimeError("synthetic lost response after commit")
+            import sqlite3
+            raise sqlite3.OperationalError("synthetic lost response after commit")
 
     provider = SyntheticCheckpointProvider()
     store = make_store(path, provider, CommitThenLoseResponseStore)
