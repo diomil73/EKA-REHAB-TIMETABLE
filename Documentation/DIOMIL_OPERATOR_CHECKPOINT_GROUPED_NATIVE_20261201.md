@@ -443,3 +443,28 @@ The operator ran the focused test file after synchronizing the selector. Result:
 Fix commit: `317370f09b48f7af7c6c78fa1cc58612e8801d10`.
 
 **Next:** synchronize this commit and rerun only `Tests/test_diagnose_patient_program_transaction_synthetic_native.py`. Do not run native Excel until it passes. If green, run the seven-case native selector once in a fresh output directory. No native test was run as part of this correction. No rollback case was invoked and Grouped Save remains disabled.
+
+
+## 2026-12-02 — Stage 8 seven-case non-rollback native result
+
+Operator-confirmed native execution on Windows Excel:
+- Synchronized HEAD: `afdae646a37671a463240ac94f809e9c084429b3`.
+- Output directory: `Excel/previews/DIOMIL_GROUPED_NONROLLBACK_STAGE8_20261202_214847_033`.
+- `SEVEN NON-ROLLBACK SYNTHETIC GROUPED CASES GREEN`.
+- `Rollback case was NOT invoked: YES`.
+- `STAGE8_EXIT_CODE=0`; `STAGE8_NONROLLBACK_NATIVE=GREEN`.
+- Seven-case evidence manifest:
+  `DIOMIL_SYNTH_GROUPED_NONROLLBACK_EVIDENCE.json`.
+
+All seven preserved synthetic workbooks:
+1. `DIOMIL_SYNTH_GROUPED_SINGLE_20261202_214849_047817.xlsm`
+2. `DIOMIL_SYNTH_GROUPED_MULTI_20261202_214849_047817.xlsm`
+3. `DIOMIL_SYNTH_GROUPED_EFA_REPEAT_20261202_214849_047817.xlsm`
+4. `DIOMIL_SYNTH_GROUPED_MIXED_CLEAR_20261202_214849_047817.xlsm`
+5. `DIOMIL_SYNTH_GROUPED_REJECT_CLEAR_SLOT_20261202_214849_047817.xlsm`
+6. `DIOMIL_SYNTH_GROUPED_REJECT_UNCHANGED_OVERLAP_20261202_214849_047817.xlsm`
+7. `DIOMIL_SYNTH_GROUPED_REJECT_LEGACY_ONLY_OVERLAP_20261202_214849_047817.xlsm`
+
+This closes the seven non-rollback synthetic native cases at this code state, alongside the separately evidenced Stage 7 rollback-only synthetic case. Together they provide coverage of the eight intended synthetic scenarios, but the original default eight-case harness has not been rerun as one combined execution. Do not claim production/operational acceptance or actual UserForm Save integration.
+
+**Next engineering gate:** inspect the exact current UserForm save path and transaction call boundary against the existing source and tests; determine whether the grouped transaction is already wired and whether any blocker remains. Add/adjust focused source-contract tests as needed, then perform a disposable native UserForm integration diagnostic only if it can avoid production workbooks. Do not enable the production Save button or test against live patient data until the integration and safety gates are independently proven. Preserve the Stage 7 and Stage 8 artifacts. Avoid repeating the 32 selector tests or Stage 7/8 native runs unchanged.
