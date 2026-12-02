@@ -3,10 +3,12 @@ from datetime import time
 import pytest
 
 from rehab_core.day_patterns import RehabWeekday
+from rehab_core.models import BaseScheduleEntry
 from rehab_core.recurring_shared_slots import RecurringSharedSlotApproval
 from rehab_core.shared_slot_approval_ledger import (
     SharedSlotApprovalEvent,
     SharedSlotLedgerError,
+    fingerprint_effective_shared_slot,
     resolve_active_shared_slot_approvals,
 )
 
@@ -202,3 +204,51 @@ def test_only_original_approver_may_revoke_an_approval():
 def test_revoked_event_id_preserves_original_canonical_case():
     report = resolve((approve("Ev-MixedCase"), revoke(target="ev-mixedcase")))
     assert report.revoked_event_ids == ("Ev-MixedCase",)
+
+
+def effective_entries():
+    return (
+        BaseScheduleEntry(
+            base_entry_id="BASE-1", patient_id="SYNTH-P1", treatment="ΦΘ",
+            start_time=time(9), day_pattern="Δ", therapist_id="SYNTH-PT",
+        ),
+        BaseScheduleEntry(
+            base_entry_id="BASE-2", patient_id="SYNTH-P2", treatment="ΦΘ",
+            start_time=time(9), day_pattern="Δ", therapist_id="SYNTH-PT",
+        ),
+    )
+
+
+def test_effective_schedule_fingerprint_is_stable_under_input_order():
+    entries = effective_entries()
+    value = approval("SYNTH-P1", "SYNTH-P2")
+    assert fingerprint_effective_shared_slot(entries, value) == (
+        fingerprint_effective_shared_slot(tuple(reversed(entries)), value)
+    )
+
+
+def test_effective_schedule_fingerprint_binds_exact_patient_membership():
+    value = approval("SYNTH-P1", "SYNTH-P2")
+    changed = (
+        effective_entries()[0],
+        BaseScheduleEntry(
+            base_entry_id="BASE-3", patient_id="SYNTH-P3", treatment="ΦΘ",
+            start_time=time(9), day_pattern="Δ", therapist_id="SYNTH-PT",
+        ),
+    )
+    with pytest.raises(SharedSlotLedgerError, match="membership"):
+        fingerprint_effective_shared_slot(changed, value)
+
+
+def test_effective_schedule_fingerprint_changes_when_overlapping_resource_is_added():
+    entries = effective_entries()
+    value = approval("SYNTH-P1", "SYNTH-P2")
+    before = fingerprint_effective_shared_slot(entries, value)
+    changed = entries + (
+        BaseScheduleEntry(
+            base_entry_id="BASE-3", patient_id="SYNTH-P3", treatment="ΦΘ",
+            start_time=time(9, 30), day_pattern="Δ", therapist_id="SYNTH-PT",
+        ),
+    )
+    after = fingerprint_effective_shared_slot(changed, value)
+    assert before != after
