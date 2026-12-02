@@ -3583,3 +3583,8 @@ Branch tip `8c8f85773b71debafadc3329e09b509aed74b832`, GitHub Actions run `46979
 ## Latest exact-head CI checkpoint — 2026-12-02
 
 Commit `470c366da9403ca1a19e604e6ea5b6b875a7b41f`, run `46979777200`: **4/4 jobs SUCCESS**. Windows full regression including the native read-only Windows service preflight: 3,396 passed / 29 warnings. Ubuntu full regression: 3,395 passed / 1 Windows-only test skipped / 31 warnings. Synthetic safety: 233 passed on both OSes. The preflight was exercised on Windows CI but target-PC permissions are still unknown. Next PC-only step: run `python Python/tools/diagnose_shared_slot_service_prerequisites.py`. No service installed; no Excel/VBA integration; Grouped Save remains disabled.
+
+
+### New design decision record
+
+`Documentation/SHARED_SLOT_APPROVAL_EVENT_EPOCH_AND_PROVENANCE_20261202.md` specifies the unresolved schedule-fingerprint epoch lifecycle, historical issuer/subject/authentication/policy-version evidence, patient-payload encryption and safe legacy migration. Design only; no event schema or resolver behavior changed. Read this before implementing the trust/service coordinator.
