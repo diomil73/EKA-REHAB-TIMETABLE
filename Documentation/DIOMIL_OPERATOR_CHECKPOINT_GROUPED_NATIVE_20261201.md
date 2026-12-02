@@ -468,3 +468,24 @@ All seven preserved synthetic workbooks:
 This closes the seven non-rollback synthetic native cases at this code state, alongside the separately evidenced Stage 7 rollback-only synthetic case. Together they provide coverage of the eight intended synthetic scenarios, but the original default eight-case harness has not been rerun as one combined execution. Do not claim production/operational acceptance or actual UserForm Save integration.
 
 **Next engineering gate:** inspect the exact current UserForm save path and transaction call boundary against the existing source and tests; determine whether the grouped transaction is already wired and whether any blocker remains. Add/adjust focused source-contract tests as needed, then perform a disposable native UserForm integration diagnostic only if it can avoid production workbooks. Do not enable the production Save button or test against live patient data until the integration and safety gates are independently proven. Preserve the Stage 7 and Stage 8 artifacts. Avoid repeating the 32 selector tests or Stage 7/8 native runs unchanged.
+
+
+## 2026-12-02 — Post-Stage-8 exact UserForm wiring re-audit
+
+After the operator-reported Stage 8 GREEN, the current branch source was re-read. The original wiring audit remains accurate:
+- `UpdateDraftStatus`: `cmdSaveProgram.Enabled = (DraftIsComplete() And Not HasMultipleCurrentGroups())`.
+- `cmdSaveProgram_Click`: calls `SavePatientProgramAtomic`, not `PersistGroupedPatientProgram`.
+- `cmdValidateGroups_Click`: uses `ExpandPatientProgramGroups` and explicitly states that no Excel save occurred.
+- `PersistGroupedPatientProgram` exists in the separate native transaction module, with no UserForm caller.
+- The focused form tests still assert that the transaction is not wired and multi-group Save remains fail-closed.
+
+Therefore Stage 7 + Stage 8 close the separate synthetic transaction scenarios only. They do not prove UserForm interaction, bridge-to-VBA call routing, or the end-user save/reopen round trip.
+
+Before wiring, the following operational contracts remain unresolved and must not be inferred:
+1. Whether a persisted Robot provider name reserves physiotherapist capacity for cross-patient recurring conflicts, given the automatic solver treats Robot as providerless while weekly storage requires a provider.
+2. Exact recurring shared-slot authorization: provider/resource identity and role, weekday, exact time, exact current PatientID membership, treatment/resource class, duration/overlap semantics, decision and provenance. Existing trial-admission and afternoon-only approval precedents are not automatically applicable.
+3. Policy for CLEAR-only / all-program-empty: active patient with no treatments versus programme deactivation versus patient deletion/archive.
+4. Cross-patient conflict validation over the effective all-patient schedule (weekly-over-legacy overlay) is not connected to the native transaction.
+5. Current in-memory rollback does not cover failure of `ThisWorkbook.Save` or process crash; do not claim crash durability.
+
+Next safe sequence: document/settle the business rules; implement role-aware all-patient validation with positive/negative synthetic tests; design explicit Save-failure recovery; build a disposable native UserForm interaction diagnostic that exercises validation and save/reopen without production data; only then wire the production form Save path and run the complete disposable round trip. Keep multi-group Save disabled until all gates pass.
