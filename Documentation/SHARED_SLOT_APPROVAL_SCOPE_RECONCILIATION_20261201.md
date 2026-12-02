@@ -153,3 +153,16 @@ Code commit: `639faab66f875e4dc7dd79dfdea67f8a6c6e2203`; test commit: `62fb6b526
 The operator reports `APPROVAL_PARSER_TESTS=GREEN` for the preceding parser commit. This newer identity-hardening/composed-review change is a distinct delta and is **not yet operator-tested**. GitHub Actions run `46965601413` was queued at the time of this checkpoint; await its full completion and inspect every job plus full-regression counts before treating it as CI GREEN.
 
 The review seam still accepts entries and approval records as inputs. It does not read or create a workbook worksheet, authenticate the approver, persist approval provenance, or connect to the bridge/UserForm/Grouped Save. A durable approval-record source and authorized approval workflow remain open design gates. No patient-care workbook was changed. Grouped Save remains disabled.
+
+
+## 2026-12-02 — Operator confirms composed shared-slot review GREEN; parser canonicalization tightened
+
+The operator reports `SHARED_SLOT_REVIEW_TESTS=GREEN` after syncing and running the focused recurring shared-slot/review test selection. This covers the composed `review_recurring_shared_slot_records(entries, records)` entry point and the identity-hardening delta at that point.
+
+GitHub Actions run `46965601413` subsequently completed **4/4 jobs SUCCESS**. Complete Python regression: **3,286 passed** on Windows and **3,286 passed** on Ubuntu; both synthetic safety jobs succeeded.
+
+A further source review identified fail-open canonicalization details in the parser: semicolon tokens were stripped before validation, case-fold-equivalent duplicate tokens could pass the token helper, and time/datetime objects with seconds or microseconds were silently truncated. Tightened the parser to reject surrounding whitespace in tokens, case-fold duplicates, and sub-minute time objects. Added targeted tests for patient/treatment token canonicalization and time/datetime precision.
+
+Latest strictness commits: implementation `771153a464f02e741a21119733fd22d7110307e8`; tests `f649cba2b06cf474b6b37b55d2e45be24e586913`, cleanup `519d562395eaa9dd5258617295d1c5bb2c327320`.
+
+**Verification boundary:** operator GREEN and 3,286-pass CI apply to the immediately preceding composed-review version, not these newest parser strictness changes. No workflow run was returned for the newest commits when checked. Next PC gate is safe fast-forward to the exact branch tip, then run only `Tests/test_recurring_shared_slots.py` and `Tests/test_recurring_conflicts.py`, recording full output and actual exit code. This remains a pure parser/review primitive: no worksheet persistence, approver authentication, Excel reader integration, bridge, UserForm or Grouped Save. No patient-care workbook changed. Grouped Save remains disabled.
