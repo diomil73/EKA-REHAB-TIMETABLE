@@ -198,3 +198,8 @@ Exact branch-tip CI run `46979394794`, head `8c8f85773b71debafadc3329e09b509aed7
 - Synthetic Ubuntu safety: **233 passed**.
 
 This closes the CI verification gate for the current SQLite adapter prototype, explicit rollback-limitation test, strict SQLite schema/WAL/quick-check guards and read-only Windows service preflight. It does **not** close the operator-PC gate, production key custody, anti-rollback service, patient-data protection, domain-event composition, or Excel integration. Do not repeat these full CI suites unless relevant code changes.
+
+
+## 15. Event lifecycle and historical provenance design
+
+See `Documentation/SHARED_SLOT_APPROVAL_EVENT_EPOCH_AND_PROVENANCE_20261202.md` before any event-schema or resolver changes. It specifies an auditable schedule-epoch transition, current-versus-historical authorization evidence, encrypted patient payloads and versioned legacy migration. This is design only; the existing fail-closed resolver and event schema are unchanged.
