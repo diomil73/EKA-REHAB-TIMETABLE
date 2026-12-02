@@ -67,7 +67,13 @@ class SQLiteSharedSlotApprovalStore:
         )
         connection.execute(f"PRAGMA busy_timeout={self._busy_timeout_ms}")
         connection.execute("PRAGMA foreign_keys=ON")
-        connection.execute("PRAGMA synchronous=FULL")
+        try:
+            connection.execute("PRAGMA synchronous=FULL")
+        except sqlite3.DatabaseError as exc:
+            connection.close()
+            raise SharedSlotApprovalStoreIntegrityError(
+                "SQLite database file is malformed or corrupt"
+            ) from exc
         return connection
 
     def _initialize_or_validate(self) -> None:
@@ -296,7 +302,7 @@ class SQLiteSharedSlotApprovalStore:
                 )
             try:
                 self._commit_transaction(connection)
-            except Exception as exc:
+            except sqlite3.Error as exc:
                 raise SharedSlotApprovalCommitOutcomeUnknown(
                     "SQLite commit outcome is unknown; reopen and reconcile by event ID"
                 ) from exc
