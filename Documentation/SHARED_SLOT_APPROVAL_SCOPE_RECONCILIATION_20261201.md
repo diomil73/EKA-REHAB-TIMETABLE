@@ -120,3 +120,22 @@ Operator reports `HARDENED_SHARED_SLOT_TESTS=GREEN` after syncing the hardened b
 Exact executable commit: `c71956a2cd63cdff98c2c641606e7d79fe337315`. Exact GitHub Actions run `46963948849`: **4/4 jobs SUCCESS**. Full Python regression: **3,263 passed** on Windows and **3,263 passed** on Ubuntu. Synthetic safety jobs also succeeded on both operating systems. This is source/test CI evidence plus operator focused-test confirmation; it is not Excel COM, approval-sheet persistence, bridge/UserForm integration or operational acceptance.
 
 The live branch subsequently contains two documentation-only commits. No executable changes were made after the tested code/test commit. The isolated approval primitive remains unconnected to `read_base_schedule()`, bridge, UserForm and Grouped Save. The next safe development step is a read-only/source-only design and tests for a canonical approval-record parser/source contract, including duplicate/stale/unknown-field rejection and exact treatment-class/provenance semantics. Do not assume an approval worksheet already exists in any workbook or create/populate one in a patient-care workbook. Before any runtime integration, define how an authorized approval is recorded, reviewed, invalidated and audited, and how the effective all-patient schedule (weekly-over-legacy overlay) is supplied. Grouped Save remains disabled.
+
+
+## 2026-12-02 — Canonical approval-record parser added; verification pending
+
+Following operator GREEN and 4/4 CI for the isolated approval validator, added a pure parser `parse_recurring_shared_slot_approvals()` and canonical field contract `APPROVAL_RECORD_FIELDS`. Each nonblank record must contain exactly:
+`Therapist | Weekday | StartTime | DurationMinutes | PatientIDs | ResourceRole | TreatmentClasses | Decision | Provenance`.
+
+The parser:
+- rejects missing or unexpected fields;
+- requires exactly one weekday;
+- accepts minute-precision time values only;
+- requires strict integer duration (Boolean is not accepted);
+- parses exact semicolon-separated PatientID and treatment-class sets, rejecting empty/duplicate tokens;
+- delegates role, treatment-class, decision and provenance validation to the immutable approval contract;
+- skips wholly blank rows and performs no workbook I/O.
+
+Added focused tests for valid parsing, blank-row handling, every missing field, unexpected field, malformed member/treatment sets, multiple weekdays, non-minute time, invalid decision/provenance and role, and Boolean duration. Code commits: `4a4e1e71923fce148a9d2017288d15df33dbb0b4`, `298b6cfc4d6c288a07de169d09dc597b4a110eee`; test commit: `a4caa92bb97e4b132531aec7161bf0eb0c7cf414`.
+
+**Verification status:** parser/tests have NOT yet been run on the operator PC or confirmed by CI. The previous `HARDENED_SHARED_SLOT_TESTS=GREEN` and 3,263-test CI belong to the earlier commit `c71956a2cd63cdff98c2c641606e7d79fe337315`, not this parser addition. Next PC action after safe fast-forward to the exact latest branch HEAD: run only `Tests/test_recurring_shared_slots.py` and `Tests/test_recurring_conflicts.py`, capture full output and actual exit code. This parser is a data-contract primitive only; it is not connected to a workbook sheet, bridge, UserForm or Grouped Save. No approval worksheet should be created/populated in a patient-care workbook. Grouped Save remains disabled.
