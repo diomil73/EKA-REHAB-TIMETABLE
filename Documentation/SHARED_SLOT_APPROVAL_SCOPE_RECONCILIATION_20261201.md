@@ -273,3 +273,12 @@ Implementation commit: `08ad7bc2c948910da556817ad5ed628c7e8bb4bd`; tests commit:
 The first codec CI run `46970835948` exposed a real import defect: the decoder constructed `RehabWeekday` but the module imported only `parse_day_pattern`. Ubuntu full regression reported **2 failed, 3,323 passed**; both failures were the codec round-trip and chain-link tests, each failing with `NameError: RehabWeekday is not defined`. Synthetic safety jobs were GREEN. This run is FAILED and must not be reported as a successful codec verification.
 
 Applied the narrow source correction by importing `RehabWeekday` alongside `parse_day_pattern`. Fix commit: `a11a94d9d31db1e8a730546be6747d00adc51ac1`. The corrected codec remains **UNVERIFIED** pending a fresh exact-HEAD full CI run and operator-PC focused tests. No tests were weakened or removed.
+
+
+## 2026-12-02 — Event-history codec CI GREEN; operator PC verification pending
+
+Exact-HEAD GitHub Actions run `46971616709` for commit `645d46f4c3e23bc54de4abdb705bd628a85811ea` completed **4/4 jobs SUCCESS**. Full Python regression: **3,325 passed / 31 warnings on Windows** and **3,325 passed / 31 warnings on Ubuntu**. Both synthetic safety jobs passed. The second codec CI failure was corrected narrowly by importing `time` alongside `datetime` in `shared_slot_approval_ledger.py`; no test was removed or relaxed.
+
+**Next operator PC gate:** sync safely to exact HEAD `645d46f4c3e23bc54de4abdb705bd628a85811ea` using the collision-guarded fast-forward procedure in `POWERSHELL_OPERATOR_EXECUTION_STANDARD.md`, then run only `Tests/test_shared_slot_approval_ledger.py`, `Tests/test_recurring_shared_slots.py`, and `Tests/test_recurring_conflicts.py`. Preserve complete pytest output and actual exit code. The prior 86-pass operator result predates the event-history codec and is not evidence for this codec.
+
+The event-history codec is still a pure in-memory/canonical JSON model. SHA-256 chaining detects alteration only relative to a trusted independently protected head; it is not an authenticated signature and does not provide durable or tamper-proof storage by itself. Caller-supplied approver allowlist still requires a protected identity/authorization source. No worksheet persistence, storage ownership, atomic append/recovery policy, Excel adapter, VBA, bridge, UserForm or Grouped Save integration exists. Keep Grouped Save disabled.
