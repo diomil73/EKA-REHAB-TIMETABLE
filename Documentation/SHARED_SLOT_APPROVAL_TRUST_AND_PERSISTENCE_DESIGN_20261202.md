@@ -121,3 +121,14 @@ Before coding an identity adapter or storage adapter, confirm the deployment tru
 - Is approval intended to be available only on this PC, or must it work across more than one workstation?
 
 Until these deployment facts are established, keep the current pure model verified and disconnected. The next code change should be a synthetic adapter contract with explicit TRUST_UNAVAILABLE behaviour, not a workbook worksheet or an unprotected JSON file.
+
+
+## 10. Fail-closed adapter contract implemented (provider still unavailable)
+
+Added `Python/rehab_core/shared_slot_approval_trust.py` and `Tests/test_shared_slot_approval_trust.py`.
+
+The new module defines immutable `AuthenticatedApprover` and `ApprovalAuthorizationDecision` records, a `SharedSlotApprovalTrustProvider` protocol, and `require_authorized_shared_slot_approver()`. It requires an authenticated principal from the provider, then a provider-issued authorization decision bound to the exact issuer, immutable subject ID and requested APPROVE/REVOKE action. Missing providers, malformed principals, mismatched decisions, denials and provider failures fail closed. The default `UnavailableSharedSlotApprovalTrustProvider` always denies.
+
+Exact-HEAD CI run `46975472193`, commit `d6e27db6f64734fe6a14960ed63b9a1a917390fe`: **4/4 SUCCESS**. Full Python regression: **3,339 passed / 31 warnings on Windows** and **3,339 passed / 31 warnings on Ubuntu**. Both synthetic safety jobs: **233 passed** each. The prior operator-PC 95-pass result covers the ledger/codec, not this newly added trust adapter contract. Next PC gate: safely sync to the latest documentation-updated branch tip and run only `Tests/test_shared_slot_approval_trust.py`; preserve full output and actual exit code.
+
+**Important boundary:** no real Windows SID reader, external identity provider, protected role registry, signing/HMAC key provider or persistence adapter has been implemented. The protocol is a seam and a fail-closed default, not authentication. The provider object must be installed by trusted application composition, never supplied by workbook/UI data. The module is not wired to the approval ledger, workbook, bridge, UserForm or Grouped Save.
