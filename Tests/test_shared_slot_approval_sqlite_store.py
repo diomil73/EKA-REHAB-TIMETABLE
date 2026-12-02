@@ -283,7 +283,12 @@ def test_restoring_an_older_complete_valid_database_is_not_detected_without_mono
     store.append_if_head_matches(make_request(store, "EV-1", b"newer committed event"))
     assert store.read_verified_snapshot().sequence == 1
 
-    # Simulate restoration of a complete, internally valid older DB snapshot.
+    # Simulate restoring the DB backup as a coherent file set: stale WAL/SHM
+    # sidecars from the newer database must not be mixed with the older backup.
+    for suffix in ("-wal", "-shm"):
+        sidecar = Path(str(path) + suffix)
+        if sidecar.exists():
+            sidecar.unlink()
     shutil.copyfile(backup_path, path)
     reopened = make_store(path, provider)
     assert reopened.read_verified_snapshot().sequence == 0
