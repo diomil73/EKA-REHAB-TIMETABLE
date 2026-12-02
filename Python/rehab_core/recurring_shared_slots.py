@@ -92,7 +92,10 @@ def _approval_time(value: object) -> time:
         return value.time().replace(second=0, microsecond=0)
     if isinstance(value, str):
         try:
-            return time.fromisoformat(value.strip())
+            parsed = time.fromisoformat(value.strip())
+            if parsed.second or parsed.microsecond:
+                raise ValueError("Approval times must be minute-precision")
+            return parsed
         except ValueError as exc:
             raise RecurringSharedSlotError("Invalid shared-slot approval time") from exc
     raise RecurringSharedSlotError("Invalid shared-slot approval time")
@@ -144,15 +147,15 @@ def parse_recurring_shared_slot_approvals(
             )
             parsed.append(
                 RecurringSharedSlotApproval(
-                    therapist_id=str(record["Therapist"] or ""),
+                    therapist_id=record["Therapist"],
                     weekday=weekday,
                     start_time=_approval_time(record["StartTime"]),
                     duration_minutes=duration,
                     patient_ids=patient_ids,
                     treatment_classes=treatment_classes,
-                    decision=str(record["Decision"] or ""),
-                    provenance=str(record["Provenance"] or ""),
-                    resource_role=str(record["ResourceRole"] or ""),
+                    decision=record["Decision"],
+                    provenance=record["Provenance"],
+                    resource_role=record["ResourceRole"],
                 )
             )
     except RecurringSharedSlotError:
