@@ -1,4 +1,4 @@
-from datetime import time
+from datetime import datetime, time
 
 import pytest
 
@@ -326,9 +326,9 @@ def test_canonical_parser_rejects_noncanonical_or_casefold_duplicate_tokens(chan
 
 
 @pytest.mark.parametrize("time_value", [
-    __import__("datetime").time(9, 0, 1),
-    __import__("datetime").time(9, 0, 0, 1),
-    __import__("datetime").datetime(2026, 12, 2, 9, 0, 1),
+    time(9, 0, 1),
+    time(9, 0, 0, 1),
+    datetime(2026, 12, 2, 9, 0, 1),
 ])
 def test_canonical_parser_rejects_second_or_microsecond_time_objects(time_value):
     with pytest.raises(RecurringSharedSlotError, match="minute-precision"):
