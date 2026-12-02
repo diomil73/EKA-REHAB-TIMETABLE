@@ -12,7 +12,7 @@ import hashlib
 import json
 from typing import Iterable
 
-from .day_patterns import parse_day_pattern
+from .day_patterns import RehabWeekday, parse_day_pattern
 from .models import BaseScheduleEntry
 from .recurring_conflicts import (
     PHYSIOTHERAPIST_RESOURCE_TREATMENTS,
