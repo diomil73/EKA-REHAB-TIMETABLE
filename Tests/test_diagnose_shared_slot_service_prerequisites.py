@@ -1,3 +1,7 @@
+import sys
+
+import pytest
+
 from tools.diagnose_shared_slot_service_prerequisites import collect_report
 
 
@@ -70,3 +74,18 @@ def test_report_does_not_expose_program_data_path_or_identity():
     assert "PrivatePath" not in serialized
     assert "Example" not in serialized
     assert "SID" not in serialized
+
+
+@pytest.mark.skipif(sys.platform != "win32", reason="Native service preflight is Windows-only")
+def test_native_windows_preflight_uses_read_only_probes():
+    from tools.diagnose_shared_slot_service_prerequisites import collect_report
+
+    report = collect_report()
+    assert report["status"] == "PREFLIGHT_ONLY"
+    assert report["is_windows"] is True
+    assert report["read_only"] is True
+    assert report["elevated_admin_token"] in (True, False, None)
+    assert report["service_create_access"] in (True, False, None)
+    assert isinstance(report["program_data_available"], bool)
+    assert isinstance(report["service_control_executable_available"], bool)
+    assert isinstance(report["pywin32_service_module_available"], bool)
