@@ -9,7 +9,9 @@ from rehab_core.shared_slot_approval_ledger import (
     SharedSlotApprovalEvent,
     SharedSlotLedgerError,
     fingerprint_effective_shared_slot,
+    parse_shared_slot_approval_events,
     resolve_active_shared_slot_approvals,
+    serialize_shared_slot_approval_events,
 )
 
 
@@ -252,3 +254,80 @@ def test_effective_schedule_fingerprint_changes_when_overlapping_resource_is_add
     )
     after = fingerprint_effective_shared_slot(changed, value)
     assert before != after
+
+
+def test_event_history_codec_round_trips_approval_and_revocation():
+    history = (
+        approve("EV-1"),
+        revoke("EV-2", target="EV-1"),
+        approve("EV-3", at="2026-12-02T09:06:00+02:00"),
+    )
+    encoded = serialize_shared_slot_approval_events(history)
+    decoded = parse_shared_slot_approval_events(encoded)
+    assert decoded == history
+    assert serialize_shared_slot_approval_events(decoded) == encoded
+
+
+def test_event_history_codec_round_trips_empty_history():
+    encoded = serialize_shared_slot_approval_events(())
+    assert parse_shared_slot_approval_events(encoded) == ()
+
+
+def test_event_history_codec_rejects_payload_tampering():
+    import json
+
+    envelope = json.loads(serialize_shared_slot_approval_events((approve(),)))
+    envelope["events"][0]["event"]["approver_id"] = "ALTERED-APPROVER"
+    with pytest.raises(SharedSlotLedgerError, match="hash mismatch"):
+        parse_shared_slot_approval_events(json.dumps(envelope))
+
+
+def test_event_history_codec_rejects_truncation_or_head_mismatch():
+    import json
+
+    envelope = json.loads(serialize_shared_slot_approval_events((approve(),)))
+    envelope["events"] = []
+    with pytest.raises(SharedSlotLedgerError, match="head hash mismatch"):
+        parse_shared_slot_approval_events(json.dumps(envelope))
+
+
+def test_event_history_codec_rejects_unknown_envelope_fields():
+    import json
+
+    envelope = json.loads(serialize_shared_slot_approval_events((approve(),)))
+    envelope["unrecognized"] = "must fail closed"
+    with pytest.raises(SharedSlotLedgerError, match="envelope fields"):
+        parse_shared_slot_approval_events(json.dumps(envelope))
+
+
+def test_event_history_codec_rejects_unknown_event_fields():
+    import json
+
+    envelope = json.loads(serialize_shared_slot_approval_events((approve(),)))
+    envelope["events"][0]["event"]["unrecognized"] = "must fail closed"
+    with pytest.raises(SharedSlotLedgerError, match="event fields differ"):
+        parse_shared_slot_approval_events(json.dumps(envelope))
+
+
+def test_event_history_codec_rejects_duplicate_json_object_keys():
+    with pytest.raises(SharedSlotLedgerError, match="Duplicate key"):
+        parse_shared_slot_approval_events(
+            '{"schema_version":1,"schema_version":1,"events":[],"head_hash":"x"}'
+        )
+
+
+def test_event_history_codec_rejects_reordered_or_modified_chain_link():
+    import json
+
+    history = (approve("EV-1"), approve(
+        "EV-2", at="2026-12-02T09:01:00+02:00"
+    ))
+    envelope = json.loads(serialize_shared_slot_approval_events(history))
+    envelope["events"][1]["previous_hash"] = "sha256:wrong"
+    with pytest.raises(SharedSlotLedgerError, match="chain link mismatch"):
+        parse_shared_slot_approval_events(json.dumps(envelope))
+
+
+def test_event_history_codec_rejects_duplicate_event_ids_before_serializing():
+    with pytest.raises(SharedSlotLedgerError, match="Duplicate"):
+        serialize_shared_slot_approval_events((approve("EV-1"), approve("ev-1")))
