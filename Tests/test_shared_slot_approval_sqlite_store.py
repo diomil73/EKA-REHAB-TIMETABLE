@@ -376,3 +376,21 @@ def test_sqlite_checkpoint_verification_failure_fails_closed(tmp_path):
     provider.fail_verify = True
     with pytest.raises(SharedSlotApprovalStoreIntegrityError, match="authenticated checkpoint"):
         store.read_verified_snapshot()
+
+
+def test_sqlite_unexpected_metadata_rows_fail_closed(tmp_path):
+    import sqlite3
+    path = tmp_path / "approval-ledger.sqlite3"
+    provider = SyntheticCheckpointProvider()
+    make_store(path, provider)
+    with sqlite3.connect(path) as connection:
+        connection.execute("PRAGMA ignore_check_constraints=ON")
+        tag = provider.seal(0, "DIOMIL_SHARED_SLOT_STORE_V1:GENESIS")
+        connection.execute(
+            "INSERT INTO shared_slot_approval_meta "
+            "(singleton, schema_version, sequence, head_hash, checkpoint_tag) "
+            "VALUES (2, 1, 0, ?, ?)",
+            ("DIOMIL_SHARED_SLOT_STORE_V1:GENESIS", tag),
+        )
+    with pytest.raises(SharedSlotApprovalStoreIntegrityError, match="unexpected"):
+        make_store(path, provider)
