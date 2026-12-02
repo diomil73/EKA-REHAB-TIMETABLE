@@ -353,3 +353,25 @@ Corrected the assertion to a valid single-quoted Python literal:
 Fix commit: `54f9a57be40b9475a81918a0e344054d1ba3ccab`.
 
 Next action: synchronize to this exact commit with a guarded single PowerShell block that stops immediately on any failed fetch/merge/HEAD check; then run the two focused pytest files. No native Excel run until collection and all tests pass.
+
+
+## Stage 6 conclusion and renderer call-path correction
+
+At local HEAD `9e18912aeb1324c94f85a32d9deb90862dd1180c`, the rollback-only native test again raised a COM exception. The forensic JSON showed:
+- all rollback trace cells remained empty (`None`);
+- `PATIENT_PLANNER`, `PROGRAM_WEEKLY_SLOTS`, and `MASTER_SCHEDULE` retained the partial synthetic writes;
+- the exception workbook was saved successfully.
+
+Therefore the prior `Application.Run` + `On Error Resume Next` workaround did not route the renderer failure into `TransactionError`. Do not repeat that implementation or the Stage 6 diagnostic.
+
+Code inspection confirmed `RefreshMasterPatientProgram` is a `Public Sub` in the standard renderer module `Python/rehab_excel/patient_program_master_render_vba.py`, with no `Option Private Module`. It can be called directly from another standard module in the same VBA project. The transaction now calls:
+`RefreshMasterPatientProgram patientId`
+while its existing `On Error GoTo TransactionError` handler is active. The fragile `Application.Run` call and temporary error-variable workaround have been removed.
+
+A focused test now asserts direct renderer invocation and absence of `Application.Run` in the transaction module.
+
+Commits:
+- Transaction VBA source: `c2a46da04d54baab3f4d3451528efb745f2f915e`
+- Focused test: `94145945f6e77d68c2e21f7f0a749ad7ae926b02`
+
+This is still an unverified production-module source change. Next: fast-forward the PC to the current branch tip, run the focused transaction and rollback-forensic tests, then run one new rollback-only synthetic native test in a fresh directory. Required evidence: handler entered, all three restore and verify markers, handler completed, and original snapshot values read back. Do not reconnect grouped Save or run against production workbooks until native rollback is GREEN.
