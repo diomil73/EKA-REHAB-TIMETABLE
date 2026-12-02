@@ -184,6 +184,8 @@ def find_recurring_therapist_interval_conflicts(
             continue
         if entry.patient_id.strip() == patient_key:
             continue
+        if entry.treatment not in PHYSIOTHERAPIST_RESOURCE_TREATMENTS:
+            continue
         if not entry.therapist_id:
             continue
         if _provider_key(entry.therapist_id) != provider_key:
