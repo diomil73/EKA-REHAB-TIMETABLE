@@ -139,3 +139,17 @@ The parser:
 Added focused tests for valid parsing, blank-row handling, every missing field, unexpected field, malformed member/treatment sets, multiple weekdays, non-minute time, invalid decision/provenance and role, and Boolean duration. Code commits: `4a4e1e71923fce148a9d2017288d15df33dbb0b4`, `298b6cfc4d6c288a07de169d09dc597b4a110eee`; test commit: `a4caa92bb97e4b132531aec7161bf0eb0c7cf414`.
 
 **Verification status:** parser/tests have NOT yet been run on the operator PC or confirmed by CI. The previous `HARDENED_SHARED_SLOT_TESTS=GREEN` and 3,263-test CI belong to the earlier commit `c71956a2cd63cdff98c2c641606e7d79fe337315`, not this parser addition. Next PC action after safe fast-forward to the exact latest branch HEAD: run only `Tests/test_recurring_shared_slots.py` and `Tests/test_recurring_conflicts.py`, capture full output and actual exit code. This parser is a data-contract primitive only; it is not connected to a workbook sheet, bridge, UserForm or Grouped Save. No approval worksheet should be created/populated in a patient-care workbook. Grouped Save remains disabled.
+
+
+## 2026-12-02 — Approval-record review seam and canonical identity hardening
+
+Extended the pure parser stage with:
+- `review_recurring_shared_slot_records(entries, records)`, a single entry point that parses canonical records and immediately checks them against the supplied effective recurring entries;
+- rejection of patient IDs with surrounding whitespace and case-fold-equivalent duplicate patient IDs, preventing ambiguous membership sets;
+- tests for the composed parser-to-review path, missing approvals, and noncanonical/duplicate patient identifiers.
+
+Code commit: `639faab66f875e4dc7dd79dfdea67f8a6c6e2203`; test commit: `62fb6b52610cbde4adafb70d6e0a20fbd07e6591`.
+
+The operator reports `APPROVAL_PARSER_TESTS=GREEN` for the preceding parser commit. This newer identity-hardening/composed-review change is a distinct delta and is **not yet operator-tested**. GitHub Actions run `46965601413` was queued at the time of this checkpoint; await its full completion and inspect every job plus full-regression counts before treating it as CI GREEN.
+
+The review seam still accepts entries and approval records as inputs. It does not read or create a workbook worksheet, authenticate the approver, persist approval provenance, or connect to the bridge/UserForm/Grouped Save. A durable approval-record source and authorized approval workflow remain open design gates. No patient-care workbook was changed. Grouped Save remains disabled.
