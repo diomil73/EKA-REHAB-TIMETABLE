@@ -147,3 +147,17 @@ Before choosing SQLite, a network service or another backend, define a backend-n
 Synthetic fault injection must cover failure before insert, after event staging, before head update, at commit, and after commit before response; reopening must yield either the complete old state or complete new state. Concurrency with the same expected head must allow exactly one writer to commit. A stale/rollback checkpoint, missing integrity key, malformed chain or unavailable trust service must deny approvals. This contract can be specified and tested without deciding a production storage backend.
 
 The deployment questions remain unresolved: separate Windows accounts or shared login; single workstation or multiple workstations. Do not implement a real Windows identity adapter, select local SQLite as production authority, or connect to Excel until those facts and the threat model are confirmed.
+
+
+## 13. Backend-neutral append-store contract added (synthetic reference only)
+
+Added `Python/rehab_core/shared_slot_approval_store_contract.py` with:
+- immutable append request, record and verified-snapshot data structures;
+- a backend-neutral `SharedSlotApprovalAppendStore` protocol;
+- a separate `ApprovalStoreIntegrityProvider` protocol for an independently protected sequence/head checkpoint;
+- typed stale-head/identity conflict, integrity failure and uncertain-commit outcomes;
+- an in-memory reference model with serialized expected-head compare-and-append, unique case-folded event IDs, idempotent retry for the same ID+payload, monotonic sequence, chained record hashes and authenticated-checkpoint verification.
+
+Added `Tests/test_shared_slot_approval_store_contract.py` with synthetic HMAC checkpoint keys and fault injection for before insert, after staging, before head update, transaction rollback, and commit-before-response loss; it also exercises retry reconciliation, same-head concurrent writers, tampering, deletion/truncation, checkpoint/head alteration, key rotation, duplicate identities and malformed requests.
+
+**Strict limitation:** the in-memory reference is not persistent and the test HMAC key is not production key custody. This does not prove crash durability, filesystem/database atomicity, backup/restore, Windows ACLs, a real key provider, or integration with authenticated approver evidence. It is a contract/reference model only. The new focused test file must pass CI and the operator PC before its gate is closed. No Excel/VBA/workbook/patient data changed; Grouped Save remains disabled.
