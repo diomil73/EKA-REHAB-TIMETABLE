@@ -7,6 +7,7 @@ from rehab_core.models import BaseScheduleEntry
 from rehab_core.recurring_shared_slots import (
     RecurringSharedSlotApproval,
     RecurringSharedSlotError,
+    parse_recurring_shared_slot_approvals,
     review_recurring_shared_slots,
 )
 
@@ -222,3 +223,71 @@ def test_approval_requires_explicit_approved_decision_and_provenance(decision, p
 def test_approval_cannot_use_boolean_as_duration():
     with pytest.raises(RecurringSharedSlotError, match="Invalid"):
         approval("SYNTH-P1", "SYNTH-P2", duration=True)
+
+
+def approval_record(**overrides):
+    record = {
+        "Therapist": "SYNTH-PT",
+        "Weekday": "Δ",
+        "StartTime": "09:00",
+        "DurationMinutes": 45,
+        "PatientIDs": "SYNTH-P1;SYNTH-P2",
+        "ResourceRole": "PHYSIOTHERAPIST",
+        "TreatmentClasses": "ΦΘ",
+        "Decision": "APPROVED_SHARED",
+        "Provenance": "SYNTHETIC-OPERATOR-APPROVAL-001",
+    }
+    record.update(overrides)
+    return record
+
+
+def test_canonical_approval_record_parser_accepts_exact_record():
+    parsed = parse_recurring_shared_slot_approvals((approval_record(),))
+    assert parsed == (approval("SYNTH-P1", "SYNTH-P2"),)
+
+
+@pytest.mark.parametrize("changes", [
+    {"PatientIDs": "SYNTH-P1;SYNTH-P1"},
+    {"TreatmentClasses": "ΦΘ;UNKNOWN"},
+    {"Weekday": "Δ-Τρ"},
+    {"DurationMinutes": True},
+    {"StartTime": "09:00:30"},
+    {"Decision": "PENDING"},
+    {"Provenance": ""},
+    {"ResourceRole": "DISPLAY_ONLY"},
+])
+def test_canonical_approval_record_parser_rejects_malformed_or_unauthorized_record(changes):
+    with pytest.raises(RecurringSharedSlotError):
+        parse_recurring_shared_slot_approvals((approval_record(**changes),))
+
+
+@pytest.mark.parametrize("missing", [
+    "Therapist",
+    "Weekday",
+    "StartTime",
+    "DurationMinutes",
+    "PatientIDs",
+    "ResourceRole",
+    "TreatmentClasses",
+    "Decision",
+    "Provenance",
+])
+def test_canonical_approval_record_parser_rejects_missing_field(missing):
+    record = approval_record()
+    del record[missing]
+    with pytest.raises(RecurringSharedSlotError, match="fields differ"):
+        parse_recurring_shared_slot_approvals((record,))
+
+
+def test_canonical_approval_record_parser_rejects_unrecognized_field():
+    with pytest.raises(RecurringSharedSlotError, match="fields differ"):
+        parse_recurring_shared_slot_approvals(
+            (approval_record(Unexpected="not allowed"),)
+        )
+
+
+def test_canonical_approval_record_parser_ignores_blank_rows():
+    parsed = parse_recurring_shared_slot_approvals(
+        (approval_record(), {key: None for key in approval_record()})
+    )
+    assert len(parsed) == 1
