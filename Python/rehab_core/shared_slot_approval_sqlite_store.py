@@ -80,6 +80,7 @@ class SQLiteSharedSlotApprovalStore:
         connection = self._connect()
         try:
             connection.execute("PRAGMA journal_mode=WAL")
+            connection.execute("BEGIN IMMEDIATE")
             tables = {
                 row[0] for row in connection.execute(
                     "SELECT name FROM sqlite_master WHERE type='table'"
@@ -88,49 +89,85 @@ class SQLiteSharedSlotApprovalStore:
             expected = {_META_TABLE, _RECORD_TABLE}
             if not tables:
                 tag = self._integrity_provider.seal(0, GENESIS_HEAD)
-                connection.execute("BEGIN IMMEDIATE")
-                try:
-                    connection.execute(
-                        f"""CREATE TABLE {_META_TABLE} (
-                            singleton INTEGER PRIMARY KEY CHECK(singleton=1),
-                            schema_version INTEGER NOT NULL,
-                            sequence INTEGER NOT NULL CHECK(sequence>=0),
-                            head_hash TEXT NOT NULL,
-                            checkpoint_tag TEXT NOT NULL
-                        )"""
-                    )
-                    connection.execute(
-                        f"""CREATE TABLE {_RECORD_TABLE} (
-                            sequence INTEGER PRIMARY KEY CHECK(sequence>0),
-                            event_id TEXT NOT NULL,
-                            event_id_key TEXT NOT NULL UNIQUE,
-                            payload BLOB NOT NULL,
-                            previous_hash TEXT NOT NULL,
-                            record_hash TEXT NOT NULL
-                        )"""
-                    )
-                    connection.execute(
-                        f"INSERT INTO {_META_TABLE} VALUES (1, ?, 0, ?, ?)",
-                        (_SCHEMA_VERSION, GENESIS_HEAD, tag),
-                    )
-                    connection.execute("COMMIT")
-                except Exception:
-                    if connection.in_transaction:
-                        connection.execute("ROLLBACK")
-                    raise
+                connection.execute(
+                    f"""CREATE TABLE {_META_TABLE} (
+                        singleton INTEGER PRIMARY KEY CHECK(singleton=1),
+                        schema_version INTEGER NOT NULL,
+                        sequence INTEGER NOT NULL CHECK(sequence>=0),
+                        head_hash TEXT NOT NULL,
+                        checkpoint_tag TEXT NOT NULL
+                    )"""
+                )
+                connection.execute(
+                    f"""CREATE TABLE {_RECORD_TABLE} (
+                        sequence INTEGER PRIMARY KEY CHECK(sequence>0),
+                        event_id TEXT NOT NULL,
+                        event_id_key TEXT NOT NULL UNIQUE,
+                        payload BLOB NOT NULL,
+                        previous_hash TEXT NOT NULL,
+                        record_hash TEXT NOT NULL
+                    )"""
+                )
+                connection.execute(
+                    f"INSERT INTO {_META_TABLE} VALUES (1, ?, 0, ?, ?)",
+                    (_SCHEMA_VERSION, GENESIS_HEAD, tag),
+                )
             elif tables != expected:
                 raise SharedSlotApprovalStoreIntegrityError(
                     "SQLite store tables do not match authoritative schema"
                 )
+
+            self._validate_sqlite_schema(connection)
             self._read_snapshot(connection)
-        except (SharedSlotApprovalStoreError, SharedSlotApprovalStoreIntegrityError):
+            connection.execute("COMMIT")
+        except Exception:
+            if connection.in_transaction:
+                connection.execute("ROLLBACK")
             raise
-        except Exception as exc:
-            raise SharedSlotApprovalStoreError(
-                "Unable to initialize or validate SQLite approval store"
-            ) from exc
         finally:
             connection.close()
+
+    @staticmethod
+    def _validate_sqlite_schema(connection: sqlite3.Connection) -> None:
+        objects = connection.execute(
+            "SELECT type, name FROM sqlite_master "
+            "WHERE type IN ('view', 'trigger') "
+            "OR (type='index' AND sql IS NOT NULL)"
+        ).fetchall()
+        if objects:
+            raise SharedSlotApprovalStoreIntegrityError(
+                "SQLite store contains unexpected views, triggers or indexes"
+            )
+
+        expected_columns = {
+            _META_TABLE: (
+                ("singleton", "INTEGER", 0, 1),
+                ("schema_version", "INTEGER", 1, 0),
+                ("sequence", "INTEGER", 1, 0),
+                ("head_hash", "TEXT", 1, 0),
+                ("checkpoint_tag", "TEXT", 1, 0),
+            ),
+            _RECORD_TABLE: (
+                ("sequence", "INTEGER", 0, 1),
+                ("event_id", "TEXT", 1, 0),
+                ("event_id_key", "TEXT", 1, 0),
+                ("payload", "BLOB", 1, 0),
+                ("previous_hash", "TEXT", 1, 0),
+                ("record_hash", "TEXT", 1, 0),
+            ),
+        }
+        for table_name, expected in expected_columns.items():
+            rows = connection.execute(
+                f"PRAGMA table_info({table_name})"
+            ).fetchall()
+            actual = tuple(
+                (row[1], str(row[2]).upper(), row[3], row[5])
+                for row in rows
+            )
+            if actual != expected:
+                raise SharedSlotApprovalStoreIntegrityError(
+                    f"SQLite store schema differs for table {table_name}"
+                )
 
     def _read_snapshot(self, connection: sqlite3.Connection) -> ApprovalStoreSnapshot:
         meta_rows = connection.execute(
