@@ -3558,3 +3558,8 @@ This is an in-memory reference model, not durable persistence. No real database/
 Added `Python/rehab_core/shared_slot_approval_sqlite_store.py` and `Tests/test_shared_slot_approval_sqlite_store.py`. Adapter uses SQLite WAL/FULL, BEGIN IMMEDIATE, expected sequence/head CAS, unique case-folded event IDs, hash-chained records, external checkpoint-provider interface, semantic readback before commit, rollback and uncertain-commit reconciliation. Tests cover close/reopen, concurrency, idempotency, tamper, truncation, key rotation and failures around commit.
 
 **Not production-approved.** Current checkpoint provider is stateless: restoring a complete older valid database copy remains possible and is not detected. A separately protected monotonic anti-rollback anchor, production Windows key custody/ACLs, backup/restore and operational recovery are still required. Test HMAC is synthetic. No Excel/VBA/Grouped Save integration. New SQLite tests require fresh CI and operator-PC focused verification. Previous exact-head CI for commit `5da12bca273798a8e215e98b5d2ec5d318276c8d` passed 4/4 jobs; Windows and Ubuntu full suites each 3,367 passed; synthetic safety each 233 passed.
+
+
+### Anti-rollback gap explicitly tested
+
+Added a synthetic test that restores a complete older valid SQLite snapshot and demonstrates that the current stateless checkpoint provider cannot detect full-database rollback. This is a deliberately passing test documenting a production-blocking limitation. A protected monotonic anchor and crash-recovery protocol remain required. First SQLite CI exposed two classification issues, now corrected; rerun exact-head CI is pending.
