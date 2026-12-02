@@ -1,0 +1,123 @@
+# DIOMIL — Shared-slot approval trust and persistence design
+Date: 2026-12-02
+Branch: `work/afternoon-medical-scope-20261115`
+Status: architecture proposal / source-only review
+Scope: morning Patient Program recurring shared-slot approvals
+No production workbook, patient data, VBA, UserForm, bridge or Grouped Save changes.
+
+## 1. Verified starting point
+
+The current pure-Python approval model is locally verified:
+- Operator PC: `Tests/test_shared_slot_approval_ledger.py`, `Tests/test_recurring_shared_slots.py`, `Tests/test_recurring_conflicts.py`: **95 passed in 1.26s**, actual exit code 0.
+- Exact full CI run `46971616709`: 4/4 jobs SUCCESS; Windows and Ubuntu each **3,325 passed / 31 warnings**.
+- The event-history codec is versioned canonical JSON with strict field/schema checks, duplicate-key and duplicate-event rejection, a sequential SHA-256 chain and head hash.
+- The approval resolver requires a caller-supplied approver allowlist and current schedule fingerprint. It rejects unauthorized events, stale fingerprints, duplicate active approvals, invalid revocations and non-original-approver revocation.
+- `fingerprint_effective_shared_slot` requires the caller to provide the fully resolved all-patient schedule after weekly-over-legacy overlay. It binds exact current patient membership and treatment classes and fingerprints overlapping resource-owning entries. It is an invalidation token, not a conflict-free verdict.
+
+This is a verified in-memory model and codec, not a persistent approval service.
+
+## 2. Source audit: existing patterns and limits
+
+### 2.1 Current approval ledger
+`Python/rehab_core/shared_slot_approval_ledger.py` explicitly states that it does not authenticate users. The caller must provide the trusted approver allowlist. `approver_id` is a validated string, not an authenticated principal.
+
+The SHA-256 event chain detects edits/reordering/truncation only when the expected head is retained independently. A person able to rewrite the complete JSON file and head can recompute the chain. It is not a signature, identity proof, authorization source or durable storage.
+
+### 2.2 Existing workbook history store
+`Python/rehab_excel/day_history_event_store.py` demonstrates append-style rows, schema/header validation, duplicate-ID checks and Excel COM readback before Save. Its `ActorOrSource` is a workbook field and is not authenticated identity. The worksheet itself is inside the workbook being modified; worksheet protection is not an independent trust root. This is not sufficient as the trusted approval store.
+
+### 2.3 Existing transaction and attestation precedents
+`day_amendment_store.py` demonstrates a multi-sheet pre-save validation/readback boundary and closes without saving on exceptions. It does not by itself prove crash-durable rollback after an interrupted Excel Save.
+
+`daily_input_verifier_attestation.py` is an important fail-closed precedent: it distinguishes a syntactically valid claim from a trusted identity/signature verdict and continues to deny until an independent trust provider, pinned trust root, revocation/expiry policy and key custody exist. The shared-slot approval path should follow the same principle rather than treating a field or digest as authentication.
+
+## 3. Required trust boundaries
+
+### 3.1 Identity acquisition
+- The approval UI must not submit or choose an arbitrary `approver_id`.
+- A trusted adapter obtains the current authenticated principal from the operating system or a separately administered identity provider.
+- If Windows identity is used, resolve the process token to the immutable Windows SID using an OS API. Do not trust environment variables, display names, Excel cell values, free text or caller-provided IDs.
+- The authorization registry maps immutable principal IDs to the explicit permission to approve/revoke shared slots. It must be stored outside the workbook and writable only by a separately designated administrator.
+- Every approver must have an individual authenticated account. A shared Windows login cannot distinguish people and is not acceptable as multi-person identity.
+- If individual OS accounts and protected role provisioning cannot be guaranteed, the adapter must report TRUST_UNAVAILABLE and all approval writes must fail closed.
+- Do not store passwords, reusable credentials or secrets in VBA, workbook cells, source code or ordinary configuration.
+
+### 3.2 Authorization
+- Authorization is evaluated at the time of each APPROVE or REVOKE event, not inferred from historical provenance text.
+- The authenticated principal, granted action, policy version and authorization decision are captured in the event evidence.
+- Preserve the current conservative rule: only the original approver may revoke their approval. Any administrator override must be a separate, explicit event type and policy, not a bypass flag.
+- Revocation of an approver's account prevents future actions. Historical events remain attributable to the original immutable principal ID.
+- Fail closed on missing identity, missing role, disabled/revoked principal, stale authorization registry, malformed identity response or unavailable trust service.
+
+### 3.3 Durable store ownership
+- Approval history must not be stored solely in a worksheet in the patient-care workbook.
+- The persistent store must have one defined owner/service boundary and a documented backup/restore owner.
+- Workbook, VBA and UserForm are clients of the approval service/store; they are not trust authorities.
+- The store must not be writable through arbitrary workbook cell edits or by accepting a caller-supplied event object without re-authenticating the actor at the persistence boundary.
+
+## 4. Candidate local Windows architecture (not yet selected or implemented)
+
+A reasonable candidate for a single Windows workstation deployment is a separate SQLite database under a dedicated DIOMIL application-data directory with restrictive Windows ACLs, accessed only through a narrow Python persistence adapter. This is a proposal for evaluation, not an implementation decision.
+
+Candidate components:
+1. **Identity adapter:** obtains the Windows SID from the authenticated process token and checks it against a separately protected approver-role registry. If several humans share one Windows account, reject this design and require individual accounts or an independent identity provider.
+2. **Approval service boundary:** receives the approval intent and schedule context, obtains identity itself, runs the current exact-member validator and fingerprint check, authorizes the action, then constructs the immutable event. It does not accept a trusted actor ID from the UI.
+3. **SQLite event store:** stores immutable ordered events and a current sequence/head checkpoint. Use a single database transaction for event append, unique event-ID enforcement and head update; use an immediate write transaction / optimistic expected-head comparison to serialize concurrent writers. Configure and verify SQLite durability settings (including WAL/checkpoint policy and synchronous durability) rather than assuming defaults.
+4. **Integrity key:** protect an HMAC or signing key outside the database using an OS-protected key facility. The trusted service, not the workbook, holds access to the key. A plain SHA-256 hash stored beside the data is not independent protection.
+5. **Recovery verifier:** on open, verify schema version, event sequence, event hash chain, authenticated checkpoint, unique IDs, chronological rules and active approval reduction. Any unexplained rollback, missing event, invalid MAC/signature or checkpoint mismatch returns STORE_INTEGRITY_FAILURE and prevents approvals from being used.
+6. **Backup/restore:** define a consistent database backup plus protected-key recovery process. Restoring an older database without the corresponding trusted checkpoint must not silently roll back approvals. Recovery must require explicit, auditable administrator action and produce a new recovery event/checkpoint.
+
+### Important limitation
+A local Windows ACL and OS-protected key improve protection against offline file edits and ordinary users, but they do not protect against a compromised authorized account, malicious local administrator, compromised process or an operator who can both invoke the key and rewrite the store. If the threat model includes those actors, use an independently administered service or hardware-backed signing/trust service. Do not claim absolute tamper-proofing.
+
+## 5. Append and recovery protocol requirements
+
+An append operation must have one atomic commit boundary:
+1. Acquire authenticated principal and current authorization decision.
+2. Read and verify the current store head and complete chain.
+3. Rebuild the authoritative effective all-patient schedule; do not trust a stale UI snapshot.
+4. Re-run the exact recurring shared-slot validator and recompute the schedule fingerprint.
+5. Confirm the approval's exact provider/resource role, weekday, start, duration, patient-ID set and treatment-class set.
+6. Create an immutable event with a unique ID and UTC timestamp from the trusted runtime clock.
+7. In one serialized database transaction, compare the expected previous head, append the event, update the sequence/head integrity checkpoint and commit.
+8. Read back the committed event and verify its integrity before reporting success.
+9. If the commit outcome is uncertain (for example, process termination during commit), reopen and reconcile by event ID and authenticated head. Never blindly retry with a new event ID.
+10. If any step fails or trust is unavailable, do not report approval success and do not permit the shared slot.
+
+Required failure cases: duplicate event ID; concurrent writer; stale expected head; process termination before transaction; process termination during commit; disk full; permission denied; database locked; corrupt page; truncated/corrupt chain; missing/rotated key; stale backup; restore rollback; invalid principal; revoked role; expired/unavailable trust; schedule changed between preview and commit.
+
+## 6. Versioning and migration
+
+- Preserve the current JSON codec v1 as a deterministic interchange/test format; do not silently change its meaning.
+- A persistent-store schema must have its own explicit version and migration tests.
+- If authenticated checkpoints are added, define a new versioned envelope or store schema. Do not label the existing SHA-256-only v1 history as authenticated.
+- Migrations must be deterministic, preserve original event IDs and event order, verify the entire source chain, and produce a migration receipt binding source digest, destination digest, schema versions and migration tool version.
+- Never auto-migrate or rewrite the only copy of an existing history. Use a new destination and retain the original unchanged until independent verification succeeds.
+
+## 7. Required synthetic test gates before any workbook integration
+
+1. Identity adapter: no identity, malformed SID, shared-account policy rejection, unknown principal, disabled principal, unauthorized role, role revocation and valid authorized principal.
+2. Trust separation: changing workbook/UI `approver_id` has no effect; free-text provenance cannot grant permission.
+3. Authorization lifecycle: approve, original-approver revoke, other-approver revoke rejected, administrator override rejected unless separately specified and tested.
+4. Storage integrity: tampered event, deleted middle event, truncated tail, changed head, changed MAC/signature, duplicate sequence and duplicate event ID.
+5. Atomicity: injected failures before write, after event insert, before head update, during commit and after commit-before-response; reopen must yield either the complete old state or complete new state, never a partial accepted approval.
+6. Concurrency: two writers with the same expected head; exactly one commits and the other receives a stale-head result, then re-reads and revalidates.
+7. Recovery: valid backup, stale backup, missing key, rotated key and explicit administrator recovery.
+8. End-to-end service tests with fictional patient IDs and schedules only; no real workbook or patient data.
+
+## 8. Explicit non-goals and current stop line
+
+- No approval worksheet creation or use as a trust root.
+- No VBA/UserForm/bridge/Grouped Save wiring.
+- No production workbook or patient data access.
+- No weakening of current exact-member, exact-time, resource-role, duration or treatment-class rules.
+- No claim that the approval event history is operationally persistent or authenticated.
+- No enabling of Grouped Save.
+
+## 9. Next implementation decision
+
+Before coding an identity adapter or storage adapter, confirm the deployment trust model:
+- Are all approvers using separate Windows user accounts on the same PC, or do multiple people share one Windows login?
+- Is approval intended to be available only on this PC, or must it work across more than one workstation?
+
+Until these deployment facts are established, keep the current pure model verified and disconnected. The next code change should be a synthetic adapter contract with explicit TRUST_UNAVAILABLE behaviour, not a workbook worksheet or an unprotected JSON file.
