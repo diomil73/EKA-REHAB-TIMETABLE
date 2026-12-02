@@ -8,8 +8,18 @@ from __future__ import annotations
 
 from dataclasses import dataclass
 from datetime import datetime
+import hashlib
+import json
 from typing import Iterable
 
+from .day_patterns import parse_day_pattern
+from .models import BaseScheduleEntry
+from .recurring_conflicts import (
+    PHYSIOTHERAPIST_RESOURCE_TREATMENTS,
+    _intervals_overlap,
+    _provider_key,
+    _treatment_duration_minutes,
+)
 from .recurring_shared_slots import RecurringSharedSlotApproval
 
 
@@ -65,6 +75,98 @@ class SharedSlotApprovalLedgerReport:
     active_approvals: tuple[RecurringSharedSlotApproval, ...]
     active_event_ids: tuple[str, ...]
     revoked_event_ids: tuple[str, ...]
+
+
+
+def fingerprint_effective_shared_slot(
+    entries: Iterable[BaseScheduleEntry],
+    approval: RecurringSharedSlotApproval,
+) -> str:
+    """Fingerprint the authoritative effective schedule around one approved slot.
+
+    entries must be the fully resolved all-patient schedule after the
+    weekly-over-legacy overlay. This function is deterministic and read-only.
+    It verifies that the exact approved member set/classes currently exist at
+    the exact provider/day/start/duration, then hashes every resource-owning
+    entry for that provider/day whose interval overlaps the approved interval.
+    Callers must still run the recurring shared-slot validator; this digest is
+    an invalidation token, not proof that the schedule is conflict-free.
+    """
+    if not isinstance(approval, RecurringSharedSlotApproval):
+        raise SharedSlotLedgerError("A validated shared-slot approval is required")
+
+    provider_key = _provider_key(approval.therapist_id)
+    rows: list[dict[str, object]] = []
+    exact_members: set[str] = set()
+    exact_classes: set[str] = set()
+
+    for entry in entries:
+        if not isinstance(entry, BaseScheduleEntry):
+            raise SharedSlotLedgerError("Effective schedule contains an invalid entry")
+        if entry.treatment not in PHYSIOTHERAPIST_RESOURCE_TREATMENTS:
+            continue
+        if not entry.therapist_id or _provider_key(entry.therapist_id) != provider_key:
+            continue
+        try:
+            weekdays = parse_day_pattern(entry.day_pattern)
+        except (TypeError, ValueError) as exc:
+            raise SharedSlotLedgerError("Effective schedule contains an invalid day pattern") from exc
+        if approval.weekday not in weekdays:
+            continue
+
+        duration = _treatment_duration_minutes(entry.treatment)
+        if not _intervals_overlap(
+            approval.start_time,
+            approval.duration_minutes,
+            entry.start_time,
+            duration,
+        ):
+            continue
+
+        rows.append({
+            "base_entry_id": entry.base_entry_id,
+            "patient_id": entry.patient_id,
+            "treatment": entry.treatment,
+            "start_time": entry.start_time.isoformat(),
+            "duration_minutes": duration,
+            "day_pattern": tuple(sorted(day.value for day in weekdays)),
+        })
+
+        if (
+            entry.start_time == approval.start_time
+            and duration == approval.duration_minutes
+        ):
+            exact_members.add(entry.patient_id)
+            exact_classes.add(entry.treatment)
+
+    if exact_members != set(approval.patient_ids):
+        raise SharedSlotLedgerError("Approval patient membership differs from effective schedule")
+    if exact_classes != set(approval.treatment_classes):
+        raise SharedSlotLedgerError("Approval treatment classes differ from effective schedule")
+
+    payload = {
+        "schema": "DIOMIL_SHARED_SLOT_SCHEDULE_V1",
+        "provider_key": provider_key,
+        "resource_role": approval.resource_role,
+        "weekday": approval.weekday.value,
+        "start_time": approval.start_time.isoformat(),
+        "duration_minutes": approval.duration_minutes,
+        "patient_ids": sorted(approval.patient_ids),
+        "treatment_classes": sorted(approval.treatment_classes),
+        "overlapping_resource_entries": sorted(
+            rows,
+            key=lambda row: (
+                str(row["start_time"]),
+                str(row["patient_id"]),
+                str(row["base_entry_id"]),
+                str(row["treatment"]),
+            ),
+        ),
+    }
+    encoded = json.dumps(
+        payload, ensure_ascii=False, sort_keys=True, separators=(",", ":")
+    ).encode("utf-8")
+    return "sha256:" + hashlib.sha256(encoded).hexdigest()
 
 
 def _event_time(event: SharedSlotApprovalEvent) -> datetime:
