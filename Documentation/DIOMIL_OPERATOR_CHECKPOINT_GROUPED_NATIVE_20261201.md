@@ -375,3 +375,40 @@ Commits:
 - Focused test: `94145945f6e77d68c2e21f7f0a749ad7ae926b02`
 
 This is still an unverified production-module source change. Next: fast-forward the PC to the current branch tip, run the focused transaction and rollback-forensic tests, then run one new rollback-only synthetic native test in a fresh directory. Required evidence: handler entered, all three restore and verify markers, handler completed, and original snapshot values read back. Do not reconnect grouped Save or run against production workbooks until native rollback is GREEN.
+
+
+## 2026-12-02 — Stage 7 native rollback-only result
+
+Operator synchronized to the direct-renderer implementation and reported:
+- Focused tests: `37 passed in 3.54s`.
+- One rollback-only native synthetic diagnostic completed at:
+  `Excel/previews/DIOMIL_ROLLBACK_TRACE_STAGE7_20261202_212703_559`.
+- Diagnostic workbook:
+  `DIOMIL_SYNTH_ROLLBACK_FORENSIC.xlsm`.
+- JSON:
+  `DIOMIL_SYNTH_ROLLBACK_FORENSIC.json`.
+- `ROLLBACK_TRACE_NATIVE_EXIT_CODE=0`;
+  `SYNTHETIC_ROLLBACK_FORENSIC=COMPLETED`;
+  captured injected error description:
+  `Injected synthetic failure after partial MASTER write`.
+
+The operator's JSON readback reports:
+- `handler_entered=HANDLER_ENTERED`;
+- `planner_restore=PLANNER_RESTORE_ATTEMPTED`;
+  `weekly_restore=WEEKLY_RESTORE_ATTEMPTED`;
+  `master_restore=MASTER_RESTORE_ATTEMPTED`;
+- all three corresponding `*_verify=*_VERIFY_ATTEMPTED`;
+- `handler_completed=HANDLER_COMPLETED`;
+- `rollback_failure=None`, `cleanup_failure=None`;
+- `forensic_workbook_save=COMPLETED`, `forensic_capture=COMPLETED`.
+
+Captured cell values include:
+- `PATIENT_PLANNER!D2 = Old Synthetic Therapist`;
+- `PROGRAM_WEEKLY_SLOTS!E2 = Old Synthetic Therapist`;
+- `MASTER_SCHEDULE!D2 = OLD MASTER P001`.
+
+The forensic renderer deliberately writes `MASTER_SCHEDULE!L2 = INJECTED-FAILURE-SEEN` to establish that the partial renderer write occurred. Do not interpret that marker alone as the original MASTER value. The report proves the handler reached each restore/verify call and completed without recording rollback/cleanup failure, while the above three cells read back to their baseline values. It is a rollback-only synthetic native success; it does not prove the full eight-case harness, UserForm integration, production workbook behavior, or operational acceptance.
+
+The earlier `Application.Run` renderer invocation was replaced by a direct public VBA call `RefreshMasterPatientProgram patientId` under the active `On Error GoTo TransactionError` scope. The operator's 37-test result applies to the focused transaction and rollback-forensic test files at the then-synchronized code state. Do not rerun these unchanged focused tests merely for repetition.
+
+**Next safe engineering gate:** review the current exact live branch HEAD, CI, and current grouped native harness before selecting the next action. The prior eight-case harness previously failed its forced rollback case; its old result must not be overwritten by this isolated Stage 7 success. First run the normal non-rollback success/rejection cases in a dedicated synthetic-only harness if the code supports selecting those cases independently. If the harness only runs all eight cases together, do not rerun it yet: add a narrowly scoped case selector with source-contract tests, preserving the existing full-suite behavior. Keep the actual UserForm Save integration disabled until the full required native cases and policy gates pass.
