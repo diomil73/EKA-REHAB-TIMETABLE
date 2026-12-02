@@ -412,3 +412,23 @@ The forensic renderer deliberately writes `MASTER_SCHEDULE!L2 = INJECTED-FAILURE
 The earlier `Application.Run` renderer invocation was replaced by a direct public VBA call `RefreshMasterPatientProgram patientId` under the active `On Error GoTo TransactionError` scope. The operator's 37-test result applies to the focused transaction and rollback-forensic test files at the then-synchronized code state. Do not rerun these unchanged focused tests merely for repetition.
 
 **Next safe engineering gate:** review the current exact live branch HEAD, CI, and current grouped native harness before selecting the next action. The prior eight-case harness previously failed its forced rollback case; its old result must not be overwritten by this isolated Stage 7 success. First run the normal non-rollback success/rejection cases in a dedicated synthetic-only harness if the code supports selecting those cases independently. If the harness only runs all eight cases together, do not rerun it yet: add a narrowly scoped case selector with source-contract tests, preserving the existing full-suite behavior. Keep the actual UserForm Save integration disabled until the full required native cases and policy gates pass.
+
+
+## 2026-12-02 — Isolated seven-case non-rollback selector added (local execution pending)
+
+Following the Stage 7 rollback-only native GREEN, the existing grouped native harness was inspected. Its default entry point always ran eight cases in sequence and its evidence manifest required exactly eight outputs, so it was not safe to rerun merely to exercise the seven normal success/rejection cases.
+
+Added an explicit opt-in CLI selector `--non-rollback-only`:
+- New `diagnose_synthetic_grouped_nonrollback_transaction` executes only the seven existing success/rejection cases: single group, multi-group, EFA repeated weekday/distinct times, mixed SLOT+CLEAR, CLEAR-then-SLOT rejection, incoming-vs-unchanged overlap rejection, and incoming-vs-legacy-only overlap rejection.
+- It does not call `_run_rollback_case`.
+- It writes a separate seven-artifact manifest `DIOMIL_SYNTH_GROUPED_NONROLLBACK_EVIDENCE.json`, with scope `SEVEN_SYNTHETIC_NONROLLBACK_CASES_ONLY`, SHA-256, byte size, ZIP integrity and VBA-project presence.
+- Existing default behavior remains the original eight-case suite and eight-output manifest; no default case removed or weakened.
+- Added three focused source/manifest tests.
+
+Commits:
+- Harness selector: `2b5a762b097c537df41e7630feeb59d461005940`
+- Focused tests: `b1853b834a0383f8426f508597e619c247f17001`
+
+**Status:** implementation is committed to the active branch. The operator has not yet synchronized this code or run its focused tests; no local Windows/Excel result or CI GREEN is claimed for these commits.
+
+**Next PC gate:** verify Excel is closed, safe fast-forward to the active branch tip (expected to include `b1853b834a0383f8426f508597e619c247f17001`), run only `Tests/test_diagnose_patient_program_transaction_synthetic_native.py` plus the relevant transaction VBA test if the source changed (it did not in this selector change), then run the native harness with `--non-rollback-only` into a brand-new output directory. Preserve all seven XLSM files and the seven-case evidence manifest. If any case fails, stop and preserve all artifacts; do not invoke the full eight-case suite. The rollback-only Stage 7 evidence remains separate and must not be relabeled as full-suite acceptance. Grouped Save remains disabled.
