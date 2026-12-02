@@ -206,3 +206,18 @@ Build and test a pure, storage-independent approval event model and reducer:
 - reject duplicate event IDs, duplicate active approval keys, unknown event types, malformed timestamps, unauthorized/missing approver identity, and stale schedule fingerprints.
 
 Only after that contract is independently tested should we choose a storage adapter. Excel sheet layout and native VBA/COM integration remain later, separately gated work. This audit changed documentation only; no workbook, VBA, Patient Program, bridge, UserForm or Grouped Save was touched. Grouped Save remains disabled.
+
+
+## 2026-12-02 — Approval ledger authority and identity hardening
+
+After the first append-only ledger CI completed 4/4 SUCCESS, a further source review tightened two event-history boundaries:
+
+- Event IDs are unique case-insensitively, and revocation targets resolve case-insensitively while reports preserve the original event-ID spelling.
+- A revocation can be issued only by the same approver who created the approval event. This is the conservative default until a separately authenticated administrator/override role is designed. Merely belonging to the general authorized-approver allowlist does not grant cross-user revocation authority.
+- Event type is type-checked before membership validation, so malformed unhashable values fail through the domain validation error rather than leaking a Python TypeError.
+
+Added synthetic tests for case-insensitive duplicate event IDs, original-approver-only revocation and preservation of original event-ID spelling. Implementation commits: `1e6c681b870265f4abc000e961fdf8738acf21e1`, `aa98301b75b32104a4de417fc433b49b1d96be37`, `cadd96b7600eb47c83236eda8dd1c9ec36a8bf17`; tests commit: `c935db445d94f226dcc7b2572a04734fe85f3d63`.
+
+**Verification boundary:** the earlier ledger CI run `46968204065` (4/4 SUCCESS) covered the initial ledger, not these newest changes. A new synthetic CI run `46969452137` was in progress when this note was written. Operator local focused tests have not yet been run against the new event-ID/revocation changes. Next PC gate: safely sync to latest branch tip, then run `Tests/test_shared_slot_approval_ledger.py` and `Tests/test_recurring_shared_slots.py`; preserve full output and actual exit code. The policy is intentionally conservative: only the original approver can revoke. Any administrator override requires a distinct trusted role contract and tests.
+
+The ledger still accepts a caller-supplied schedule fingerprint and authorized-approver allowlist. It does not generate/verify a canonical fingerprint from the authoritative effective all-patient schedule, authenticate the allowlist source, or persist events. Those remain explicit integration gates. No Excel/VBA/workbook/bridge/UserForm/Grouped Save integration. Grouped Save remains disabled.
