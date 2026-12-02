@@ -287,3 +287,31 @@ def test_restoring_an_older_complete_valid_database_is_not_detected_without_mono
     shutil.copyfile(backup_path, path)
     reopened = make_store(path, provider)
     assert reopened.read_verified_snapshot().sequence == 0
+
+
+def test_sqlite_unexpected_trigger_fails_schema_validation(tmp_path):
+    import sqlite3
+    path = tmp_path / "approval-ledger.sqlite3"
+    provider = SyntheticCheckpointProvider()
+    make_store(path, provider)
+    with sqlite3.connect(path) as connection:
+        connection.execute(
+            """CREATE TRIGGER injected_trigger
+               AFTER INSERT ON shared_slot_approval_records
+               BEGIN DELETE FROM shared_slot_approval_records; END"""
+        )
+    with pytest.raises(SharedSlotApprovalStoreIntegrityError, match="unexpected"):
+        make_store(path, provider)
+
+
+def test_sqlite_extra_column_fails_schema_validation(tmp_path):
+    import sqlite3
+    path = tmp_path / "approval-ledger.sqlite3"
+    provider = SyntheticCheckpointProvider()
+    make_store(path, provider)
+    with sqlite3.connect(path) as connection:
+        connection.execute(
+            "ALTER TABLE shared_slot_approval_records ADD COLUMN injected TEXT"
+        )
+    with pytest.raises(SharedSlotApprovalStoreIntegrityError, match="schema differs"):
+        make_store(path, provider)
