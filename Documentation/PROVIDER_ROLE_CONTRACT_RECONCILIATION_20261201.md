@@ -54,3 +54,12 @@ Until resolved:
 
 ## Evidence boundary
 No code, tests, VBA, workbook, patient data, real-data import, Grouped Save wiring, Gate 2 or Apply/Restore changed in this review. The previous 3,216-test count belongs to the pre-correction code and is not claimed for the corrected SHA. The latest exact-HEAD evidence is the 4/4 workflow result above; the precise passed-test count was not extracted from the run metadata.
+
+
+## 2026-12-02 — Operator decision: Robot reserves physiotherapist capacity
+
+The operator explicitly selected **A**: when a provider is recorded for Ρομποτικό in persisted weekly data, that named provider is a real physiotherapy resource reservation for cross-patient recurring conflict validation. It is not informational-only metadata.
+
+Implementation consequence: include Ρομποτικό in the physiotherapist resource-owning treatment set for the Patient Program cross-patient validator, using the provider identity and the applicable Robot treatment interval. Do not treat optional Εργο/Λογο/Ψυχ display labels as physiotherapist reservations. Do not infer duration from the provider rule; use the authoritative treatment-duration contract already defined for the relevant schedule path and test boundary/overlap cases against it.
+
+This resolves the Robot ownership ambiguity only. It does **not** approve shared appointments or same-provider overlaps. Same provider + overlapping weekday interval across patients remains a conflict unless a separate exact-member, role/resource-bound approval policy is explicitly satisfied. That approval policy, all-program-empty semantics, crash-durable Save recovery, and native UserForm acceptance remain open. Grouped Save stays disabled until those gates pass.
