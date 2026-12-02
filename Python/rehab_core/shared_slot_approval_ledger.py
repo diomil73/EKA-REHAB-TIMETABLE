@@ -31,7 +31,8 @@ class SharedSlotApprovalEvent:
         if (
             not isinstance(self.event_id, str) or not self.event_id.strip()
             or self.event_id != self.event_id.strip()
-            or self.event_type not in {"APPROVE", "REVOKE"}
+            or not isinstance(self.event_type, str)
+            or self.event_type not in ("APPROVE", "REVOKE")
             or not isinstance(self.approver_id, str) or not self.approver_id.strip()
             or self.approver_id != self.approver_id.strip()
             or not isinstance(self.schedule_fingerprint, str)
@@ -105,9 +106,10 @@ def resolve_active_shared_slot_approvals(
     for event in events:
         if not isinstance(event, SharedSlotApprovalEvent):
             raise SharedSlotLedgerError("Invalid event in shared-slot history")
-        if event.event_id in seen_ids:
+        event_key = event.event_id.casefold()
+        if event_key in seen_ids:
             raise SharedSlotLedgerError("Duplicate shared-slot event identity")
-        seen_ids.add(event.event_id)
+        seen_ids.add(event_key)
 
         if event.approver_id not in authorized_approver_ids:
             raise SharedSlotLedgerError("Shared-slot event has no authorized approver")
@@ -120,21 +122,24 @@ def resolve_active_shared_slot_approvals(
         if event.event_type == "APPROVE":
             if event.schedule_fingerprint != current_schedule_fingerprint:
                 raise SharedSlotLedgerError("Stale shared-slot approval fingerprint")
-            approval_events[event.event_id] = event
+            approval_events[event_key] = event
             continue
 
         target = event.target_event_id
-        original = approval_events.get(target)
-        if original is None or target in revoked:
+        target_key = target.casefold()
+        original = approval_events.get(target_key)
+        if original is None or target_key in revoked:
             raise SharedSlotLedgerError("Revocation target is missing or already revoked")
+        if event.approver_id != original.approver_id:
+            raise SharedSlotLedgerError("Only the original approver may revoke this approval")
         if event.schedule_fingerprint != original.schedule_fingerprint:
             raise SharedSlotLedgerError("Revocation fingerprint differs from approval")
-        revoked.add(target)
+        revoked.add(target_key)
 
     active = [
         (event_id, event.approval)
         for event_id, event in approval_events.items()
-        if event_id not in revoked
+        if event_id.casefold() not in revoked
     ]
     keys: set[tuple[object, ...]] = set()
     for _, approval in active:
@@ -155,5 +160,9 @@ def resolve_active_shared_slot_approvals(
     return SharedSlotApprovalLedgerReport(
         active_approvals=tuple(approval for _, approval in active if approval is not None),
         active_event_ids=tuple(event_id for event_id, _ in active),
-        revoked_event_ids=tuple(sorted(revoked)),
+        revoked_event_ids=tuple(sorted(
+            event.event_id
+            for event in approval_events.values()
+            if event.event_id.casefold() in revoked
+        )),
     )
