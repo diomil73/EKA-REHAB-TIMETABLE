@@ -266,3 +266,10 @@ Tests cover approval/revocation round-trip, empty history, event payload tamperi
 Implementation commit: `08ad7bc2c948910da556817ad5ed628c7e8bb4bd`; tests commit: `0a0cead1662837a035f3923b4f7b67f7383ab25c`. GitHub Actions run `46970835948` was in progress when this note was written; do not treat this codec delta as verified until all four jobs complete successfully and the full-regression counts are inspected. Operator PC focused tests for this new codec are also pending.
 
 **Security boundary:** a plain SHA-256 chain is tamper-evident only if the expected head hash is retained independently in a trusted location. Anyone able to rewrite the entire file and its head can recompute the chain. It is not a digital signature, approver authentication, authorization, secure storage, atomic append, crash durability or a workbook persistence adapter. No Excel/VBA/workbook/bridge/UserForm/Grouped Save integration. Grouped Save remains disabled.
+
+
+### Codec CI failure and narrow correction — 2026-12-02
+
+The first codec CI run `46970835948` exposed a real import defect: the decoder constructed `RehabWeekday` but the module imported only `parse_day_pattern`. Ubuntu full regression reported **2 failed, 3,323 passed**; both failures were the codec round-trip and chain-link tests, each failing with `NameError: RehabWeekday is not defined`. Synthetic safety jobs were GREEN. This run is FAILED and must not be reported as a successful codec verification.
+
+Applied the narrow source correction by importing `RehabWeekday` alongside `parse_day_pattern`. Fix commit: `a11a94d9d31db1e8a730546be6747d00adc51ac1`. The corrected codec remains **UNVERIFIED** pending a fresh exact-HEAD full CI run and operator-PC focused tests. No tests were weakened or removed.
