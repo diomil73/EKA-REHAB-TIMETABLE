@@ -79,7 +79,11 @@ class SQLiteSharedSlotApprovalStore:
     def _initialize_or_validate(self) -> None:
         connection = self._connect()
         try:
-            connection.execute("PRAGMA journal_mode=WAL")
+            journal_mode = connection.execute("PRAGMA journal_mode=WAL").fetchone()
+            if not journal_mode or str(journal_mode[0]).casefold() != "wal":
+                raise SharedSlotApprovalStoreIntegrityError(
+                    "SQLite WAL journal mode is unavailable"
+                )
             connection.execute("BEGIN IMMEDIATE")
             tables = {
                 row[0] for row in connection.execute(
@@ -129,6 +133,12 @@ class SQLiteSharedSlotApprovalStore:
 
     @staticmethod
     def _validate_sqlite_schema(connection: sqlite3.Connection) -> None:
+        integrity_rows = connection.execute("PRAGMA quick_check").fetchall()
+        if integrity_rows != [("ok",)]:
+            raise SharedSlotApprovalStoreIntegrityError(
+                "SQLite database integrity check failed"
+            )
+
         objects = connection.execute(
             "SELECT type, name FROM sqlite_master "
             "WHERE type IN ('view', 'trigger') "
