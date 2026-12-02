@@ -96,3 +96,18 @@ The operator reported that the focused pytest command exited nonzero, but did no
 Corrected the test to instead verify that an approval carrying a stale/wrong duration (30 minutes against the actual slot duration) is rejected. Test correction commit: `ba8f565f7f5231ff7b460fa5352668871d06829e`.
 
 **Important:** this correction does not establish that the full focused suite passes. The exact operator pytest failure output remains unavailable, and the corrected tests have not been run. Other failures may remain. Do not print a GREEN marker unconditionally after a failed pytest command; preserve and inspect the actual pytest exit code. Next operator run should sync the latest branch and execute the two focused files, capturing full output and exit code. No production workbook, VBA, UserForm or grouped transaction changed.
+
+
+## 2026-12-02 — Focused tests pass; approval evidence contract hardened (not integrated)
+
+The operator reports the focused command `Tests/test_recurring_conflicts.py Tests/test_recurring_shared_slots.py` completed with **29 passed in 1.59s**, actual pytest exit code **0**, on local HEAD `456eba22aa86edc2adb104cd92a007b48543a95d`. This verifies the pre-hardening isolated implementation and the Robot resource-ownership regression tests. It does not verify subsequent source changes below.
+
+A read-only review found the initial approval object did not bind the required treatment/resource class, explicit `APPROVED_SHARED` decision, or approval provenance. The pure validator was hardened to require:
+- exact treatment-class set as part of the approval match (e.g. mixed `ΦΘ` + `Ρομποτικό` requires both classes in the approval);
+- explicit decision `APPROVED_SHARED`;
+- nonblank provenance reference;
+- strict integer duration (Boolean values are rejected).
+
+Focused tests were added for changed treatment-class membership, non-approved/missing-provenance records, and Boolean duration rejection. The Robot mixed-class positive case now supplies the exact two-treatment set. Code/test commits: `720447bec682c38debadfceb237942334d69862e`, `00c20a1fea46006e794ed6bdb53e8f366415d5f5`, `c71956a2cd63cdff98c2c641606e7d79fe337315`.
+
+**Verification boundary:** these hardened changes have NOT yet been run on the operator's PC, and their GitHub Actions status is not yet confirmed. The prior 29-pass result does not cover them. The primitive remains pure and isolated: no approval sheet/persistence, no UserForm, bridge or grouped transaction integration, and no capacity accounting proof. Grouped Save remains disabled. Next PC action: sync current branch tip with tracked-cleanliness and untracked-path collision checks, then rerun the same two focused files. Preserve full output and actual exit code. Only after GREEN should further integration work begin.
