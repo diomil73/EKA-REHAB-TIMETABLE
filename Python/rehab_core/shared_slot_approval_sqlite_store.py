@@ -181,14 +181,14 @@ class SQLiteSharedSlotApprovalStore:
 
     def _read_snapshot(self, connection: sqlite3.Connection) -> ApprovalStoreSnapshot:
         meta_rows = connection.execute(
-            f"SELECT schema_version, sequence, head_hash, checkpoint_tag "
-            f"FROM {_META_TABLE} WHERE singleton=1"
+            f"SELECT singleton, schema_version, sequence, head_hash, checkpoint_tag "
+            f"FROM {_META_TABLE} ORDER BY singleton"
         ).fetchall()
-        if len(meta_rows) != 1:
+        if len(meta_rows) != 1 or meta_rows[0][0] != 1:
             raise SharedSlotApprovalStoreIntegrityError(
-                "SQLite approval metadata row is missing or duplicated"
+                "SQLite approval metadata row is missing, duplicated or unexpected"
             )
-        schema_version, sequence, head_hash, checkpoint_tag = meta_rows[0]
+        _, schema_version, sequence, head_hash, checkpoint_tag = meta_rows[0]
         if (
             type(schema_version) is not int or schema_version != _SCHEMA_VERSION
             or type(sequence) is not int or sequence < 0
