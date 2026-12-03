@@ -9,11 +9,13 @@ Status: requirements captured; design only; no Excel/VBA/authentication code cha
 - Other staff will use the same Windows session/application on this PC.
 - The application must present seven access categories at startup.
 - Superuser is the operator and has a private code.
-- All non-Observer categories use a four-digit PIN to authorize changes.
-- Observer enters without a PIN and may print only.
-- An administrative observer is intended to have additional read access to a patient-progress sheet.
+- Each professional category has one shared four-digit PIN, managed by the responsible person for that specialty. The operator explicitly accepts that the specialty lead is responsible for controlling and distributing that PIN.
+- Superuser has a separate private PIN.
+- Observer enters with an empty PIN and pressing Enter; this opens the passwordless Observer session.
+- The Observer PIN box also accepts a separate, special Administrator PIN. Entering that PIN opens the administrative Observer session, which can view the patient-progress sheet.
+- No PIN values have been supplied or stored in this requirements document.
 
-Because every person uses one Windows account, Windows logon identity alone cannot distinguish staff members. Application authentication must therefore establish the staff identity. A role-only/shared PIN is insufficient for reliable attribution of approvals or audit history. Preferred design: one distinct PIN per named staff member, with the assigned role and permitted scope stored in protected service-side policy. No PINs are to be stored in plaintext or embedded in the workbook/VBA.
+Because every person uses one Windows account and each specialty shares one PIN, the application can reliably identify the authenticated role/category, but **cannot prove which individual within that specialty performed a particular action**. Audit records must say which role PIN authenticated the session, not claim an individual identity. Responsibility for the shared specialty PIN rests with that specialty's designated lead, as the operator specified. If individual attribution later becomes necessary, individual accounts/PINs must be introduced.
 
 ## 2. Seven startup categories and permission matrix
 
@@ -39,17 +41,17 @@ The progress sheet must be a narrowly scoped read-only view, not an unrestricted
 
 ## 4. PIN security requirements
 
-The operator requested four-digit PINs for all non-Observer roles. A four-digit PIN has only 10,000 possible values and is weak if used as the sole long-term credential. If retained, it must be protected by all of the following:
-- unique PIN per staff member, never one shared PIN per profession;
+The operator requests one shared four-digit PIN per professional specialty, a separate Superuser PIN, and a separate Administrator PIN in the Observer field. A four-digit PIN has only 10,000 possible values and is weak if used as the sole credential. A shared specialty PIN also means actions can be attributed only to the specialty role, not to an individual. The operator accepts responsibility being assigned to the specialty lead who controls the shared PIN. If this design is retained, every PIN must be protected by all of the following:
+- separate PIN values for each specialty, Administrator and Superuser; never reuse one PIN across roles;
 - server/service-side verification, not a VBA-only check or workbook cell;
 - salted, deliberately slow password hashing (Argon2id where supportable, otherwise an approved PBKDF2 configuration);
 - strict online attempt throttling, escalating delay and temporary lockout;
 - no PINs in logs, workbook cells, source code, environment variables, or chat;
 - secure PIN enrollment/change/reset, with Superuser-controlled recovery and audit;
 - automatic session expiry/lock when staff switch or leave the workstation;
-- audit events for authentication, denied attempts, role changes, edits, printing, and privileged sheet access.
+- audit events for successful/failed authentication, authenticated role, denied attempts, edits, printing and privileged sheet access. Do not label an action with an individual staff identity when only a shared role PIN was used.
 
-A six-digit or longer PIN/passphrase is safer. The requested four-digit format is recorded as a requirement but must be consciously accepted as a residual risk before production. PINs authenticate an application user/role on this shared PC; they do not prove a separate Windows identity.
+A six-digit or longer PIN/passphrase is safer. The requested four-digit format is recorded as an accepted design preference, subject to explicit residual-risk review before production. PINs authenticate an application role on this shared PC; they do not prove a separate Windows identity or identify the individual using a shared specialty PIN.
 
 ## 5. Enforcement boundary
 
@@ -58,7 +60,7 @@ The UI may hide unavailable sheets and disable unauthorized controls, but that i
 - Superuser: full access, including role/PIN administration and all sheets.
 - Therapists: least-privilege edit scope only; no other clinical columns or sheets.
 - Observer: no writes; print-only surface.
-- Administrative observer: only the progress view once separately authenticated.
+- Administrator Observer: only the progress view after the dedicated Administrator PIN is entered in the Observer PIN field.
 - Unauthorized sheet access, direct range edits, macro calls, stale sessions and service-unavailable writes must fail closed.
 
 Hidden sheets, worksheet protection, locked cells and VBA checks are defense-in-depth/usability measures only; they are not substitutes for service-side authorization.
@@ -67,7 +69,7 @@ Hidden sheets, worksheet protection, locked cells and VBA checks are defense-in-
 
 The startup role picker is a category selector, not proof of identity. For roles requiring PINs, the user must authenticate before entering the working session. Switching staff, changing role, leaving the workstation, locking the screen, or timing out must invalidate the previous authorization context. Do not retain the last user's permissions for the next person.
 
-For Observer, allow a no-PIN read-only print session. The administrator-progress view must not be reachable from this session unless the administrator has completed its separate authentication.
+For Observer, an empty PIN followed by Enter opens a no-PIN read-only print session. Entering the dedicated Administrator PIN in the same field followed by Enter opens the Administrator Observer read-only session and exposes the patient-progress view. The Administrator PIN must be checked by the trusted service and must not be confused with a specialty or Superuser PIN.
 
 ## 7. Required acceptance tests before enabling the feature
 
@@ -79,16 +81,17 @@ For Observer, allow a no-PIN read-only print session. The administrator-progress
 - Superuser alone can see all sheets and administer users/roles/PIN reset.
 - Invalid PIN, brute-force attempts, lockout, expired session, role switching and service outage fail closed.
 - A staff member cannot inherit another person's session after switching.
-- Every successful/failed authentication and privileged action is auditable without recording the PIN.
+- Every successful/failed authentication and privileged action is auditable without recording the PIN; shared specialty PIN sessions are attributed to the role, not an individual.
 - Workbook reopen, copied workbook, macro-disabled mode, direct VBA invocation and stale workbook state cannot bypass server-side checks.
 - No role's access is inferred from worksheet visibility, typed name, initials or a user-selectable category.
 
 ## 8. Open decisions
 
-1. Confirm whether each staff member receives a unique personal PIN (recommended), rather than one shared PIN per profession.
-2. Confirm whether the administrative observer will have a separate PIN. This is required if the patient-progress sheet is genuinely restricted while ordinary Observers remain passwordless.
-3. Confirm whether administrative observer may print the patient-progress sheet or view only.
-4. Confirm whether the same role/PIN must work on this single PC only or eventually on multiple PCs.
+1. Decide whether Administrator Observer may print the patient-progress sheet or may only view it.
+2. Confirm whether the role PINs are intended for this single PC only or must eventually work on multiple PCs.
+3. Confirm the final workbook sheet/column mapping for each role before implementing enforcement.
+
+The operator has now explicitly chosen shared four-digit PINs per specialty, with responsibility assigned to each specialty lead. The system must preserve this as the current requirement and clearly document the audit limitation: it can identify the role but not the individual staff member.
 
 ## 9. Current implementation state
 
