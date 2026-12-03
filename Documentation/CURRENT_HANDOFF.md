@@ -3626,3 +3626,10 @@ Security/audit consequence explicitly documented to operator: a shared specialty
 ### Printing permission clarified — 2026-12-03
 
 Operator confirmed the rule: **everyone may print everything they are authorized to see**. Thus ordinary Observer may print its visible Observer content; Administrator Observer may view and print the patient-progress sheet; professional roles may print their permitted visible content; Superuser may print everything. Printing never expands viewing or editing rights. This is recorded in `Documentation/DIOMIL_ROLE_BASED_ACCESS_AND_WORKBOOK_VISIBILITY_20261203.md`. No code/workbook changes.
+
+
+### IMPORTANT CORRECTION — visibility vs Master printing — 2026-12-03
+
+Operator clarified that **everyone prints the common Master**. The earlier wording "everyone may print everything they can see" must not be used as the general print rule. Role differences concern what users may view and, especially, what they may write. Confirmed visibility: Superuser sees all sheets, including therapist statistics and patient statistics; Physiotherapists additionally see the therapy-replacement mechanism and Daily Therapist (daily therapist timetable); Administrator Observer sees the patient-progress sheets and the associated progress information/views needed for that function; all roles can print Master. The existing write-scope matrix remains unchanged. Ordinary Observer is passwordless and read-only. The visibility of OT, Speech, Psychology and Special PE beyond Master is not yet fully established; do not infer it from write scopes. Exact details: `Documentation/DIOMIL_ROLE_BASED_ACCESS_AND_WORKBOOK_VISIBILITY_20261203.md`.
+
+**Cell locking/protection:** operator says detailed earlier instructions exist. Before implementing locked/unlocked cells or sheet protection, locate and review those original instructions and reconcile them against the actual workbook. Do not invent or simplify them. Operator will revisit this when implementation reaches that stage. No workbook/VBA change has been made.
