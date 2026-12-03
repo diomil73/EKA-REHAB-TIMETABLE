@@ -72,3 +72,10 @@ A fail-closed guard has now been added to these public mutation entry points and
 - No activation of Apply, automatic replacement, manual replacement, Grouped Save or shared-slot approvals.
 - No assumption that the SQLite approval adapter is production-ready.
 - No claim that the pure role policy contract is an authentication or enforcement mechanism.
+
+
+## 7. Manual replacement gate hardening — exact-head CI GREEN
+
+Code/test commit: `1b550d5b2610511310b911e51dbe8ee427781182`. Exact-head GitHub Actions run `47203024835`: **4/4 jobs SUCCESS**. Windows full regression: **3,417 passed, 29 warnings**. Ubuntu full regression: **3,416 passed, 1 skipped, 31 warnings**. Synthetic safety: **233 passed** on Windows and Ubuntu.
+
+The tests require the closed journal gate before manual confirmation, postpone, undo, replacement-fact persistence, and projection refresh. This is a source-contract/regression proof; it does not prove a native Excel positive replacement transaction. The gate remains hard-coded False, so all persistent manual/automatic replacement actions remain disabled. No workbook was modified.
