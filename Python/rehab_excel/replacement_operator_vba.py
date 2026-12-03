@@ -280,9 +280,9 @@ End Function
 Private Function PersistValidatedOperatorReplacement(ByVal responseText As String, ByRef writeRow As Long, ByRef sheetCreated As Boolean) As Boolean
     Dim ws As Worksheet, lastRow As Long, row As Long
     Dim replacementId As String, targetId As String, patientId As String, originalTherapist As String
-    If Not DailyInputJournalApplyEnabled() Then Exit Function
     Dim replacementTherapist As String, replacementDate As String, replacementTime As String
     Dim reason As String, providerKind As String, statusText As String
+    If Not DailyInputJournalApplyEnabled() Then Exit Function
     replacementId = ReplacementJsonStringValue(responseText, "replacement_id")
     targetId = ReplacementJsonStringValue(responseText, "target_session_id")
     patientId = ReplacementJsonStringValue(responseText, "patient_id")
