@@ -129,3 +129,10 @@ Added `Python/rehab_core/patient_program_write_scope_map.py` and `Tests/test_pat
 | Απογευματινό πρόγραμμα | L (12) | Afternoon program (separate scope; not one of the eight grouped treatment tokens) |
 
 This confirms the eight grouped patient-program treatment identifiers and the separate Master afternoon-program scope. The helper is a policy/mapping contract only. The current patient-program form still presents treatment drafts through a shared editor and the grouped native transaction is not yet connected to the Save button. Before any non-Superuser use, the UI and transaction must be changed to authorize each included treatment independently, reject unauthorized treatment additions/clears, and verify the same scopes at the authoritative write boundary for both `PATIENT_PLANNER`, `PROGRAM_WEEKLY_SLOTS` and Master projection. The afternoon-program column has a separate data path and must not be assumed covered by the grouped morning transaction.
+
+
+### Exact-head registry CI result — GREEN
+
+The report/sheet access registry, its direct-public-macro completeness test, and the patient-program treatment/write-scope map are verified at source commit `420cc4e7ef81713b1a466ee9a91c4f305f344b6e`, GitHub Actions run `47205944207`: **4/4 jobs SUCCESS**. Windows full regression: **3,438 passed, 29 warnings**. Ubuntu full regression: **3,437 passed, 1 skipped, 31 warnings**. Synthetic safety: **233 passed** on Windows and Ubuntu.
+
+The initial registry test correctly found two public therapist report macros missing from the first inventory (`ShowSelectedTherapistChart` and `HighlightSelectedTherapistRow`). Both were added to the registry; the full exact-head run above passed without deleting or weakening the completeness test. Later documentation-only commits do not change this verified code content.
