@@ -89,7 +89,7 @@ The UI may hide unavailable sheets and disable unauthorized controls, but that i
 - Professional roles: edit only their designated treatment write scopes. Their read/visibility permissions are separate and follow the explicit read matrix above.
 - All roles: may print the common Master.
 - Ordinary Observer: no writes; Master print only.
-- Administrator Observer: read-only access to patient-progress sheets and their associated progress views; Master print plus any progress-sheet printing that is part of the authorized progress workflow.
+- Administrator Observer: read-only access to patient-progress sheets and their associated progress views; common Master printing is allowed. Printing the patient-progress sheets themselves remains unspecified until the operator confirms it.
 - Physiotherapists: read access to the replacement mechanism and Daily Therapist; edit only their five designated scopes.
 - Superuser: full visibility and control, including therapist and patient statistics.
 - Print access to the common Master does not confer read or write access to other sheets; printing never expands editing scope.
