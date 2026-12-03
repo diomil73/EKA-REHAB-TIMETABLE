@@ -114,6 +114,12 @@ Public Function ConfirmReplacementOperatorChoice(ByVal targetSessionId As String
     Dim scriptPath As String, responsePath As String, commandLine As String, responseText As String
     Dim exitCode As Long, writeRow As Long, factSheetCreated As Boolean
     On Error GoTo ConfirmError
+    If Not DailyInputJournalApplyEnabled() Then
+        MsgBox "Οι αναπληρώσεις παραμένουν κλειδωμένες μέχρι να ολοκληρωθεί ο μηχανισμός συναλλαγών." & vbCrLf & _
+               "Δεν έγιναν αλλαγές σε ασθενείς ή θεραπείες.", _
+               vbExclamation, "Αναπληρώσεις"
+        Exit Function
+    End If
     scriptPath = ResolveProjectTool("validate_replacement_operator_choice.py")
     If Len(scriptPath) = 0 Then Exit Function
     responsePath = Environ$("TEMP") & "\eka_replacement_operator_choice_" & Format$(Now, "yyyymmdd_hhnnss") & "_" & CStr(Timer * 100) & ".json"
@@ -155,6 +161,12 @@ End Function
 
 Public Function PostponeReplacementOperatorTarget(ByVal targetSessionId As String, ByVal patientName As String, ByVal originalTime As String) As Boolean
     Dim ws As Worksheet, headerRow As Long, firstRow As Long, lastRow As Long, row As Long
+    If Not DailyInputJournalApplyEnabled() Then
+        MsgBox "Οι αναπληρώσεις παραμένουν κλειδωμένες μέχρι να ολοκληρωθεί ο μηχανισμός συναλλαγών." & vbCrLf & _
+               "Δεν έγιναν αλλαγές σε ασθενείς ή θεραπείες.", _
+               vbExclamation, "Αναπληρώσεις"
+        Exit Function
+    End If
     If Not RevalidateCurrentTarget(targetSessionId) Then
         MsgBox "Η συνεδρία δεν είναι πλέον εκκρεμής. Οι επιλογές θα υπολογιστούν ξανά.", vbExclamation, "Αναπληρώσεις"
         Exit Function
@@ -194,6 +206,12 @@ End Sub
 Public Function UndoPreviousReplacementOperatorDecision() As Boolean
     Dim token As String, parts As Variant, kind As String, row As Long, created As Boolean
     Dim ws As Worksheet, oldAlerts As Boolean
+    If Not DailyInputJournalApplyEnabled() Then
+        MsgBox "Οι αναπληρώσεις παραμένουν κλειδωμένες μέχρι να ολοκληρωθεί ο μηχανισμός συναλλαγών." & vbCrLf & _
+               "Δεν έγιναν αλλαγές σε ασθενείς ή θεραπείες.", _
+               vbExclamation, "Αναπληρώσεις"
+        Exit Function
+    End If
     If mManualActions Is Nothing Or mManualActions.Count = 0 Then Exit Function
     token = CStr(mManualActions(mManualActions.Count))
     parts = Split(token, "|")
@@ -262,6 +280,7 @@ End Function
 Private Function PersistValidatedOperatorReplacement(ByVal responseText As String, ByRef writeRow As Long, ByRef sheetCreated As Boolean) As Boolean
     Dim ws As Worksheet, lastRow As Long, row As Long
     Dim replacementId As String, targetId As String, patientId As String, originalTherapist As String
+    If Not DailyInputJournalApplyEnabled() Then Exit Function
     Dim replacementTherapist As String, replacementDate As String, replacementTime As String
     Dim reason As String, providerKind As String, statusText As String
     replacementId = ReplacementJsonStringValue(responseText, "replacement_id")
@@ -317,6 +336,7 @@ End Function
 Private Function ApplyOperatorProjectionRefresh() As Boolean
     Dim scriptPath As String, payloadPath As String, responsePath As String, commandLine As String, responseText As String
     Dim exitCode As Long
+    If Not DailyInputJournalApplyEnabled() Then Exit Function
     scriptPath = ResolveProjectTool("prepare_daily_input_in_place.py")
     If Len(scriptPath) = 0 Then Exit Function
     payloadPath = Environ$("TEMP") & "\eka_operator_projection_" & Format$(Now, "yyyymmdd_hhnnss") & "_" & CStr(Timer * 100) & ".tsv"
