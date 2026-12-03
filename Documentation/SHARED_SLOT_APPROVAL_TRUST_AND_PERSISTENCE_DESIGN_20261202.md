@@ -213,3 +213,10 @@ After adding the metadata-row integrity guard and its fail-closed regression, ex
 - Synthetic safety: **233 passed** on Windows and Ubuntu.
 
 This is the current verified code checkpoint. The remaining work is not another full-suite repetition: it is the target-PC read-only preflight, then service feasibility/identity/key/ACL design and the approval-domain gates already documented. Operator-PC tests have not yet been run.
+
+
+## 16. Target operator-PC service preflight result — 2026-12-03
+
+The actual operator PC returned exit code 0 with: Windows=true; read_only=true; elevated_admin_token=false; service_create_access=false; ProgramData available=true; service-control executable available=true; pywin32 service module available=true.
+
+This confirms the diagnostic worked and that the current process token lacks Service Control Manager create-service access. It does not establish whether approved administrator elevation is available. The candidate local Windows service cannot be installed from the current non-elevated session. Do not try an installer, modify ACLs, or substitute a user-writable background process/database as an equivalent trust boundary. First determine whether the machine owner can provide approved admin elevation for a reviewed installer. If that is unavailable, revisit deployment architecture and threat model while preserving independent identity, authorization, key custody, anti-rollback and patient-data protection. No service was installed; SQLite remains a prototype; no Excel/VBA/workbook/patient data touched; Grouped Save remains disabled.
