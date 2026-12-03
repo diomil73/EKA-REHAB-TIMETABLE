@@ -823,3 +823,6 @@ Send complete output. Only if `NATIVE_SOURCE_READBACK_STATUS=GREEN` and both pre
 
 
 > **PRINTING RULE CONFIRMED — 2026-12-03:** Everyone may print everything they are authorized to see. Administrator Observer may print the patient-progress sheet; ordinary Observer may print its own visible content. Print permission never expands view/edit scope. No implementation yet. See `Documentation/DIOMIL_ROLE_BASED_ACCESS_AND_WORKBOOK_VISIBILITY_20261203.md`.
+
+
+> **LATEST ACCESS CLARIFICATION — 2026-12-03:** Everyone prints the common **Master**. Do not use the earlier generalized statement that everyone prints all sheets they can see as the print rule. Role differences are in visibility and write permissions. Superuser sees every sheet, including therapist and patient statistics. Physiotherapists additionally see the therapy-replacement mechanism and **Daily Therapist**. Administrator Observer sees patient-progress sheets and their associated progress views. Existing write scopes remain as specified in the role matrix. OT/Speech/Psychology/Special PE visibility beyond Master is not yet defined; do not infer. Before implementing cell locks/worksheet protection, retrieve and review the operator's earlier detailed cell-locking instructions; do not recreate them from memory. See `Documentation/DIOMIL_ROLE_BASED_ACCESS_AND_WORKBOOK_VISIBILITY_20261203.md`.
