@@ -137,3 +137,8 @@ The operator has now explicitly chosen shared four-digit PINs per specialty, wit
 A pure deny-by-default role access policy contract now exists in `Python/rehab_core/application_access_policy.py`, with synthetic tests in `Tests/test_application_access_policy.py`. It encodes only the currently confirmed logical read resources and write scopes; unspecified read access for OT/Speech/Psychology/Special PE is limited to the common Master. It is not authentication, PIN verification, a service, workbook sheet/column mapping, or enforcement. It is not connected to Excel/VBA or any write path. The earlier worksheet protection write-path map remains the source baseline for future cell-locking work.
 
 No startup UI, PIN system, Windows service, sheet visibility, worksheet protection or Excel/VBA write path has been implemented or changed. The SQLite approval adapter remains a prototype; the Windows service has not been installed. Grouped Save and shared-slot approval actions remain disabled pending the production trust and integration gates.
+
+
+### 2026-12-03 — pure role-policy contract CI verification
+
+Code/test commit: `944833a526a8890a5f9b40aaffc07177a85a6c74`. Exact-head GitHub Actions run `47202409928`: **4/4 jobs SUCCESS**. Windows full regression: **3,415 passed, 30 warnings**. Ubuntu full regression: **3,414 passed, 1 skipped, 30 warnings**. Synthetic safety: **233 passed** on Windows and Ubuntu. This verifies the pure logical policy contract only. It does not provide PIN authentication, Windows service identity, service-side enforcement, workbook cell mapping, sheet protection, or Excel/VBA integration.
