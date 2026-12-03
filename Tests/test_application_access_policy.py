@@ -131,4 +131,4 @@ def test_declared_policy_collections_are_immutable():
     with pytest.raises(AttributeError):
         read_resources_for(AccessRole.SUPERUSER).add(ReadResource.MASTER)
     with pytest.raises(AttributeError):
-        write_scopes_for(AccessRole.PHYSIOTHERAPIST).add(WriteScope.PHYSIOLOGY)
+        write_scopes_for(AccessRole.PHYSIOTHERAPIST).add(WriteScope.PHYSIOTHERAPY)
