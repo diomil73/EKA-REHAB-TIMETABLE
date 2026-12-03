@@ -34,14 +34,17 @@ See `Documentation/DIOMIL_ROLE_BASED_ACCESS_AND_WORKBOOK_VISIBILITY_20261203.md`
 | Replacement decision UI | `ResolveReplacementWorkflow`, `RunManualReplacementWorkflow`, `frmReplacementDecision` | Manual choices include replacement, postpone today, defer/next, previous/undo and auto-resolve remainder. The UI can be shown/read, but persistent actions must remain gated until the transaction lifecycle is enabled. |
 | Automatic replacement | `ResolveDailyReplacementsInPlace` in `modGlobalReplacementAction` | Existing gate checks `DailyInputJournalApplyEnabled()` before save or preparation. The internal payload executor also checks the gate. |
 | Replacement facts | `DAILY_REPLACEMENT_FACTS` | Technical persistence sheet created dynamically, written by VBA, then set veryHidden/protected. Not a user-facing sheet. |
-| Patient/therapist reports | `PATIENT_HISTORY_REPORT`, `THERAPIST_HISTORY_REPORT` | Exact relationship to the operator's "patient progress sheets" and role visibility needs workbook-level confirmation. |
-| Statistics | `STATISTICS` and therapist/patient report surfaces | Superuser sees all. Exact underlying report sheets and data lineage still require full VBA/source mapping. |
+| Patient report / patient statistics | `PATIENT_HISTORY_REPORT`; `OpenPatientHistoryReport`; daily/weekly/monthly/overall modes and selected-patient chart | This is a concrete patient-history/statistics surface. Whether this is exactly the operator's "patient progress sheets" for Administrator Observer must be confirmed before granting access. |
+| Therapist report / therapist statistics | `THERAPIST_HISTORY_REPORT`; `OpenTherapistHistoryReport`; daily/weekly/monthly/yearly/overall modes | Superuser-only visibility is required by the operator's rule. This report has management summary/export actions and must not become available to Physiotherapists merely because they can see THERAPIST_DAILY. |
+| Legacy statistics sheet | `STATISTICS` | Present in the historical 23-sheet BF inventory; exact current role and report ownership still needs workbook/source reconciliation. |
 
 Evidence reviewed:
 - `Python/rehab_excel/master_toolbar_vba.py`: Master landing/navigation, `DAILY_INPUT`, `THERAPIST_DAILY`, and `USER_FACING_SHEETS = (DAILY_INPUT, THERAPIST_DAILY, REPLACEMENTS)`.
 - `Python/rehab_excel/replacement_operator_vba.py`: manual decision form, replacement fact writes, postpone writes to DAILY_INPUT, undo and projection refresh.
 - `Python/rehab_excel/global_replacement_action_vba.py`: automatic replacement transaction gate.
 - `Python/rehab_excel/daily_input_action_vba.py`: Apply transaction gate.
+- `Python/rehab_excel/patient_history_report_vba.py`: `PATIENT_HISTORY_REPORT` report modes and selected-patient chart; its navigation button is installed on `THERAPIST_DAILY`.
+- `Python/rehab_excel/therapist_history_report_vba.py`: `THERAPIST_HISTORY_REPORT`, therapist statistics, management summary and management-only export; navigation buttons are installed on `THERAPIST_DAILY`.
 - `Documentation/WORKSHEET_PROTECTION_WRITE_PATH_MAP_2026-11-04.md`: historical source-derived write map and known gaps.
 
 ## 4. Manual replacement write-path safety finding
@@ -57,8 +60,11 @@ A fail-closed guard has now been added to these public mutation entry points and
 
 ## 5. What remains before role enforcement
 
-1. Confirm exact workbook sheet names and named UI forms for patient progress and statistics.
-2. Complete source-level inventory of all public macros, form callbacks and direct Python/COM writers that can mutate role-owned data.
+1. Confirm whether `PATIENT_HISTORY_REPORT` is the patient-progress surface intended for Administrator Observer, or whether separate progress sheets exist.
+2. Confirm whether Administrator Observer may print the patient-progress sheet, or only view it; universal Master printing is already confirmed.
+3. Ensure therapist statistics and management summary/export are Superuser-only even though their navigation buttons currently sit on `THERAPIST_DAILY`, which Physiotherapists must be able to see.
+4. Confirm the role-specific visibility of the remaining report/legacy surfaces.
+5. Complete source-level inventory of all public macros, form callbacks and direct Python/COM writers that can mutate role-owned data.
 3. Map each logical write scope to the exact UI command and authoritative persistence path; do not equate visible Master columns with direct cell editing.
 4. Map all role-specific read surfaces. Keep unspecified read permissions denied by default until operator confirms or source requirements establish them.
 5. Reconcile this map with the historic cell-locking plan and full VBA write inventory. Preserve macro writes, report buttons, dynamic sheet creation, history veryHidden state, rollback and Save/Close/Reopen behavior.
