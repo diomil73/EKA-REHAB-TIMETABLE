@@ -50,11 +50,12 @@ The spelling and exact workbook sheet/column identifiers must be mapped against 
 
 ## 3. Observer and administrator-progress access
 
-General Observer is passwordless, read-only, and print-only. The operator additionally requests an administrative observer who may open one patient-progress sheet.
+Ordinary Observer is passwordless: selecting Observer, leaving the PIN field empty and pressing Enter opens a read-only session. The common Master remains printable. No data changes are allowed.
 
-This creates an authentication conflict that must be resolved: on a single shared Windows account, a passwordless Observer cannot be distinguished from the administrator. If the progress sheet is restricted to the administrator, that administrator must authenticate separately (for example, with a dedicated administrator PIN) or use a separate Windows identity. A passwordless "Administrator Observer" selection would not enforce the restriction and is not acceptable.
+The Observer PIN box also accepts a separate, dedicated Administrator PIN. Entering it opens the Administrator Observer session. This session may view the patient-progress sheets and the associated progress information/views needed for that function. It remains read-only unless additional write permissions are explicitly agreed later.
 
-The progress sheet must be a narrowly scoped read-only view, not an unrestricted route to other patient, clinical, financial, or administrative sheets. Printing permissions for this view must be explicitly decided separately from viewing permissions.
+All roles print the common Master. This common print entitlement does not grant visibility of other sheets. Superuser sees all sheets and therapist/patient statistics. Physiotherapists additionally see the therapy-replacement mechanism and Daily Therapist. The exact read/visibility scope of Occupational Therapists, Speech Therapists, Psychologists and Special PE beyond Master remains to be mapped from the existing workbook and prior instructions.
+
 
 ## 4. PIN security requirements
 
@@ -101,9 +102,11 @@ The operator states that earlier detailed instructions exist concerning which ce
 - Each role can edit only its exact permitted columns and cannot edit adjacent/unrelated columns.
 - Role 1 can edit all and only the five specified scopes.
 - Roles 2–5 can edit only their respective columns.
-- Observer cannot edit through UI, VBA entry points, direct range operations, or service calls; allowed printing works.
-- Administrative progress access is denied to ordinary Observer and allowed only after administrator authentication.
-- Superuser alone can see all sheets and administer users/roles/PIN reset.
+- Ordinary Observer cannot edit through UI, VBA entry points, direct range operations, or service calls; can print the common Master.
+- Administrator progress access is denied to ordinary Observer and allowed only after the dedicated Administrator PIN; Administrator Observer can view the progress sheets and associated progress views.
+- All roles can print the common Master; this does not expose other sheets.
+- Superuser alone can see all sheets, including therapist/patient statistics, and administer roles/PIN reset.
+- Physiotherapists can see the therapy-replacement mechanism and Daily Therapist, while edit rights remain limited to the five agreed scopes.
 - Invalid PIN, brute-force attempts, lockout, expired session, role switching and service outage fail closed.
 - A staff member cannot inherit another person's session after switching.
 - Every successful/failed authentication and privileged action is auditable without recording the PIN; shared specialty PIN sessions are attributed to the role, not an individual.
