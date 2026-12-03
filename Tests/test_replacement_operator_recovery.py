@@ -87,3 +87,64 @@ def test_operator_support_tools_are_read_only():
         assert "shutil.copy" not in source
         assert "save(" not in source
         assert "file_sha256(source)" in source
+
+
+def _vba_function_block(code: str, signature: str) -> str:
+    start = code.index(signature)
+    end = code.index("End Function", start)
+    return code[start:end]
+
+
+def test_manual_replacement_persistent_write_paths_share_closed_transaction_gate():
+    code = replacement_operator_vba.MODULE_CODE
+    guard = "If Not DailyInputJournalApplyEnabled() Then"
+
+    cases = [
+        (
+            "Public Function ConfirmReplacementOperatorChoice",
+            "ResolveProjectTool(",
+        ),
+        (
+            "Public Function PostponeReplacementOperatorTarget",
+            "RevalidateCurrentTarget(",
+        ),
+        (
+            "Public Function UndoPreviousReplacementOperatorDecision",
+            "Set ws = ThisWorkbook.Worksheets(",
+        ),
+    ]
+    for signature, first_side_effect_or_external_call in cases:
+        block = _vba_function_block(code, signature)
+        assert guard in block
+        assert block.index(guard) < block.index(first_side_effect_or_external_call)
+
+    persist = _vba_function_block(
+        code, "Private Function PersistValidatedOperatorReplacement"
+    )
+    assert guard in persist
+    assert persist.index(guard) < persist.index("ws.Unprotect")
+    assert persist.index(guard) < persist.index("ws.Cells(")
+    assert persist.index(guard) < persist.index("ThisWorkbook.Save")
+
+    refresh = _vba_function_block(
+        code, "Private Function ApplyOperatorProjectionRefresh"
+    )
+    assert guard in refresh
+    assert refresh.index(guard) < refresh.index("ResolveProjectTool(")
+    assert refresh.index(guard) < refresh.index("RunHidden(")
+    assert refresh.index(guard) < refresh.index("ApplyValidatedDailyInputPayload")
+    assert refresh.index(guard) < refresh.index("ThisWorkbook.Save")
+
+
+def test_manual_replacement_decision_ui_remains_read_only_while_transaction_gate_is_closed():
+    code = replacement_operator_vba.MODULE_CODE
+    entry = _vba_function_block(code, "Public Function ResolveReplacementWorkflow")
+    assert "RunManualReplacementWorkflow()" in entry
+    assert "PersistValidatedOperatorReplacement" not in entry
+
+    from rehab_excel.daily_input_journal_vba import JOURNAL_MODULE_CODE
+
+    gate = _vba_function_block(
+        JOURNAL_MODULE_CODE, "Public Function DailyInputJournalApplyEnabled()"
+    )
+    assert "DailyInputJournalApplyEnabled = False" in gate
