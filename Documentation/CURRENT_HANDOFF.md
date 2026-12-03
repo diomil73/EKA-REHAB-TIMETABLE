@@ -3593,3 +3593,12 @@ Commit `470c366da9403ca1a19e604e6ea5b6b875a7b41f`, run `46979777200`: **4/4 jobs
 ## Current code checkpoint — 2026-12-02
 
 Exact branch-tip commit `834bd0930d8125bdc8904984cd6110485b4dd85f`, GitHub Actions run `46980616723`: **4/4 jobs SUCCESS**. Windows full regression 3,397 passed / 29 warnings; Ubuntu full regression 3,396 passed / 1 Windows-only skip / 31 warnings; synthetic safety 233 passed on each OS. Includes SQLite metadata-row fail-closed validation and Windows-native read-only service preflight. Do not rerun full suites absent code changes. Next PC-only action: `python Python/tools/diagnose_shared_slot_service_prerequisites.py`. The preflight does not install or modify services. Production service, anti-rollback, epoch/provenance, patient-data encryption and event-domain composition remain open. No Excel/VBA integration; Grouped Save remains disabled.
+
+
+## Operator-PC Windows service feasibility preflight — 2026-12-03
+
+Operator executed `python Python/tools/diagnose_shared_slot_service_prerequisites.py` on the target Windows PC. Result: `PREFLIGHT_ONLY`, `read_only=true`, `is_windows=true`, `elevated_admin_token=false`, `service_create_access=false`, `program_data_available=true`, `service_control_executable_available=true`, `pywin32_service_module_available=true`, process exit code 0.
+
+Interpretation: the diagnostic ran successfully, but the current process token cannot create a Windows service. This blocks installing the proposed local Windows service from the current non-elevated session. It does **not** show whether an administrator account/approved elevation is available, and it does not prove that all local-service approaches are impossible. Do not retry installation, change ACLs, install packages, or run elevated commands yet. The safe next decision is to establish whether the machine owner can provide approved administrator elevation for a reviewed installer. If not, revisit the trust architecture; do not silently replace the service with a user-writable process/database or weaken the threat model.
+
+Other probes are positive: ProgramData exists, `sc.exe` is available, and pywin32 is importable. These do not grant service-creation rights. No service was installed or modified; no Excel/VBA/workbook/patient data was accessed. SQLite remains a prototype, Grouped Save remains disabled.
