@@ -5581,3 +5581,18 @@ $smokeExit = $LASTEXITCODE
 Send complete output. Only if `NATIVE_SOURCE_READBACK_STATUS=GREEN` and both pre-save and post-reopen source checks match exactly should we start the full eight-case native harness, using a separate brand-new output directory. Do not reuse the previous failed directory.
 
 **Safety boundary:** no production workbook, patient data, Grouped Save UserForm wiring, or transaction execution changed in this fix. Grouped Save remains disabled/unwired pending native transaction proof. Cross-patient provider/Robot semantics, shared-slot approval scope, all-program-empty policy, failed-Save crash durability, native UserForm interaction and operational acceptance remain open. No Gate 2, Apply/Restore or patient-care transaction authorized.
+
+
+## Role access source mapping progress — 2026-12-03
+
+Current role architecture and source maps:
+- `DIOMIL_ROLE_BASED_ACCESS_AND_WORKBOOK_VISIBILITY_20261203.md`: confirmed seven startup categories, separate Administrator Observer PIN path, PIN recovery, Master print rule, and view/write scopes.
+- `ROLE_ACCESS_WORKBOOK_SURFACE_MAP_20261203.md`: maps Master, Daily Therapist, replacements, patient/therapist reports and management summary, with direct public report macros. Patient progress remains unresolved and is not assumed to be PATIENT_HISTORY_REPORT.
+- `ROLE_ACCESS_WRITE_ENTRYPOINT_INVENTORY_20261203.md`: inventories the main workbook mutation entry points and future enforcement boundaries.
+- `Python/rehab_core/application_access_policy.py`: pure deny-by-default role policy.
+- `Python/rehab_core/workbook_access_surfaces.py`: pure sheet/report macro map.
+- `Python/rehab_core/patient_program_write_scope_map.py`: canonical treatment and Master column mapping.
+
+Exact code commit `420cc4e7ef81713b1a466ee9a91c4f305f344b6e`, Actions run `47205944207`: 4/4 SUCCESS; Windows 3,438 passed / 29 warnings; Ubuntu 3,437 passed / 1 skipped / 31 warnings; synthetic safety 233 passed on each OS. The public report macro completeness test caught and then verified inclusion of `ShowSelectedTherapistChart` and `HighlightSelectedTherapistRow`.
+
+**Important: none of these pure maps is wired into PIN authentication, Windows service, VBA, workbook sheets or persistence.** The current patient-program form can still present all specialties in one shared editor. Do not grant specialty access to it until treatment filtering and authorization are checked again at every source/persistence boundary. Administrative, daily-finalization, registry, outpatient and restore writers remain Superuser-only by default pending explicit allocation. Grouped Save, daily Apply, replacement remain disabled.
