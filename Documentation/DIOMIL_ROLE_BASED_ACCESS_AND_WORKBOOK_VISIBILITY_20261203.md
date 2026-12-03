@@ -27,9 +27,26 @@ Because every person uses one Windows account and each specialty shares one PIN,
 | 3 | Speech therapists | Only Λογοθεραπεία |
 | 4 | Psychologists | Only Ψυχολογία |
 | 5 | Special physical-education instructor | Only ΕΦΑ |
-| 6 | Observers | No data changes; printing only |
+| 6 | Observers | No data changes |
 
-The spelling and exact workbook sheet/column identifiers must be mapped against the actual workbook schema before implementation. Role 1's five named scopes must remain distinct authorization targets even if they are displayed in combined or multi-day cells.
+These are **write permissions**, not a complete statement of each role's read/visibility scope. Printing is deliberately separate and is not limited to each role's editable columns.
+
+### Common Master printing
+
+- Every category may print the **Master**.
+- This is the common print surface for all roles; it does not grant edit access to the Master or to columns outside that role's write scope.
+- The exact Master print workflow/layout is to be preserved when implementing role restrictions.
+
+### Additional read/visibility scope
+
+- **Superuser:** sees every workbook sheet and all information, including therapist statistics and patient statistics.
+- **Physiotherapists:** in addition to the Master, can see the therapy-replacement mechanism and the **Daily Therapist** sheet/view (daily therapist timetable). Their write access remains restricted to Φ/Θ, Ανακλινόμενο, Πισίνα, Ρομποτικά and Απογευματινό πρόγραμμα.
+- **Administrator Observer:** can see the patient progress sheets, with the associated progress information and views needed for that function. This is separate from ordinary Observer.
+- **Ordinary Observer:** can enter without a PIN, cannot make changes, and has the common Master print access.
+
+The read/visibility scope of Occupational Therapists, Speech Therapists, Psychologists and the Special PE instructor beyond the common Master is not yet fully specified. Do not infer that they can see only their editable columns, or that they can see every clinical sheet. Resolve this against the workbook's existing design and the operator's prior instructions before implementing access.
+
+The spelling and exact workbook sheet/column identifiers must be mapped against the actual workbook schema before implementation. Role 1's five named write scopes must remain distinct authorization targets even if displayed in combined or multi-day cells.
 
 ## 3. Observer and administrator-progress access
 
@@ -59,9 +76,12 @@ The UI may hide unavailable sheets and disable unauthorized controls, but that i
 
 - Superuser: full access, including role/PIN administration and all sheets.
 - Therapists: least-privilege edit scope only; no other clinical columns or sheets.
-- Observer: no writes; may print the content visible in the Observer session.
-- Administrator Observer: only the progress view after the dedicated Administrator PIN is entered in the Observer PIN field; may also print that progress view.
-- General rule: all roles may print everything they are authorized to see; print permission never expands viewing or editing scope.
+- All roles: may print the common Master.
+- Ordinary Observer: no writes; Master print only.
+- Administrator Observer: read-only access to patient-progress sheets and their associated progress views; Master print plus any progress-sheet printing that is part of the authorized progress workflow.
+- Physiotherapists: read access to the replacement mechanism and Daily Therapist; edit only their five designated scopes.
+- Superuser: full visibility and control, including therapist and patient statistics.
+- Print access to the common Master does not confer read or write access to other sheets; printing never expands editing scope.
 - Unauthorized sheet access, direct range edits, macro calls, stale sessions and service-unavailable writes must fail closed.
 
 Hidden sheets, worksheet protection, locked cells and VBA checks are defense-in-depth/usability measures only; they are not substitutes for service-side authorization.
@@ -72,7 +92,11 @@ The startup role picker is a category selector, not proof of identity. For roles
 
 For Observer, an empty PIN followed by Enter opens a no-PIN read-only print session. Entering the dedicated Administrator PIN in the same field followed by Enter opens the Administrator Observer read-only session and exposes the patient-progress view. The Administrator PIN must be checked by the trusted service and must not be confused with a specialty or Superuser PIN.
 
-## 7. Required acceptance tests before enabling the feature
+## 7. Cell locking and worksheet protection: deferred requirements
+
+The operator states that earlier detailed instructions exist concerning which cells are locked/unlocked and how cell protection should behave. Those historical instructions must be located and reviewed before any implementation of worksheet protection, cell locking, editability, or role-specific write enforcement. Do not recreate, simplify, or override those earlier instructions from memory. At the implementation stage, reconcile the original instructions against the actual workbook structure and current role matrix, identify any conflicts explicitly, and preserve the original intent. The operator will revisit these details when that implementation stage is reached.
+
+## 8. Required acceptance tests before enabling the feature
 
 - Each role can edit only its exact permitted columns and cannot edit adjacent/unrelated columns.
 - Role 1 can edit all and only the five specified scopes.
@@ -86,15 +110,15 @@ For Observer, an empty PIN followed by Enter opens a no-PIN read-only print sess
 - Workbook reopen, copied workbook, macro-disabled mode, direct VBA invocation and stale workbook state cannot bypass server-side checks.
 - No role's access is inferred from worksheet visibility, typed name, initials or a user-selectable category.
 
-## 8. Open decisions
+## 9. Open decisions
 
 1. Confirm whether the role PINs are intended for this single PC only or must eventually work on multiple PCs.
 2. Confirm the final workbook sheet/column mapping for each role before implementing enforcement.
 
-Printing rule is now confirmed: everyone may print all content they are allowed to see.
+Printing rule is now clarified: **everyone prints the common Master**. Read access differs by role; the Master print entitlement does not grant visibility of all workbook sheets. Superuser sees all sheets and therapist/patient statistics; Physiotherapists additionally see the therapy-replacement mechanism and Daily Therapist; Administrator Observer sees patient-progress sheets and associated progress views.
 
 The operator has now explicitly chosen shared four-digit PINs per specialty, with responsibility assigned to each specialty lead. The system must preserve this as the current requirement and clearly document the audit limitation: it can identify the role but not the individual staff member.
 
-## 9. Current implementation state
+## 10. Current implementation state
 
 This document records requirements and security implications only. No startup UI, PIN system, role policy, service, sheet visibility, worksheet protection or Excel/VBA write path has been implemented or changed. The SQLite approval adapter remains a prototype; the Windows service has not been installed. Grouped Save and shared-slot approval actions remain disabled pending the production trust and integration gates.
