@@ -86,7 +86,7 @@ A six-digit or longer PIN/passphrase is safer. The requested four-digit format i
 The UI may hide unavailable sheets and disable unauthorized controls, but that is not the security boundary. Every write and privileged read must be independently authorized by the trusted local service using the authenticated session identity and a server-side policy. Excel/VBA must not be able to grant itself a role, bypass the service, or write directly around the authorization layer.
 
 - Superuser: full access, including role/PIN administration and all sheets.
-- Therapists: least-privilege edit scope only; no other clinical columns or sheets.
+- Professional roles: edit only their designated treatment write scopes. Their read/visibility permissions are separate and follow the explicit read matrix above.
 - All roles: may print the common Master.
 - Ordinary Observer: no writes; Master print only.
 - Administrator Observer: read-only access to patient-progress sheets and their associated progress views; Master print plus any progress-sheet printing that is part of the authorized progress workflow.
@@ -134,4 +134,6 @@ The operator has now explicitly chosen shared four-digit PINs per specialty, wit
 
 ## 10. Current implementation state
 
-This document records requirements and security implications only. No startup UI, PIN system, role policy, service, sheet visibility, worksheet protection or Excel/VBA write path has been implemented or changed. The SQLite approval adapter remains a prototype; the Windows service has not been installed. Grouped Save and shared-slot approval actions remain disabled pending the production trust and integration gates.
+A pure deny-by-default role access policy contract now exists in `Python/rehab_core/application_access_policy.py`, with synthetic tests in `Tests/test_application_access_policy.py`. It encodes only the currently confirmed logical read resources and write scopes; unspecified read access for OT/Speech/Psychology/Special PE is limited to the common Master. It is not authentication, PIN verification, a service, workbook sheet/column mapping, or enforcement. It is not connected to Excel/VBA or any write path. The earlier worksheet protection write-path map remains the source baseline for future cell-locking work.
+
+No startup UI, PIN system, Windows service, sheet visibility, worksheet protection or Excel/VBA write path has been implemented or changed. The SQLite approval adapter remains a prototype; the Windows service has not been installed. Grouped Save and shared-slot approval actions remain disabled pending the production trust and integration gates.
