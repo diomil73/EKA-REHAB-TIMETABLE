@@ -29,6 +29,9 @@ class ReadResource(str, Enum):
     PATIENT_PROGRESS = "patient_progress"
     THERAPIST_STATISTICS = "therapist_statistics"
     PATIENT_STATISTICS = "patient_statistics"
+    MANAGEMENT_SUMMARY = "management_summary"
+    DAILY_INPUT = "daily_input"
+    REGISTRY_MANAGEMENT = "registry_management"
 
 
 class WriteScope(str, Enum):
