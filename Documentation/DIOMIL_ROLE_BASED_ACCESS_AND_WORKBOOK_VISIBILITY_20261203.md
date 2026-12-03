@@ -66,6 +66,16 @@ The operator requests one shared four-digit PIN per professional specialty, a se
 - strict online attempt throttling, escalating delay and temporary lockout;
 - no PINs in logs, workbook cells, source code, environment variables, or chat;
 - secure PIN enrollment/change/reset, with Superuser-controlled recovery and audit;
+
+### PIN change and forgotten-PIN recovery flow (operator requirement)
+
+- Each professional specialty can change its own shared PIN by entering the **current specialty PIN**, then entering the **new four-digit PIN** and confirming the new PIN.
+- If the specialty PIN has been forgotten, the change-PIN workflow accepts the **Superuser PIN in place of the old specialty PIN**. After successful verification, the responsible user can set and confirm a new PIN for that selected specialty.
+- The Superuser PIN is a recovery override **only inside the PIN-change/recovery workflow**. It must not silently authenticate the user as that specialty, grant the specialty's edit permissions, or act as a general bypass for ordinary role access.
+- The override applies to professional specialty PINs (roles 1–5). The Superuser PIN itself and the separate Administrator PIN have their own distinct change/recovery rules; do not assume the specialty override changes those credentials.
+- Record an audit event stating which specialty PIN was changed and whether authorization used the old specialty PIN or the Superuser recovery override. Never record the entered PIN or its hash. Rate-limit recovery attempts as strictly as ordinary PIN attempts.
+- After a specialty PIN is changed, invalidate any active sessions authenticated with the old PIN for that specialty, so a forgotten/compromised old PIN cannot continue to authorize writes.
+- A PIN change affects only the selected specialty's credential; it must not alter role permissions, workbook visibility, cell protection, or existing approval/history records.
 - automatic session expiry/lock when staff switch or leave the workstation;
 - audit events for successful/failed authentication, authenticated role, denied attempts, edits, printing and privileged sheet access. Do not label an action with an individual staff identity when only a shared role PIN was used.
 
