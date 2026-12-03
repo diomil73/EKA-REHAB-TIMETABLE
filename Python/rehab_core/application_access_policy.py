@@ -84,14 +84,17 @@ _ROLE_WRITE_SCOPES: dict[AccessRole, frozenset[WriteScope]] = {
 }
 
 
-def can_view_resource(role: AccessRole, resource: ReadResource) -> bool:
-    """Return whether an authenticated role may view a known read resource.
+def can_view_resource(role: AccessRole, resource: ReadResource | str) -> bool:
+    """Return whether an authenticated role may view a workbook resource.
 
-    Unknown roles/resources fail closed. Superuser has all currently declared
-    resources; future workbook sheets must be explicitly added to the enum and
-    included in regression review before non-Superuser visibility is granted.
+    Superuser has unrestricted read visibility. Every other role is limited
+    to its explicit enum-backed allowlist; unknown resources fail closed.
     """
-    if type(role) is not AccessRole or type(resource) is not ReadResource:
+    if type(role) is not AccessRole:
+        return False
+    if role is AccessRole.SUPERUSER:
+        return isinstance(resource, str) and bool(resource.strip())
+    if type(resource) is not ReadResource:
         return False
     return resource in _ROLE_READ_RESOURCES[role]
 
@@ -106,9 +109,17 @@ def can_print_resource(role: AccessRole, resource: ReadResource) -> bool:
     return can_print_master(role) and resource is ReadResource.MASTER
 
 
-def can_edit_scope(role: AccessRole, scope: WriteScope) -> bool:
-    """Return whether an authenticated role may edit one logical treatment scope."""
-    if type(role) is not AccessRole or type(scope) is not WriteScope:
+def can_edit_scope(role: AccessRole, scope: WriteScope | str) -> bool:
+    """Return whether an authenticated role may edit one logical write scope.
+
+    Superuser has unrestricted write access. Every other role is limited to
+    its explicit enum-backed allowlist; unknown scopes fail closed.
+    """
+    if type(role) is not AccessRole:
+        return False
+    if role is AccessRole.SUPERUSER:
+        return isinstance(scope, str) and bool(scope.strip())
+    if type(scope) is not WriteScope:
         return False
     return scope in _ROLE_WRITE_SCOPES[role]
 
