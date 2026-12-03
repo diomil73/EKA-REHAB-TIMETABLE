@@ -56,6 +56,8 @@ MACRO_READ_RESOURCES: dict[str, ReadResource] = {
     "ShowManagementSummaryWeekly": ReadResource.MANAGEMENT_SUMMARY,
     "ShowManagementSummaryMonthly": ReadResource.MANAGEMENT_SUMMARY,
     "ShowManagementSummaryOverall": ReadResource.MANAGEMENT_SUMMARY,
+    "ShowSelectedTherapistChart": ReadResource.THERAPIST_STATISTICS,
+    "HighlightSelectedTherapistRow": ReadResource.THERAPIST_STATISTICS,
     "ExportManagementOnlyWorkbook": ReadResource.THERAPIST_STATISTICS,
 }
 
