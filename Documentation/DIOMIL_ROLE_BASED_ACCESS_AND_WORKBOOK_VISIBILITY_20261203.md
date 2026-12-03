@@ -59,8 +59,9 @@ The UI may hide unavailable sheets and disable unauthorized controls, but that i
 
 - Superuser: full access, including role/PIN administration and all sheets.
 - Therapists: least-privilege edit scope only; no other clinical columns or sheets.
-- Observer: no writes; print-only surface.
-- Administrator Observer: only the progress view after the dedicated Administrator PIN is entered in the Observer PIN field.
+- Observer: no writes; may print the content visible in the Observer session.
+- Administrator Observer: only the progress view after the dedicated Administrator PIN is entered in the Observer PIN field; may also print that progress view.
+- General rule: all roles may print everything they are authorized to see; print permission never expands viewing or editing scope.
 - Unauthorized sheet access, direct range edits, macro calls, stale sessions and service-unavailable writes must fail closed.
 
 Hidden sheets, worksheet protection, locked cells and VBA checks are defense-in-depth/usability measures only; they are not substitutes for service-side authorization.
@@ -87,9 +88,10 @@ For Observer, an empty PIN followed by Enter opens a no-PIN read-only print sess
 
 ## 8. Open decisions
 
-1. Decide whether Administrator Observer may print the patient-progress sheet or may only view it.
-2. Confirm whether the role PINs are intended for this single PC only or must eventually work on multiple PCs.
-3. Confirm the final workbook sheet/column mapping for each role before implementing enforcement.
+1. Confirm whether the role PINs are intended for this single PC only or must eventually work on multiple PCs.
+2. Confirm the final workbook sheet/column mapping for each role before implementing enforcement.
+
+Printing rule is now confirmed: everyone may print all content they are allowed to see.
 
 The operator has now explicitly chosen shared four-digit PINs per specialty, with responsibility assigned to each specialty lead. The system must preserve this as the current requirement and clearly document the audit limitation: it can identify the role but not the individual staff member.
 
