@@ -89,9 +89,14 @@ def test_non_superuser_write_scopes_are_exact(role, expected):
         assert can_edit_scope(role, scope) is (scope in expected)
 
 
-def test_superuser_can_edit_every_declared_write_scope():
+def test_superuser_can_edit_every_declared_and_future_write_scope():
     assert write_scopes_for(AccessRole.SUPERUSER) == frozenset(WriteScope)
     assert all(can_edit_scope(AccessRole.SUPERUSER, scope) for scope in WriteScope)
+    assert can_edit_scope(AccessRole.SUPERUSER, "future_admin_scope")
+
+
+def test_superuser_can_view_unlisted_workbook_sheets():
+    assert can_view_resource(AccessRole.SUPERUSER, "future_workbook_sheet")
 
 
 def test_observer_and_administrator_observer_cannot_edit_any_scope():
@@ -119,7 +124,8 @@ def test_unspecified_professional_visibility_fails_closed_to_master():
 
 def test_invalid_role_or_resource_fails_closed():
     assert not can_view_resource("superuser", ReadResource.MASTER)
-    assert not can_view_resource(AccessRole.SUPERUSER, "MASTER")
+    assert not can_view_resource(AccessRole.OBSERVER, "MASTER")
+    assert not can_view_resource(AccessRole.SUPERUSER, " ")
     assert not can_edit_scope("observer", WriteScope.PHYSIOTHERAPY)
     assert not can_edit_scope(AccessRole.OBSERVER, "physiotherapy")
     assert not can_print_master("observer")
