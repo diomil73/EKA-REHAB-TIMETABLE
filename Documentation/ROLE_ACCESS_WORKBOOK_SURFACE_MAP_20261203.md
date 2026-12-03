@@ -85,3 +85,28 @@ A fail-closed guard has now been added to these public mutation entry points and
 Code/test commit: `1b550d5b2610511310b911e51dbe8ee427781182`. Exact-head GitHub Actions run `47203024835`: **4/4 jobs SUCCESS**. Windows full regression: **3,417 passed, 29 warnings**. Ubuntu full regression: **3,416 passed, 1 skipped, 31 warnings**. Synthetic safety: **233 passed** on Windows and Ubuntu.
 
 The tests require the closed journal gate before manual confirmation, postpone, undo, replacement-fact persistence, and projection refresh. This is a source-contract/regression proof; it does not prove a native Excel positive replacement transaction. The gate remains hard-coded False, so all persistent manual/automatic replacement actions remain disabled. No workbook was modified.
+
+
+## 8. Report and direct-macro authorization registry added
+
+Added source-side registry `Python/rehab_core/workbook_access_surfaces.py` and tests `Tests/test_workbook_access_surfaces.py`. The registry maps exact known sheet names and public report/navigation macros to logical read resources. It is still a static policy map, not an active Excel gate or PIN/session authentication.
+
+### Sheet map encoded
+
+- `MASTER_SCHEDULE` -> Master; all authenticated roles.
+- `THERAPIST_DAILY` -> Daily Therapist; Superuser + Physiotherapists.
+- `REPLACEMENTS` -> replacement surface; Superuser + Physiotherapists.
+- `PATIENT_HISTORY_REPORT` -> patient statistics; Superuser only until the operator confirms whether it is also the Administrator Observer's patient-progress view.
+- `THERAPIST_HISTORY_REPORT` and `MANAGEMENT_SUMMARY` -> Superuser only.
+- `DAILY_INPUT` and Registry Management -> Superuser only until non-Superuser visibility is explicitly confirmed.
+- The Administrator Observer's `PATIENT_PROGRESS` entitlement remains abstract and is not mapped to `PATIENT_HISTORY_REPORT` by assumption.
+
+### Direct public macro inventory encoded
+
+Patient report macros: `OpenPatientHistoryReport`, `ShowPatientHistoryDaily`, `ShowPatientHistoryWeekly`, `ShowPatientHistoryMonthly`, `ShowPatientHistoryOverall`, `ShowSelectedPatientChart`.
+
+Therapist/report-management macros: `OpenTherapistHistoryReport`, `ShowTherapistHistoryToday`, `ShowTherapistHistoryYesterday`, `ShowTherapistHistoryCurrentWeek`, `ShowTherapistHistoryCurrentMonth`, `ShowTherapistHistoryCurrentYear`, `ShowTherapistHistoryDaily`, `ShowTherapistHistoryWeekly`, `ShowTherapistHistoryMonthly`, `ShowTherapistHistoryOverall`, `OpenManagementSummary`, `ShowManagementSummaryDaily`, `ShowManagementSummaryWeekly`, `ShowManagementSummaryMonthly`, `ShowManagementSummaryOverall`, `ExportManagementOnlyWorkbook`.
+
+The report installer puts the patient-statistics and therapist-statistics navigation buttons together on `THERAPIST_DAILY`. Therefore the future enforcement must protect both the visible buttons and every public macro from direct invocation. Merely hiding a button or relying on sheet visibility is insufficient. Physiotherapists may retain access to `THERAPIST_DAILY` without receiving patient/therapist statistics access.
+
+**Current status:** registry and tests committed; exact-head CI is running. No report macro has been wired to this registry yet. Do not call this active enforcement until the trusted service/session composition and VBA/Python boundaries are implemented.
