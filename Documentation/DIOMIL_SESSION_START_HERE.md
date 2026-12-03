@@ -820,3 +820,6 @@ Send complete output. Only if `NATIVE_SOURCE_READBACK_STATUS=GREEN` and both pre
 
 
 > **PIN UX CLARIFIED BY OPERATOR — 2026-12-03:** Use one shared four-digit PIN per specialty, controlled by that specialty's responsible lead. Do not impose individual PINs per staff member. Each startup category has its own PIN box. Superuser has separate private PIN. Observer box empty + Enter = ordinary passwordless print-only Observer; dedicated Administrator PIN in Observer box + Enter = Administrator Observer with patient-progress sheet view. Role PIN identifies the specialty only, not the individual; audit must say so. Keep service-side hashing, throttling/lockout, expiry, no plaintext storage and fail-closed write enforcement. Admin-progress printing permission still to be decided. Requirements/design only; no implementation or workbook change. See `Documentation/DIOMIL_ROLE_BASED_ACCESS_AND_WORKBOOK_VISIBILITY_20261203.md`.
+
+
+> **PRINTING RULE CONFIRMED — 2026-12-03:** Everyone may print everything they are authorized to see. Administrator Observer may print the patient-progress sheet; ordinary Observer may print its own visible content. Print permission never expands view/edit scope. No implementation yet. See `Documentation/DIOMIL_ROLE_BASED_ACCESS_AND_WORKBOOK_VISIBILITY_20261203.md`.
