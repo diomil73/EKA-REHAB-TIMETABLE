@@ -1,0 +1,108 @@
+# DIOMIL — Role authorization write-entrypoint inventory
+Date: 2026-12-03
+Branch: `work/afternoon-medical-scope-20261115`
+Status: source-derived inventory; authorization not yet connected to VBA/Excel
+
+## 1. Purpose and safety rule
+
+A role gate only on a visible button is insufficient. Every public VBA macro, UserForm save/click event, Python/COM writer, and rollback/restore entry point that can persist data must be checked at its authoritative boundary.
+
+This inventory complements:
+- `Documentation/WORKSHEET_PROTECTION_WRITE_PATH_MAP_2026-11-04.md` — sheet-level writers and protection implications.
+- `Documentation/ROLE_ACCESS_WORKBOOK_SURFACE_MAP_20261203.md` — role read surfaces and report/navigation macros.
+- `Python/rehab_core/application_access_policy.py` — pure role/write-scope policy.
+- `Python/rehab_core/patient_program_write_scope_map.py` — canonical treatment/column-to-scope mapping.
+
+Unknown or not-yet-classified write paths are Superuser-only by default. This is a design disposition, not active enforcement.
+
+## 2. Treatment-schedule write paths
+
+### Patient program form and grouped schedule transaction
+
+Source:
+- `Python/rehab_excel/patient_program_form_vba.py`
+- `Python/rehab_excel/patient_program_transaction_vba.py`
+- `Python/rehab_excel/patient_program_master_render_vba.py`
+- `Python/tools/patient_program_bridge.py`
+
+Observed flow:
+- `OpenPatientScheduling` opens the patient-program form.
+- `cmdSaveProgram_Click` is the form's Save event.
+- The currently wired legacy `SavePatientProgramAtomic` writes planner cells and refreshes the Master projection.
+- The grouped transaction worker `PersistGroupedPatientProgram` and its multi-row `PROGRAM_WEEKLY_SLOTS` handling exist separately, but the form explicitly reports that the new transaction is not yet enabled/wired to Save.
+- `RefreshMasterPatientProgram` is a projection writer; it must only be invoked after an authorized and committed source update.
+
+Canonical treatment tokens and write scopes:
+| Token | Scope | Master column |
+|---|---|---:|
+| ΦΘ | PHYSIOTHERAPY | D / 4 |
+| Ρομποτικό | ROBOTICS | E / 5 |
+| Πισίνα | POOL | F / 6 |
+| Ανακλινόμενο | RECLINING | G / 7 |
+| Εργο | OCCUPATIONAL_THERAPY | H / 8 |
+| Λογο | SPEECH_THERAPY | I / 9 |
+| ΕΦΑ | SPECIAL_PE | J / 10 |
+| Ψυχ | PSYCHOLOGY | K / 11 |
+| Απογευματινό πρόγραμμα | AFTERNOON_PROGRAM | L / 12; separate data path, not one of the eight grouped treatment tokens |
+
+Required future authorization:
+1. Filter the form's treatment list and all current-group/clear controls according to the verified role.
+2. Reject unauthorized treatments even if a crafted or stale payload includes them.
+3. Validate each treatment independently at the authoritative transaction worker before touching PATIENT_PLANNER, PROGRAM_WEEKLY_SLOTS, or the Master projection.
+4. Ensure rollback only restores cells/rows that belonged to the authorized transaction.
+5. Apply the same rule to the afternoon programme through its separate writer path.
+6. Superuser remains unrestricted.
+
+Do not simply allow Physiotherapists into the current shared form as it can contain every specialty. Do not enable grouped Save until its existing native transaction and role-scope checks are integrated and verified.
+
+## 3. Daily operations, close, amendment, restore and replacement
+
+Source modules and entry points:
+- `daily_input_action_vba.py`: `ApplyDailyInputPreview`, `ApplyValidatedDailyInputPayload`.
+- `close_day_action_vba.py`: `CloseOperationalDay`.
+- `day_amendment_action_vba.py`: `StartClosedDayAmendment`.
+- `daily_change_ledger_in_place_vba.py` / `daily_change_ledger_vba.py`: `PersistDailyChangePayload`, `RestoreDailyChangeRow`, `RestoreSelectedDailyChanges`, `RestoreAllDailyChanges`, `RestoreDailyChangeLedgerFromRollback`.
+- `global_replacement_action_vba.py`: `ResolveDailyReplacementsInPlace`.
+- `replacement_operator_vba.py`: `ConfirmReplacementOperatorChoice`, `PostponeReplacementOperatorTarget`, `UndoPreviousReplacementOperatorDecision`, `AutoResolveReplacementRemainder`.
+- `double_booking_review_vba.py`: `ApplySelectedDoubleBooking`.
+
+These paths can alter finalized daily input, therapist/patient projections, history, replacement facts, or restore prior data. Their current transaction gates and rollback contracts must remain intact. Role assignment is not yet confirmed for these administrative/day-finalization operations; keep them Superuser-only until the operator explicitly defines any specialty workflow. The manual replacement path now checks the same closed `DailyInputJournalApplyEnabled()` gate as automatic replacement. The gate remains False; persistent replacement remains disabled.
+
+## 4. Patient, therapist, student registry and outpatient schedule
+
+Source modules and entry points:
+- `patient_registration_bridge_vba.py`: `RegisterPatientInWorkbook`; patient-registration form Save event.
+- `patient_edit_form_vba.py`: patient-edit form Save event; its invoked workbook update implementation must be located in the complete embedded VBA inventory.
+- `therapist_registration_form_vba.py`: therapist-registration form Save event and authoritative registration worker.
+- `student_registration_form_vba.py`: student-registration form Save event and authoritative registration worker.
+- `outpatient_schedule_form_vba.py`: outpatient form Save event and authoritative commit worker.
+- `outpatient_schedule_edit_vba.py`: `EditOutpatientSchedule`, `EditOutpatientScheduleByRow`.
+- `outpatient_in_session_vba.py`: `SaveOutpatientScheduleInWorkbook`.
+- `outpatient_schedule_manager_vba.py`: `ShowOutpatientScheduleManager` (navigation to the management surface).
+
+These are registry/administrative or separate outpatient write paths, not one of the confirmed specialty treatment-column scopes. Keep Superuser-only pending explicit operator allocation. The existence of a specialty PIN does not automatically grant patient/therapist/student registration or outpatient scheduling rights.
+
+## 5. Technical journals, report sheets and projections
+
+- `daily_input_journal_vba.py`: `PersistPreparedDailyInputJournal` and journal probes are technical transaction internals, not end-user write permissions.
+- `operator_visibility_patch_vba.py`, `therapist_workload_strip_vba.py`, report renderers, Master projection and daily renderer are controlled projection writers. They must be invoked only by an authorized transaction or report flow and must not be exposed as arbitrary end-user edit rights.
+- `PATIENT_HISTORY_REPORT`, `THERAPIST_HISTORY_REPORT`, and `MANAGEMENT_SUMMARY` are report surfaces. Their public macros are individually mapped in `workbook_access_surfaces.py`; non-Superusers are denied statistics/management report access.
+- `PATIENT_PROGRESS` for Administrator Observer remains an abstract entitlement until the actual sheet(s) and report lineage are identified.
+
+## 6. Implementation order
+
+1. Finish source inventory and map all public/default-public VBA procedures and workbook-only modules.
+2. Add service-authenticated role/session context to the application entry point. Never trust a role string supplied by the UI.
+3. Add a shared authorization helper to every persistence boundary, with fail-closed behavior if the service is absent, session expired, role unknown, or scope unrecognized.
+4. Refactor patient-program form to edit only authorized treatment scopes; validate again in the grouped transaction worker and all legacy write paths.
+5. Gate every public report macro, registry manager, daily operation, restore, replacement, outpatient, and registration macro directly, not just its buttons.
+6. Reconcile all gates with the existing rollback, report rendering, dynamic-sheet creation and protection lifecycle.
+7. Only then implement cell protection as defense in depth, based on the 2026-11-04 write-path map and the operator's original cell-lock instructions.
+8. Test direct macro calls, UserForm events, crafted payloads, stale sessions, service unavailable, rollback, and unauthorized sheet activation on fresh disposable workbooks.
+
+## 7. Non-claims
+
+- This inventory does not implement authentication or active role enforcement.
+- It does not activate Grouped Save, daily Apply, day close, amendment, restore, replacement, outpatient, or registration workflows.
+- It does not alter workbook files, VBA inside Excel, patient data or production schedules.
+- It does not replace the historical 23-sheet audit or the need to inspect workbook-embedded VBA modules.
