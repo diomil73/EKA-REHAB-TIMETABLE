@@ -1,0 +1,74 @@
+# DIOMIL — Role access to workbook surface map
+Date: 2026-12-03
+Branch: `work/afternoon-medical-scope-20261115`
+Status: source-derived mapping in progress; no Excel workbook or production UI changed
+
+## 1. Purpose
+
+Connect the operator-approved logical role policy to the actual workbook navigation, sheets, forms, VBA entry points and persistence paths. This is not yet a complete sheet/cell authorization map. The prior worksheet-protection source map remains authoritative for known write paths and unresolved workbook-only modules:
+- `Documentation/WORKSHEET_PROTECTION_WRITE_PATH_MAP_2026-11-04.md`
+- `Documentation/BACKLOG_FINAL_WORKSHEET_PROTECTION_2026-11-03.md`
+
+The frozen BF audit described there covered 23 sheets: 18 unprotected and 5 protected. It does not authorize applying blanket protection to the current workbook or identify all intended human-edit zones.
+
+## 2. Confirmed logical role policy
+
+See `Documentation/DIOMIL_ROLE_BASED_ACCESS_AND_WORKBOOK_VISIBILITY_20261203.md`.
+
+- All seven startup categories can view/print the common Master.
+- Superuser can view and edit everything, including therapist and patient statistics.
+- Physiotherapists additionally need the therapy-replacement mechanism and Daily Therapist.
+- Administrator Observer, authenticated through the special PIN in the Observer field, can view patient-progress sheets. It is read-only.
+- Ordinary Observer enters without PIN and cannot edit.
+- Write scopes remain: Physio = Φ/Θ, Ανακλινόμενο, Πισίνα, Ρομποτικά, Απογευματινό; OT = Εργοθεραπεία; Speech = Λογοθεραπεία; Psychology = Ψυχολογία; Special PE = ΕΦΑ; Observer/Admin Observer = none.
+- Read visibility for OT, Speech, Psychology and Special PE beyond Master remains unresolved and must not be inferred from write scopes.
+- Everyone prints the common Master. This does not grant access to other sheets.
+
+## 3. Source-confirmed navigation and surfaces
+
+| Logical surface | Source-backed workbook/UI reference | Notes |
+|---|---|---|
+| Common Master | `MASTER_SCHEDULE`; landing screen; `GoToMaster` | Master toolbar's current buttons are Absences/Cancellations, Daily Therapist, Registry and Save & Exit. |
+| Daily Therapist | `THERAPIST_DAILY`; `ToolbarTherapistDaily` | Explicitly requested additional read surface for Physiotherapists. It is an operational projection, not a free-form grid. |
+| Daily absence/cancellation input | `DAILY_INPUT`; `ToolbarAbsences`; Apply & Continue | Current Apply macro checks `DailyInputJournalApplyEnabled()` before Save or payload preparation. The journal switch is explicitly False, so Apply remains locked. |
+| Replacement decision UI | `ResolveReplacementWorkflow`, `RunManualReplacementWorkflow`, `frmReplacementDecision` | Manual choices include replacement, postpone today, defer/next, previous/undo and auto-resolve remainder. The UI can be shown/read, but persistent actions must remain gated until the transaction lifecycle is enabled. |
+| Automatic replacement | `ResolveDailyReplacementsInPlace` in `modGlobalReplacementAction` | Existing gate checks `DailyInputJournalApplyEnabled()` before save or preparation. The internal payload executor also checks the gate. |
+| Replacement facts | `DAILY_REPLACEMENT_FACTS` | Technical persistence sheet created dynamically, written by VBA, then set veryHidden/protected. Not a user-facing sheet. |
+| Patient/therapist reports | `PATIENT_HISTORY_REPORT`, `THERAPIST_HISTORY_REPORT` | Exact relationship to the operator's "patient progress sheets" and role visibility needs workbook-level confirmation. |
+| Statistics | `STATISTICS` and therapist/patient report surfaces | Superuser sees all. Exact underlying report sheets and data lineage still require full VBA/source mapping. |
+
+Evidence reviewed:
+- `Python/rehab_excel/master_toolbar_vba.py`: Master landing/navigation, `DAILY_INPUT`, `THERAPIST_DAILY`, and `USER_FACING_SHEETS = (DAILY_INPUT, THERAPIST_DAILY, REPLACEMENTS)`.
+- `Python/rehab_excel/replacement_operator_vba.py`: manual decision form, replacement fact writes, postpone writes to DAILY_INPUT, undo and projection refresh.
+- `Python/rehab_excel/global_replacement_action_vba.py`: automatic replacement transaction gate.
+- `Python/rehab_excel/daily_input_action_vba.py`: Apply transaction gate.
+- `Documentation/WORKSHEET_PROTECTION_WRITE_PATH_MAP_2026-11-04.md`: historical source-derived write map and known gaps.
+
+## 4. Manual replacement write-path safety finding
+
+Source inspection found that the automatic replacement route was already guarded by `DailyInputJournalApplyEnabled()`, but the manual replacement route's public persistent actions did not visibly enforce the same gate before their writes:
+- `ConfirmReplacementOperatorChoice` -> validates and writes a row to `DAILY_REPLACEMENT_FACTS`, then refreshes projections and saves.
+- `PostponeReplacementOperatorTarget` -> writes an absence/suspension row to `DAILY_INPUT`, saves and refreshes.
+- `UndoPreviousReplacementOperatorDecision` -> clears/deletes a replacement fact or DAILY_INPUT row, saves and refreshes.
+
+A fail-closed guard has now been added to these public mutation entry points and their private persistence/projection helpers. This intentionally keeps manual replacement writes blocked while the central journal gate remains False. The read/decision UI is not itself a commit. Focused regression tests were added in `Tests/test_replacement_operator_recovery.py` to require the guard before external calls, unprotect, writes, save and projection application.
+
+**Verification status:** the guard patch is committed but the exact-head CI run is pending at the time this document is written. Do not claim the new guard green until that run completes successfully. No manual replacement operation was enabled; no workbook was edited.
+
+## 5. What remains before role enforcement
+
+1. Confirm exact workbook sheet names and named UI forms for patient progress and statistics.
+2. Complete source-level inventory of all public macros, form callbacks and direct Python/COM writers that can mutate role-owned data.
+3. Map each logical write scope to the exact UI command and authoritative persistence path; do not equate visible Master columns with direct cell editing.
+4. Map all role-specific read surfaces. Keep unspecified read permissions denied by default until operator confirms or source requirements establish them.
+5. Reconcile this map with the historic cell-locking plan and full VBA write inventory. Preserve macro writes, report buttons, dynamic sheet creation, history veryHidden state, rollback and Save/Close/Reopen behavior.
+6. Only then implement service-side authorization at every mutation boundary, followed by Excel UI/worksheet protection as defense in depth.
+7. Test direct macro invocation, form callbacks, direct range edits, Python/COM writers, stale sessions, service unavailable and unauthorized sheet activation.
+
+## 6. Non-goals / safety boundaries
+
+- No changes to workbook files, VBA project in a workbook, patient data or production schedules.
+- No blanket worksheet protection.
+- No activation of Apply, automatic replacement, manual replacement, Grouped Save or shared-slot approvals.
+- No assumption that the SQLite approval adapter is production-ready.
+- No claim that the pure role policy contract is an authentication or enforcement mechanism.
