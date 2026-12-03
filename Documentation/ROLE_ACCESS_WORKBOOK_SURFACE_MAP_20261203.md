@@ -110,3 +110,22 @@ Therapist/report-management macros: `OpenTherapistHistoryReport`, `ShowTherapist
 The report installer puts the patient-statistics and therapist-statistics navigation buttons together on `THERAPIST_DAILY`. Therefore the future enforcement must protect both the visible buttons and every public macro from direct invocation. Merely hiding a button or relying on sheet visibility is insufficient. Physiotherapists may retain access to `THERAPIST_DAILY` without receiving patient/therapist statistics access.
 
 **Current status:** registry and tests committed; exact-head CI is running. No report macro has been wired to this registry yet. Do not call this active enforcement until the trusted service/session composition and VBA/Python boundaries are implemented.
+
+
+## 9. Patient-program treatment-to-write-scope mapping added
+
+Added `Python/rehab_core/patient_program_write_scope_map.py` and `Tests/test_patient_program_write_scope_map.py`. Source mapping from `PatientProgramTransaction.TxMasterColumn` is:
+
+| Canonical treatment token | Master column | Logical write scope |
+|---|---:|---|
+| ΦΘ | D (4) | Physiotherapy |
+| Ρομποτικό | E (5) | Robotics |
+| Πισίνα | F (6) | Pool |
+| Ανακλινόμενο | G (7) | Reclining |
+| Εργο | H (8) | Occupational therapy |
+| Λογο | I (9) | Speech therapy |
+| ΕΦΑ | J (10) | Special PE |
+| Ψυχ | K (11) | Psychology |
+| Απογευματινό πρόγραμμα | L (12) | Afternoon program (separate scope; not one of the eight grouped treatment tokens) |
+
+This confirms the eight grouped patient-program treatment identifiers and the separate Master afternoon-program scope. The helper is a policy/mapping contract only. The current patient-program form still presents treatment drafts through a shared editor and the grouped native transaction is not yet connected to the Save button. Before any non-Superuser use, the UI and transaction must be changed to authorize each included treatment independently, reject unauthorized treatment additions/clears, and verify the same scopes at the authoritative write boundary for both `PATIENT_PLANNER`, `PROGRAM_WEEKLY_SLOTS` and Master projection. The afternoon-program column has a separate data path and must not be assumed covered by the grouped morning transaction.
