@@ -65,11 +65,11 @@ A fail-closed guard has now been added to these public mutation entry points and
 3. Ensure therapist statistics and management summary/export are Superuser-only even though their navigation buttons currently sit on `THERAPIST_DAILY`, which Physiotherapists must be able to see.
 4. Confirm the role-specific visibility of the remaining report/legacy surfaces.
 5. Complete source-level inventory of all public macros, form callbacks and direct Python/COM writers that can mutate role-owned data.
-3. Map each logical write scope to the exact UI command and authoritative persistence path; do not equate visible Master columns with direct cell editing.
-4. Map all role-specific read surfaces. Keep unspecified read permissions denied by default until operator confirms or source requirements establish them.
-5. Reconcile this map with the historic cell-locking plan and full VBA write inventory. Preserve macro writes, report buttons, dynamic sheet creation, history veryHidden state, rollback and Save/Close/Reopen behavior.
-6. Only then implement service-side authorization at every mutation boundary, followed by Excel UI/worksheet protection as defense in depth.
-7. Test direct macro invocation, form callbacks, direct range edits, Python/COM writers, stale sessions, service unavailable and unauthorized sheet activation.
+6. Map each logical write scope to the exact UI command and authoritative persistence path; do not equate visible Master columns with direct cell editing.
+7. Map all role-specific read surfaces. Keep unspecified read permissions denied by default until operator confirms or source requirements establish them.
+8. Reconcile this map with the historic cell-locking plan and full VBA write inventory. Preserve macro writes, report buttons, dynamic sheet creation, history veryHidden state, rollback and Save/Close/Reopen behavior.
+9. Only then implement service-side authorization at every mutation boundary, followed by Excel UI/worksheet protection as defense in depth.
+10. Test direct macro invocation, form callbacks, direct range edits, Python/COM writers, stale sessions, service unavailable and unauthorized sheet activation.
 
 ## 6. Non-goals / safety boundaries
 
