@@ -150,3 +150,18 @@ def test_authoritative_restore_currently_saves_before_backend_preview():
     assert entry.index("ThisWorkbook.Save") < entry.index(
         "ApplyAuthoritativeRestorePreview previewPath"
     )
+
+
+def test_authoritative_restore_validates_target_sheets_before_first_save():
+    """Reject an incomplete sheet set before any persistent or backend side effect."""
+    source = build_in_session_ledger_vba(VBA_CODE)
+    entry = source.split("Private Function RunAuthoritativeRestore", 1)[1].split(
+        "End Function", 1
+    )[0]
+    assert entry.count("ValidateRestoreSheetSet ThisWorkbook") == 1
+    assert entry.index("ValidateRestoreSheetSet ThisWorkbook") < entry.index(
+        "ThisWorkbook.Save"
+    )
+    assert entry.index("ValidateRestoreSheetSet ThisWorkbook") < entry.index(
+        "exitCode = CLng(shell.Run(commandLine, 0, True))"
+    )
