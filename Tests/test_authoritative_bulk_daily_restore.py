@@ -185,3 +185,9 @@ def test_restore_master_clear_is_bounded_to_detected_schema_and_preserves_column
     assert 'ws.Range(f"A{template_row}:{clear_end_col}{clear_last}").ClearContents()' in source
     assert 'ws.Range(f"A{template_row}:P{clear_last}").ClearContents()' not in source
     assert 'end_col = "M" if total_cols == 13 else "K"' in source
+
+
+def test_bulk_restore_statistics_uses_shared_owned_bounded_clear_helper():
+    source = inspect.getsource(_RestoreOutputBackend._write_statistics)
+    assert "clear_existing_daily_statistics_report(stats_sheet)" in source
+    assert "stats_sheet.Cells.Clear()" not in source
