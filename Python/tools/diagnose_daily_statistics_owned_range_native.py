@@ -33,7 +33,7 @@ def _snapshot(ws) -> dict[str, object]:
         )),
         "merged_title": bool(ws.Range("A1").MergeCells)
             and str(ws.Range("A1").MergeArea.Address) == "$A$1:$C$1",
-    )
+    }
 
 
 def native_probe(output_dir: Path) -> int:
