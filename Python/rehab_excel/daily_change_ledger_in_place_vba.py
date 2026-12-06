@@ -69,25 +69,37 @@ Private Function IsOwnedDailyChangeLedgerShape(ByVal shp As Shape) As Boolean
     If Left$(shapeName, Len(SHAPE_PREFIX)) <> SHAPE_PREFIX Then Exit Function
     suffix = Mid$(shapeName, Len(SHAPE_PREFIX) + 1)
 
-    If suffix = "RestoreSelected" Or suffix = "RestoreAll" Then
-        If suffix = "RestoreSelected" Then
-            IsOwnedDailyChangeLedgerShape = (shp.Type = 8 And shp.FormControlType = 0 And CStr(shp.OnAction) = "RestoreSelectedDailyChanges")
-        Else
-            IsOwnedDailyChangeLedgerShape = (shp.Type = 8 And shp.FormControlType = 0 And CStr(shp.OnAction) = "RestoreAllDailyChanges")
+    ' VBA And is not short-circuiting: test Shape.Type before reading FormControlType.
+    If suffix = "RestoreSelected" Then
+        If shp.Type <> 8 Then Exit Function
+        If shp.FormControlType <> 0 Then Exit Function
+        If CStr(shp.OnAction) = "RestoreSelectedDailyChanges" Then
+            IsOwnedDailyChangeLedgerShape = True
+        End If
+        Exit Function
+    End If
+
+    If suffix = "RestoreAll" Then
+        If shp.Type <> 8 Then Exit Function
+        If shp.FormControlType <> 0 Then Exit Function
+        If CStr(shp.OnAction) = "RestoreAllDailyChanges" Then
+            IsOwnedDailyChangeLedgerShape = True
         End If
         Exit Function
     End If
 
     If Left$(suffix, 8) = "Restore_" Then
-        IsOwnedDailyChangeLedgerShape = _
-            (shp.Type = 8 And shp.FormControlType = 0 And CStr(shp.OnAction) = "RestoreDailyChangeRow" _
-             And IsNumeric(Mid$(suffix, 9)))
+        If shp.Type <> 8 Then Exit Function
+        If shp.FormControlType <> 0 Then Exit Function
+        If CStr(shp.OnAction) <> "RestoreDailyChangeRow" Then Exit Function
+        If IsNumeric(Mid$(suffix, 9)) Then IsOwnedDailyChangeLedgerShape = True
         Exit Function
     End If
 
     If Left$(suffix, 7) = "Select_" Then
-        IsOwnedDailyChangeLedgerShape = _
-            (shp.Type = 8 And shp.FormControlType = 1 And IsNumeric(Mid$(suffix, 8)))
+        If shp.Type <> 8 Then Exit Function
+        If shp.FormControlType <> 1 Then Exit Function
+        If IsNumeric(Mid$(suffix, 8)) Then IsOwnedDailyChangeLedgerShape = True
     End If
 End Function
 
