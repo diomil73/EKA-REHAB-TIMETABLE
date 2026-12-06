@@ -137,3 +137,32 @@ def test_requested_restore_ids_rejects_empty_explicit_set():
             explicit_ids=(),
             restore_all=False,
         )
+
+
+from tools.restore_daily_replacement_facts import (
+    LEGACY_DAILY_CHANGE_LEDGER_HEADERS,
+    _validate_legacy_daily_change_ledger_headers,
+)
+
+
+def test_legacy_daily_change_ledger_schema_is_accepted():
+    _validate_legacy_daily_change_ledger_headers(
+        LEGACY_DAILY_CHANGE_LEDGER_HEADERS
+    )
+
+
+def test_modern_twelve_column_daily_change_ledger_schema_is_rejected():
+    modern_headers = (
+        "ChangeID", "Date", "ChangeType", "SubjectID", "Subject",
+        "FromText", "ToText", "Reason", "SourceRow", "Status",
+        "RestoredAt", "DisplayRow",
+    )
+    with pytest.raises(AuthoritativeDailyRestoreError, match="schema mismatch"):
+        _validate_legacy_daily_change_ledger_headers(modern_headers)
+
+
+def test_unknown_or_mixed_daily_change_ledger_schema_is_rejected():
+    mixed_headers = list(LEGACY_DAILY_CHANGE_LEDGER_HEADERS)
+    mixed_headers[11] = "DisplayRow"
+    with pytest.raises(AuthoritativeDailyRestoreError, match="schema mismatch"):
+        _validate_legacy_daily_change_ledger_headers(mixed_headers)
