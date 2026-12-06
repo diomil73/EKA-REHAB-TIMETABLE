@@ -89,6 +89,17 @@ These are registry/administrative or separate outpatient write paths, not one of
 - `PATIENT_HISTORY_REPORT`, `THERAPIST_HISTORY_REPORT`, and `MANAGEMENT_SUMMARY` are report surfaces. Their public macros are individually mapped in `workbook_access_surfaces.py`; non-Superusers are denied statistics/management report access.
 - `PATIENT_PROGRESS` for Administrator Observer remains an abstract entitlement until the actual sheet(s) and report lineage are identified.
 
+## 5A. Source-verified dynamic-sheet and restore dependencies (2026-12-06)
+
+This is a narrowed, read-only source reconciliation, not a complete workbook-native VBA inventory or runtime transaction acceptance.
+
+- `Python/rehab_excel/global_replacement_action_vba.py` has the public `ResolveDailyReplacementsInPlace` path. Its private fact writer creates `DAILY_REPLACEMENT_FACTS` with `ThisWorkbook.Worksheets.Add` when absent, writes headers, unprotects the sheet, persists facts, and later re-protects it. The direct create/unprotect and rollback paths must be authorization-gated at their authoritative caller/worker boundary. The existing journal gate remains closed; do not activate replacements.
+- `Python/rehab_excel/daily_restore_in_session_vba.py` performs a workbook `SaveCopyAs` backup, opens a preview workbook, validates five required sheets, copies their meaningful ranges, saves, and attempts restoration from the backup if that operation fails. `RestoreSheetNames()` explicitly lists `DAILY_REPLACEMENT_FACTS`, `DAILY_CHANGE_LEDGER`, `THERAPIST_DAILY`, `MASTER_SCHEDULE`, and `DAILY_STATISTICS`. A missing listed sheet triggers an error in `ValidateRestoreSheetSet`. **Reconcile creation/absence of the dynamically created fact sheet with this required restore sheet set before enabling restore; this is a source-visible dependency, not a proven operational failure.**
+- `Python/rehab_excel/patient_history_report_vba.py` adds `PATIENT_HISTORY_REPORT` when absent during Python/COM report preparation and applies report protection. `Python/rehab_excel/therapist_history_report_vba.py` adds `THERAPIST_HISTORY_REPORT` when absent during Python/COM preparation and can add `MANAGEMENT_SUMMARY` from VBA when absent. Rendering these sheets is not permission to read their statistics; gate the report entry macros as well as sheet visibility. Their creation must not be mistaken for an end-user clinical write permission.
+- `Python/rehab_excel/daily_change_ledger_in_place_vba.py` separately exposes `RestoreDailyChangeRow`, `RestoreSelectedDailyChanges`, `RestoreAllDailyChanges`, and a private restore payload executor. Its UI and executor journal guards must remain in force; none of these entrypoints is approved for ordinary specialty use.
+
+Further work: reconcile the actual embedded workbook components, all other sheet creators, every Python/COM writer and direct macro callable route, plus the full recovery/transaction guarantees. No frozen XLSM was opened or modified for this source-only review.
+
 ## 6. Implementation order
 
 1. Finish source inventory and map all public/default-public VBA procedures and workbook-only modules.
