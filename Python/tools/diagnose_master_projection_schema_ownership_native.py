@@ -120,7 +120,7 @@ def _run_schema(output_dir: Path, *, expanded: bool) -> dict[str, object]:
         }
         if expanded:
             result["psychology_display_rebuilt"] = ws["K2"].value == (
-                "16:30\\nΔΕ, ΠΕ\\nΣΥΝΘΕΤΙΚΟΣ ΨΥΧΟΛΟΓΟΣ"
+                "16:30\nΔΕ, ΠΕ\nΣΥΝΘΕΤΙΚΟΣ ΨΥΧΟΛΟΓΟΣ"
             )
             result["afternoon_column_blank"] = ws["L2"].value in (None, "")
         else:
@@ -162,7 +162,7 @@ def main(argv: list[str] | None = None) -> int:
             "restore_or_apply_invoked": False,
         }
         (output / "FICTIONAL_MASTER_SCHEMA_OWNERSHIP_RESULT.json").write_text(
-            json.dumps(payload, ensure_ascii=False, indent=2) + "\\n",
+            json.dumps(payload, ensure_ascii=False, indent=2) + "\n",
             encoding="utf-8",
         )
         print("MASTER_SCHEMA_OWNERSHIP_NATIVE=" + ("GREEN" if passed else "RED"))
