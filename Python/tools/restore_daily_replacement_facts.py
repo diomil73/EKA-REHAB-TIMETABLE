@@ -28,6 +28,25 @@ from rehab_excel.daily_preview_composer import (  # noqa: E402
 from rehab_excel.daily_replacement_fact_batch import (  # noqa: E402
     validate_batch_restore_request,
 )
+LEGACY_DAILY_CHANGE_LEDGER_HEADERS = (
+    "ChangeID", "Date", "PatientID", "Patient", "OriginalProvider",
+    "OriginalTime", "EffectiveProvider", "EffectiveTime", "Reason",
+    "OriginalCell", "EffectiveCell", "Status", "OriginalSnapshot",
+    "EffectiveSnapshot", "ExpectedOriginal", "ExpectedEffective",
+    "RestoredAt", "Reserved", "DisplayRow",
+)
+
+
+def _validate_legacy_daily_change_ledger_headers(actual_headers) -> None:
+    """Fail closed unless the bridge ledger has its exact 19-column schema."""
+
+    actual = tuple(str(value or "").strip() for value in actual_headers)
+    if actual != LEGACY_DAILY_CHANGE_LEDGER_HEADERS:
+        raise AuthoritativeDailyRestoreError(
+            "DAILY_CHANGE_LEDGER schema mismatch; expected legacy A:S headers"
+        )
+
+
 from rehab_excel.daily_replacement_facts import (  # noqa: E402
     HEADERS as REPLACEMENT_FACT_HEADERS,
     SHEET_NAME as REPLACEMENT_FACTS_SHEET,
@@ -331,6 +350,20 @@ class _RestoreOutputBackend(Win32ComExcelBackend):
             facts.Cells(row, 10).Value = STATUS_RESTORED
         facts.Visible = 2
 
+    def _validate_ledger_schema(self, workbook) -> None:
+        """Validate an existing ledger before any output workbook mutation."""
+
+        try:
+            ledger = workbook.Worksheets(LEDGER_SHEET)
+        except Exception:
+            # Some source workbooks legitimately have no optional change ledger.
+            return
+        actual_headers = tuple(
+            ledger.Cells(1, col).Value
+            for col in range(1, len(LEGACY_DAILY_CHANGE_LEDGER_HEADERS) + 1)
+        )
+        _validate_legacy_daily_change_ledger_headers(actual_headers)
+
     def _mark_ledger_rows(self, workbook) -> None:
         if not self.replacement_ids:
             return
@@ -390,6 +423,7 @@ class _RestoreOutputBackend(Win32ComExcelBackend):
                 str(workbook_path.resolve()), UpdateLinks=0, ReadOnly=False
             )
 
+            self._validate_ledger_schema(workbook)
             self._apply_master_projection(workbook)
             for patch in patches:
                 self._apply_patch(workbook, patch)
