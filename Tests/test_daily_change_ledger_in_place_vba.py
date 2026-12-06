@@ -437,3 +437,29 @@ def test_valid_ledger_install_preserves_old_history_and_updates_modules():
 def test_ledger_checkmark_is_generated_at_runtime_to_avoid_vbe_codepage_loss():
     assert 'wsDaily.Cells(startRow + 1, 1).Value = ChrW$(&H2713)' in VBA_CODE
     assert "✓" not in VBA_CODE
+
+
+def test_ledger_refresh_preserves_all_existing_shapes_when_ledger_is_empty():
+    refresh = VBA_CODE.split(
+        "Public Sub RefreshDailyChangeLedgerView()", 1
+    )[1].split("End Sub", 1)[0]
+    assert refresh.index("If lastLedgerRow < 2 Then Exit Sub") < refresh.index(
+        "For shapeIndex = wsDaily.Shapes.Count To 1 Step -1"
+    )
+
+
+def test_ledger_refresh_deletes_only_recognized_owned_controls():
+    assert "Private Function IsOwnedDailyChangeLedgerShape(ByVal shp As Shape) As Boolean" in VBA_CODE
+    refresh = VBA_CODE.split(
+        "Public Sub RefreshDailyChangeLedgerView()", 1
+    )[1].split("End Sub", 1)[0]
+    assert "If IsOwnedDailyChangeLedgerShape(shp) Then shp.Delete" in refresh
+    assert "If Left$(shp.Name, Len(SHAPE_PREFIX)) = SHAPE_PREFIX Then shp.Delete" not in refresh
+    ownership = VBA_CODE.split(
+        "Private Function IsOwnedDailyChangeLedgerShape", 1
+    )[1].split("End Function", 1)[0]
+    assert 'CStr(shp.OnAction) = "RestoreDailyChangeRow"' in ownership
+    assert 'CStr(shp.OnAction) = "RestoreSelectedDailyChanges"' in ownership
+    assert 'CStr(shp.OnAction) = "RestoreAllDailyChanges"' in ownership
+    assert "IsNumeric(Mid$(suffix, 9))" in ownership
+    assert "IsNumeric(Mid$(suffix, 8))" in ownership
