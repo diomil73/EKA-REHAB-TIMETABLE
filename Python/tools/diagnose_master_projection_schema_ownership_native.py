@@ -92,9 +92,9 @@ def _fill_signature(cell) -> dict[str, object]:
         "fill_type": str(fill.fill_type) if fill.fill_type is not None else None,
         "color_type": str(color.type) if color.type is not None else None,
         "rgb": str(color.rgb) if color.rgb is not None else None,
-        "indexed": int(color.indexed) if color.indexed is not None else None,
-        "theme": int(color.theme) if color.theme is not None else None,
-        "tint": float(color.tint) if color.tint is not None else None,
+        "indexed": str(color.indexed) if color.indexed is not None else None,
+        "theme": str(color.theme) if color.theme is not None else None,
+        "tint": str(color.tint) if color.tint is not None else None,
     }
 
 
