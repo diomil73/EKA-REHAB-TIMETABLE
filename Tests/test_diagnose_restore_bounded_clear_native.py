@@ -27,6 +27,9 @@ def test_probe_is_only_new_workbooks_and_bounded_content_clear():
     assert 'src.Range("A1:A2").Copy(Destination=dst.Range("A1:A2"))' in body
     assert 'dst.Shapes.AddShape(' in body
     assert 'dst.Range("A20").NumberFormat = "0.00"' in body
+    assert 'format_before = str(dst.Range("A20").NumberFormat)' in body
+    assert '"format_retained": str(dst.Range("A20").NumberFormat) == format_before' in body
+    assert '"format_details": format_details' in body
     assert 'dst.Range("A20").Interior.Color = 65535' in body
     assert "FileFormat=51" in body
     assert "SaveChanges=False" in body
