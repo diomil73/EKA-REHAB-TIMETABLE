@@ -5662,3 +5662,14 @@ The corrected native `DAILY_CHANGE_LEDGER` schema-preflight diagnostic completed
 Added `Python/tools/diagnose_daily_replacement_facts_ownership_native.py` and focused tests in commit `bf49f2783cba6fcb27d0508209d218d60fe56ea6`. The native diagnostic uses four new fictional workbooks to exercise only the production `_RestoreOutputBackend._mark_replacement_fact_rows` worker: valid selected ID (only J/Status may change), malformed header, duplicate ID and missing ID. It checks unrelated rows and K/L out-of-schema sentinels, then Save/Close/Read-only-Reopen. It does not open existing workbooks or invoke full Restore/Apply/VBA. Exact CI run [47679845988](https://github.com/diomil73/EKA-REHAB-TIMETABLE/actions/runs/47679845988) is pending at this checkpoint.
 
 **Next PC action only after exact CI GREEN:** sync branch and run the new diagnostic once into a unique, non-existing directory under `Excel/previews`. D01.1 remains IN_PROGRESS / NOT PASSED; acceptance remains 8/72. No real patient workbook, Restore or Apply.
+
+## 4.306 — DAILY_REPLACEMENT_FACTS diagnostic CI GREEN; native run ready (2026-12-06)
+
+Exact commit `bf49f2783cba6fcb27d0508209d218d60fe56ea6`, Actions run [47679845988](https://github.com/diomil73/EKA-REHAB-TIMETABLE/actions/runs/47679845988): **4/4 SUCCESS**.
+- Windows complete regression: **3,488 passed / 32 warnings**.
+- Ubuntu complete regression: **3,487 passed / 1 skipped / 30 warnings**.
+- Synthetic safety: **233 passed** on Windows and **233 passed** on Ubuntu.
+
+The added native diagnostic `Python/tools/diagnose_daily_replacement_facts_ownership_native.py` and focused tests are CI-validated. It is now ready for one operator-PC native run after syncing to this commit. It uses four new fictional workbooks and invokes only `_RestoreOutputBackend._mark_replacement_fact_rows`: valid case must change only selected J/Status; malformed headers, duplicate ID and missing ID must fail closed; unrelated row and K/L sentinels must remain unchanged; Save/Close/Read-only-Reopen must preserve state. It does not open existing workbooks or invoke VBA/full Restore/Apply.
+
+**Next PC action:** sync branch to `bf49f278`, verify the diagnostic file exists, then run once with a fresh unique output directory under `Excel/previews`. Do not repeat the successful ledger schema or MASTER schema tests. D01.1 remains IN_PROGRESS / NOT PASSED; acceptance remains **8/72**.

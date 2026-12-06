@@ -179,3 +179,9 @@ Next focused diagnostic: fictional Excel COM check of DAILY_REPLACEMENT_FACTS ex
 The batch `DAILY_CHANGE_LEDGER` native schema preflight is GREEN (operator-PC run `DIOMIL_DAILY_RESTORE_LEDGER_SCHEMA_NATIVE_RETRY_20261206_192858_632`, exit 0): legacy A:S accepted, modern A:L and malformed rejected, Save/Close/Read-only-Reopen YES, no existing workbook/macros/Restore/Apply.
 
 Added commit `bf49f2783cba6fcb27d0508209d218d60fe56ea6`: `diagnose_daily_replacement_facts_ownership_native.py` and focused tests. Four fictional scenarios cover exact schema and selected J/Status-only update, malformed header, duplicate ID, missing ID; includes unrelated row and K/L sentinel preservation plus Save/Close/Read-only-Reopen. Exact CI [47679845988](https://github.com/diomil73/EKA-REHAB-TIMETABLE/actions/runs/47679845988) is pending. Run on PC only after CI GREEN, in a fresh output directory. D01.1 remains IN_PROGRESS; accepted total 8/72.
+
+### 2026-12-06 — DAILY_REPLACEMENT_FACTS native diagnostic CI GREEN
+
+Exact commit `bf49f2783cba6fcb27d0508209d218d60fe56ea6`, Actions [47679845988](https://github.com/diomil73/EKA-REHAB-TIMETABLE/actions/runs/47679845988): 4/4 SUCCESS; Windows 3,488 passed / 32 warnings; Ubuntu 3,487 passed / 1 skipped / 30 warnings; synthetic safety 233 passed per OS.
+
+The new `diagnose_daily_replacement_facts_ownership_native.py` has passed CI validation and is ready for its first native PC run. It tests valid selected J/Status-only update, malformed schema, duplicate ID, missing ID, unrelated row and K/L sentinels, plus Save/Close/Read-only-Reopen. Four fictional workbooks only; no existing workbook, macros, full Restore or Apply. Next: sync to `bf49f278`, run once in a fresh output directory and return full output plus JSON. D01.1 remains IN_PROGRESS; accepted total 8/72.

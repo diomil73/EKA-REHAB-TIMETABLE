@@ -75,3 +75,12 @@ This is actual native Excel COM evidence for the batch backend's DAILY_CHANGE_LE
 The prior native ledger schema probe is GREEN: `DIOMIL_DAILY_RESTORE_LEDGER_SCHEMA_NATIVE_RETRY_20261206_192858_632`, exit 0. Exact legacy A:S accepted; modern A:L and malformed rejected; Save/Close/Read-only-Reopen YES; no existing workbook, macros, Restore or Apply.
 
 Added `Python/tools/diagnose_daily_replacement_facts_ownership_native.py` and focused tests in commit `bf49f2783cba6fcb27d0508209d218d60fe56ea6`. It calls only the isolated production worker `_mark_replacement_fact_rows` on four new fictional workbooks: valid selected ID (only J/Status changes), malformed schema, duplicate ID, missing ID. It checks all other row/cell values, K/L sentinels and persisted state after Save/Close/Read-only-Reopen. Exact CI run [47679845988](https://github.com/diomil73/EKA-REHAB-TIMETABLE/actions/runs/47679845988) was pending when this note was written. Do not run native probe until CI completes GREEN. D01.1 remains IN_PROGRESS / NOT PASSED; total 8/72.
+
+## DAILY_REPLACEMENT_FACTS diagnostic CI result — GREEN (2026-12-06)
+
+Exact commit `bf49f2783cba6fcb27d0508209d218d60fe56ea6`, Actions [47679845988](https://github.com/diomil73/EKA-REHAB-TIMETABLE/actions/runs/47679845988): 4/4 SUCCESS.
+- Windows regression: 3,488 passed / 32 warnings.
+- Ubuntu regression: 3,487 passed / 1 skipped / 30 warnings.
+- Synthetic safety: 233 passed on each OS.
+
+The native diagnostic and focused tests are CI-validated. Native Excel execution is pending. Next PC step: sync to `bf49f278`, run `diagnose_daily_replacement_facts_ownership_native.py` once with a unique output directory. It exercises only the isolated production worker using four fictional workbooks; no existing workbook, VBA, full Restore or Apply. D01.1 remains IN_PROGRESS / NOT PASSED; total 8/72.
