@@ -71,23 +71,23 @@ Private Function IsOwnedDailyChangeLedgerShape(ByVal shp As Shape) As Boolean
 
     If suffix = "RestoreSelected" Or suffix = "RestoreAll" Then
         If suffix = "RestoreSelected" Then
-            IsOwnedDailyChangeLedgerShape = (shp.Type = 8 And CStr(shp.OnAction) = "RestoreSelectedDailyChanges")
+            IsOwnedDailyChangeLedgerShape = (shp.Type = 8 And shp.FormControlType = 0 And CStr(shp.OnAction) = "RestoreSelectedDailyChanges")
         Else
-            IsOwnedDailyChangeLedgerShape = (shp.Type = 8 And CStr(shp.OnAction) = "RestoreAllDailyChanges")
+            IsOwnedDailyChangeLedgerShape = (shp.Type = 8 And shp.FormControlType = 0 And CStr(shp.OnAction) = "RestoreAllDailyChanges")
         End If
         Exit Function
     End If
 
     If Left$(suffix, 8) = "Restore_" Then
         IsOwnedDailyChangeLedgerShape = _
-            (shp.Type = 8 And CStr(shp.OnAction) = "RestoreDailyChangeRow" _
+            (shp.Type = 8 And shp.FormControlType = 0 And CStr(shp.OnAction) = "RestoreDailyChangeRow" _
              And IsNumeric(Mid$(suffix, 9)))
         Exit Function
     End If
 
     If Left$(suffix, 7) = "Select_" Then
         IsOwnedDailyChangeLedgerShape = _
-            (shp.Type = 8 And IsNumeric(Mid$(suffix, 8)))
+            (shp.Type = 8 And shp.FormControlType = 1 And IsNumeric(Mid$(suffix, 8)))
     End If
 End Function
 
