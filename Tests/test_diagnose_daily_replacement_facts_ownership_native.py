@@ -33,3 +33,8 @@ def test_native_replacement_facts_probe_preserves_non_owned_columns_and_rows():
     assert 'facts.Range("L2").Value2 == "OUTSIDE_SCHEMA_L_SENTINEL"' in source
     assert "unrelated_row_preserved" in source
     assert "save_close_readonly_reopen_unchanged" in source
+
+def test_native_replacement_facts_snapshot_uses_cells_not_worksheet_visibility():
+    source = inspect.getsource(diagnostic._snapshot)
+    assert '"cells": tuple(' in source
+    assert "facts.Visible" not in source
