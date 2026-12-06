@@ -50,3 +50,9 @@ This constitutes a concrete **source-level incompatible write contract**. It is 
 5. Keep Restore, Apply and grouped Save disabled until their separate acceptance gates. Preserve all frozen and forensic evidence. No real patient records in GitHub.
 
 **Gate D01.1 result: NOT PASSED.** This document records source facts and blockers only; it is not operational acceptance or authorization to mutate clinical workbooks.
+
+## Additional native evidence — THERAPIST_DAILY modern ledger renderer (2026-12-06)
+
+Operator PC executed `Python/tools/diagnose_therapist_daily_ledger_controls_native.py`: `THERAPIST_DAILY_LEDGER_NATIVE=GREEN`, exit 0. The installed VBA source readback matched after VBA identifier-case normalization (546 lines; equal canonical SHA-256). Assertions: empty-ledger no-op; foreign controls preserved (including misleading `ekaLedger_` prefix, foreign `OnAction`, checkbox and non-Form-Control shape); old owned controls selectively refreshed/repositioned; program/schedule sentinels unchanged; panel and controls persisted after Save/Close/ReadOnly Reopen; VBA project persisted. Output: `Excel/previews/DIOMIL_THERAPIST_LEDGER_ACCEPTANCE_20261206_174437_538`.
+
+**Scope boundary:** this is a fictional workbook native Excel test of the modern `daily_change_ledger_in_place_vba.py` renderer only. It does not identify the embedded ledger schema/module in the current demo, prove the legacy A:S bridge installer, test the five-sheet Restore copy/rollback, or invoke operational Restore/Apply. It is supporting evidence for THERAPIST_DAILY ownership, not D01.1 acceptance by itself. D01.1 remains **IN_PROGRESS / NOT PASSED** until all five sheet scopes, actual installed schema identity, and batch backend compatibility are reconciled.
