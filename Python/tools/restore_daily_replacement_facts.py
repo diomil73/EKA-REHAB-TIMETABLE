@@ -227,7 +227,8 @@ class _RestoreOutputBackend(Win32ComExcelBackend):
                     ).PasteSpecial(Paste=-4122)
                 except Exception:
                     pass
-            ws.Range(f"A{template_row}:P{clear_last}").ClearContents()
+            clear_end_col = "M" if total_cols == 13 else "K"
+            ws.Range(f"A{template_row}:{clear_end_col}{clear_last}").ClearContents()
 
         if new_last >= template_row:
             item_by_row = {item.target_row: item for item in self.master_projection}
