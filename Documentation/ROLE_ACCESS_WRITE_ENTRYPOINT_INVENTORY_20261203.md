@@ -101,6 +101,17 @@ This is a narrowed, read-only source reconciliation, not a complete workbook-nat
 - `Python/rehab_excel/daily_statistics_writer.py::write_daily_statistics` opens a workbook writable through Excel COM, creates `DAILY_STATISTICS` if absent, or clears an existing sheet before rewriting the statistics. This is a separate Python/COM write boundary requiring a trusted caller and a disposable native acceptance gate.
 - `Python/rehab_excel/daily_change_ledger_in_place_vba.py` separately exposes `RestoreDailyChangeRow`, `RestoreSelectedDailyChanges`, `RestoreAllDailyChanges`, and a private restore payload executor. Its UI and executor journal guards must remain in force; none of these entrypoints is approved for ordinary specialty use.
 
+### Restore transaction scope and preflight finding (source review, 2026-12-06)
+
+There are **two distinct in-session restore mechanisms** and their recovery evidence must not be conflated:
+
+1. `daily_restore_in_session_vba.py::RunAuthoritativeRestore` invokes a separate Python restore-preview CLI, but calls `ThisWorkbook.Save` **before** building that preview. Later `ApplyAuthoritativeRestorePreview` creates a `SaveCopyAs` backup, opens a preview read-only, verifies the same five sheet names in both preview and target, copies only each source sheet's `MeaningfulRestoreRange`, and saves. On an exception it attempts to copy the saved backup's meaningful ranges back and save again. The error deliberately reports **unverified recovery**, and keeps the backup after failure. The early Save occurs *before* preview validation and is a persistence side effect that authorization must cover.
+2. `daily_change_ledger_in_place_vba.py::ApplyDailyChangeRestorePayload` has its **own** journal-gated restore executor and separate `SaveCopyAs` rollback; it clears `DAILY_INPUT` source ranges, calls `ApplyValidatedDailyInputPayload` for patches, marks ledger rows restored and saves. It does not use `RestoreSheetNames()` and must not be described as having the same five-sheet copy-back semantics.
+
+Concrete compatibility question: `DAILY_REPLACEMENT_FACTS` is created lazily by replacement writers, whereas `ValidateRestoreSheetSet` rejects a workbook lacking this sheet, even when other required sheets exist. Thus the five-sheet authoritative restore path may be unavailable on a workbook that has never created replacement facts. This is a **static precondition mismatch**, not a demonstrated production failure; inspect the actual disposable workbook sheet set and restore-preview contract before changing code.
+
+Further durability questions: `SyncRestoreSheetSet` copies the source's nonempty/formula extent but does not explicitly clear extra populated cells outside that source extent in the destination; this may leave stale trailing cells in a target/rollback scenario. In-session copy and successful `Save` alone do not prove crash durability or byte-exact restoration. Review these cases with targeted synthetic source/native acceptance before enabling either restore path. Do not retry prior GREEN tests just to reproduce history.
+
 Further work: reconcile the actual embedded workbook components, all other sheet creators, every Python/COM writer and direct macro callable route, plus the full recovery/transaction guarantees. No frozen XLSM was opened or modified for this source-only review.
 
 ## 6. Implementation order
