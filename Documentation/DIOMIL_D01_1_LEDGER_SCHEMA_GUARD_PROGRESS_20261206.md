@@ -42,3 +42,15 @@ These results supersede the earlier statement that the schema guard had no CI ex
 Added `Python/tools/diagnose_daily_restore_ledger_schema_native.py` and `Tests/test_diagnose_daily_restore_ledger_schema_native.py` in commit `7d4eb42229761f0fd5ed6067d7eb16d0ff75a986`. Exact Actions run [47677314286](https://github.com/diomil73/EKA-REHAB-TIMETABLE/actions/runs/47677314286): 4/4 SUCCESS; Windows 3,484 passed / 29 warnings; Ubuntu 3,483 passed / 1 skipped / 30 warnings; synthetic safety 233 passed per OS.
 
 The native diagnostic is prepared but **not yet run in Excel**. It uses three newly generated fictional XLSX cases and calls the production COM schema preflight; it does not open existing workbooks or invoke macros/Restore/Apply. Next PC step: run it once with a unique, non-existing output directory and return the full output. D01.1 remains IN_PROGRESS / NOT PASSED.
+
+## Operator-PC native result and diagnostic correction — 2026-12-06
+
+Run `DIOMIL_DAILY_RESTORE_LEDGER_SCHEMA_NATIVE_20261206_191323_414` produced overall RED due solely to a wrong expected outcome for the modern A:L fixture. JSON details:
+- legacy A:S: accepted; no business writes; Save/Close/ReadOnly-Reopen unchanged.
+- modern A:L: rejected by production guard with expected schema mismatch; no business writes; Save/Close/ReadOnly-Reopen unchanged. The diagnostic had incorrectly set `should_reject=False`, so marked the correct behavior as failure.
+- malformed A:S: rejected; no business writes; Save/Close/ReadOnly-Reopen unchanged.
+Thus persisted state was unchanged in all three cases. This is native evidence of the guard's observed behavior, but the overall diagnostic needs rerun after fixing its expectation.
+
+Correction commit `0545ec78242bae88667ecf08950f5743090ccb63` sets modern A:L to expected rejection and adds a focused regression assertion. Exact Actions [47677944599](https://github.com/diomil73/EKA-REHAB-TIMETABLE/actions/runs/47677944599): 4/4 SUCCESS; Windows 3,485 passed / 32 warnings; Ubuntu 3,484 passed / 1 skipped / 30 warnings; synthetic safety 233 passed per OS.
+
+**Next PC step:** sync to `0545ec78`, rerun the diagnostic once into a new unique output directory, and provide full console output and JSON. Do not repeat the prior output folder. D01.1 remains IN_PROGRESS / NOT PASSED; no Restore/Apply or operational acceptance.

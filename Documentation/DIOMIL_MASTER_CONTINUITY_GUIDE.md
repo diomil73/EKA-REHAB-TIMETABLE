@@ -5626,3 +5626,17 @@ The passing exact-HEAD run includes the D01.1 batch Restore ledger schema prefli
 Added `Python/tools/diagnose_daily_restore_ledger_schema_native.py` and its focused tests. The diagnostic creates three new fictional XLSX fixtures (legacy A:S, modern A:L, malformed A:S), invokes the production `_RestoreOutputBackend._validate_ledger_schema` against actual Excel COM workbook objects, checks rejection/acceptance before any business write, and verifies sentinel/header readback after Save/Close/ReadOnly-Reopen. It sets `AutomationSecurity=3`, uses no existing workbook, and does not invoke VBA, Restore or Apply. **CI GREEN validates the Python diagnostic and fixture contract only; the native Excel run has NOT yet occurred.**
 
 **Next PC-only action:** run this diagnostic once from the synced branch using a fresh, non-existing output directory under `Excel/previews`. Preserve its complete console output and JSON. Do not reuse an output folder. Only if it reports all three cases GREEN should the ledger preflight native proof be recorded. D01.1 remains IN_PROGRESS / NOT PASSED; acceptance remains 8/72.
+
+## 4.303 — Native ledger probe outcome classified; expectation corrected; CI GREEN (2026-12-06)
+
+**Operator-PC run:** `DIOMIL_DAILY_RESTORE_LEDGER_SCHEMA_NATIVE_20261206_191323_414` returned overall RED, but its saved JSON shows:
+- Legacy A:S: production guard accepted it; no business writes; Save/Close/ReadOnly-Reopen unchanged — case PASS.
+- Modern A:L: production guard rejected it with `DAILY_CHANGE_LEDGER schema mismatch; expected legacy A:S headers`; no business writes; Save/Close/ReadOnly-Reopen unchanged — behavior correct, but the diagnostic fixture's `should_reject` expectation was mistakenly false, so case marked FAIL.
+- Malformed A:S: rejected; no business writes; Save/Close/ReadOnly-Reopen unchanged — case PASS.
+- All three cases have `save_close_readonly_reopen_unchanged=true`. No existing workbooks, macros, Restore or Apply.
+
+**Correction:** commit `0545ec78242bae88667ecf08950f5743090ccb63` changes the modern A:L case expectation to rejection and adds a regression assertion. Exact Actions run [47677944599](https://github.com/diomil73/EKA-REHAB-TIMETABLE/actions/runs/47677944599): **4/4 SUCCESS** — Windows complete regression **3,485 passed / 32 warnings**; Ubuntu **3,484 passed / 1 skipped / 30 warnings**; synthetic safety **233 passed** on each OS.
+
+**Interpretation:** native Excel behavior is demonstrated for all three schema cases, including unchanged persisted data; however, the overall diagnostic has not yet been rerun with the corrected expectation. Do not mark the diagnostic as overall native GREEN until that rerun passes. Next PC-only action: sync to `0545ec78`, use a fresh unique output directory, rerun the native diagnostic, and return full output plus JSON. No production workbook, Restore, Apply or operational acceptance.
+
+D01.1 remains IN_PROGRESS / NOT PASSED; acceptance remains **8/72**.

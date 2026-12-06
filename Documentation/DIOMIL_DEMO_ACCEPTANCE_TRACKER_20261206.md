@@ -157,3 +157,11 @@
 - Next: a focused native disposable Excel test of the batch backend's ledger preflight (legacy accepted; modern/malformed rejected before mutation; Save/Close/ReadOnly-Reopen), then fresh-disposable build-path/schema identification. Do not repeat the successful full CI or MASTER schema test absent a relevant code change.
 
 - **D01.1 ledger native diagnostic prepared (2026-12-06):** Commit `7d4eb42229761f0fd5ed6067d7eb16d0ff75a986`, Actions [47677314286](https://github.com/diomil73/EKA-REHAB-TIMETABLE/actions/runs/47677314286), 4/4 SUCCESS. Windows 3,484 passed / 29 warnings; Ubuntu 3,483 passed / 1 skipped / 30 warnings; synthetic safety 233 passed per OS. Added `diagnose_daily_restore_ledger_schema_native.py` with three fictional cases (legacy A:S accepted; modern A:L and malformed A:S rejected), production Excel-COM preflight invocation, sentinel checks, and Save/Close/ReadOnly-Reopen readback. **Native execution remains PENDING PC.** CI does not count as native acceptance. D01.1 remains IN_PROGRESS and total remains 8/72.
+
+### 2026-12-06 — First native ledger schema probe analyzed; expectation fix CI GREEN
+
+The operator-PC native run `DIOMIL_DAILY_RESTORE_LEDGER_SCHEMA_NATIVE_20261206_191323_414` was overall RED because the modern A:L fixture incorrectly expected acceptance. Its JSON proves the actual production guard rejected modern A:L with the expected legacy A:S schema-mismatch error. Legacy A:S was accepted; malformed A:S was rejected. In all three cases, no business writes occurred and Save/Close/ReadOnly-Reopen was unchanged. No existing workbook, macros, Restore or Apply.
+
+Fixed the diagnostic expectation and added a regression assertion in commit `0545ec78242bae88667ecf08950f5743090ccb63`. Exact Actions [47677944599](https://github.com/diomil73/EKA-REHAB-TIMETABLE/actions/runs/47677944599): 4/4 SUCCESS; Windows 3,485 passed / 32 warnings; Ubuntu 3,484 passed / 1 skipped / 30 warnings; synthetic safety 233 passed per OS.
+
+**Pending:** rerun the corrected native diagnostic after syncing PC to `0545ec78`, in a fresh output directory. Do not claim overall native diagnostic GREEN until the corrected run completes. D01.1 remains IN_PROGRESS; accepted total remains **8/72**.
