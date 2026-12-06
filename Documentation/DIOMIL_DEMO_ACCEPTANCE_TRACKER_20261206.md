@@ -173,3 +173,9 @@ Operator-PC retry `DIOMIL_DAILY_RESTORE_LEDGER_SCHEMA_NATIVE_RETRY_20261206_1928
 **D01.1 remains IN_PROGRESS; total remains 8/72.** Scoped evidence now includes MASTER, DAILY_STATISTICS, THERAPIST_DAILY and DAILY_CHANGE_LEDGER. The remaining direct five-sheet ownership gap is DAILY_REPLACEMENT_FACTS, plus installed-ledger/module identity and final reconciliation of the allowed write boundaries. Do not repeat the successful ledger, MASTER, statistics or therapist-native diagnostics without relevant code change.
 
 Next focused diagnostic: fictional Excel COM check of DAILY_REPLACEMENT_FACTS exact headers, selected status-only mutation, duplicate/missing/malformed fail-before-write, and Save/Close/Read-only-Reopen persistence. No existing workbook or Restore/Apply.
+
+### 2026-12-06 — DAILY_REPLACEMENT_FACTS native ownership diagnostic prepared
+
+The batch `DAILY_CHANGE_LEDGER` native schema preflight is GREEN (operator-PC run `DIOMIL_DAILY_RESTORE_LEDGER_SCHEMA_NATIVE_RETRY_20261206_192858_632`, exit 0): legacy A:S accepted, modern A:L and malformed rejected, Save/Close/Read-only-Reopen YES, no existing workbook/macros/Restore/Apply.
+
+Added commit `bf49f2783cba6fcb27d0508209d218d60fe56ea6`: `diagnose_daily_replacement_facts_ownership_native.py` and focused tests. Four fictional scenarios cover exact schema and selected J/Status-only update, malformed header, duplicate ID, missing ID; includes unrelated row and K/L sentinel preservation plus Save/Close/Read-only-Reopen. Exact CI [47679845988](https://github.com/diomil73/EKA-REHAB-TIMETABLE/actions/runs/47679845988) is pending. Run on PC only after CI GREEN, in a fresh output directory. D01.1 remains IN_PROGRESS; accepted total 8/72.

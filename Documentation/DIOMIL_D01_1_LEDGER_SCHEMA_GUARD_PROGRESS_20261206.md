@@ -69,3 +69,9 @@ Operator-PC run `DIOMIL_DAILY_RESTORE_LEDGER_SCHEMA_NATIVE_RETRY_20261206_192858
 This is actual native Excel COM evidence for the batch backend's DAILY_CHANGE_LEDGER schema preflight and persistence on fictional files. The earlier RED was solely the incorrect expected-result flag for modern A:L; the corrected diagnostic now passes.
 
 **D01.1 remains IN_PROGRESS / NOT PASSED; accepted count remains 8/72.** Five-sheet ownership is not yet complete. Next focused native proof: DAILY_REPLACEMENT_FACTS exact schema and status-only update with negative duplicate/missing/malformed cases and Save/Close/Read-only-Reopen. No production workbook, Restore or Apply.
+
+## Next native ownership scope prepared — DAILY_REPLACEMENT_FACTS (2026-12-06)
+
+The prior native ledger schema probe is GREEN: `DIOMIL_DAILY_RESTORE_LEDGER_SCHEMA_NATIVE_RETRY_20261206_192858_632`, exit 0. Exact legacy A:S accepted; modern A:L and malformed rejected; Save/Close/Read-only-Reopen YES; no existing workbook, macros, Restore or Apply.
+
+Added `Python/tools/diagnose_daily_replacement_facts_ownership_native.py` and focused tests in commit `bf49f2783cba6fcb27d0508209d218d60fe56ea6`. It calls only the isolated production worker `_mark_replacement_fact_rows` on four new fictional workbooks: valid selected ID (only J/Status changes), malformed schema, duplicate ID, missing ID. It checks all other row/cell values, K/L sentinels and persisted state after Save/Close/Read-only-Reopen. Exact CI run [47679845988](https://github.com/diomil73/EKA-REHAB-TIMETABLE/actions/runs/47679845988) was pending when this note was written. Do not run native probe until CI completes GREEN. D01.1 remains IN_PROGRESS / NOT PASSED; total 8/72.
