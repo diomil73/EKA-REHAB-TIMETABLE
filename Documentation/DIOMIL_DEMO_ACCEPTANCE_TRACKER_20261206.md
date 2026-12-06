@@ -1,34 +1,34 @@
 # DIOMIL — Σταθερό μητρώο δοκιμασιών αποδοχής μέχρι το πραγματικό λειτουργικό demo
-**Καταγραφή:** 2026-12-06. **Branch:** `work/afternoon-medical-scope-20261115`. **Κατάσταση:** PLAN ONLY, όχι πιστοποιημένο υπόλοιπο ούτε υπόσχεση ημερομηνίας.
+**Evidence reconciliation checkpoint:** 2026-12-06, **6/72 PASSED** (historical scoped evidence), **66/72 not yet PASSED**. The first actionable numbered gate remains **D01.1 (part 01/18, test 1/4)**, pending worksheet ownership boundaries. This does not claim that 66 untouched pytest scripts remain, and it does not authorize Restore or Grouped Save.\n\n**Καταγραφή:** 2026-12-06. **Branch:** `work/afternoon-medical-scope-20261115`. **Κατάσταση:** PLAN ONLY, όχι πιστοποιημένο υπόλοιπο ούτε υπόσχεση ημερομηνίας.
 
 ## Κανόνας αρίθμησης και στόχος
 **18 μέρη × 4 διακριτά κριτήρια αποδοχής = 72 αριθμημένες δοκιμασίες (D01.1–D18.4).** Ο αριθμός είναι **σχεδιασμένος σταθερός κατάλογος επιχειρησιακής αποδοχής**, όχι 72 εκτελέσεις pytest ούτε μετρημένο πλήθος αναγκαίων προσπαθειών.
 
 Ο κατάλογος αντιστοιχεί στο **ιδιωτικό, εγκεκριμένο, λειτουργικό demo με πραγματικά τρέχοντα δεδομένα** όπως ζητεί το `REAL_DATA_DEMO_ACCEPTANCE_AND_FULL_HANDOFF_20261116.md`. Το τεχνικό synthetic demo είναι διαφορετικό ορόσημο και δεν δίνει αυτόματα τελική αποδοχή. Απογευματινό και πρόοδος ασθενών περιλαμβάνονται επειδή καταγράφονται ως απαιτήσεις, αλλά προϋποθέτουν ξεχωριστή συμφωνία για την πραγματική μορφή/UI. Στάθμιση/απόφαση για MVP υποσύνολο μόνο με ρητή αλλαγή έκδοσης καταλόγου.
 
-**Προσοχή στις παλιές αποδείξεις:** Ιστορικά GREEN native και χιλιάδες Python tests παραμένουν έγκυρα **στο δικό τους ακριβές scope** και δεν επαναλαμβάνονται. Οι 72 θέσεις αρχικοποιούνται `PENDING_RECONCILIATION` μέχρι να γίνει αντιστοίχιση του υπάρχοντος αποδεικτικού σε καθεμία. Το `0/72` στην απογραφή σημαίνει **μη αναγνωρισμένες ως πλήρεις θέσεις αυτού του νέου μητρώου**, ΟΧΙ ότι δεν έχει γίνει εργασία. Ο πραγματικός αριθμός *υπολειπόμενων* επιβεβαιώνεται μόνο μετά την αντιστοίχιση και μπορεί να είναι μικρότερος του 72.
+**Προσοχή στις παλιές αποδείξεις:** Ιστορικά GREEN native και χιλιάδες Python tests παραμένουν έγκυρα **στο δικό τους ακριβές scope** και δεν επαναλαμβάνονται. Κατά την πρώτη τεκμηριωμένη συμφιλίωση **6 από τις 72 θέσεις** καλύπτονται από παλαιότερο, ακριβώς οριοθετημένο native evidence· **66 δεν έχουν περάσει ακόμη στο μητρώο**. Τα προγενέστερα άλλα GREEN παραμένουν έγκυρα στο επιμέρους scope τους, χωρίς να πιστώνονται αυτομάτως στο σύνολο.
 
 ## Σταθερή απογραφή μερών
 | Μέρος | Λειτουργία | Δοκιμασίες | Επίσημα αποδεκτές στο μητρώο | Κατάσταση |
 |---|---|---:|---:|---|
-| 01 | Restore: όρια φύλλων | 4 | 0/4 | ΜΗ ΑΠΟΔΕΚΤΟ |
-| 02 | Restore: πλήρης ανάκτηση | 4 | 0/4 | ΜΗ ΑΠΟΔΕΚΤΟ |
-| 03 | Εβδομαδιαίες συγκρούσεις | 4 | 0/4 | ΜΗ ΑΠΟΔΕΚΤΟ |
-| 04 | Εγκρίσεις κοινών συνεδριών | 4 | 0/4 | ΜΗ ΑΠΟΔΕΚΤΟ |
-| 05 | Grouped Save συναλλαγή | 4 | 0/4 | ΜΗ ΑΠΟΔΕΚΤΟ |
-| 06 | Grouped Save φόρμα | 4 | 0/4 | ΜΗ ΑΠΟΔΕΚΤΟ |
-| 07 | PIN και sessions | 4 | 0/4 | ΜΗ ΑΠΟΔΕΚΤΟ |
-| 08 | Trusted service και ταυτότητα | 4 | 0/4 | ΜΗ ΑΠΟΔΕΚΤΟ |
-| 09 | Ορατότητα / κλείδωμα / εξουσιοδότηση | 4 | 0/4 | ΜΗ ΑΠΟΔΕΚΤΟ |
-| 10 | Daily input εφαρμογή | 4 | 0/4 | ΜΗ ΑΠΟΔΕΚΤΟ |
-| 11 | Αναπληρώσεις | 4 | 0/4 | ΜΗ ΑΠΟΔΕΚΤΟ |
-| 12 | Κλείσιμο ημέρας / ιστορικό | 4 | 0/4 | ΜΗ ΑΠΟΔΕΚΤΟ |
-| 13 | Μητρώα | 4 | 0/4 | ΜΗ ΑΠΟΔΕΚΤΟ |
-| 14 | Εξωτερικοί και απογευματινό | 4 | 0/4 | ΜΗ ΑΠΟΔΕΚΤΟ |
-| 15 | Patient stats και πρόοδος | 4 | 0/4 | ΜΗ ΑΠΟΔΕΚΤΟ |
-| 16 | Therapist stats / διοίκηση | 4 | 0/4 | ΜΗ ΑΠΟΔΕΚΤΟ |
-| 17 | Ιδιωτική εισαγωγή πραγματικών δεδομένων | 4 | 0/4 | ΜΗ ΑΠΟΔΕΚΤΟ |
-| 18 | Τελική λειτουργική αξιολόγηση demo | 4 | 0/4 | ΜΗ ΑΠΟΔΕΚΤΟ |
+| 01 | Restore: όρια φύλλων | 4 | 0/4 | ΕΚΚΡΕΜΕΙ |
+| 02 | Restore: πλήρης ανάκτηση | 4 | 0/4 | ΕΚΚΡΕΜΕΙ |
+| 03 | Εβδομαδιαίες συγκρούσεις | 4 | 1/4 | ΜΕΡΙΚΩΣ ΑΠΟΔΕΚΤΟ |
+| 04 | Εγκρίσεις κοινών συνεδριών | 4 | 0/4 | ΕΚΚΡΕΜΕΙ |
+| 05 | Grouped Save συναλλαγή | 4 | 1/4 | ΜΕΡΙΚΩΣ ΑΠΟΔΕΚΤΟ |
+| 06 | Grouped Save φόρμα | 4 | 0/4 | ΕΚΚΡΕΜΕΙ |
+| 07 | PIN και sessions | 4 | 0/4 | ΕΚΚΡΕΜΕΙ |
+| 08 | Trusted service και ταυτότητα | 4 | 0/4 | ΕΚΚΡΕΜΕΙ |
+| 09 | Ορατότητα / κλείδωμα / εξουσιοδότηση | 4 | 0/4 | ΕΚΚΡΕΜΕΙ |
+| 10 | Daily input εφαρμογή | 4 | 0/4 | ΕΚΚΡΕΜΕΙ |
+| 11 | Αναπληρώσεις | 4 | 0/4 | ΕΚΚΡΕΜΕΙ |
+| 12 | Κλείσιμο ημέρας / ιστορικό | 4 | 2/4 | ΜΕΡΙΚΩΣ ΑΠΟΔΕΚΤΟ |
+| 13 | Μητρώα | 4 | 0/4 | ΕΚΚΡΕΜΕΙ |
+| 14 | Εξωτερικοί και απογευματινό | 4 | 0/4 | ΕΚΚΡΕΜΕΙ |
+| 15 | Patient stats και πρόοδος | 4 | 1/4 | ΜΕΡΙΚΩΣ ΑΠΟΔΕΚΤΟ |
+| 16 | Therapist stats / διοίκηση | 4 | 1/4 | ΜΕΡΙΚΩΣ ΑΠΟΔΕΚΤΟ |
+| 17 | Ιδιωτική εισαγωγή πραγματικών δεδομένων | 4 | 0/4 | ΕΚΚΡΕΜΕΙ |
+| 18 | Τελική λειτουργική αξιολόγηση demo | 4 | 0/4 | ΕΚΚΡΕΜΕΙ |
 
 ## Αναλυτικές 72 δοκιμασίες
 `S` = μικρό καθημερινό παράθυρο 10–20 λεπτών· `M` = μεσαίο παράθυρο 20–45 λεπτών· `L` = σύνθετο παράθυρο 45–90 λεπτών **χρόνου συμμετοχής χρήστη**. Είναι **μπλοκ προγραμματισμού**, όχι εκτίμηση διάρκειας ή εγγύηση ολοκλήρωσης, και μπορεί να σπάσουν σε πολλαπλές συνεδρίες. Ο χρόνος μηχανής δεν ισούται με χρόνο επίλυσης.
@@ -46,14 +46,14 @@
 | D03.1 | Ενιαία effective weekly-over-legacy κατάσταση | S | PENDING |
 | D03.2 | ΦΘ και επώνυμο Ρομπότ δεσμεύουν πόρο | M | PENDING |
 | D03.3 | Αρνητικές επικαλύψεις ημερών/ωρών/διάρκειας | M | PENDING |
-| D03.4 | Θετικές πολυομαδικές και ΕΦΑ επαναλήψεις | L | PENDING |
+| D03.4 | Θετικές πολυομαδικές και ΕΦΑ επαναλήψεις | L | PASSED (historical scoped evidence) |
 | D04.1 | Θετική ακριβής έγκριση με πλήρες membership | S | PENDING |
 | D04.2 | Stale/λάθος/διπλά μέλη απορρίπτονται | M | PENDING |
 | D04.3 | Επικαλυπτόμενες μη όμοιες ώρες απορρίπτονται | M | PENDING |
 | D04.4 | Epoch/provenance/revocation απορρίπτουν παλιές εγκρίσεις | L | PENDING |
 | D05.1 | PATIENT_PLANNER+WEEKLY+MASTER ατομικό write | S | PENDING |
 | D05.2 | CLEAR-only και κενό πρόγραμμα με ρητή πολιτική | M | PENDING |
-| D05.3 | Renderer exception rollback όλων των φύλλων | M | PENDING |
+| D05.3 | Renderer exception rollback όλων των φύλλων | M | PASSED (historical scoped evidence) |
 | D05.4 | Save/Close/Reopen και αποτυχία Save ασφαλή | L | PENDING |
 | D06.1 | Πολλαπλές εβδομαδιαίες ομάδες UI σωστές | S | PENDING |
 | D06.2 | Save μόνο σε έγκυρο draft και wired worker | M | PENDING |
@@ -80,8 +80,8 @@
 | D11.3 | Undo/active facts/projections readback | M | PENDING |
 | D11.4 | Fault injection χωρίς orphan facts | L | PENDING |
 | D12.1 | Οριστικοποίηση χωρίς duplicate facts | S | PENDING |
-| D12.2 | Amendment version chain immutable | M | PENDING |
-| D12.3 | Patient/therapist history readback | M | PENDING |
+| D12.2 | Amendment version chain immutable | M | PASSED (historical scoped evidence) |
+| D12.3 | Patient/therapist history readback | M | PASSED (historical scoped evidence) |
 | D12.4 | Ιστορικό και stats μετά failure recovery | L | PENDING |
 | D13.1 | Patient registration/edit identity/clinical fields | S | PENDING |
 | D13.2 | Εισαγωγή/εξιτήριο διατηρεί history | M | PENDING |
@@ -92,10 +92,10 @@
 | D14.3 | Απογευματινοί ως επιλεγμένοι πρωινοί με ημέρες | M | PENDING |
 | D14.4 | Afternoon/deferral native UI, save και conflicts | L | PENDING |
 | D15.1 | Ιστορικές finalized patient μετρήσεις | S | PENDING |
-| D15.2 | Native patient report/chart/navigation | M | PENDING |
+| D15.2 | Native patient report/chart/navigation | M | PASSED (historical scoped evidence) |
 | D15.3 | 15ήμερη πρόοδος schema και milestones | M | PENDING |
 | D15.4 | Admin Observer πρόοδος χωρίς stats leakage | L | PENDING |
-| D16.1 | Therapist history όλων των περιόδων | S | PENDING |
+| D16.1 | Therapist history όλων των περιόδων | S | PASSED (historical scoped evidence) |
 | D16.2 | Attendance metrics πραγματική πηγή ή unavailable | M | PENDING |
 | D16.3 | Management export privacy/readback/visual | M | PENDING |
 | D16.4 | Stats macro denied σε μη Superuser | L | PENDING |
@@ -107,6 +107,17 @@
 | D18.2 | Operator admission/absence/replacement/save/restore | M | PENDING |
 | D18.3 | Κλείσιμο/άνοιγμα, roles, buttons, printing, macros | M | PENDING |
 | D18.4 | Τελική sign-off ιδιωτικού demo με blocker log | L | PENDING |
+
+## Κλειδωμένες ιστορικές αποδοχές της πρώτης συμφιλίωσης (6/72)
+
+- **D03.4 PASSED:** Stage 8 seven-case native synthetic: MULTI and EFA_REPEAT, `DIOMIL_OPERATOR_CHECKPOINT_GROUPED_NATIVE_20261201.md` §Stage 8 (2026-12-02). Δεν απαιτείται επανεκτέλεση του frozen evidence· κάθε αποδοχή περιορίζεται στο ιστορικά δοκιμασμένο scope.
+- **D05.3 PASSED:** Stage 7 synthetic renderer-failure handler and baseline readback of all three snapshots, same checkpoint §Stage 7 (2026-12-02). Δεν απαιτείται επανεκτέλεση του frozen evidence· κάθε αποδοχή περιορίζεται στο ιστορικά δοκιμασμένο scope.
+- **D12.2 PASSED:** H3 native v1→v2 final-day amendment and persisted version readback, `INTEGRATED_TEST_BASELINE_MATRIX_20261115.md` §1 (H3). Δεν απαιτείται επανεκτέλεση του frozen evidence· κάθε αποδοχή περιορίζεται στο ιστορικά δοκιμασμένο scope.
+- **D12.3 PASSED:** H5 version-aware native patient-session readback + H4 therapist history, integrated baseline §1 (H4/H5). Δεν απαιτείται επανεκτέλεση του frozen evidence· κάθε αποδοχή περιορίζεται στο ιστορικά δοκιμασμένο scope.
+- **D15.2 PASSED:** H7/H8 native accepted patient report/navigation/chart scope, integrated baseline §1 (H7/H8). Δεν απαιτείται επανεκτέλεση του frozen evidence· κάθε αποδοχή περιορίζεται στο ιστορικά δοκιμασμένο scope.
+- **D16.1 PASSED:** H4 native daily/weekly/monthly/overall therapist history report, integrated baseline §1 (H4). Δεν απαιτείται επανεκτέλεση του frozen evidence· κάθε αποδοχή περιορίζεται στο ιστορικά δοκιμασμένο scope.
+
+**Ανοιχτά όρια:** Τα D01.1–D01.4 παραμένουν PENDING μολονότι bounded/protected native primitives είναι GREEN, επειδή δεν έχουν αποδειχθεί οι νόμιμες επιτρεπόμενες περιοχές και merged protection. D05.3 αφορά μόνο rollback πριν το Save, όχι D05.4 crash durability. H8 UI αποδοχή δεν δίνει D15.3 (15ήμερη πρόοδος). H4 history δεν δίνει D16.2 (πραγματικά dated attendance/absence). Τα υπόλοιπα 66 IDs είναι PENDING, όχι `FAILED`.
 
 ## Διαδικασία μέτρησης
 1. Για κάθε θέση: ID, `PENDING/IN_PROGRESS/BLOCKED/PASSED`, κύρια υπεύθυνη διαδρομή, commit SHA, απαραίτητο αποτέλεσμα, ημερομηνία, λεπτά πραγματικής προσωπικής συμμετοχής, και σύνδεση προς αποδεικτικό χωρίς στοιχεία ασθενών.
