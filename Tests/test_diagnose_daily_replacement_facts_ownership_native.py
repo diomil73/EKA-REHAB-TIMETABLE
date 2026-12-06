@@ -38,3 +38,10 @@ def test_native_replacement_facts_snapshot_uses_cells_not_worksheet_visibility()
     source = inspect.getsource(diagnostic._snapshot)
     assert '"cells": tuple(' in source
     assert "facts.Visible" not in source
+
+def test_native_replacement_facts_probe_reports_exact_com_failure_stage():
+    source = inspect.getsource(diagnostic._run_case)
+    assert "NATIVE_FAILURE_STAGE=" in source
+    assert "NATIVE_STAGE=production_status_worker" in source
+    main_source = inspect.getsource(diagnostic.main)
+    assert "traceback.print_exc()" in main_source

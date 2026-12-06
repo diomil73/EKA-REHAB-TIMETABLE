@@ -12,6 +12,7 @@ import argparse
 import json
 from pathlib import Path
 import sys
+import traceback
 
 ROOT = Path(__file__).resolve().parents[2]
 PYTHON_ROOT = ROOT / "Python"
@@ -29,8 +30,11 @@ from tools.diagnose_restore_trailing_cell_copy_native import (  # noqa: E402
 
 
 def _write_fixture(workbook, *, case: str) -> None:
+    print("NATIVE_STAGE=fixture_get_worksheet", flush=True)
     facts = workbook.Worksheets(1)
+    print("NATIVE_STAGE=fixture_name_worksheet", flush=True)
     facts.Name = "DAILY_REPLACEMENT_FACTS"
+    print("NATIVE_STAGE=fixture_write_headers", flush=True)
     for col, header in enumerate(REPLACEMENT_FACT_HEADERS, start=1):
         facts.Cells(1, col).Value2 = header
 
@@ -48,10 +52,12 @@ def _write_fixture(workbook, *, case: str) -> None:
             "synthetic reason two", "THERAPIST", "ACTIVE",
         ),
     )
+    print("NATIVE_STAGE=fixture_write_rows", flush=True)
     for row_number, values in enumerate(rows, start=2):
         for col, value in enumerate(values, start=1):
             facts.Cells(row_number, col).Value2 = value
 
+    print("NATIVE_STAGE=fixture_write_sentinels", flush=True)
     facts.Range("K2").Value2 = "OUTSIDE_SCHEMA_K_SENTINEL"
     facts.Range("L2").Value2 = "OUTSIDE_SCHEMA_L_SENTINEL"
     facts.Range("A20").Value2 = "TRAILING_ROW_SENTINEL"
@@ -76,11 +82,22 @@ def _snapshot(facts) -> dict[str, object]:
 def _run_case(excel, output_dir: Path, case: str) -> dict[str, object]:
     path = output_dir / f"FICTIONAL_DAILY_REPLACEMENT_FACTS_{case.upper()}.xlsx"
     workbook = reopened = None
+    stage = "workbooks_add"
     try:
+        print(f"NATIVE_CASE={case}", flush=True)
+        print(f"NATIVE_STAGE={stage}", flush=True)
         workbook = excel.Workbooks.Add()
+        stage = "write_fixture"
+        print(f"NATIVE_STAGE={stage}", flush=True)
         _write_fixture(workbook, case=case)
+        stage = "save_as"
+        print(f"NATIVE_STAGE={stage}", flush=True)
         workbook.SaveAs(str(path), FileFormat=51)
+        stage = "get_named_worksheet"
+        print(f"NATIVE_STAGE={stage}", flush=True)
         facts = workbook.Worksheets("DAILY_REPLACEMENT_FACTS")
+        stage = "snapshot_before"
+        print(f"NATIVE_STAGE={stage}", flush=True)
         before = _snapshot(facts)
 
         requested_id = (
@@ -93,6 +110,8 @@ def _run_case(excel, output_dir: Path, case: str) -> dict[str, object]:
         rejected = False
         error_text = ""
         try:
+            stage = "production_status_worker"
+            print(f"NATIVE_STAGE={stage}", flush=True)
             backend._mark_replacement_fact_rows(workbook)
         except AuthoritativeDailyRestoreError as exc:
             rejected = True
@@ -130,12 +149,22 @@ def _run_case(excel, output_dir: Path, case: str) -> dict[str, object]:
             after = _snapshot(facts)
             behavior_ok = rejected and after == before
 
+        stage = "save"
+        print(f"NATIVE_STAGE={stage}", flush=True)
         workbook.Save()
+        stage = "close"
+        print(f"NATIVE_STAGE={stage}", flush=True)
         workbook.Close(SaveChanges=False)
         workbook = None
 
+        stage = "readonly_reopen"
+        print(f"NATIVE_STAGE={stage}", flush=True)
         reopened = excel.Workbooks.Open(str(path), UpdateLinks=0, ReadOnly=True)
+        stage = "get_reopened_worksheet"
+        print(f"NATIVE_STAGE={stage}", flush=True)
         reopened_facts = reopened.Worksheets("DAILY_REPLACEMENT_FACTS")
+        stage = "snapshot_after_reopen"
+        print(f"NATIVE_STAGE={stage}", flush=True)
         persisted = _snapshot(reopened_facts)
         persistence_ok = persisted == after
 
@@ -160,6 +189,11 @@ def _run_case(excel, output_dir: Path, case: str) -> dict[str, object]:
             "save_close_readonly_reopen_unchanged": persistence_ok,
             "passed": behavior_ok and persistence_ok,
         }
+    except Exception as exc:
+        print(f"NATIVE_FAILURE_CASE={case}", flush=True)
+        print(f"NATIVE_FAILURE_STAGE={stage}", flush=True)
+        print(f"NATIVE_FAILURE_TYPE={type(exc).__name__}", flush=True)
+        raise
     finally:
         if reopened is not None:
             reopened.Close(SaveChanges=False)
@@ -179,12 +213,15 @@ def native_probe(output_dir: Path) -> int:
     output_dir.mkdir()
     excel = None
     try:
+        print("NATIVE_STAGE=dispatch_excel", flush=True)
         excel = win32com.client.DispatchEx("Excel.Application")
+        print("NATIVE_STAGE=configure_excel_application", flush=True)
         excel.Visible = False
         excel.DisplayAlerts = False
         excel.EnableEvents = False
         excel.AutomationSecurity = 3
 
+        print("NATIVE_STAGE=run_cases", flush=True)
         cases = {
             case: _run_case(excel, output_dir, case)
             for case in ("valid", "malformed", "duplicate", "missing")
@@ -216,6 +253,7 @@ def native_probe(output_dir: Path) -> int:
         return 0 if passed else 2
     finally:
         if excel is not None:
+            print("NATIVE_STAGE=quit_excel", flush=True)
             excel.Quit()
 
 
@@ -230,6 +268,7 @@ def main(argv: list[str] | None = None) -> int:
             "SAFETY STOP: DAILY_REPLACEMENT_FACTS ownership probe failed "
             f"({type(exc).__name__}): {exc}"
         )
+        traceback.print_exc()
         return 2
 
 
