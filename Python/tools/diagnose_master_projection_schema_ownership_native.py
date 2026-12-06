@@ -158,7 +158,7 @@ def _run_schema(output_dir: Path, *, expanded: bool) -> dict[str, object]:
             result["afternoon_column_blank"] = result["afternoon_column_value"] in (None, "")
         else:
             result["legacy_schema_status_header_preserved"] = ws["K1"].value == "Κατάσταση"
-        result["passed"] = all(value for key, value in result.items() if key not in ("schema_detected", "projection_row"))
+        result["passed"] = all(value for value in result.values() if isinstance(value, bool))
         return result
     finally:
         wb.close()
