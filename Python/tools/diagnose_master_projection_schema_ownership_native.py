@@ -86,13 +86,15 @@ def _make_fixture(path: Path, *, expanded: bool) -> None:
 def _fill_signature(cell) -> dict[str, object]:
     fill = cell.fill
     color = fill.fgColor
+    # openpyxl may expose style indices as its own Integer scalar type,
+    # which the standard-library JSON encoder cannot serialize.
     return {
-        "fill_type": fill.fill_type,
-        "color_type": color.type,
-        "rgb": color.rgb,
-        "indexed": color.indexed,
-        "theme": color.theme,
-        "tint": color.tint,
+        "fill_type": str(fill.fill_type) if fill.fill_type is not None else None,
+        "color_type": str(color.type) if color.type is not None else None,
+        "rgb": str(color.rgb) if color.rgb is not None else None,
+        "indexed": int(color.indexed) if color.indexed is not None else None,
+        "theme": int(color.theme) if color.theme is not None else None,
+        "tint": float(color.tint) if color.tint is not None else None,
     }
 
 
