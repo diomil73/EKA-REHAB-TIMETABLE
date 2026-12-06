@@ -197,3 +197,15 @@ The earlier COM failure was caused by the synthetic fixture having no second vis
 This is scoped native evidence for the isolated replacement-facts status worker only. It does not close the five-sheet Restore copy/rollback, actual final-demo ledger identity, or operational acceptance. **D01.1 remains IN_PROGRESS / NOT PASSED; accepted count remains 8/72.**
 
 Next: use the fresh-disposable build/install path evidence in the D01.1 installer and ledger-path notes to establish the actual final-demo pipeline and embedded ledger schema/module; then reconcile the five-sheet write boundaries. Do not repeat this GREEN native test or other closed native scopes absent relevant changes.
+
+## 2026-12-06 — Final private demo shell inheritance path clarified (source-only)
+
+Read-only source trace:
+- `Python/tools/prepare_real_data_practice_demo.py::run_private_trial` passes the explicit `--shell` input as `intake` to `seed_trial_demo_workbook`.
+- `Python/rehab_excel/trial_demo_native_seed.py::seed_trial_demo_workbook` byte-copies that intake shell to a fresh private staging XLSM, seeds PATIENTS/planner data, refreshes the existing MASTER renderer/style/navigation/census, verifies, and publishes. It does **not** call either ledger installer, replace `modDailyChangeLedger`, or migrate DAILY_CHANGE_LEDGER.
+- `assert_clean_native_demo_shell` checks that any existing DAILY_CHANGE_LEDGER has no old data rows, but it does not validate its header signature or embedded VBA module identity.
+- Separately, `build_unified_preview.py` invokes `build_registration_menu_preview.py`, which installs the modern A:L ledger. `build_daily_restore_bridge_preview.py` is a separate legacy A:S bridge-preview tool; source review does not show it being invoked by the private trial-demo seed path.
+
+**Consequence:** the actual private demo's ledger schema/module is inherited from the exact `--shell` file supplied to `prepare_real_data_practice_demo.py`. Source alone does not establish which shell the operator will supply. Do not infer modern A:L or legacy A:S from the module name or from either standalone builder.
+
+**Next fail-closed action:** identify the approved empty intake shell and its provenance, then inspect a fresh disposable copy's DAILY_CHANGE_LEDGER header row and embedded `modDailyChangeLedger` source read-only (macros disabled). Before any build/Restore, add a schema/module identity gate to the shell preflight or reject an unrecognized signature. No production workbook, ledger migration, Restore or Apply. D01.1 remains IN_PROGRESS / NOT PASSED; accepted count 8/72.
