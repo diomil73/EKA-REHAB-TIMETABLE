@@ -11,6 +11,36 @@ from rehab_core.daily_statistics import DailyTreatmentStatistics
 
 SHEET_NAME = "DAILY_STATISTICS"
 
+REPORT_TITLE = "ΗΜΕΡΗΣΙΑ ΣΤΑΤΙΣΤΙΚΑ ΘΕΡΑΠΕΙΩΝ"
+
+
+def clear_existing_daily_statistics_report(ws) -> None:
+    """Clear only the owned A:C report after verifying its identity."""
+
+    title = str(ws.Range("A1").Value or "").strip()
+    if title != REPORT_TITLE:
+        raise DailyStatisticsWriteError(
+            "Existing DAILY_STATISTICS sheet does not match the owned report title"
+        )
+
+    last_cell = ws.Range("A:C").Find(
+        What="*",
+        After=ws.Range("A1"),
+        LookIn=-4123,  # xlFormulas
+        LookAt=2,      # xlPart
+        SearchOrder=1, # xlByRows
+        SearchDirection=2,  # xlPrevious
+        MatchCase=False,
+    )
+    last_row = max(int(last_cell.Row), 1) if last_cell is not None else 1
+
+    title_range = ws.Range("A1:C1")
+    if bool(title_range.MergeCells):
+        title_range.UnMerge()
+
+    ws.Range("A1:C" + str(last_row)).Clear()
+
+
 
 class DailyStatisticsWriteError(RuntimeError):
     pass
@@ -76,10 +106,10 @@ def write_daily_statistics(
             ws = workbook.Worksheets.Add(After=workbook.Worksheets(workbook.Worksheets.Count))
             ws.Name = SHEET_NAME
         else:
-            ws.Cells.Clear()
+            clear_existing_daily_statistics_report(ws)
 
         ws.Range("A1:C1").Merge()
-        ws.Range("A1").Value = "ΗΜΕΡΗΣΙΑ ΣΤΑΤΙΣΤΙΚΑ ΘΕΡΑΠΕΙΩΝ"
+        ws.Range("A1").Value = REPORT_TITLE
         ws.Range("A1").Font.Bold = True
         ws.Range("A1").Font.Size = 14
         ws.Range("A3").Value = "Δείκτης"
