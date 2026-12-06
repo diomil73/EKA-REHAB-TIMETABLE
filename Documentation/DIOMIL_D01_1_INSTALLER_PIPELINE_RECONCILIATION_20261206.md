@@ -1,0 +1,32 @@
+# D01.1 — Installer pipeline reconciliation
+Date: 2026-12-06
+Branch: `work/afternoon-medical-scope-20261115`
+Read-only source review. No Excel opened, no VBA run, no workbook changed.
+
+## Confirmed two distinct installation paths
+
+### A. Canonical registration-menu preview path: modern 12-column schema
+`Tests/test_daily_change_ledger_in_place_vba.py::test_canonical_build_installs_ledger_after_operator_patch` inspects `Python/tools/build_registration_menu_preview.py` and asserts it calls `install_daily_change_ledger(vbproject, workbook)` after the operator visibility patch.
+That installer comes from `rehab_excel.daily_change_ledger_in_place_vba` and provisions exact A:L headers (J=Status, K=RestoredAt, L=DisplayRow). Existing incompatible headers fail closed; existing data is not cleared by the provisioning helper.
+
+### B. Daily restore bridge preview path: legacy 19-column schema
+`Python/tools/build_daily_restore_bridge_preview.py` imports `VBA_CODE` from `rehab_excel.daily_change_ledger_vba`, calls `build_in_session_ledger_vba(VBA_CODE)`, synchronizes facts into the 19-column ledger, and replaces `modDailyChangeLedger`. Its tests assert the path. This path uses L=Status, Q=RestoredAt, S=DisplayRow.
+
+## Interpretation
+The apparent conflict is explained by **two separate build/install pipelines**, not one installer that unpredictably chooses columns. The canonical registration-menu preview pipeline installs modern A:L; the dedicated restore-bridge preview pipeline installs legacy A:S. A patch/recovery utility (`patch_native_restore_recovery.py`) operates on the already embedded module named `modDailyChangeLedger`; module name alone does not establish schema.
+
+The batch restore backend `restore_daily_replacement_facts.py::_mark_ledger_rows` writes L/Q, which aligns with legacy A:S but would collide with modern A:L (L is DisplayRow). Thus it is unsafe to call that backend against a modern ledger without schema preflight.
+
+## Tests already present; do not duplicate
+- Modern installer exact-header and fail-closed provisioning tests: `Tests/test_daily_change_ledger_in_place_vba.py`.
+- Canonical registration-menu installer wiring test: same file.
+- Legacy bridge installation/synchronization tests: `Tests/test_daily_restore_bridge_preview.py`.
+- Existing restore-backend tests currently assert the L/Q writer, but do not assert schema rejection for modern A:L.
+
+## Remaining D01.1 acceptance work
+1. Establish which build pipeline produces the **current final demo workbook**; no evidence in this source review proves the actual embedded module/header row in that artifact.
+2. Add schema-aware preflight to the batch restore backend. Require exact legacy A:S before L/Q writes, or implement an explicitly tested A:L mapping. Unknown/mixed headers must fail before any mutation.
+3. Add focused regression cases for legacy accepted, modern rejected without mutation, malformed schema rejected, duplicate ChangeID rejected; assert unrelated DisplayRow and audit fields unchanged.
+4. Verify a fresh disposable build in native Excel with macros disabled for inspection, then Save/Close/Reopen readback on a separate synthetic operational test. Do not use real patient workbooks.
+
+**Status: D01.1 IN_PROGRESS / NOT PASSED.** Installer variants are now explained and existing tests mapped. Final demo identity and backend schema guard remain unresolved.
