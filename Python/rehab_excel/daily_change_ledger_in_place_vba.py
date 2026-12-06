@@ -91,8 +91,11 @@ Private Function IsOwnedDailyChangeLedgerShape(ByVal shp As Shape) As Boolean
     If Left$(suffix, 8) = "Restore_" Then
         If shp.Type <> 8 Then Exit Function
         If shp.FormControlType <> 0 Then Exit Function
-        If CStr(shp.OnAction) <> "RestoreDailyChangeRow" Then Exit Function
-        If IsNumeric(Mid$(suffix, 9)) Then IsOwnedDailyChangeLedgerShape = True
+        If CStr(shp.OnAction) = "RestoreDailyChangeRow" Then
+            If IsNumeric(Mid$(suffix, 9)) Then IsOwnedDailyChangeLedgerShape = True
+        Else
+            Exit Function
+        End If
         Exit Function
     End If
 
