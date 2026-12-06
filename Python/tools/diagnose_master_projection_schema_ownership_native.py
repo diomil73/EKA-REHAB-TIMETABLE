@@ -83,12 +83,30 @@ def _make_fixture(path: Path, *, expanded: bool) -> None:
         wb.close()
 
 
+def _fill_signature(cell) -> dict[str, object]:
+    fill = cell.fill
+    color = fill.fgColor
+    return {
+        "fill_type": fill.fill_type,
+        "color_type": color.type,
+        "rgb": color.rgb,
+        "indexed": color.indexed,
+        "theme": color.theme,
+        "tint": color.tint,
+    }
+
+
 def _run_schema(output_dir: Path, *, expanded: bool) -> dict[str, object]:
     suffix = "13COL" if expanded else "11COL"
     source = output_dir / f"FICTIONAL_MASTER_{suffix}_SOURCE.xlsx"
     target = output_dir / f"FICTIONAL_MASTER_{suffix}_NATIVE.xlsx"
     _make_fixture(source, expanded=expanded)
     source_hash = _digest(source)
+    source_wb = load_workbook(source, data_only=False)
+    try:
+        source_foreign_n20_fill = _fill_signature(source_wb["MASTER_SCHEDULE"]["N20"])
+    finally:
+        source_wb.close()
     if target.exists():
         raise RuntimeError(f"Output already exists: {target}")
 
@@ -116,13 +134,19 @@ def _run_schema(output_dir: Path, *, expanded: bool) -> dict[str, object]:
             "foreign_p20_preserved": ws["P20"].value == "FOREIGN P20 SENTINEL",
             "foreign_n2_format_preserved": ws["N2"].number_format == "@",
             "foreign_p2_format_preserved": ws["P2"].number_format == "@",
-            "foreign_n20_fill_preserved": ws["N20"].fill.fgColor.rgb in ("00FFFF00", "FFFF00"),
+            "foreign_n20_fill_preserved": _fill_signature(ws["N20"]) == source_foreign_n20_fill,
+            "foreign_n20_fill_source": source_foreign_n20_fill,
+            "foreign_n20_fill_after": _fill_signature(ws["N20"]),
         }
         if expanded:
-            result["psychology_display_rebuilt"] = ws["K2"].value == (
+            projected_row = projection[0].target_row
+            result["psychology_expected"] = projection[0].psychology_display
+            result["psychology_actual"] = ws.cell(projected_row, 11).value
+            result["psychology_display_rebuilt"] = result["psychology_actual"] == (
                 "16:30\nΔΕ, ΠΕ\nΣΥΝΘΕΤΙΚΟΣ ΨΥΧΟΛΟΓΟΣ"
             )
-            result["afternoon_column_blank"] = ws["L2"].value in (None, "")
+            result["afternoon_column_value"] = ws.cell(projected_row, 12).value
+            result["afternoon_column_blank"] = result["afternoon_column_value"] in (None, "")
         else:
             result["legacy_schema_status_header_preserved"] = ws["K1"].value == "Κατάσταση"
         result["passed"] = all(value for key, value in result.items() if key not in ("schema_detected", "projection_row"))
