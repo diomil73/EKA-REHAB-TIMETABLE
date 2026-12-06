@@ -5615,3 +5615,14 @@ The passing exact-HEAD run includes the D01.1 batch Restore ledger schema prefli
 **Acceptance accounting:** the tracker remains **8/72**. D01.1 is still **IN_PROGRESS / NOT PASSED** because its fixed criterion covers allowed regions/types across all five Restore sheets and installed-ledger identity, not only MASTER. Existing scoped GREEN checks are not promoted to full D01.1 acceptance.
 
 **Next work, without repeating GREEN tests:** (1) create/run a focused disposable native Excel preflight proof for legacy A:S acceptance and modern A:L / malformed rejection before mutation, including Save/Close/ReadOnly-Reopen; (2) identify the actual build/install route and embedded ledger schema only from a fresh disposable build, not a frozen or production workbook; (3) finish source/native ownership bounds for DAILY_REPLACEMENT_FACTS, DAILY_CHANGE_LEDGER, THERAPIST_DAILY, MASTER_SCHEDULE and DAILY_STATISTICS. No real patient workbook, Restore, Apply or operational transaction is authorized.
+
+## 4.302 — Native ledger-schema diagnostic added; exact CI GREEN (2026-12-06)
+
+**Diagnostic commit:** `7d4eb42229761f0fd5ed6067d7eb16d0ff75a986`. Exact Actions run [47677314286](https://github.com/diomil73/EKA-REHAB-TIMETABLE/actions/runs/47677314286): **4/4 SUCCESS**.
+- Windows complete regression: **3,484 passed / 29 warnings**.
+- Ubuntu complete regression: **3,483 passed / 1 skipped / 30 warnings**.
+- Synthetic safety: **233 passed** on each OS.
+
+Added `Python/tools/diagnose_daily_restore_ledger_schema_native.py` and its focused tests. The diagnostic creates three new fictional XLSX fixtures (legacy A:S, modern A:L, malformed A:S), invokes the production `_RestoreOutputBackend._validate_ledger_schema` against actual Excel COM workbook objects, checks rejection/acceptance before any business write, and verifies sentinel/header readback after Save/Close/ReadOnly-Reopen. It sets `AutomationSecurity=3`, uses no existing workbook, and does not invoke VBA, Restore or Apply. **CI GREEN validates the Python diagnostic and fixture contract only; the native Excel run has NOT yet occurred.**
+
+**Next PC-only action:** run this diagnostic once from the synced branch using a fresh, non-existing output directory under `Excel/previews`. Preserve its complete console output and JSON. Do not reuse an output folder. Only if it reports all three cases GREEN should the ledger preflight native proof be recorded. D01.1 remains IN_PROGRESS / NOT PASSED; acceptance remains 8/72.

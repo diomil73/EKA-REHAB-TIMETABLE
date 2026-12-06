@@ -36,3 +36,9 @@ The branch's subsequent exact code/test HEAD is `8be70481b177cb3dfef40e5d10e51e5
 Operator PC also supplied a separate native MASTER ownership result: `MASTER_SCHEMA_OWNERSHIP_NATIVE=GREEN`, 11-column and 13-column schemas GREEN, N:P sentinels preserved, no existing workbook opened, macros disabled, Restore/Apply not invoked. Output: `Excel/previews/DIOMIL_MASTER_SCHEMA_ACCEPTANCE_20261206_183308_536`.
 
 These results supersede the earlier statement that the schema guard had no CI execution. They do **not** close D01.1: installed-ledger identity and five-sheet ownership/native bounds remain open. No native ledger preflight proof, Restore, Apply or operational acceptance is claimed.
+
+## Native schema-preflight diagnostic added — 2026-12-06
+
+Added `Python/tools/diagnose_daily_restore_ledger_schema_native.py` and `Tests/test_diagnose_daily_restore_ledger_schema_native.py` in commit `7d4eb42229761f0fd5ed6067d7eb16d0ff75a986`. Exact Actions run [47677314286](https://github.com/diomil73/EKA-REHAB-TIMETABLE/actions/runs/47677314286): 4/4 SUCCESS; Windows 3,484 passed / 29 warnings; Ubuntu 3,483 passed / 1 skipped / 30 warnings; synthetic safety 233 passed per OS.
+
+The native diagnostic is prepared but **not yet run in Excel**. It uses three newly generated fictional XLSX cases and calls the production COM schema preflight; it does not open existing workbooks or invoke macros/Restore/Apply. Next PC step: run it once with a unique, non-existing output directory and return the full output. D01.1 remains IN_PROGRESS / NOT PASSED.
