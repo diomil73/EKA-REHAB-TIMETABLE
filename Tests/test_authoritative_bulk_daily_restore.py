@@ -8,6 +8,7 @@ import pytest
 
 from tools.restore_daily_replacement_facts import (
     AuthoritativeDailyRestoreError,
+    STATUS_RESTORED,
     _RestoreOutputBackend,
     _requested_restore_ids,
     restore_replacements_and_recompute,
