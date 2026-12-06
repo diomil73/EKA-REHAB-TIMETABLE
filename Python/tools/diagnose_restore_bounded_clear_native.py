@@ -58,9 +58,11 @@ def native_probe(output_dir: Path) -> int:
         target.SaveAs(str(output_dir / "FICTIONAL_TARGET_BEFORE.xlsx"), FileFormat=51)
 
         observations = {}
+        format_details = {}
         for name in SHEETS:
             src = source.Worksheets(name)
             dst = target.Worksheets(name)
+            format_before = str(dst.Range("A20").NumberFormat)
 
             # This fictional setup has source last populated cell A2 and
             # destination last populated cell A20, hence A1:A20 is bounded.
@@ -71,9 +73,13 @@ def native_probe(output_dir: Path) -> int:
                 "trailing_empty": dst.Range("A20").Value2 is None,
                 "source_formula": str(dst.Range("A2").Formula) == "=2+3",
                 "source_title": str(dst.Range("A1").Value2) == "FICTIONAL SOURCE",
-                "format_retained": str(dst.Range("A20").NumberFormat) == "0.00",
+                "format_retained": str(dst.Range("A20").NumberFormat) == format_before,
                 "color_retained": int(dst.Range("A20").Interior.Color) == 65535,
                 "shape_retained": dst.Shapes("FictionalControl").Name == "FictionalControl",
+            }
+            format_details[name] = {
+                "before": format_before,
+                "after": str(dst.Range("A20").NumberFormat),
             }
         excel.CutCopyMode = False
         target.Save()
@@ -84,6 +90,7 @@ def native_probe(output_dir: Path) -> int:
                     "scope": "CANDIDATE_NATIVE_EXCEL_CLEARCONTENTS_NO_VBA_RESTORE",
                     "passed": ok,
                     "sheets": observations,
+                    "format_details": format_details,
                 },
                 ensure_ascii=False,
                 indent=2,
