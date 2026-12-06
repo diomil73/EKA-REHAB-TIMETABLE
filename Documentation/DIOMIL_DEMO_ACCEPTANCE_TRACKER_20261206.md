@@ -165,3 +165,11 @@ The operator-PC native run `DIOMIL_DAILY_RESTORE_LEDGER_SCHEMA_NATIVE_20261206_1
 Fixed the diagnostic expectation and added a regression assertion in commit `0545ec78242bae88667ecf08950f5743090ccb63`. Exact Actions [47677944599](https://github.com/diomil73/EKA-REHAB-TIMETABLE/actions/runs/47677944599): 4/4 SUCCESS; Windows 3,485 passed / 32 warnings; Ubuntu 3,484 passed / 1 skipped / 30 warnings; synthetic safety 233 passed per OS.
 
 **Pending:** rerun the corrected native diagnostic after syncing PC to `0545ec78`, in a fresh output directory. Do not claim overall native diagnostic GREEN until the corrected run completes. D01.1 remains IN_PROGRESS; accepted total remains **8/72**.
+
+### 2026-12-06 — Corrected native DAILY_CHANGE_LEDGER preflight GREEN
+
+Operator-PC retry `DIOMIL_DAILY_RESTORE_LEDGER_SCHEMA_NATIVE_RETRY_20261206_192858_632`, exit 0: legacy A:S accepted; modern A:L and malformed A:S rejected; Save/Close/Read-only-Reopen YES; no existing workbook opened, macros enabled, or Restore/Apply. This is native Excel COM proof for the batch Restore backend's legacy ledger schema preflight only.
+
+**D01.1 remains IN_PROGRESS; total remains 8/72.** Scoped evidence now includes MASTER, DAILY_STATISTICS, THERAPIST_DAILY and DAILY_CHANGE_LEDGER. The remaining direct five-sheet ownership gap is DAILY_REPLACEMENT_FACTS, plus installed-ledger/module identity and final reconciliation of the allowed write boundaries. Do not repeat the successful ledger, MASTER, statistics or therapist-native diagnostics without relevant code change.
+
+Next focused diagnostic: fictional Excel COM check of DAILY_REPLACEMENT_FACTS exact headers, selected status-only mutation, duplicate/missing/malformed fail-before-write, and Save/Close/Read-only-Reopen persistence. No existing workbook or Restore/Apply.

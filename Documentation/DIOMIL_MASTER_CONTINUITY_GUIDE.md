@@ -5640,3 +5640,17 @@ Added `Python/tools/diagnose_daily_restore_ledger_schema_native.py` and its focu
 **Interpretation:** native Excel behavior is demonstrated for all three schema cases, including unchanged persisted data; however, the overall diagnostic has not yet been rerun with the corrected expectation. Do not mark the diagnostic as overall native GREEN until that rerun passes. Next PC-only action: sync to `0545ec78`, use a fresh unique output directory, rerun the native diagnostic, and return full output plus JSON. No production workbook, Restore, Apply or operational acceptance.
 
 D01.1 remains IN_PROGRESS / NOT PASSED; acceptance remains **8/72**.
+
+## 4.304 — Corrected native Excel COM ledger schema diagnostic GREEN (2026-12-06)
+
+Operator-PC run: `DIOMIL_DAILY_RESTORE_LEDGER_SCHEMA_NATIVE_RETRY_20261206_192858_632`; exit code **0**.
+- `DAILY_RESTORE_LEDGER_SCHEMA_NATIVE=GREEN`
+- Legacy A:S accepted; modern A:L rejected; malformed A:S rejected.
+- Save / Close / Read-only Reopen = YES for all three cases.
+- Existing workbooks opened = NO; macros enabled = NO; Restore/Apply invoked = NO.
+
+This is actual native Excel COM evidence for the batch backend's `DAILY_CHANGE_LEDGER` legacy A:S schema preflight and persistence behavior on three newly created fictional workbooks. It confirms the earlier modern A:L RED was only the diagnostic's inverted expected-result flag, not a production rejection failure.
+
+**D01.1 remains IN_PROGRESS; accepted count remains 8/72.** The criterion is ownership/allowed regions and types for all five Restore sheets, not a single ledger schema test. Existing scoped evidence: MASTER 11/13-column bounded schema; DAILY_STATISTICS A:C native ownership; THERAPIST_DAILY ledger-control native preservation; DAILY_CHANGE_LEDGER legacy A:S native preflight. The remaining direct native ownership gap is `DAILY_REPLACEMENT_FACTS`, alongside reconciliation of actual installed ledger/module identity and final five-sheet write-boundary matrix. Do not rerun this GREEN diagnostic, MASTER, statistics or THERAPIST_DAILY proofs absent a relevant implementation change.
+
+**Next focused PC diagnostic to prepare:** fictional native Excel COM proof for `DAILY_REPLACEMENT_FACTS` restore-status ownership: exact authoritative headers; only the documented status field changes for one selected fictional fact; every other field/sentinel remains unchanged; malformed schema, duplicate ID and missing ID fail before writes; Save/Close/Read-only-Reopen persistence. Keep existing workbooks closed and macros disabled. No actual Restore/Apply.

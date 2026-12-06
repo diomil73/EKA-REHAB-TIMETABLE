@@ -54,3 +54,18 @@ Thus persisted state was unchanged in all three cases. This is native evidence o
 Correction commit `0545ec78242bae88667ecf08950f5743090ccb63` sets modern A:L to expected rejection and adds a focused regression assertion. Exact Actions [47677944599](https://github.com/diomil73/EKA-REHAB-TIMETABLE/actions/runs/47677944599): 4/4 SUCCESS; Windows 3,485 passed / 32 warnings; Ubuntu 3,484 passed / 1 skipped / 30 warnings; synthetic safety 233 passed per OS.
 
 **Next PC step:** sync to `0545ec78`, rerun the diagnostic once into a new unique output directory, and provide full console output and JSON. Do not repeat the prior output folder. D01.1 remains IN_PROGRESS / NOT PASSED; no Restore/Apply or operational acceptance.
+
+## Corrected native Excel COM verification — 2026-12-06
+
+Operator-PC run `DIOMIL_DAILY_RESTORE_LEDGER_SCHEMA_NATIVE_RETRY_20261206_192858_632` completed:
+- `DAILY_RESTORE_LEDGER_SCHEMA_NATIVE=GREEN`
+- `LEGACY_A_S_ACCEPTED=YES`
+- `MODERN_A_L_REJECTED=YES`
+- `MALFORMED_SCHEMA_REJECTED=YES`
+- `SAVE_CLOSE_READONLY_REOPEN=YES`
+- Existing workbooks opened NO; macros enabled NO; Restore/Apply invoked NO.
+- Exit code 0.
+
+This is actual native Excel COM evidence for the batch backend's DAILY_CHANGE_LEDGER schema preflight and persistence on fictional files. The earlier RED was solely the incorrect expected-result flag for modern A:L; the corrected diagnostic now passes.
+
+**D01.1 remains IN_PROGRESS / NOT PASSED; accepted count remains 8/72.** Five-sheet ownership is not yet complete. Next focused native proof: DAILY_REPLACEMENT_FACTS exact schema and status-only update with negative duplicate/missing/malformed cases and Save/Close/Read-only-Reopen. No production workbook, Restore or Apply.
