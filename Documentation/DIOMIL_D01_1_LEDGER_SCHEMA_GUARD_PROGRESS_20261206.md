@@ -1,0 +1,27 @@
+# D01.1 — Ledger schema guard implementation checkpoint
+Date: 2026-12-06
+Branch: `work/afternoon-medical-scope-20261115`
+
+## Changes committed
+- `Python/tools/restore_daily_replacement_facts.py`: defines the exact legacy A:S header signature and a fail-closed validator. The output backend validates an existing `DAILY_CHANGE_LEDGER` immediately after opening the disposable output workbook and before the first business write (MASTER projection, patches, statistics, facts, or ledger).
+- A missing optional ledger remains tolerated by this backend, preserving its previous optional-sheet behavior. An existing ledger must match all 19 expected headers exactly. The modern A:L signature and unknown/mixed headers are rejected before business mutation.
+- `Tests/test_authoritative_bulk_daily_restore.py`: adds cases for exact legacy acceptance, modern A:L rejection, unknown/mixed header rejection, and source-order assertion that preflight precedes the first output write.
+
+Commits:
+- `b158fb93d4d296be2e3c1af740cee56fec349543` — schema guard
+- `6d5ba25104fd987b3c1a72b869a61abb56b01d2f` — schema unit tests
+- `fd2672532e2c6ef796f5d3e336e8b287e3d533fa` — preflight ordering regression test
+
+## Verification status
+- GitHub Actions push runs queried for the final commit: none returned.
+- Tests have **not** been executed in a local checkout or CI in this session. No green test result is claimed.
+- No Excel workbook was opened, no VBA executed, no Restore/Apply run, and no real or synthetic workbook was modified.
+
+## Next verification
+1. On the operator PC, sync this exact branch/commit.
+2. Run only the focused file first: `Tests/test_authoritative_bulk_daily_restore.py`.
+3. If green, run related restore source tests: `Tests/test_daily_restore_bridge_preview.py`, `Tests/test_daily_restore_bridge_contract.py`, and `Tests/test_authoritative_daily_restore.py`.
+4. Inspect the diff and run the existing synthetic native diagnostic only if the Python contract tests pass. No real workbook; do not activate macros for source-level tests.
+5. Keep D01.1 pending until the current final demo's installed ledger schema is identified from a fresh disposable build and the native Save/Close/Reopen verification is completed.
+
+**D01.1 remains IN_PROGRESS / NOT PASSED.**
