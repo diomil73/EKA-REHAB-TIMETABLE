@@ -92,7 +92,8 @@ def test_restore_output_backend_rebuilds_master_with_batched_com_writes():
     assert "Win32ComMasterProjectionBackend(palette=self.palette)" in source
     assert 'workbook.Worksheets("MASTER_SCHEDULE")' in source
     assert "backend._template_formulas(ws)" in source
-    assert 'ws.Range(f"A{template_row}:P{clear_last}").ClearContents()' in source
+    assert 'clear_end_col = "M" if total_cols == 13 else "K"' in source
+    assert 'ws.Range(f"A{template_row}:{clear_end_col}{clear_last}").ClearContents()' in source
     assert ").Formula = tuple(formula_matrix)" in source
     assert "item_by_row = {item.target_row: item" in source
     assert "ws.Cells(row, col).Formula" not in source
@@ -176,3 +177,11 @@ def test_bulk_restore_validates_ledger_schema_before_first_business_write():
     validator = inspect.getsource(_RestoreOutputBackend._validate_ledger_schema)
     assert "LEGACY_DAILY_CHANGE_LEDGER_HEADERS" in validator
     assert "_validate_legacy_daily_change_ledger_headers" in validator
+
+
+def test_restore_master_clear_is_bounded_to_detected_schema_and_preserves_columns_after_it():
+    source = inspect.getsource(_RestoreOutputBackend._apply_master_projection)
+    assert 'clear_end_col = "M" if total_cols == 13 else "K"' in source
+    assert 'ws.Range(f"A{template_row}:{clear_end_col}{clear_last}").ClearContents()' in source
+    assert 'ws.Range(f"A{template_row}:P{clear_last}").ClearContents()' not in source
+    assert 'end_col = "M" if total_cols == 13 else "K"' in source
