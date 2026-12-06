@@ -36,6 +36,25 @@ def _shape_names(ws) -> tuple[str, ...]:
 
 def _shape_action(ws, name: str) -> str:
     return str(ws.Shapes.Item(name).OnAction or "")
+def _shape_details(ws) -> dict[str, dict[str, object]]:
+    details = {}
+    for index in range(1, int(ws.Shapes.Count) + 1):
+        shape = ws.Shapes.Item(index)
+        item = {
+            "type": int(shape.Type),
+            "on_action": str(shape.OnAction or ""),
+            "top_left_cell": str(shape.TopLeftCell.Address),
+            "top_left_row": int(shape.TopLeftCell.Row),
+            "left": float(shape.Left),
+            "top": float(shape.Top),
+        }
+        try:
+            item["form_control_type"] = int(shape.FormControlType)
+        except Exception:
+            item["form_control_type"] = None
+        details[str(shape.Name)] = item
+    return details
+
 
 
 def _add_button(ws, name: str, action: str, left: float, top: float):
@@ -234,6 +253,11 @@ def diagnose(output_dir: Path) -> int:
 
         excel.Run(f"'{workbook.Name}'!RefreshDailyChangeLedgerView")
         names_after_refresh = _shape_names(daily)
+        details_after_refresh = _shape_details(daily)
+        panel_cells_after_refresh = {
+            f"A{row}": str(daily.Range(f"A{row}").Value2 or "")
+            for row in range(10, 27)
+        }
         populated = {
             "foreign_wrong_action_button_preserved": "ekaLedger_Restore_999" in names_after_refresh
                 and _shape_action(daily, "ekaLedger_Restore_999") == "ForeignActionMustSurvive",
@@ -241,11 +265,11 @@ def diagnose(output_dir: Path) -> int:
                 and _shape_action(daily, "external_program_button") == "ExternalProgramAction",
             "foreign_non_numeric_checkbox_preserved": "ekaLedger_Select_foreign" in names_after_refresh,
             "foreign_non_control_shape_preserved": "ekaLedger_Restore_998" in names_after_refresh,
-            "owned_old_controls_replaced": all(
-                name not in names_after_refresh for name in (
-                    "ekaLedger_Select_2", "ekaLedger_Restore_2",
-                    "ekaLedger_RestoreSelected", "ekaLedger_RestoreAll",
-                )
+            "owned_controls_repositioned": (
+                int(details_after_refresh["ekaLedger_Select_2"]["top_left_row"]) == 17
+                and int(details_after_refresh["ekaLedger_Restore_2"]["top_left_row"]) == 17
+                and int(details_after_refresh["ekaLedger_RestoreSelected"]["top_left_row"]) > 17
+                and int(details_after_refresh["ekaLedger_RestoreAll"]["top_left_row"]) > 17
             ),
             "new_owned_checkbox_created": any(
                 name.startswith("ekaLedger_Select_") and name != "ekaLedger_Select_foreign"
@@ -265,8 +289,8 @@ def diagnose(output_dir: Path) -> int:
                 for cell, value in initial_program.items()
             ),
             "old_panel_cleared_and_rebuilt": (
-                str(daily.Range("A15").Value2) != "Αλλαγές ημέρας"
-                and str(daily.Range("A13").Value2) == "Αλλαγές ημέρας"
+                str(daily.Range("A15").Value2 or "") == ""
+                and "Αλλαγές ημέρας" in panel_cells_after_refresh.values()
             ),
         }
 
@@ -301,7 +325,14 @@ def diagnose(output_dir: Path) -> int:
                 and str(daily2.Range("D10").Value2) == initial_program["D10"]
                 and str(daily2.Range("H10").Value2) == initial_program["H10"]
             ),
-            "panel_persisted": str(daily2.Range("A13").Value2) == "Αλλαγές ημέρας",
+            "panel_persisted": any(
+    str(daily2.Range(f"A{row}").Value2 or "") == "Αλλαγές ημέρας"
+    for row in range(10, 27)
+),
+"panel_cells_after_reopen": {
+    f"A{row}": str(daily2.Range(f"A{row}").Value2 or "")
+    for row in range(10, 27)
+},
             "vba_project_persisted": bool(reopened.HasVBProject),
         }
 
@@ -314,6 +345,8 @@ def diagnose(output_dir: Path) -> int:
             "after_save_close_reopen": after_reopen,
             "initial_shapes": initial_shapes,
             "shapes_after_refresh": names_after_refresh,
+"shape_details_after_refresh": details_after_refresh,
+"panel_cells_after_refresh": panel_cells_after_refresh,
         }
         (output / "FICTIONAL_THERAPIST_DAILY_LEDGER_RESULT.json").write_text(
             json.dumps(result, ensure_ascii=False, indent=2) + "\n",
