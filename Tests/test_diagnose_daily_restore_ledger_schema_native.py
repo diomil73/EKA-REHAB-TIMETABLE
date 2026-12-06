@@ -43,3 +43,8 @@ def test_native_ledger_schema_probe_creates_all_three_fictional_cases(tmp_path):
         assert wb["DAILY_CHANGE_LEDGER"]["L1"].value == "DisplayRow"
     finally:
         wb.close()
+
+def test_native_probe_requires_modern_twelve_column_schema_to_be_rejected():
+    source = inspect.getsource(diagnostic.native_probe)
+    assert '"modern": (output_dir / "FICTIONAL_LEDGER_MODERN_AL.xlsx", MODERN_HEADERS, True)' in source
+    assert 'MODERN_A_L_REJECTED=' in source

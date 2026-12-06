@@ -85,7 +85,7 @@ def native_probe(output_dir: Path) -> int:
     output_dir.mkdir()
     fixtures = {
         "legacy": (output_dir / "FICTIONAL_LEDGER_LEGACY_AS.xlsx", LEGACY_DAILY_CHANGE_LEDGER_HEADERS, False),
-        "modern": (output_dir / "FICTIONAL_LEDGER_MODERN_AL.xlsx", MODERN_HEADERS, False),
+        "modern": (output_dir / "FICTIONAL_LEDGER_MODERN_AL.xlsx", MODERN_HEADERS, True),
         "malformed": (output_dir / "FICTIONAL_LEDGER_MALFORMED.xlsx", LEGACY_DAILY_CHANGE_LEDGER_HEADERS, True),
     }
     for path, headers, malformed in fixtures.values():
