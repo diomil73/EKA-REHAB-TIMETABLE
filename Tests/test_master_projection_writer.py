@@ -384,3 +384,52 @@ def test_fictional_psychology_source_to_master_preview_without_projection_mock(t
         assert ws["K5"].value in (None, "")
     finally:
         projected.close()
+
+def test_master_last_value_row_ignores_columns_outside_detected_schema(monkeypatch):
+    class _Cell:
+        def __init__(self, row, col, seen):
+            self.Row = row
+            self.col = col
+            self.seen = seen
+
+        def End(self, _direction):
+            self.seen.add(self.col)
+            return self
+
+    class _Rows:
+        Count = 100
+
+    class _Worksheet:
+        Rows = _Rows()
+
+        def __init__(self):
+            self.seen = set()
+
+        def Cells(self, _row, col):
+            return _Cell({1: 5, 11: 20, 12: 30, 13: 40, 14: 90, 15: 91, 16: 92}.get(col, 1), col, self.seen)
+
+    eleven = _Worksheet()
+    monkeypatch.setattr(
+        Win32ComMasterProjectionBackend,
+        "_schema",
+        classmethod(lambda _cls, _ws: (11, 11)),
+    )
+    assert Win32ComMasterProjectionBackend._last_value_row(eleven) == 20
+    assert eleven.seen == set(range(1, 12))
+
+    thirteen = _Worksheet()
+    monkeypatch.setattr(
+        Win32ComMasterProjectionBackend,
+        "_schema",
+        classmethod(lambda _cls, _ws: (13, 13)),
+    )
+    assert Win32ComMasterProjectionBackend._last_value_row(thirteen) == 40
+    assert thirteen.seen == set(range(1, 14))
+
+
+def test_master_projection_writer_clears_only_detected_schema_columns():
+    source = inspect.getsource(Win32ComMasterProjectionBackend.apply)
+    assert 'end_col = "M" if total_cols == 13 else "K"' in source
+    assert 'ws.Range(f"A{row}:{end_col}{row}").ClearContents()' in source
+    assert 'ws.Range(f"A{row}:P{row}").ClearContents()' not in source
+
