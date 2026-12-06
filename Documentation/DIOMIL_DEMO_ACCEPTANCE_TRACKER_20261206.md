@@ -1,17 +1,17 @@
 # DIOMIL — Σταθερό μητρώο δοκιμασιών αποδοχής μέχρι το πραγματικό λειτουργικό demo
-**Evidence reconciliation checkpoint:** 2026-12-06, **6/72 PASSED** (historical scoped evidence), **66/72 not yet PASSED**. The first actionable numbered gate remains **D01.1 (part 01/18, test 1/4)**, pending worksheet ownership boundaries. This does not claim that 66 untouched pytest scripts remain, and it does not authorize Restore or Grouped Save.\n\n**Καταγραφή:** 2026-12-06. **Branch:** `work/afternoon-medical-scope-20261115`. **Κατάσταση:** αριθμημένο μητρώο v1, πρώτη αντιστοίχιση τεκμηρίων 6/72. Δεν αποτελεί υπόσχεση ημερομηνίας.
+**Evidence reconciliation checkpoint:** 2026-12-06, **7/72 PASSED** (historical and newly recorded scoped evidence), **65/72 not yet PASSED**. The first actionable numbered gate remains **D01.1 (part 01/18, test 1/4)**, pending worksheet ownership boundaries. This does not claim that 66 untouched pytest scripts remain, and it does not authorize Restore or Grouped Save.\n\n**Καταγραφή:** 2026-12-06. **Branch:** `work/afternoon-medical-scope-20261115`. **Κατάσταση:** αριθμημένο μητρώο v1, αντιστοίχιση τεκμηρίων 7/72. Δεν αποτελεί υπόσχεση ημερομηνίας.
 
 ## Κανόνας αρίθμησης και στόχος
 **18 μέρη × 4 διακριτά κριτήρια αποδοχής = 72 αριθμημένες δοκιμασίες (D01.1–D18.4).** Ο αριθμός είναι **σχεδιασμένος σταθερός κατάλογος επιχειρησιακής αποδοχής**, όχι 72 εκτελέσεις pytest ούτε μετρημένο πλήθος αναγκαίων προσπαθειών.
 
 Ο κατάλογος αντιστοιχεί στο **ιδιωτικό, εγκεκριμένο, λειτουργικό demo με πραγματικά τρέχοντα δεδομένα** όπως ζητεί το `REAL_DATA_DEMO_ACCEPTANCE_AND_FULL_HANDOFF_20261116.md`. Το τεχνικό synthetic demo είναι διαφορετικό ορόσημο και δεν δίνει αυτόματα τελική αποδοχή. Απογευματινό και πρόοδος ασθενών περιλαμβάνονται επειδή καταγράφονται ως απαιτήσεις, αλλά προϋποθέτουν ξεχωριστή συμφωνία για την πραγματική μορφή/UI. Στάθμιση/απόφαση για MVP υποσύνολο μόνο με ρητή αλλαγή έκδοσης καταλόγου.
 
-**Προσοχή στις παλιές αποδείξεις:** Ιστορικά GREEN native και χιλιάδες Python tests παραμένουν έγκυρα **στο δικό τους ακριβές scope** και δεν επαναλαμβάνονται. Κατά την πρώτη τεκμηριωμένη συμφιλίωση **6 από τις 72 θέσεις** καλύπτονται από παλαιότερο, ακριβώς οριοθετημένο native evidence· **66 δεν έχουν περάσει ακόμη στο μητρώο**. Τα προγενέστερα άλλα GREEN παραμένουν έγκυρα στο επιμέρους scope τους, χωρίς να πιστώνονται αυτομάτως στο σύνολο.
+**Προσοχή στις παλιές αποδείξεις:** Ιστορικά GREEN native και χιλιάδες Python tests παραμένουν έγκυρα **στο δικό τους ακριβές scope** και δεν επαναλαμβάνονται. Κατά την πρώτη τεκμηριωμένη συμφιλίωση **7 από τις 72 θέσεις** καλύπτονται από παλαιότερο, ακριβώς οριοθετημένο native evidence· **66 δεν έχουν περάσει ακόμη στο μητρώο**. Τα προγενέστερα άλλα GREEN παραμένουν έγκυρα στο επιμέρους scope τους, χωρίς να πιστώνονται αυτομάτως στο σύνολο.
 
 ## Σταθερή απογραφή μερών
 | Μέρος | Λειτουργία | Δοκιμασίες | Επίσημα αποδεκτές στο μητρώο | Κατάσταση |
 |---|---|---:|---:|---|
-| 01 | Restore: όρια φύλλων | 4 | 0/4 | ΕΚΚΡΕΜΕΙ |
+| 01 | Restore: όρια φύλλων | 4 | 1/4 | ΜΕΡΙΚΩΣ ΑΠΟΔΕΚΤΟ |
 | 02 | Restore: πλήρης ανάκτηση | 4 | 0/4 | ΕΚΚΡΕΜΕΙ |
 | 03 | Εβδομαδιαίες συγκρούσεις | 4 | 1/4 | ΜΕΡΙΚΩΣ ΑΠΟΔΕΚΤΟ |
 | 04 | Εγκρίσεις κοινών συνεδριών | 4 | 0/4 | ΕΚΚΡΕΜΕΙ |
@@ -37,7 +37,7 @@
 |---|---|:---:|---|
 | D01.1 | Επιτρεπόμενες περιοχές και τύποι για 5 φύλλα | S | PENDING |
 | D01.2 | Δυναμικά trailing όρια και αρνητικές περιοχές | M | PENDING |
-| D01.3 | Native merged/protected/formula/shape δοκιμή | M | PENDING |
+| D01.3 | Native merged/protected/formula/shape δοκιμή | M | PASSED (synthetic native primitive scope) |
 | D01.4 | Μη εξουσιοδοτημένο clear δεν αλλάζει workbook | L | PENDING |
 | D02.1 | Preview→commit και ακριβής readback | S | PENDING |
 | D02.2 | Αποτυχία ενδιάμεσης αντιγραφής και rollback | M | PENDING |
@@ -108,7 +108,7 @@
 | D18.3 | Κλείσιμο/άνοιγμα, roles, buttons, printing, macros | M | PENDING |
 | D18.4 | Τελική sign-off ιδιωτικού demo με blocker log | L | PENDING |
 
-## Κλειδωμένες ιστορικές αποδοχές της πρώτης συμφιλίωσης (6/72)
+## Κλειδωμένες αποδοχές και scoped native evidence (7/72)
 
 - **D03.4 PASSED:** Stage 8 seven-case native synthetic: MULTI and EFA_REPEAT, `DIOMIL_OPERATOR_CHECKPOINT_GROUPED_NATIVE_20261201.md` §Stage 8 (2026-12-02). Δεν απαιτείται επανεκτέλεση του frozen evidence· κάθε αποδοχή περιορίζεται στο ιστορικά δοκιμασμένο scope.
 - **D05.3 PASSED:** Stage 7 synthetic renderer-failure handler and baseline readback of all three snapshots, same checkpoint §Stage 7 (2026-12-02). Δεν απαιτείται επανεκτέλεση του frozen evidence· κάθε αποδοχή περιορίζεται στο ιστορικά δοκιμασμένο scope.
@@ -136,3 +136,5 @@
 
 ## Πρώτη ενέργεια διαχείρισης
 **Πριν την επόμενη native δοκιμή:** συμφιλίωση των `D01.1–D18.4` με `INTEGRATED_TEST_BASELINE_MATRIX_20261115.md`, `DIOMIL_OPERATOR_CHECKPOINT_GROUPED_NATIVE_20261201.md`, `CURRENT_HANDOFF.md` και τα νεότερα operator αποτελέσματα. Αποδέξου μόνο πλήρως καλυπτόμενα κριτήρια, χωρίς over-claim. Έτσι προκύπτει το **πραγματικό Χ που απομένει**. Δείξε κάθε επόμενο βήμα `Μέρος n/18 · δοκιμασία m/4 · ID Dnn.m · Χ/72 accepted`.
+
+- **D01.3 PASSED (synthetic native primitive scope, 2026-12-06):** `Python/tools/diagnose_restore_merged_protected_copy_native.py` executed on operator PC; `MERGED_PROTECTED_COPY_SYNTHETIC_RESULT=GREEN`, exit 0, Save/Close/Reopen. JSON confirms all 11 assertions true on each of the five sheets: protected clear rejected, unchanged after rejection, merged area preserved, formula/number format/color/shape preserved, protection restored, and merged/formula/protection persisted after reopen. Output: `Excel/previews/DIOMIL_MERGED_PROTECTED_SYNTH_20261206_161907_024`. Scope is fictional native Excel primitive only; no existing workbook opened, no VBA Restore/Apply invoked. This credits D01.3 only, not D01.1, D01.2, D01.4, D02, or operational Restore acceptance.
