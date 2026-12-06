@@ -185,3 +185,15 @@ Added commit `bf49f2783cba6fcb27d0508209d218d60fe56ea6`: `diagnose_daily_replace
 Exact commit `bf49f2783cba6fcb27d0508209d218d60fe56ea6`, Actions [47679845988](https://github.com/diomil73/EKA-REHAB-TIMETABLE/actions/runs/47679845988): 4/4 SUCCESS; Windows 3,488 passed / 32 warnings; Ubuntu 3,487 passed / 1 skipped / 30 warnings; synthetic safety 233 passed per OS.
 
 The new `diagnose_daily_replacement_facts_ownership_native.py` has passed CI validation and is ready for its first native PC run. It tests valid selected J/Status-only update, malformed schema, duplicate ID, missing ID, unrelated row and K/L sentinels, plus Save/Close/Read-only-Reopen. Four fictional workbooks only; no existing workbook, macros, full Restore or Apply. Next: sync to `bf49f278`, run once in a fresh output directory and return full output plus JSON. D01.1 remains IN_PROGRESS; accepted total 8/72.
+
+### 2026-12-06 — DAILY_REPLACEMENT_FACTS native ownership GREEN
+
+Exact commit `cd04740facb8ffd0adb23f7fa49430c060ca9eb0`, Actions [47684233856](https://github.com/diomil73/EKA-REHAB-TIMETABLE/actions/runs/47684233856): **4/4 SUCCESS**.
+
+Operator-PC native run `DIOMIL_REPLACEMENT_FACTS_FINAL_NATIVE_20261206_202049_034`, exit 0. Exact A:J headers, selected J/Status-only update, VeryHidden before/after read-only reopen, malformed schema rejection, duplicate ID rejection, missing ID rejection and Save/Close/Read-only-Reopen all GREEN. Existing workbooks opened NO; macros enabled NO; full Restore/Apply invoked NO.
+
+The earlier COM failure was caused by the synthetic fixture having no second visible sheet when the production worker correctly set DAILY_REPLACEMENT_FACTS to VeryHidden. The fixture now includes a visible companion sheet; no production worker change was made.
+
+This is scoped native evidence for the isolated replacement-facts status worker only. It does not close the five-sheet Restore copy/rollback, actual final-demo ledger identity, or operational acceptance. **D01.1 remains IN_PROGRESS / NOT PASSED; accepted count remains 8/72.**
+
+Next: use the fresh-disposable build/install path evidence in the D01.1 installer and ledger-path notes to establish the actual final-demo pipeline and embedded ledger schema/module; then reconcile the five-sheet write boundaries. Do not repeat this GREEN native test or other closed native scopes absent relevant changes.

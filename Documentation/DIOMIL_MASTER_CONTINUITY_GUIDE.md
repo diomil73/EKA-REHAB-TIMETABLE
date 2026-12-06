@@ -5673,3 +5673,21 @@ Exact commit `bf49f2783cba6fcb27d0508209d218d60fe56ea6`, Actions run [4767984598
 The added native diagnostic `Python/tools/diagnose_daily_replacement_facts_ownership_native.py` and focused tests are CI-validated. It is now ready for one operator-PC native run after syncing to this commit. It uses four new fictional workbooks and invokes only `_RestoreOutputBackend._mark_replacement_fact_rows`: valid case must change only selected J/Status; malformed headers, duplicate ID and missing ID must fail closed; unrelated row and K/L sentinels must remain unchanged; Save/Close/Read-only-Reopen must preserve state. It does not open existing workbooks or invoke VBA/full Restore/Apply.
 
 **Next PC action:** sync branch to `bf49f278`, verify the diagnostic file exists, then run once with a fresh unique output directory under `Excel/previews`. Do not repeat the successful ledger schema or MASTER schema tests. D01.1 remains IN_PROGRESS / NOT PASSED; acceptance remains **8/72**.
+
+## 4.307 — DAILY_REPLACEMENT_FACTS native ownership GREEN (2026-12-06)
+
+Exact code/test commit `cd04740facb8ffd0adb23f7fa49430c060ca9eb0`, Actions [47684233856](https://github.com/diomil73/EKA-REHAB-TIMETABLE/actions/runs/47684233856): **4/4 SUCCESS**.
+
+Operator-PC native Excel COM run: `DIOMIL_REPLACEMENT_FACTS_FINAL_NATIVE_20261206_202049_034`, exit **0**:
+- `DAILY_REPLACEMENT_FACTS_OWNERSHIP_NATIVE=GREEN`
+- Exact A:J headers validated; only selected J/Status changed.
+- Production VeryHidden behavior verified before and after read-only reopen.
+- Malformed schema, duplicate ReplacementId and missing ReplacementId rejected.
+- Save/Close/Read-only-Reopen persistence passed.
+- No existing workbook opened; macros disabled; full Restore/Apply not invoked.
+
+The earlier COM failure was localized to the synthetic fixture: it had only one visible sheet, while the production worker correctly makes DAILY_REPLACEMENT_FACTS VeryHidden. The fixture now adds a separate visible companion sheet. Production Restore code was not changed for this correction.
+
+**Scope limit:** this closes only the isolated `_mark_replacement_fact_rows` native ownership worker on four fictional workbooks. It does not prove the full five-sheet Restore copy/rollback, installed ledger schema/module identity in the final demo, installer/deployment path selection, or operational Restore/Apply.
+
+**Next D01.1 work:** reconcile the actual final-demo build/installer path and embedded DAILY_CHANGE_LEDGER header/module using a fresh disposable build; then complete the five-sheet allowed-write/ownership matrix and separately test the bounded copy/rollback path. Preserve the existing 8/72 accepted count; do not mark D01.1 passed. Do not rerun this GREEN diagnostic or earlier MASTER, THERAPIST_DAILY, statistics or ledger-preflight tests absent relevant implementation change.

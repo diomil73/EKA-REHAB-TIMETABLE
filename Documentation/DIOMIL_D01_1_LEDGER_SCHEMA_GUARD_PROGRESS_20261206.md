@@ -84,3 +84,21 @@ Exact commit `bf49f2783cba6fcb27d0508209d218d60fe56ea6`, Actions [47679845988](h
 - Synthetic safety: 233 passed on each OS.
 
 The native diagnostic and focused tests are CI-validated. Native Excel execution is pending. Next PC step: sync to `bf49f278`, run `diagnose_daily_replacement_facts_ownership_native.py` once with a unique output directory. It exercises only the isolated production worker using four fictional workbooks; no existing workbook, VBA, full Restore or Apply. D01.1 remains IN_PROGRESS / NOT PASSED; total 8/72.
+
+## DAILY_REPLACEMENT_FACTS native ownership — GREEN (2026-12-06)
+
+Exact commit `cd04740facb8ffd0adb23f7fa49430c060ca9eb0`, Actions [47684233856](https://github.com/diomil73/EKA-REHAB-TIMETABLE/actions/runs/47684233856): 4/4 SUCCESS.
+
+Operator-PC run `DIOMIL_REPLACEMENT_FACTS_FINAL_NATIVE_20261206_202049_034`, exit 0:
+- exact A:J headers validated;
+- only selected J/Status changed;
+- VeryHidden verified after worker and after Save/Close/Read-only-Reopen;
+- malformed schema, duplicate ID and missing ID rejected;
+- Save/Close/Read-only-Reopen passed;
+- no existing workbooks, macros disabled, no full Restore/Apply.
+
+The previous COM exception was fixture-only: the synthetic workbook lacked a second visible worksheet, while the production worker correctly sets the facts sheet VeryHidden. A visible companion sheet was added to the fixture; production worker behavior was not changed.
+
+This closes the native proof for the isolated replacement-facts status worker, not the five-sheet Restore transaction or D01.1. **D01.1 remains IN_PROGRESS / NOT PASSED; accepted count remains 8/72.**
+
+Next: identify the actual final-demo installer/build path and embedded ledger header/module in a fresh disposable build, then finish the five-sheet write-boundary and copy/rollback matrix. Do not repeat the successful facts/ledger/MASTER/THERAPIST_DAILY/statistics native probes without a relevant code change.
