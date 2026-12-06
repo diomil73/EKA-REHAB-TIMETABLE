@@ -70,7 +70,11 @@ Private Function IsOwnedDailyChangeLedgerShape(ByVal shp As Shape) As Boolean
     suffix = Mid$(shapeName, Len(SHAPE_PREFIX) + 1)
 
     If suffix = "RestoreSelected" Or suffix = "RestoreAll" Then
-        IsOwnedDailyChangeLedgerShape = (shp.Type = 8 And Len(CStr(shp.OnAction)) > 0)
+        If suffix = "RestoreSelected" Then
+            IsOwnedDailyChangeLedgerShape = (shp.Type = 8 And CStr(shp.OnAction) = "RestoreSelectedDailyChanges")
+        Else
+            IsOwnedDailyChangeLedgerShape = (shp.Type = 8 And CStr(shp.OnAction) = "RestoreAllDailyChanges")
+        End If
         Exit Function
     End If
 
