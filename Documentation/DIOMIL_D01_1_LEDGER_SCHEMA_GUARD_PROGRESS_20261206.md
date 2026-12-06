@@ -25,3 +25,14 @@ Commits:
 5. Keep D01.1 pending until the current final demo's installed ledger schema is identified from a fresh disposable build and the native Save/Close/Reopen verification is completed.
 
 **D01.1 remains IN_PROGRESS / NOT PASSED.**
+
+## Verification update — 2026-12-06 (after commits listed above)
+
+The branch's subsequent exact code/test HEAD is `8be70481b177cb3dfef40e5d10e51e5941ca6eb1` (includes the schema-guard tests and the import correction). Exact Actions run [47676219465](https://github.com/diomil73/EKA-REHAB-TIMETABLE/actions/runs/47676219465) completed **4/4 SUCCESS**:
+- Windows complete regression: 3,482 passed / 32 warnings.
+- Ubuntu complete regression: 3,481 passed / 1 skipped / 31 warnings.
+- Synthetic safety: 233 passed on each OS.
+
+Operator PC also supplied a separate native MASTER ownership result: `MASTER_SCHEMA_OWNERSHIP_NATIVE=GREEN`, 11-column and 13-column schemas GREEN, N:P sentinels preserved, no existing workbook opened, macros disabled, Restore/Apply not invoked. Output: `Excel/previews/DIOMIL_MASTER_SCHEMA_ACCEPTANCE_20261206_183308_536`.
+
+These results supersede the earlier statement that the schema guard had no CI execution. They do **not** close D01.1: installed-ledger identity and five-sheet ownership/native bounds remain open. No native ledger preflight proof, Restore, Apply or operational acceptance is claimed.
