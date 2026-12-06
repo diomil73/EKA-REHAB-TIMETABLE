@@ -166,3 +166,13 @@ def test_unknown_or_mixed_daily_change_ledger_schema_is_rejected():
     mixed_headers[11] = "DisplayRow"
     with pytest.raises(AuthoritativeDailyRestoreError, match="schema mismatch"):
         _validate_legacy_daily_change_ledger_headers(mixed_headers)
+
+
+def test_bulk_restore_validates_ledger_schema_before_first_business_write():
+    source = inspect.getsource(_RestoreOutputBackend.apply)
+    assert source.index("self._validate_ledger_schema(workbook)") < source.index(
+        "self._apply_master_projection(workbook)"
+    )
+    validator = inspect.getsource(_RestoreOutputBackend._validate_ledger_schema)
+    assert "LEGACY_DAILY_CHANGE_LEDGER_HEADERS" in validator
+    assert "_validate_legacy_daily_change_ledger_headers" in validator
