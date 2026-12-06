@@ -122,6 +122,14 @@ Cross-check of `Python/rehab_excel/daily_replacement_facts.py::read_daily_replac
 
 The in-session VBA `ValidateRestoreSheetSet` rejects the missing sheet before its initial Save after the recent preflight change. This is consistent with refusing an impossible facts restore, though user-facing error classification and whether a different worksheet set is ever appropriate need separate review. **Do not call the missing-facts precondition a confirmed defect, nor claim end-to-end native verification.** The other four restore sheets, including dynamically provisioned `DAILY_STATISTICS` and `DAILY_CHANGE_LEDGER`, retain their own provisioning and lifecycle review requirements.
 
+### Trailing-cell rollback reconciliation and next acceptance gate (2026-12-06)
+
+Current native VBA source: `daily_restore_in_session_vba.py::SyncRestoreSheetSet` copies only the rectangular range from A1 through the source workbook's last value/formula cell, for all five restore sheets; it does not clear a larger target extent. This helper is called on both successful preview apply and recovery copy-back, so a target with extra pre-existing populated cells can retain stale content outside the copied rectangle. This is a **source-level risk**, not a proven native failure or data corruption incident.
+
+The *different* daily-change rollback helper, `daily_change_ledger_in_place_vba.py::RestoreOneSheetFromRollback`, clears the entire target sheet before copying the snapshot's `UsedRange`. These approaches are not equivalent, and copying that `Cells.Clear` pattern into the five-sheet path without checking protection, formulas, merged cells, shapes/buttons and sheet-specific display obligations could break the demo. In particular `SyncRestoreSheetSet` does not explicitly unprotect sheets, while technical/history/report protections vary.
+
+**Next safe gate:** a newly created, disposable, fictional workbook-only Excel test of the five-sheet copy helper in both forward and rollback directions, with a deliberate extra target cell beyond the source meaningful extent; preserve before/after cell values, formulas, protected-state and shape/format metadata, including negative cases. Do not touch frozen workbooks, enable Restore, or modify the production helper based solely on static source inspection. If a fix is required, design bounded clearing with evidence that it preserves protected/report/toolbar surfaces and that rollback can still recover on a partially applied write.
+
 Further work: reconcile the actual embedded workbook components, all other sheet creators, every Python/COM writer and direct macro callable route, plus the full recovery/transaction guarantees. No frozen XLSM was opened or modified for this source-only review.
 
 ## 6. Implementation order
