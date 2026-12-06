@@ -1,5 +1,5 @@
 # DIOMIL — Σταθερό μητρώο δοκιμασιών αποδοχής μέχρι το πραγματικό λειτουργικό demo
-**Evidence reconciliation checkpoint:** 2026-12-06, **8/72 PASSED** (historical and newly recorded scoped evidence), **64/72 not yet PASSED**. The first actionable numbered gate remains **D01.1 (part 01/18, test 1/4)**, pending worksheet ownership boundaries. This does not claim that 66 untouched pytest scripts remain, and it does not authorize Restore or Grouped Save.\n\n**Καταγραφή:** 2026-12-06. **Branch:** `work/afternoon-medical-scope-20261115`. **Κατάσταση:** αριθμημένο μητρώο v1, αντιστοίχιση τεκμηρίων 8/72. Δεν αποτελεί υπόσχεση ημερομηνίας.
+**Evidence reconciliation checkpoint:** 2026-12-06, **8/72 PASSED** (historical and newly recorded scoped evidence), **64/72 not yet PASSED**. The first actionable numbered gate remains **D01.1 (part 01/18, test 1/4)**, in progress: MASTER clear range is now bounded to the detected 11/13-column schema; focused tests are pending. This does not claim that 66 untouched pytest scripts remain, and it does not authorize Restore or Grouped Save.\n\n**Καταγραφή:** 2026-12-06. **Branch:** `work/afternoon-medical-scope-20261115`. **Κατάσταση:** αριθμημένο μητρώο v1, αντιστοίχιση τεκμηρίων 8/72. Δεν αποτελεί υπόσχεση ημερομηνίας.
 
 ## Κανόνας αρίθμησης και στόχος
 **18 μέρη × 4 διακριτά κριτήρια αποδοχής = 72 αριθμημένες δοκιμασίες (D01.1–D18.4).** Ο αριθμός είναι **σχεδιασμένος σταθερός κατάλογος επιχειρησιακής αποδοχής**, όχι 72 εκτελέσεις pytest ούτε μετρημένο πλήθος αναγκαίων προσπαθειών.
@@ -11,7 +11,7 @@
 ## Σταθερή απογραφή μερών
 | Μέρος | Λειτουργία | Δοκιμασίες | Επίσημα αποδεκτές στο μητρώο | Κατάσταση |
 |---|---|---:|---:|---|
-| 01 | Restore: όρια φύλλων | 4 | 2/4 | ΜΕΡΙΚΩΣ ΑΠΟΔΕΚΤΟ |
+| 01 | Restore: όρια φύλλων | 4 | 2/4 | ΜΕΡΙΚΩΣ ΑΠΟΔΕΚΤΟ · D01.1 IN PROGRESS |
 | 02 | Restore: πλήρης ανάκτηση | 4 | 0/4 | ΕΚΚΡΕΜΕΙ |
 | 03 | Εβδομαδιαίες συγκρούσεις | 4 | 1/4 | ΜΕΡΙΚΩΣ ΑΠΟΔΕΚΤΟ |
 | 04 | Εγκρίσεις κοινών συνεδριών | 4 | 0/4 | ΕΚΚΡΕΜΕΙ |
@@ -35,7 +35,7 @@
 
 | Test ID | Αμετάβλητο κριτήριο PASS | Παράθυρο | Αποδοχή |
 |---|---|:---:|---|
-| D01.1 | Επιτρεπόμενες περιοχές και τύποι για 5 φύλλα | S | PENDING |
+| D01.1 | Επιτρεπόμενες περιοχές και τύποι για 5 φύλλα | S | IN PROGRESS (MASTER clear bounded to detected schema; tests pending) |
 | D01.2 | Δυναμικά trailing όρια και αρνητικές περιοχές | M | PENDING |
 | D01.3 | Native merged/protected/formula/shape δοκιμή | M | PASSED (synthetic native primitive scope) |
 | D01.4 | Μη εξουσιοδοτημένο clear δεν αλλάζει workbook | L | PASSED (synthetic native persistence scope) |
@@ -140,3 +140,5 @@
 - **D01.3 PASSED (synthetic native primitive scope, 2026-12-06):** `Python/tools/diagnose_restore_merged_protected_copy_native.py` executed on operator PC; `MERGED_PROTECTED_COPY_SYNTHETIC_RESULT=GREEN`, exit 0, Save/Close/Reopen. JSON confirms all 11 assertions true on each of the five sheets: protected clear rejected, unchanged after rejection, merged area preserved, formula/number format/color/shape preserved, protection restored, and merged/formula/protection persisted after reopen. Output: `Excel/previews/DIOMIL_MERGED_PROTECTED_SYNTH_20261206_161907_024`. Scope is fictional native Excel primitive only; no existing workbook opened, no VBA Restore/Apply invoked. This credits D01.3 only, not D01.1, D01.2, D01.4, D02, or operational Restore acceptance.
 
 - **D01.4 PASSED (synthetic native persistence scope, 2026-12-06):** Operator-run `Python/tools/diagnose_restore_rejected_clear_persistence_native.py`; `REJECTED_CLEAR_PERSISTENCE_RESULT=GREEN`, exit 0, Save/Close/Reopen. JSON confirms on all five sheets: unauthorized clear rejected; complete before/after-attempt snapshots identical; and after-reopen snapshots identical, including title, formula, sentinel content, number format, color, shape names, protection and merged area. No protection removal, existing workbook, VBA, Restore or Apply. Credits D01.4 only; does not establish operational Restore acceptance.
+
+- **D01.1 implementation checkpoint (2026-12-06):** `Python/tools/restore_daily_replacement_facts.py::_apply_master_projection` no longer clears fixed A:P. It now selects K for the 11-column schema or M for the 13-column schema, and clears only A:K/A:M respectively. This addresses the confirmed out-of-schema column clear risk in N:P. Regression coverage in `Tests/test_authoritative_bulk_daily_restore.py` now asserts the detected-schema bound and absence of fixed A:P clearing. Commits: `f59a4944c70c8e04357f601bf06d7e4525ed13a1`, `e96224e1da054924090145f889ff62e6eb62c090`. **Not yet executed locally/CI; D01.1 remains IN_PROGRESS, not PASSED.** Additional ownership and negative tests for the other four sheets remain required.
