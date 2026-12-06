@@ -63,24 +63,52 @@ Public Sub PersistDailyChangePayload(ByVal parts As Variant)
     ws.Visible = xlSheetVeryHidden
 End Sub
 
+Private Function IsOwnedDailyChangeLedgerShape(ByVal shp As Shape) As Boolean
+    Dim shapeName As String, suffix As String
+    shapeName = CStr(shp.Name)
+    If Left$(shapeName, Len(SHAPE_PREFIX)) <> SHAPE_PREFIX Then Exit Function
+    suffix = Mid$(shapeName, Len(SHAPE_PREFIX) + 1)
+
+    If suffix = "RestoreSelected" Or suffix = "RestoreAll" Then
+        IsOwnedDailyChangeLedgerShape = (shp.Type = 8 And Len(CStr(shp.OnAction)) > 0)
+        Exit Function
+    End If
+
+    If Left$(suffix, 8) = "Restore_" Then
+        IsOwnedDailyChangeLedgerShape = _
+            (shp.Type = 8 And CStr(shp.OnAction) = "RestoreDailyChangeRow" _
+             And IsNumeric(Mid$(suffix, 9)))
+        Exit Function
+    End If
+
+    If Left$(suffix, 7) = "Select_" Then
+        IsOwnedDailyChangeLedgerShape = _
+            (shp.Type = 8 And IsNumeric(Mid$(suffix, 8)))
+    End If
+End Function
+
 Public Sub RefreshDailyChangeLedgerView()
     Dim wsDaily As Worksheet, wsLedger As Worksheet
     Dim startRow As Long, lastLedgerRow As Long, ledgerRow As Long, displayRow As Long
     Dim previousStartRow As Long, previousEndRow As Long, previousDisplayRow As Long
     Dim lastDataCell As Range
     Dim shp As Shape, cb As Shape, btn As Shape
+    Dim shapeIndex As Long
     Dim statusText As String, changeType As String
 
     On Error GoTo RenderError
     Set wsDaily = ThisWorkbook.Worksheets(DAILY_SHEET)
     Set wsLedger = ThisWorkbook.Worksheets(LEDGER_SHEET)
 
-    For Each shp In wsDaily.Shapes
-        If Left$(shp.Name, Len(SHAPE_PREFIX)) = SHAPE_PREFIX Then shp.Delete
-    Next shp
-
     lastLedgerRow = wsLedger.Cells(wsLedger.Rows.Count, 1).End(xlUp).Row
+    ' An empty ledger is not sufficient authority to delete the existing view.
+    ' Preserve the current panel and controls until ownership can be established.
     If lastLedgerRow < 2 Then Exit Sub
+
+    For shapeIndex = wsDaily.Shapes.Count To 1 Step -1
+        Set shp = wsDaily.Shapes(shapeIndex)
+        If IsOwnedDailyChangeLedgerShape(shp) Then shp.Delete
+    Next shapeIndex
 
     For ledgerRow = 2 To lastLedgerRow
         If IsNumeric(wsLedger.Cells(ledgerRow, 12).Value) Then
