@@ -8,6 +8,7 @@ No existing workbook, Apply, Restore, or production data is accessed.
 from __future__ import annotations
 
 import argparse
+import hashlib
 import json
 from pathlib import Path
 import sys
@@ -21,7 +22,6 @@ from rehab_excel.daily_change_ledger_in_place_vba import (  # noqa: E402
     MODULE_NAME,
     VBA_CODE,
 )
-from tools.inspect_patient_program_vba_readback import compare_source  # noqa: E402
 
 
 def _new_output(path: Path) -> Path:
@@ -52,6 +52,64 @@ def _add_checkbox(ws, name: str, left: float, top: float):
     return shape
 
 
+def _canonical_vba_source(source: str) -> str:
+    """Normalize VBA identifier casing while preserving strings and comments."""
+    source = source.replace("\r\n", "\n").replace("\r", "\n")
+    normalized_lines = []
+    for line in source.split("\n"):
+        out = []
+        index = 0
+        in_string = False
+        while index < len(line):
+            char = line[index]
+            if in_string:
+                out.append(char)
+                if char == '"':
+                    if index + 1 < len(line) and line[index + 1] == '"':
+                        out.append('"')
+                        index += 2
+                        continue
+                    in_string = False
+                index += 1
+                continue
+            if char == "'":
+                out.append(line[index:])
+                break
+            if char == '"':
+                in_string = True
+                out.append(char)
+            else:
+                out.append(char.casefold())
+            index += 1
+        normalized_lines.append("".join(out))
+    return "\n".join(normalized_lines).rstrip("\n")
+
+
+def _compare_vba_source(expected: str, actual: str) -> dict[str, object]:
+    expected_text = _canonical_vba_source(expected)
+    actual_text = _canonical_vba_source(actual)
+    expected_lines = expected_text.split("\n") if expected_text else []
+    actual_lines = actual_text.split("\n") if actual_text else []
+    result: dict[str, object] = {
+        "matches": expected_text == actual_text,
+        "expected_lines": expected_lines,
+        "actual_lines": actual_lines,
+        "expected_sha256": hashlib.sha256(expected_text.encode("utf-8")).hexdigest(),
+        "actual_sha256": hashlib.sha256(actual_text.encode("utf-8")).hexdigest(),
+    }
+    if result["matches"]:
+        return result
+    for line_no in range(max(len(expected_lines), len(actual_lines))):
+        expected_line = expected_lines[line_no] if line_no < len(expected_lines) else None
+        actual_line = actual_lines[line_no] if line_no < len(actual_lines) else None
+        if expected_line == actual_line:
+            continue
+        result["first_difference_line"] = line_no + 1
+        result["expected_line"] = expected_line
+        result["actual_line"] = actual_line
+        break
+    return result
+
 def _add_module(workbook) -> None:
     if int(workbook.VBProject.Protection) != 0:
         raise RuntimeError("Synthetic VBA project is protected")
@@ -59,7 +117,7 @@ def _add_module(workbook) -> None:
     component.Name = MODULE_NAME
     component.CodeModule.AddFromString(VBA_CODE)
     actual = str(component.CodeModule.Lines(1, int(component.CodeModule.CountOfLines)))
-    comparison = compare_source(VBA_CODE, actual)
+    comparison = _compare_vba_source(VBA_CODE, actual)
     print(f"LEDGER_SOURCE_MATCH={'YES' if comparison['matches'] else 'NO'}")
     print(f"LEDGER_EXPECTED_LINES={len(comparison['expected_lines'])}")
     print(f"LEDGER_ACTUAL_LINES={len(comparison['actual_lines'])}")
