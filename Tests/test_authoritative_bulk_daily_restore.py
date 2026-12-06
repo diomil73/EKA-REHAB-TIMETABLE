@@ -191,3 +191,91 @@ def test_bulk_restore_statistics_uses_shared_owned_bounded_clear_helper():
     source = inspect.getsource(_RestoreOutputBackend._write_statistics)
     assert "clear_existing_daily_statistics_report(stats_sheet)" in source
     assert "stats_sheet.Cells.Clear()" not in source
+
+
+class _FakeLedgerCell:
+    def __init__(self, ledger, row, col):
+        self.ledger = ledger
+        self.row = row
+        self.col = col
+
+    @property
+    def Value(self):
+        return self.ledger.values.get((self.row, self.col))
+
+    @Value.setter
+    def Value(self, value):
+        self.ledger.values[(self.row, self.col)] = value
+        self.ledger.writes.append((self.row, self.col, value))
+
+    def End(self, _direction):
+        return SimpleNamespace(Row=self.ledger.last_row)
+
+
+class _FakeLedger:
+    def __init__(self, values, last_row):
+        self.values = dict(values)
+        self.last_row = last_row
+        self.writes = []
+        self.Rows = SimpleNamespace(Count=100)
+
+    def Cells(self, row, col):
+        return _FakeLedgerCell(self, row, col)
+
+
+class _FakeLedgerWorkbook:
+    def __init__(self, ledger):
+        self.ledger = ledger
+
+    def Worksheets(self, _name):
+        return self.ledger
+
+
+def _restore_backend_for_ledger_test(replacement_ids=("R1",)):
+    backend = object.__new__(_RestoreOutputBackend)
+    backend.replacement_ids = replacement_ids
+    return backend
+
+
+def test_duplicate_ledger_change_id_is_rejected_before_any_ledger_write():
+    ledger = _FakeLedger(
+        {
+            (2, 1): "R1",
+            (3, 1): "R1",
+            (2, 12): "ACTIVE",
+            (3, 12): "ACTIVE",
+        },
+        last_row=3,
+    )
+
+    with pytest.raises(AuthoritativeDailyRestoreError, match="Duplicate ledger ChangeId"):
+        _restore_backend_for_ledger_test()._mark_ledger_rows(
+            _FakeLedgerWorkbook(ledger)
+        )
+
+    assert ledger.writes == []
+    assert ledger.values[(2, 12)] == "ACTIVE"
+    assert ledger.values[(3, 12)] == "ACTIVE"
+
+
+def test_legacy_ledger_restore_updates_only_status_and_restored_at_columns():
+    from datetime import datetime
+
+    ledger = _FakeLedger(
+        {
+            (2, 1): "R1",
+            (2, 12): "ACTIVE",
+            (2, 17): None,
+            (2, 19): 42,
+        },
+        last_row=2,
+    )
+
+    _restore_backend_for_ledger_test()._mark_ledger_rows(
+        _FakeLedgerWorkbook(ledger)
+    )
+
+    assert [(row, col) for row, col, _value in ledger.writes] == [(2, 12), (2, 17)]
+    assert ledger.values[(2, 12)] == STATUS_RESTORED
+    assert isinstance(ledger.values[(2, 17)], datetime)
+    assert ledger.values[(2, 19)] == 42
