@@ -72,7 +72,7 @@ These paths can alter finalized daily input, therapist/patient projections, hist
 
 Source modules and entry points:
 - `patient_registration_bridge_vba.py`: `RegisterPatientInWorkbook`; patient-registration form Save event.
-- `patient_edit_form_vba.py`: patient-edit form Save event; its invoked workbook update implementation must be located in the complete embedded VBA inventory.
+- `patient_edit_form_vba.py`: `frmEditPatient.cmdSave_Click` invokes `UpdatePatientInWorkbook`. Its tracked source is `patient_registration_vertical_slice.py::_vertical_module_code()`, which injects a `Public Sub UpdatePatientInWorkbook` into `modPatientRegistrationBridge` (`patient_registration_bridge_vba.py::BRIDGE_MODULE_NAME`). `patient_registration_scheduling_slice.py::create_patient_registration_bridge_preview` delegates to this vertical installer before installing the edit form. The backend directly edits `PATIENTS` (name, status, MRN, ward, infectious marker and doctor; may create missing headers), refreshes `PATIENT_PLANNER` and Master projections, and calls `ThisWorkbook.Save`. Thus the source-ownership gap is resolved for the tracked installer, while exact embedded-version/source equivalence in the current demo workbook still requires read-only native verification. Authorization for this public macro must be enforced independently of the form's Save button; the reviewed code has no role gate.
 - `therapist_registration_form_vba.py`: therapist-registration form Save event and authoritative registration worker.
 - `student_registration_form_vba.py`: student-registration form Save event and authoritative registration worker.
 - `outpatient_schedule_form_vba.py`: outpatient form Save event and authoritative commit worker.
