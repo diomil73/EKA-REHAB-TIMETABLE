@@ -112,6 +112,8 @@ Concrete compatibility question: `DAILY_REPLACEMENT_FACTS` is created lazily by 
 
 Further durability questions: `SyncRestoreSheetSet` copies the source's nonempty/formula extent but does not explicitly clear extra populated cells outside that source extent in the destination; this may leave stale trailing cells in a target/rollback scenario. In-session copy and successful `Save` alone do not prove crash durability or byte-exact restoration. Review these cases with targeted synthetic source/native acceptance before enabling either restore path. Do not retry prior GREEN tests just to reproduce history.
 
+Focused source characterization assertions for the current restore preflight, copy-back extent and pre-preview Save were added in `Tests/test_daily_restore_in_session_vba.py` at commit `8672f19b50311278cb33b44c70c01dab3406064c`. They preserve the known limitations as observable contracts, not remediation or positive native acceptance. Targeted local execution and exact-head CI confirmation are pending; no workbook was opened or modified.
+
 Further work: reconcile the actual embedded workbook components, all other sheet creators, every Python/COM writer and direct macro callable route, plus the full recovery/transaction guarantees. No frozen XLSM was opened or modified for this source-only review.
 
 ## 6. Implementation order
