@@ -100,9 +100,9 @@ class Win32ComMasterProjectionBackend:
 
     @classmethod
     def _last_value_row(cls, ws) -> int:
-        _total_cols, status_col = cls._schema(ws)
+        total_cols, _status_col = cls._schema(ws)
         rows = []
-        for col in (1, 2, 3, 11, 12, status_col, 14, 15, 16):
+        for col in range(1, total_cols + 1):
             try:
                 rows.append(int(ws.Cells(ws.Rows.Count, col).End(-4162).Row))
             except Exception:
@@ -275,7 +275,8 @@ class Win32ComMasterProjectionBackend:
                         ws.Range(f"B{row}:C{row}").PasteSpecial(Paste=-4122)
                 except Exception:
                     pass
-                ws.Range(f"A{row}:P{row}").ClearContents()
+                end_col = "M" if total_cols == 13 else "K"
+                ws.Range(f"A{row}:{end_col}{row}").ClearContents()
 
             for item in projection:
                 row = item.target_row
@@ -418,10 +419,6 @@ def _verify_projection(
                     return False
                 if ws.cell(row, 12).value not in (None, ""):
                     return False
-            for col in (14, 15, 16):
-                if ws.cell(row, col).value not in (None, ""):
-                    return False
-
         tail_row = max((item.target_row for item in projection), default=header_row) + 1
         if tail_row <= ws.max_row:
             for col in range(1, total_cols + 1):
