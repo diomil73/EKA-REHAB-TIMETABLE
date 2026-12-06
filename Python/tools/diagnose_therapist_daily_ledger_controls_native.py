@@ -266,10 +266,10 @@ def diagnose(output_dir: Path) -> int:
             "foreign_non_numeric_checkbox_preserved": "ekaLedger_Select_foreign" in names_after_refresh,
             "foreign_non_control_shape_preserved": "ekaLedger_Restore_998" in names_after_refresh,
             "owned_controls_repositioned": (
-                int(details_after_refresh["ekaLedger_Select_2"]["top_left_row"]) == 22
-                and int(details_after_refresh["ekaLedger_Restore_2"]["top_left_row"]) == 22
-                and int(details_after_refresh["ekaLedger_RestoreSelected"]["top_left_row"]) > 22
-                and int(details_after_refresh["ekaLedger_RestoreAll"]["top_left_row"]) > 22
+                int(details_after_refresh["ekaLedger_Select_2"]["top_left_row"]) == 23
+                and int(details_after_refresh["ekaLedger_Restore_2"]["top_left_row"]) == 23
+                and int(details_after_refresh["ekaLedger_RestoreSelected"]["top_left_row"]) == 25
+                and int(details_after_refresh["ekaLedger_RestoreAll"]["top_left_row"]) == 25
             ),
             "new_owned_checkbox_created": any(
                 name.startswith("ekaLedger_Select_") and name != "ekaLedger_Select_foreign"
