@@ -30,3 +30,11 @@ The batch restore backend `restore_daily_replacement_facts.py::_mark_ledger_rows
 4. Verify a fresh disposable build in native Excel with macros disabled for inspection, then Save/Close/Reopen readback on a separate synthetic operational test. Do not use real patient workbooks.
 
 **Status: D01.1 IN_PROGRESS / NOT PASSED.** Installer variants are now explained and existing tests mapped. Final demo identity and backend schema guard remain unresolved.
+
+## Native DAILY_REPLACEMENT_FACTS worker proof — 2026-12-06
+
+Operator-PC native Excel COM run `DIOMIL_REPLACEMENT_FACTS_FINAL_NATIVE_20261206_202049_034`, exit 0. Exact A:J headers; only selected J/Status changed; production VeryHidden behavior verified after worker and after Save/Close/Read-only-Reopen; malformed schema, duplicate ID and missing ID rejected. No existing workbook opened, macros disabled, full Restore/Apply not invoked.
+
+The earlier COM exception was caused by the synthetic fixture having only one visible worksheet. The production worker correctly sets the facts sheet VeryHidden; the fixture was corrected by adding a separate visible companion sheet. Production worker code was not changed. Exact CI: commit `cd04740facb8ffd0adb23f7fa49430c060ca9eb0`, Actions [47684233856](https://github.com/diomil73/EKA-REHAB-TIMETABLE/actions/runs/47684233856), 4/4 SUCCESS.
+
+**Scope limit:** this is native proof for the isolated replacement-facts status worker only. It does not resolve actual final-demo build/install path or embedded ledger identity, and does not prove five-sheet copy/rollback. D01.1 remains IN_PROGRESS / NOT PASSED; accepted count 8/72.
