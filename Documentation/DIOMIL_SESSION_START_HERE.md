@@ -854,3 +854,16 @@ Send complete output. Only if `NATIVE_SOURCE_READBACK_STATUS=GREEN` and both pre
 > **LATEST ROLE/SURFACE SOURCE TESTS GREEN — 2026-12-03:** Code commit `420cc4e7ef81713b1a466ee9a91c4f305f344b6e`, Actions run `47205944207`, 4/4 SUCCESS. Windows full suite 3,438 passed / 29 warnings; Ubuntu 3,437 passed / 1 skipped / 31 warnings; synthetic safety 233 passed each OS. Includes direct public report-macro registry completeness and exact patient-program treatment-to-Master-column write-scope mapping. Two omitted therapist public macros were caught and added, not excluded from the test. These are pure maps/tests only, not active auth or Excel enforcement. Read `ROLE_ACCESS_WORKBOOK_SURFACE_MAP_20261203.md` and `ROLE_ACCESS_WRITE_ENTRYPOINT_INVENTORY_20261203.md` before next change. Current patient-program form still has shared all-treatment editor; do not allow specialty roles into it until per-treatment authorization is enforced in UI and authoritative transaction. Daily Apply, replacement, grouped save remain disabled.
 
 > **DEMO ACCEPTANCE TRACKER v1 — 2026-12-06:** Read `Documentation/DIOMIL_DEMO_ACCEPTANCE_TRACKER_20261206.md` to track the planned 18 parts × 4 acceptance gates = **72 numbered criteria**. This is a fixed planning denominator, **not** an audited claim that 72 tests remain. First reconcile already-GREEN native/source evidence against exact criteria before reporting the true remaining count. For all future operator actions use `Μέρος n/18 · δοκιμασία m/4 · ID Dnn.m · accepted k/72` and record user time budget/actual time. The tracker changes no VBA/Excel and enables no blocked operations.
+
+### 2026-12-06 — DAILY_REPLACEMENT_FACTS native ownership GREEN; next D01.1 gate
+
+Operator-PC native Excel COM output: `Excel/previews/DIOMIL_REPLACEMENT_FACTS_FINAL_NATIVE_20261206_202049_034`, exit 0. Exact A:J headers, only selected J/Status changed, production VeryHidden verified before and after Save/Close/Read-only-Reopen, malformed schema/duplicate ID/missing ID rejected. No existing workbook opened; macros disabled; full Restore/Apply not invoked.
+
+The earlier COM error was fixture-only: the synthetic workbook had no second visible sheet while the production worker correctly made DAILY_REPLACEMENT_FACTS VeryHidden. The fixture was corrected with a visible companion sheet; production worker code was unchanged. Exact CI commit `cd04740facb8ffd0adb23f7fa49430c060ca9eb0`, Actions run `47684233856`, 4/4 SUCCESS.
+
+Read these D01.1 source findings before the next change:
+- `DIOMIL_D01_1_INSTALLER_PIPELINE_RECONCILIATION_20261206.md`
+- `DIOMIL_D01_1_LEDGER_INSTALL_PATH_FINDING_20261206.md`
+- `DIOMIL_RESTORE_D01_1_SHEET_OWNERSHIP_20261206.md`
+
+**Next:** establish the actual final-demo build/install path and embedded DAILY_CHANGE_LEDGER headers/module using a fresh disposable build; then reconcile the five-sheet allowed-write extents and native copy/rollback. Do not repeat successful MASTER, THERAPIST_DAILY, statistics, ledger-preflight or replacement-facts worker tests absent relevant code change. D01.1 remains IN_PROGRESS / NOT PASSED; accepted count remains 8/72. No production workbook, Restore or Apply.

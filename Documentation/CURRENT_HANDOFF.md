@@ -3692,3 +3692,16 @@ Operator PC ran `Python/tools/diagnose_therapist_daily_ledger_controls_native.py
 ### 2026-12-06 — MASTER projection writer bounded to detected schema (PC verification pending)
 
 Source review found the general `Win32ComMasterProjectionBackend` still used an A:P row clear and counted N:P when calculating the last row, despite the separate bulk Restore writer having been bounded to K/M. Updated `Python/rehab_excel/master_projection_writer.py`: `_last_value_row` now scans only columns 1..11 or 1..13 according to the detected MASTER schema; the writer clears only A:K or A:M; preview verification no longer requires out-of-schema N:P cells to be blank. Added focused regression coverage for both schemas and no A:P clear. Implementation commit `78aa276d47a9b4700a60c5f57d6581bbc163ff82`; test commit `967ac2678501e95f27937b6b33ec787bdc192d88`. **Awaiting operator PC focused tests and a synthetic native diagnostic.** No workbook opened or modified by this source-only change. D01.1 remains IN_PROGRESS; do not invoke Restore/Apply.
+
+### 2026-12-06 — DAILY_REPLACEMENT_FACTS native ownership GREEN; next D01.1 gate
+
+Operator-PC native Excel COM output: `Excel/previews/DIOMIL_REPLACEMENT_FACTS_FINAL_NATIVE_20261206_202049_034`, exit 0. Exact A:J headers, only selected J/Status changed, production VeryHidden verified before and after Save/Close/Read-only-Reopen, malformed schema/duplicate ID/missing ID rejected. No existing workbook opened; macros disabled; full Restore/Apply not invoked.
+
+The earlier COM error was fixture-only: the synthetic workbook had no second visible sheet while the production worker correctly made DAILY_REPLACEMENT_FACTS VeryHidden. The fixture was corrected with a visible companion sheet; production worker code was unchanged. Exact CI commit `cd04740facb8ffd0adb23f7fa49430c060ca9eb0`, Actions run `47684233856`, 4/4 SUCCESS.
+
+Read these D01.1 source findings before the next change:
+- `DIOMIL_D01_1_INSTALLER_PIPELINE_RECONCILIATION_20261206.md`
+- `DIOMIL_D01_1_LEDGER_INSTALL_PATH_FINDING_20261206.md`
+- `DIOMIL_RESTORE_D01_1_SHEET_OWNERSHIP_20261206.md`
+
+**Next:** establish the actual final-demo build/install path and embedded DAILY_CHANGE_LEDGER headers/module using a fresh disposable build; then reconcile the five-sheet allowed-write extents and native copy/rollback. Do not repeat successful MASTER, THERAPIST_DAILY, statistics, ledger-preflight or replacement-facts worker tests absent relevant code change. D01.1 remains IN_PROGRESS / NOT PASSED; accepted count remains 8/72. No production workbook, Restore or Apply.

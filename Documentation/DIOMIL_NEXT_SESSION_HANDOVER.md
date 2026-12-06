@@ -974,3 +974,16 @@ Operator reported `59 passed in 3.46s` and `DIAGNOSTIC_WRAPPER_TESTS=GREEN`. The
 ### 2026-12-06 — THERAPIST_DAILY ledger-control native ownership GREEN (scoped)
 
 Operator PC ran `Python/tools/diagnose_therapist_daily_ledger_controls_native.py`: `THERAPIST_DAILY_LEDGER_NATIVE=GREEN`, exit 0, `LEDGER_SOURCE_MATCH=YES`, `EMPTY_LEDGER_NOOP=YES`, `FOREIGN_CONTROLS_PRESERVED=YES`, `PROGRAM_CELLS_PRESERVED=YES`, `SAVE_CLOSE_REOPEN=YES`; no existing workbook opened and no Restore/Apply invoked. Synthetic evidence: `Excel/previews/DIOMIL_THERAPIST_LEDGER_ACCEPTANCE_20261206_174437_538`. It verifies the modern in-place ledger renderer's empty-ledger no-op, selective control refresh, foreign controls/OnAction and schedule sentinel preservation, plus Save/Close/ReadOnly-Reopen persistence. It does not identify the ledger schema/module in the current demo, prove the legacy A:S bridge path, verify five-sheet Restore copy ownership, or authorize operational Restore/Apply. Supporting D01.1 evidence only; D01.1 remains IN_PROGRESS and the tracker remains 8/72 accepted.
+
+### 2026-12-06 — DAILY_REPLACEMENT_FACTS native ownership GREEN; next D01.1 gate
+
+Operator-PC native Excel COM output: `Excel/previews/DIOMIL_REPLACEMENT_FACTS_FINAL_NATIVE_20261206_202049_034`, exit 0. Exact A:J headers, only selected J/Status changed, production VeryHidden verified before and after Save/Close/Read-only-Reopen, malformed schema/duplicate ID/missing ID rejected. No existing workbook opened; macros disabled; full Restore/Apply not invoked.
+
+The earlier COM error was fixture-only: the synthetic workbook had no second visible sheet while the production worker correctly made DAILY_REPLACEMENT_FACTS VeryHidden. The fixture was corrected with a visible companion sheet; production worker code was unchanged. Exact CI commit `cd04740facb8ffd0adb23f7fa49430c060ca9eb0`, Actions run `47684233856`, 4/4 SUCCESS.
+
+Read these D01.1 source findings before the next change:
+- `DIOMIL_D01_1_INSTALLER_PIPELINE_RECONCILIATION_20261206.md`
+- `DIOMIL_D01_1_LEDGER_INSTALL_PATH_FINDING_20261206.md`
+- `DIOMIL_RESTORE_D01_1_SHEET_OWNERSHIP_20261206.md`
+
+**Next:** establish the actual final-demo build/install path and embedded DAILY_CHANGE_LEDGER headers/module using a fresh disposable build; then reconcile the five-sheet allowed-write extents and native copy/rollback. Do not repeat successful MASTER, THERAPIST_DAILY, statistics, ledger-preflight or replacement-facts worker tests absent relevant code change. D01.1 remains IN_PROGRESS / NOT PASSED; accepted count remains 8/72. No production workbook, Restore or Apply.
