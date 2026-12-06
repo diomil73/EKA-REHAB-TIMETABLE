@@ -21,6 +21,7 @@ from rehab_excel.daily_change_ledger_in_place_vba import (  # noqa: E402
     MODULE_NAME,
     VBA_CODE,
 )
+from tools.inspect_patient_program_vba_readback import compare_source  # noqa: E402
 
 
 def _new_output(path: Path) -> Path:
@@ -58,7 +59,20 @@ def _add_module(workbook) -> None:
     component.Name = MODULE_NAME
     component.CodeModule.AddFromString(VBA_CODE)
     actual = str(component.CodeModule.Lines(1, int(component.CodeModule.CountOfLines)))
-    if actual.replace("\r\n", "\n").strip() != VBA_CODE.replace("\r\n", "\n").strip():
+    comparison = compare_source(VBA_CODE, actual)
+    print(f"LEDGER_SOURCE_MATCH={'YES' if comparison['matches'] else 'NO'}")
+    print(f"LEDGER_EXPECTED_LINES={len(comparison['expected_lines'])}")
+    print(f"LEDGER_ACTUAL_LINES={len(comparison['actual_lines'])}")
+    print(f"LEDGER_EXPECTED_SHA256={comparison['expected_sha256']}")
+    print(f"LEDGER_ACTUAL_SHA256={comparison['actual_sha256']}")
+    if not comparison["matches"]:
+        for key in (
+            "first_difference_line", "first_difference_column",
+            "expected_character", "actual_character",
+            "expected_line", "actual_line",
+        ):
+            if key in comparison:
+                print(f"LEDGER_{key.upper()}={comparison[key]!r}")
         raise RuntimeError("Installed ledger VBA source readback mismatch")
 
 
