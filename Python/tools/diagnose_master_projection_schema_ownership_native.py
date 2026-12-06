@@ -86,17 +86,24 @@ def _make_fixture(path: Path, *, expanded: bool) -> None:
 def _fill_signature(cell) -> dict[str, object]:
     fill = cell.fill
     color = fill.fgColor
-    # openpyxl may expose style indices as its own Integer scalar type,
-    # which the standard-library JSON encoder cannot serialize.
+    color_type = str(color.type) if color.type is not None else None
+    # Excel may normalize the unused alpha byte of an RGB fill (00RRGGBB
+    # to FFRRGGBB) on save. Compare the visible RGB channels, not alpha.
+    if color_type == "rgb":
+        raw_rgb = str(color.rgb) if color.rgb is not None else None
+        color_value = raw_rgb[-6:].upper() if raw_rgb is not None else None
+    elif color_type == "indexed":
+        color_value = str(color.indexed) if color.indexed is not None else None
+    elif color_type == "theme":
+        color_value = str(color.theme) if color.theme is not None else None
+    else:
+        color_value = None
     return {
         "fill_type": str(fill.fill_type) if fill.fill_type is not None else None,
-        "color_type": str(color.type) if color.type is not None else None,
-        "rgb": str(color.rgb) if color.rgb is not None else None,
-        "indexed": str(color.indexed) if color.indexed is not None else None,
-        "theme": str(color.theme) if color.theme is not None else None,
+        "color_type": color_type,
+        "color_value": color_value,
         "tint": str(color.tint) if color.tint is not None else None,
     }
-
 
 def _run_schema(output_dir: Path, *, expanded: bool) -> dict[str, object]:
     suffix = "13COL" if expanded else "11COL"
