@@ -867,3 +867,11 @@ Read these D01.1 source findings before the next change:
 - `DIOMIL_RESTORE_D01_1_SHEET_OWNERSHIP_20261206.md`
 
 **Next:** establish the actual final-demo build/install path and embedded DAILY_CHANGE_LEDGER headers/module using a fresh disposable build; then reconcile the five-sheet allowed-write extents and native copy/rollback. Do not repeat successful MASTER, THERAPIST_DAILY, statistics, ledger-preflight or replacement-facts worker tests absent relevant code change. D01.1 remains IN_PROGRESS / NOT PASSED; accepted count remains 8/72. No production workbook, Restore or Apply.
+
+### Source-only finding — private demo ledger is inherited from the supplied shell (2026-12-06)
+
+`prepare_real_data_practice_demo.py::run_private_trial` passes its explicit `--shell` as `intake` to `seed_trial_demo_workbook`. The seed copies that shell into a new private staging XLSM and refreshes the existing MASTER/navigation surfaces; it does not install a ledger variant or replace `modDailyChangeLedger`. `assert_clean_native_demo_shell` currently checks existing DAILY_CHANGE_LEDGER data rows are empty but does not validate header signature or embedded module source.
+
+Therefore the final private demo inherits ledger schema/module from the exact supplied shell. Separately, `build_unified_preview.py` invokes the registration-menu builder that installs modern A:L; `build_daily_restore_bridge_preview.py` is a distinct legacy A:S path. Do not infer which one applies until the actual approved `--shell` is identified.
+
+**Next:** identify the approved empty intake shell and provenance; inspect a fresh disposable copy's DAILY_CHANGE_LEDGER header row and embedded `modDailyChangeLedger` source read-only with macros disabled; then add a fail-closed schema/module identity check before any Restore/build path. D01.1 remains IN_PROGRESS / NOT PASSED; accepted count 8/72. No ledger migration, production workbook, Restore or Apply.
