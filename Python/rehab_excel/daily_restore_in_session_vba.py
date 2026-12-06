@@ -37,6 +37,8 @@ _IN_SESSION_BLOCK = r'''Private Function RunAuthoritativeRestore(ByVal replaceme
         Exit Function
     End If
 
+    ' Required sheets must exist before any workbook Save or backend invocation.
+    ValidateRestoreSheetSet ThisWorkbook
     ThisWorkbook.Save
 
     outputPath = ThisWorkbook.Path & "\AUTHORITATIVE_LEDGER_RESTORE_PREVIEW.xlsm"
