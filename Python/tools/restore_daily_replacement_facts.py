@@ -58,6 +58,7 @@ from rehab_excel.daily_statistics_writer import (  # noqa: E402
     DailyStatisticsWriteError,
     SHEET_NAME as DAILY_STATISTICS_SHEET,
     build_daily_statistics_rows,
+    clear_existing_daily_statistics_report,
 )
 from rehab_excel.master_daily_overlay import (  # noqa: E402
     MasterDailyOverlayError,
@@ -270,7 +271,7 @@ class _RestoreOutputBackend(Win32ComExcelBackend):
             )
             stats_sheet.Name = DAILY_STATISTICS_SHEET
         else:
-            stats_sheet.Cells.Clear()
+            clear_existing_daily_statistics_report(stats_sheet)
 
         rows = build_daily_statistics_rows(self.target_date, self.statistics)
         stats_sheet.Range("A1:C1").Merge()
