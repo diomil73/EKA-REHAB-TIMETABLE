@@ -34,6 +34,10 @@ def _write_fixture(workbook, *, case: str) -> None:
     facts = workbook.Worksheets(1)
     print("NATIVE_STAGE=fixture_name_worksheet", flush=True)
     facts.Name = "DAILY_REPLACEMENT_FACTS"
+    print("NATIVE_STAGE=fixture_add_visible_companion_sheet", flush=True)
+    workbook.Worksheets.Add(
+        After=workbook.Worksheets(workbook.Worksheets.Count)
+    ).Name = "FICTIONAL_VISIBLE_SUPPORT"
     print("NATIVE_STAGE=fixture_write_headers", flush=True)
     for col, header in enumerate(REPLACEMENT_FACT_HEADERS, start=1):
         facts.Cells(1, col).Value2 = header
@@ -132,6 +136,7 @@ def _run_case(excel, output_dir: Path, case: str) -> dict[str, object]:
             }
             only_status_changed = changed_cells == {(2, 10)}
             status_restored = facts.Cells(2, 10).Value2 == "RESTORED"
+            facts_hidden = int(facts.Visible) == 2
             unrelated_row_preserved = all(
                 before_cells[(3, col)] == after_cells[(3, col)]
                 for col in range(1, 13)
@@ -142,7 +147,7 @@ def _run_case(excel, output_dir: Path, case: str) -> dict[str, object]:
             )
             behavior_ok = (
                 not rejected and only_status_changed and status_restored
-                and unrelated_row_preserved and outside_schema_preserved
+                and facts_hidden and unrelated_row_preserved and outside_schema_preserved
             )
         else:
             expected_rejection = True
@@ -167,6 +172,7 @@ def _run_case(excel, output_dir: Path, case: str) -> dict[str, object]:
         print(f"NATIVE_STAGE={stage}", flush=True)
         persisted = _snapshot(reopened_facts)
         persistence_ok = persisted == after
+        reopened_facts_hidden = int(reopened_facts.Visible) == 2 if case == "valid" else None
 
         return {
             "expected_rejection": expected_rejection,
@@ -180,6 +186,10 @@ def _run_case(excel, output_dir: Path, case: str) -> dict[str, object]:
             "status_restored": (
                 status_restored if case == "valid" else None
             ),
+            "facts_hidden_after_worker": (
+                facts_hidden if case == "valid" else None
+            ),
+            "facts_hidden_after_reopen": reopened_facts_hidden,
             "unrelated_row_preserved": (
                 unrelated_row_preserved if case == "valid" else None
             ),
@@ -187,7 +197,9 @@ def _run_case(excel, output_dir: Path, case: str) -> dict[str, object]:
                 outside_schema_preserved if case == "valid" else None
             ),
             "save_close_readonly_reopen_unchanged": persistence_ok,
-            "passed": behavior_ok and persistence_ok,
+            "passed": behavior_ok and persistence_ok and (
+                case != "valid" or (facts_hidden and reopened_facts_hidden)
+            ),
         }
     except Exception as exc:
         print(f"NATIVE_FAILURE_CASE={case}", flush=True)
@@ -242,6 +254,7 @@ def native_probe(output_dir: Path) -> int:
         print("DAILY_REPLACEMENT_FACTS_OWNERSHIP_NATIVE=" + ("GREEN" if passed else "RED"))
         print("EXACT_HEADERS_VALIDATED=" + ("YES" if cases["valid"]["passed"] else "NO"))
         print("ONLY_SELECTED_J_STATUS_UPDATED=" + ("YES" if cases["valid"]["passed"] else "NO"))
+        print("REPLACEMENT_FACTS_VERYHIDDEN=" + ("YES" if cases["valid"]["passed"] else "NO"))
         print("MALFORMED_SCHEMA_REJECTED=" + ("YES" if cases["malformed"]["rejected"] and cases["malformed"]["passed"] else "NO"))
         print("DUPLICATE_ID_REJECTED=" + ("YES" if cases["duplicate"]["rejected"] and cases["duplicate"]["passed"] else "NO"))
         print("MISSING_ID_REJECTED=" + ("YES" if cases["missing"]["rejected"] and cases["missing"]["passed"] else "NO"))

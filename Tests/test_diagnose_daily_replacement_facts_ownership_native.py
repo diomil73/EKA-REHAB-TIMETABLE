@@ -45,3 +45,12 @@ def test_native_replacement_facts_probe_reports_exact_com_failure_stage():
     assert 'stage = "production_status_worker"' in source
     main_source = inspect.getsource(diagnostic.main)
     assert "traceback.print_exc()" in main_source
+
+def test_native_replacement_facts_fixture_has_visible_companion_for_veryhidden_worker():
+    source = inspect.getsource(diagnostic._write_fixture)
+    assert 'workbook.Worksheets.Add(' in source
+    assert 'After=workbook.Worksheets(workbook.Worksheets.Count)' in source
+    assert '"FICTIONAL_VISIBLE_SUPPORT"' in source
+    run_source = inspect.getsource(diagnostic._run_case)
+    assert 'int(facts.Visible) == 2' in run_source
+    assert 'int(reopened_facts.Visible) == 2' in run_source
