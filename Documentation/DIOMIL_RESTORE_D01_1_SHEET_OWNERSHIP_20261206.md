@@ -56,3 +56,21 @@ This constitutes a concrete **source-level incompatible write contract**. It is 
 Operator PC executed `Python/tools/diagnose_therapist_daily_ledger_controls_native.py`: `THERAPIST_DAILY_LEDGER_NATIVE=GREEN`, exit 0. The installed VBA source readback matched after VBA identifier-case normalization (546 lines; equal canonical SHA-256). Assertions: empty-ledger no-op; foreign controls preserved (including misleading `ekaLedger_` prefix, foreign `OnAction`, checkbox and non-Form-Control shape); old owned controls selectively refreshed/repositioned; program/schedule sentinels unchanged; panel and controls persisted after Save/Close/ReadOnly Reopen; VBA project persisted. Output: `Excel/previews/DIOMIL_THERAPIST_LEDGER_ACCEPTANCE_20261206_174437_538`.
 
 **Scope boundary:** this is a fictional workbook native Excel test of the modern `daily_change_ledger_in_place_vba.py` renderer only. It does not identify the embedded ledger schema/module in the current demo, prove the legacy A:S bridge installer, test the five-sheet Restore copy/rollback, or invoke operational Restore/Apply. It is supporting evidence for THERAPIST_DAILY ownership, not D01.1 acceptance by itself. D01.1 remains **IN_PROGRESS / NOT PASSED** until all five sheet scopes, actual installed schema identity, and batch backend compatibility are reconciled.
+
+## Native DAILY_REPLACEMENT_FACTS worker proof — 2026-12-06
+
+Operator-PC native Excel COM run `DIOMIL_REPLACEMENT_FACTS_FINAL_NATIVE_20261206_202049_034`, exit 0. Exact A:J headers; only selected J/Status changed; production VeryHidden behavior verified after worker and after Save/Close/Read-only-Reopen; malformed schema, duplicate ID and missing ID rejected. No existing workbook opened, macros disabled, full Restore/Apply not invoked.
+
+The earlier COM exception was caused by the synthetic fixture having only one visible worksheet. The production worker correctly sets the facts sheet VeryHidden; the fixture was corrected by adding a separate visible companion sheet. Production worker code was not changed. Exact CI: commit `cd04740facb8ffd0adb23f7fa49430c060ca9eb0`, Actions [47684233856](https://github.com/diomil73/EKA-REHAB-TIMETABLE/actions/runs/47684233856), 4/4 SUCCESS.
+
+**Scope limit:** this is native proof for the isolated replacement-facts status worker only. It does not resolve actual final-demo build/install path or embedded ledger identity, and does not prove five-sheet copy/rollback. D01.1 remains IN_PROGRESS / NOT PASSED; accepted count 8/72.
+
+## 2026-12-06 — Private demo seed inherits the supplied intake shell ledger (source-only)
+
+Read-only source trace confirms `prepare_real_data_practice_demo.py::run_private_trial` passes its explicit `--shell` as `intake` to `seed_trial_demo_workbook`. The seed copies that shell into a new private staging XLSM, writes the approved patient/planner projection, refreshes the existing MASTER display/style/navigation/census, verifies and publishes. It does **not** install either ledger variant, replace `modDailyChangeLedger`, or migrate DAILY_CHANGE_LEDGER.
+
+`assert_clean_native_demo_shell` checks that existing DAILY_CHANGE_LEDGER rows are empty, but currently does not validate the ledger's exact header signature or embedded VBA source. Thus the final private demo inherits ledger schema/module identity from the exact supplied shell.
+
+Separately, `build_unified_preview.py` invokes `build_registration_menu_preview.py`, which installs modern A:L; `build_daily_restore_bridge_preview.py` is a distinct legacy A:S bridge-preview path. Neither proves which shell is supplied to the private real-data seed.
+
+**Next:** identify the approved empty intake shell and provenance, then read-only inspect a fresh disposable copy's DAILY_CHANGE_LEDGER headers and embedded `modDailyChangeLedger` source with macros disabled. Add a fail-closed schema/module identity preflight before any build/Restore or reject unknown signatures. No migration or operational Restore/Apply. D01.1 remains IN_PROGRESS / NOT PASSED; accepted count 8/72.

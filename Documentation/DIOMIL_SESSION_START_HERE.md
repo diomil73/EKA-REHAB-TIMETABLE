@@ -855,6 +855,26 @@ Send complete output. Only if `NATIVE_SOURCE_READBACK_STATUS=GREEN` and both pre
 
 > **DEMO ACCEPTANCE TRACKER v1 — 2026-12-06:** Read `Documentation/DIOMIL_DEMO_ACCEPTANCE_TRACKER_20261206.md` to track the planned 18 parts × 4 acceptance gates = **72 numbered criteria**. This is a fixed planning denominator, **not** an audited claim that 72 tests remain. First reconcile already-GREEN native/source evidence against exact criteria before reporting the true remaining count. For all future operator actions use `Μέρος n/18 · δοκιμασία m/4 · ID Dnn.m · accepted k/72` and record user time budget/actual time. The tracker changes no VBA/Excel and enables no blocked operations.
 
+### 2026-12-06 — DAILY_REPLACEMENT_FACTS native ownership GREEN; next D01.1 gate
+
+Operator-PC native Excel COM output: `Excel/previews/DIOMIL_REPLACEMENT_FACTS_FINAL_NATIVE_20261206_202049_034`, exit 0. Exact A:J headers, only selected J/Status changed, production VeryHidden verified before and after Save/Close/Read-only-Reopen, malformed schema/duplicate ID/missing ID rejected. No existing workbook opened; macros disabled; full Restore/Apply not invoked.
+
+The earlier COM error was fixture-only: the synthetic workbook had no second visible sheet while the production worker correctly made DAILY_REPLACEMENT_FACTS VeryHidden. The fixture was corrected with a visible companion sheet; production worker code was unchanged. Exact CI commit `cd04740facb8ffd0adb23f7fa49430c060ca9eb0`, Actions run `47684233856`, 4/4 SUCCESS.
+
+Read these D01.1 source findings before the next change:
+- `DIOMIL_D01_1_INSTALLER_PIPELINE_RECONCILIATION_20261206.md`
+- `DIOMIL_D01_1_LEDGER_INSTALL_PATH_FINDING_20261206.md`
+- `DIOMIL_RESTORE_D01_1_SHEET_OWNERSHIP_20261206.md`
+
+**Next:** establish the actual final-demo build/install path and embedded DAILY_CHANGE_LEDGER headers/module using a fresh disposable build; then reconcile the five-sheet allowed-write extents and native copy/rollback. Do not repeat successful MASTER, THERAPIST_DAILY, statistics, ledger-preflight or replacement-facts worker tests absent relevant code change. D01.1 remains IN_PROGRESS / NOT PASSED; accepted count remains 8/72. No production workbook, Restore or Apply.
+
+### Source-only finding — private demo ledger is inherited from the supplied shell (2026-12-06)
+
+`prepare_real_data_practice_demo.py::run_private_trial` passes its explicit `--shell` as `intake` to `seed_trial_demo_workbook`. The seed copies that shell into a new private staging XLSM and refreshes the existing MASTER/navigation surfaces; it does not install a ledger variant or replace `modDailyChangeLedger`. `assert_clean_native_demo_shell` currently checks existing DAILY_CHANGE_LEDGER data rows are empty but does not validate header signature or embedded module source.
+
+Therefore the final private demo inherits ledger schema/module from the exact supplied shell. Separately, `build_unified_preview.py` invokes the registration-menu builder that installs modern A:L; `build_daily_restore_bridge_preview.py` is a distinct legacy A:S path. Do not infer which one applies until the actual approved `--shell` is identified.
+
+**Next:** identify the approved empty intake shell and provenance; inspect a fresh disposable copy's DAILY_CHANGE_LEDGER header row and embedded `modDailyChangeLedger` source read-only with macros disabled; then add a fail-closed schema/module identity check before any Restore/build path. D01.1 remains IN_PROGRESS / NOT PASSED; accepted count 8/72. No ledger migration, production workbook, Restore or Apply.
 ## DIOMIL_H10_V5_AUDIT_CHECKPOINT_20261209 · 2026-12-09 · private shell candidate and independent audit GREEN
 
 - Missing approved empty shell: instead constructed **private candidate** from exact H10 source `Excel/previews/H10_CC_PSYCH_NAV_MASTER_OLE_RESTORED_20261129.xlsm` (762065 bytes; SHA256 `444D99C7D3F1ECF785C61EAD3A3E468905853D152BB392E9C93FDBCAB24888FE`). **Original unmodified**.

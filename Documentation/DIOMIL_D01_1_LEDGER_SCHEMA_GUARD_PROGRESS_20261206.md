@@ -84,3 +84,33 @@ Exact commit `bf49f2783cba6fcb27d0508209d218d60fe56ea6`, Actions [47679845988](h
 - Synthetic safety: 233 passed on each OS.
 
 The native diagnostic and focused tests are CI-validated. Native Excel execution is pending. Next PC step: sync to `bf49f278`, run `diagnose_daily_replacement_facts_ownership_native.py` once with a unique output directory. It exercises only the isolated production worker using four fictional workbooks; no existing workbook, VBA, full Restore or Apply. D01.1 remains IN_PROGRESS / NOT PASSED; total 8/72.
+
+## DAILY_REPLACEMENT_FACTS native ownership — GREEN (2026-12-06)
+
+Exact commit `cd04740facb8ffd0adb23f7fa49430c060ca9eb0`, Actions [47684233856](https://github.com/diomil73/EKA-REHAB-TIMETABLE/actions/runs/47684233856): 4/4 SUCCESS.
+
+Operator-PC run `DIOMIL_REPLACEMENT_FACTS_FINAL_NATIVE_20261206_202049_034`, exit 0:
+- exact A:J headers validated;
+- only selected J/Status changed;
+- VeryHidden verified after worker and after Save/Close/Read-only-Reopen;
+- malformed schema, duplicate ID and missing ID rejected;
+- Save/Close/Read-only-Reopen passed;
+- no existing workbooks, macros disabled, no full Restore/Apply.
+
+The previous COM exception was fixture-only: the synthetic workbook lacked a second visible worksheet, while the production worker correctly sets the facts sheet VeryHidden. A visible companion sheet was added to the fixture; production worker behavior was not changed.
+
+This closes the native proof for the isolated replacement-facts status worker, not the five-sheet Restore transaction or D01.1. **D01.1 remains IN_PROGRESS / NOT PASSED; accepted count remains 8/72.**
+
+Next: identify the actual final-demo installer/build path and embedded ledger header/module in a fresh disposable build, then finish the five-sheet write-boundary and copy/rollback matrix. Do not repeat the successful facts/ledger/MASTER/THERAPIST_DAILY/statistics native probes without a relevant code change.
+
+## 2026-12-06 — Final private demo shell inheritance path clarified (source-only)
+
+Read-only source trace:
+- `Python/tools/prepare_real_data_practice_demo.py::run_private_trial` passes the explicit `--shell` input as `intake` to `seed_trial_demo_workbook`.
+- `Python/rehab_excel/trial_demo_native_seed.py::seed_trial_demo_workbook` byte-copies that intake shell to a fresh private staging XLSM, seeds PATIENTS/planner data, refreshes the existing MASTER renderer/style/navigation/census, verifies, and publishes. It does **not** call either ledger installer, replace `modDailyChangeLedger`, or migrate DAILY_CHANGE_LEDGER.
+- `assert_clean_native_demo_shell` checks that any existing DAILY_CHANGE_LEDGER has no old data rows, but it does not validate its header signature or embedded VBA module identity.
+- Separately, `build_unified_preview.py` invokes `build_registration_menu_preview.py`, which installs the modern A:L ledger. `build_daily_restore_bridge_preview.py` is a separate legacy A:S bridge-preview tool; source review does not show it being invoked by the private trial-demo seed path.
+
+**Consequence:** the actual private demo's ledger schema/module is inherited from the exact `--shell` file supplied to `prepare_real_data_practice_demo.py`. Source alone does not establish which shell the operator will supply. Do not infer modern A:L or legacy A:S from the module name or from either standalone builder.
+
+**Next fail-closed action:** identify the approved empty intake shell and its provenance, then inspect a fresh disposable copy's DAILY_CHANGE_LEDGER header row and embedded `modDailyChangeLedger` source read-only (macros disabled). Before any build/Restore, add a schema/module identity gate to the shell preflight or reject an unrecognized signature. No production workbook, ledger migration, Restore or Apply. D01.1 remains IN_PROGRESS / NOT PASSED; accepted count 8/72.
