@@ -66,7 +66,9 @@ from rehab_excel.trial_patient_registry_projection import ConfirmedClinicalField
 from rehab_excel.weekly_slots_source import (
     HEADERS as WEEKLY_HEADERS, WEEKDAY_PATTERN,
 )
-from tools.audit_pilot_source_readiness import inspect_source
+from tools.audit_pilot_source_readiness import (
+    inspect_source, _is_real_patient_registry_row,
+)
 
 
 class TrialDemoNativeSeedError(RuntimeError):
@@ -177,8 +179,10 @@ def assert_clean_native_demo_shell(intake: str | Path) -> None:
                 "PatientID", "Θάλαμος", "Ασθενής", "Μολυσματικός", "Κατάσταση",
             ):
                 raise TrialDemoNativeSeedError("PATIENTS header contract mismatch")
-            for values in patients.iter_rows(min_row=2, values_only=True):
-                if _nonempty(values):
+            for values in patients.iter_rows(min_row=2, min_col=1, max_col=5, values_only=True):
+                # Preserve the ID-formula template; reject any actual or partial
+                # patient record using the same fail-closed intake classifier.
+                if _is_real_patient_registry_row(values):
                     raise TrialDemoNativeSeedError("Demo shell PATIENTS not empty")
             planner = wb["PATIENT_PLANNER"]
             if (

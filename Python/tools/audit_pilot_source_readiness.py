@@ -62,6 +62,21 @@ def _history_schema_matches(ws, expected: tuple[str, ...]) -> bool:
     return observed == expected
 
 
+def _is_real_patient_registry_row(row: tuple[object, ...]) -> bool:
+    """Ignore an empty template row containing only the column-A ID formula.
+
+    A literal patient ID, or any populated value in B:E, always counts.
+    This keeps partial/invalid patient registrations visible to the audit.
+    """
+    patient_id = row[0]
+    other_fields = row[1:5]
+    if any(value is not None and str(value).strip() for value in other_fields):
+        return True
+    if patient_id is None or not str(patient_id).strip():
+        return False
+    return not (isinstance(patient_id, str) and patient_id.startswith("="))
+
+
 def inspect_source(path: Path) -> dict:
     """Pure inspection: no save operations and no personal values in result."""
     if not path.is_file() or path.suffix.lower() not in (".xlsm", ".xlsx"):
@@ -97,11 +112,11 @@ def inspect_source(path: Path) -> dict:
             if "PATIENTS" in present:
                 registry = book["PATIENTS"]
                 seen: set[str] = set()
-                for row in registry.iter_rows(min_row=2, min_col=1, max_col=3, values_only=True):
+                for row in registry.iter_rows(min_row=2, min_col=1, max_col=5, values_only=True):
+                    if not _is_real_patient_registry_row(row):
+                        continue
                     patient_id = row[0]
                     name = row[2]
-                    if not any(v is not None and str(v).strip() for v in row):
-                        continue
                     registry_rows += 1
                     normalized = str(patient_id).strip().casefold() if patient_id is not None else ""
                     if not normalized or name is None or not str(name).strip():
