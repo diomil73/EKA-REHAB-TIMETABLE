@@ -174,7 +174,7 @@ def assert_clean_native_demo_shell(intake: str | Path) -> None:
                 raise TrialDemoNativeSeedError("Demo shell is missing core sheets")
             patients = wb["PATIENTS"]
             if tuple(patients.cell(1, col).value for col in range(1, 6)) != (
-                "PatientID", "Θάλαμος", "Ασθενής", "Λοιμώδης", "Κατάσταση",
+                "PatientID", "Θάλαμος", "Ασθενής", "Μολυσματικός", "Κατάσταση",
             ):
                 raise TrialDemoNativeSeedError("PATIENTS header contract mismatch")
             for values in patients.iter_rows(min_row=2, values_only=True):
