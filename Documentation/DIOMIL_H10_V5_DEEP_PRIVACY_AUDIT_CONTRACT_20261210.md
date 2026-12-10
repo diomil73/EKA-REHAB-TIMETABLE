@@ -48,3 +48,18 @@ The audit must distinguish (a) structural inventory and completeness, (b) valida
 3. **Later PC action**: only after a source-only reviewed diagnostic is ready, run it once against the private V5 and review sanitized output plus opaque-surface exceptions privately.
 4. **After both gates**: controlled, authorized Excel UI smoke only. No clinical writes and no Gate 2/Apply/Restore/Grouped Save.
 5. Update the official guides and tracker only when new **verified evidence** changes acceptance. Current count stays **8/72**, D01.1 IN_PROGRESS, PRIVACY_ACCEPTANCE=NO, OPERATIONAL_ACCEPTANCE=NO.
+
+
+## 2026-12-10 — OPC relationship source CI verified, remaining audit gaps
+
+**Verified executable checkpoint:** `c43ef6233e506e94832f84ef79ea608f9d70dd32`, GitHub Actions `48572851515`, **4/4 SUCCESS** (full regression Windows/Ubuntu and synthetic safety Windows/Ubuntu). This covers the read-only structural inventory, explicit `--private-root` CLI, and initial internal OPC relationship verification. It is not a private-V5 run or privacy clearance.
+
+**Residual gaps that must not be silently treated as passed:**
+
+- The current implementation counts/parses XML but does not detect all personal identifiers in XML text, attribute values, cached formulas, names, comments or drawing/chart payloads. Fictional marker strings in tests prove non-disclosure in console output, not detection of residues.
+- It does not interpret opaque VBA/OLE, ActiveX, images/media, pivots or arbitrary embedded objects. No clear claim is allowed for binary contents from their mere presence or ZIP checksum validity.
+- Relationship validation establishes selected source/target existence and safe package path normalization. It is not yet a full OPC graph closure/provenance audit (including orphaned content, content-types validation, unusual `TargetMode` semantics, external-target inventories and all optional relationship forms). Unsupported structure remains a review blocker.
+- The CLI's `--private-root` constrains the operator-supplied path to the specified root. It does not authenticate that the root is the approved operator-private directory. The operator must supply the actual private root and no source/candidate may be placed under a public GitHub checkout.
+- A `REVIEW_REQUIRED` exit is a **completed limited structural scan**, not a privacy pass; a `SAFETY_STOP` is a failure, even if a report was partially computed.
+
+**Next mobile-safe deliverable:** add a separately scoped synthetic-only inspection of supported textual surfaces with explicit fictional-identifier probes, safe aggregate finding counters, no raw strings in output, bounded parsing, and fail-closed classification of unhandled surfaces. Keep package inventory and content audit claims distinct. Require new exact-head CI before any claim of completion. The native `modDailyChangeLedger` module identity read-only test remains the first **PC-only** task. Official acceptance is still 8/72, D01.1 IN_PROGRESS, privacy/operational acceptance NO.
