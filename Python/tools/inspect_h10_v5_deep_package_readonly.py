@@ -85,7 +85,7 @@ def _scan_xml_text(data: bytes, *, probe_tokens: tuple[str, ...] = ()) -> int:
     for element in root.iter():
         candidates = [element.text or "", element.tail or "", *element.attrib.values()]
         for value in candidates:
-            if EMAIL_PATTERN.search(value) or PHONE_PATTERN.search(value):
+            if EMAIL_PATTERN.search(value) or PHONE_PATTERN.search(value) or IDENTIFIER_PATTERN.search(value):
                 hits += 1
             if any(token and token.casefold() in value.casefold() for token in probe_tokens):
                 hits += 1
