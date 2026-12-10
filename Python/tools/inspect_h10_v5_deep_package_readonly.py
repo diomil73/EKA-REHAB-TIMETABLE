@@ -1,0 +1,159 @@
+"""Conservative read-only OPC inventory for a private V5 XLSM.
+
+Never prints workbook content, paths, or exception messages. This inventory is not
+a privacy certification: opaque parts and embedded content require private review.
+"""
+from __future__ import annotations
+
+import argparse
+from collections import Counter
+import hashlib
+from pathlib import Path, PurePosixPath
+import sys
+import zipfile
+import xml.etree.ElementTree as ET
+
+REPO_ROOT = Path(__file__).resolve().parents[2]
+MAX_MEMBER_BYTES = 64 * 1024 * 1024
+MAX_TOTAL_BYTES = 512 * 1024 * 1024
+MAX_RATIO = 1000
+MAX_MEMBERS = 10000
+
+CATEGORIES = (
+    "worksheets", "shared_strings", "charts", "drawings", "comments",
+    "pivot", "names_and_properties", "external_and_connections",
+    "custom_xml", "vba", "embeddings", "media", "relationships",
+    "other_xml", "other_binary",
+)
+
+
+class SafetyStop(Exception):
+    """Stop without exposing clinical content."""
+
+
+def _category(name: str) -> str:
+    n = name.casefold()
+    if n.startswith("xl/worksheets/"):
+        return "worksheets"
+    if n == "xl/sharedstrings.xml":
+        return "shared_strings"
+    if n.startswith("xl/charts/"):
+        return "charts"
+    if n.startswith("xl/drawings/"):
+        return "drawings"
+    if "comment" in n or "person" in n:
+        return "comments"
+    if "pivot" in n:
+        return "pivot"
+    if n.startswith("docprops/") or n == "xl/workbook.xml":
+        return "names_and_properties"
+    if n.startswith("xl/externallinks/") or n.startswith("xl/connections") or "querytables" in n:
+        return "external_and_connections"
+    if n.startswith("customxml/"):
+        return "custom_xml"
+    if "vbaproject" in n or n.endswith(".vba"):
+        return "vba"
+    if n.startswith("xl/embeddings/") or n.startswith("xl/activex/"):
+        return "embeddings"
+    if n.startswith("xl/media/"):
+        return "media"
+    if n.endswith(".rels"):
+        return "relationships"
+    return "other_xml" if n.endswith(".xml") else "other_binary"
+
+
+def _safe_member(name: str) -> bool:
+    p = PurePosixPath(name)
+    return (
+        bool(name) and not name.startswith("/") and "\\" not in name
+        and not name.endswith("/") and all(piece not in ("", ".", "..") for piece in name.split("/"))
+        and p.as_posix() == name
+    )
+
+
+def inspect(path: Path) -> tuple[str, Counter[str], int, int]:
+    if path.is_symlink() or not path.is_file() or path.suffix.casefold() != ".xlsm":
+        raise SafetyStop("invalid_input")
+    resolved = path.resolve()
+    if resolved == REPO_ROOT or REPO_ROOT in resolved.parents:
+        raise SafetyStop("repository_input_forbidden")
+    before = hashlib.file_digest(path.open("rb"), "sha256").hexdigest()
+    counts: Counter[str] = Counter({name: 0 for name in CATEGORIES})
+    xml_count = 0
+    opaque_count = 0
+    try:
+        with zipfile.ZipFile(path, "r") as archive:
+            members = archive.infolist()
+            if not members or len(members) > MAX_MEMBERS:
+                raise SafetyStop("member_count")
+            seen: set[str] = set()
+            total = 0
+            for item in members:
+                if item.is_dir() or not _safe_member(item.filename):
+                    raise SafetyStop("unsafe_member")
+                normalized = item.filename.casefold()
+                if normalized in seen:
+                    raise SafetyStop("duplicate_member")
+                seen.add(normalized)
+                if item.flag_bits & 1:
+                    raise SafetyStop("encrypted_member")
+                if item.file_size > MAX_MEMBER_BYTES or item.file_size < 0:
+                    raise SafetyStop("member_too_large")
+                total += item.file_size
+                if total > MAX_TOTAL_BYTES or (
+                    item.file_size > 1_000_000 and
+                    item.file_size / max(item.compress_size, 1) > MAX_RATIO
+                ):
+                    raise SafetyStop("size_or_ratio")
+                category = _category(item.filename)
+                counts[category] += 1
+                # Reading every member forces ZIP checksum validation.
+                data = archive.read(item)
+                if item.filename.casefold().endswith((".xml", ".rels")):
+                    try:
+                        ET.fromstring(data)
+                    except ET.ParseError:
+                        raise SafetyStop("invalid_xml") from None
+                    xml_count += 1
+                else:
+                    opaque_count += 1
+            if "[content_types].xml" not in seen or "_rels/.rels" not in seen:
+                raise SafetyStop("missing_opc_roots")
+    except (OSError, EOFError, RuntimeError, zipfile.BadZipFile, zipfile.LargeZipFile, ValueError):
+        raise SafetyStop("unreadable_package") from None
+    with path.open("rb") as stream:
+        after = hashlib.file_digest(stream, "sha256").hexdigest()
+    if before != after:
+        raise SafetyStop("input_changed")
+    # Conservative regardless of structural success: personal data in opaque
+    # binary/media contents cannot be cleared by a ZIP/XML inventory.
+    return "REVIEW_REQUIRED", counts, xml_count, opaque_count
+
+
+def main(argv: list[str] | None = None) -> int:
+    parser = argparse.ArgumentParser(description="Read-only private V5 XLSM package inventory")
+    parser.add_argument("--workbook", type=Path, required=True)
+    args = parser.parse_args(argv)
+    try:
+        status, counts, xml_count, opaque_count = inspect(args.workbook)
+    except SafetyStop as exc:
+        # Only the controlled reason code is printed, never an exception path/content.
+        print("H10_V5_DEEP_PACKAGE_AUDIT=SAFETY_STOP")
+        print(f"REASON_CODE={exc.args[0]}")
+        print("PRIVACY_ACCEPTANCE=NO")
+        return 2
+    print(f"H10_V5_DEEP_PACKAGE_AUDIT={status}")
+    print(f"XML_PARTS_PARSED={xml_count}")
+    print(f"OPAQUE_PARTS_REQUIRING_REVIEW={opaque_count}")
+    for category in CATEGORIES:
+        print(f"COUNT_{category.upper()}={counts[category]}")
+    print("INPUT_UNCHANGED=YES")
+    print("WORKBOOK_SAVED=NO")
+    print("MACROS_EXECUTED=NO")
+    print("PRIVACY_ACCEPTANCE=NO")
+    print("OPERATIONAL_ACCEPTANCE=NO")
+    return 0
+
+
+if __name__ == "__main__":
+    sys.exit(main())
