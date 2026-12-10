@@ -11,7 +11,7 @@ import pytest
 ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT / "Python"))
 from tools.inspect_h10_v5_deep_package_readonly import (  # noqa: E402
-    SafetyStop, _category, inspect, main,
+    SafetyStop, _category, _safe_member, inspect, main,
 )
 
 
@@ -53,13 +53,21 @@ def test_synthetic_inventory_is_read_only_and_never_approves_privacy(tmp_path, c
 
 
 @pytest.mark.parametrize("bad_name", [
-    "../private.xml", "/absolute.xml", "xl/../private.xml", "xl\\private.xml"
+    "../private.xml", "/absolute.xml", "xl/../private.xml"
 ])
 def test_unsafe_member_rejected(tmp_path, bad_name):
     candidate = tmp_path / "unsafe.xlsm"
     _package(candidate, {bad_name: b"<secret/>"})
     with pytest.raises(SafetyStop, match="unsafe_member"):
         inspect(candidate)
+
+
+def test_backslash_member_is_explicitly_rejected_before_zip_normalization():
+    # On Windows zipfile.ZipInfo normalizes backslashes to '/', so creating
+    # an archive with writestr would test a *different* member name.
+    # Exercise the exact raw-name validation rule independently instead.
+    assert _safe_member("xl\\\\private.xml") is False
+    assert _safe_member("xl/private.xml") is True
 
 
 def test_casefold_duplicate_zip_names_rejected(tmp_path):
