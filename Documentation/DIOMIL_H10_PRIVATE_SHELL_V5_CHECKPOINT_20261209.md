@@ -47,3 +47,12 @@ AUDIT_EXIT_CODE=0
 ## Project status
 
 Acceptance still **8/72** (not 72 pytest tests). D01.1 **IN_PROGRESS / NOT PASSED**. Never repeat previously GREEN unrelated tests. When operator uses PC, concentrate on native checks; when on mobile, do source/documentation tasks only.
+
+
+### 2026-12-10 CI closeout — V5 ledger module diagnostic source GREEN
+
+- Latest branch HEAD checked: `0548df3bebb2b4365a53acc1798f8870b40c91a6`.
+- GitHub Actions run **48569677256** for this HEAD completed `success`; all four jobs passed: full Python regression on Windows and Ubuntu, plus synthetic safety on Windows and Ubuntu. This resolves the prior CI failure: commit `8846f11a` exposed 17 stale synthetic fixture header values; commit `bd5ef425` corrected only the two stale fixture header spellings to the approved **Μολυσματικός**, and the follow-up full workflow passed. No XLSM or private candidate was changed.
+- The macro-disabled, read-only V5 ledger module identity diagnostic and its four source-level tests are now CI-covered. The diagnostic sets `AutomationSecurity=3` and disables events before opening the candidate with `ReadOnly=True`, checks exact modern A:L headers and compares embedded `modDailyChangeLedger` source to the approved Python VBA source, then closes with `SaveChanges=False`. This is source/CI validation only, **not proof about the private V5 workbook**.
+- **Next step is PC-only and remains unperformed:** after local Git sync, run `Python/tools/diagnose_h10_v5_ledger_module_readonly.py` against `%USERPROFILE%\Documents\DIOMIL_PRIVATE\DIOMIL_H10_CLEAN_SHELL_V5.xlsm`. Expected: `H10_V5_LEDGER_MODULE_STATUS=GREEN`, `WORKBOOK_OPEN_READONLY=YES`, `MACROS_DISABLED=YES`, `WORKBOOK_SAVED=NO`, `MACROS_EXECUTED=NO`. Requires native Windows Excel and Trust access to VBA project object model. A mismatch/access denial is a fail-closed diagnostic only; do not install/replace modules or save the workbook.
+- Status unchanged: acceptance **8/72**, D01.1 **IN_PROGRESS / NOT PASSED**, privacy acceptance NO, operational acceptance NO. No live Restore/Apply/Grouped Save. Keep private XLSM and clinical data off GitHub.
