@@ -80,7 +80,7 @@ def test_casefold_duplicate_zip_names_rejected(tmp_path):
 def test_invalid_xml_rejected_without_printing_contents(tmp_path, capsys):
     candidate = tmp_path / "invalid.xlsm"
     _package(candidate, {"xl/comments/comment1.xml": b"<FICTIONAL_SECRET"})
-    assert main(["--workbook", str(candidate)]) == 2
+    assert main(["--workbook", str(candidate), "--private-root", str(tmp_path)]) == 2
     stdout = capsys.readouterr().out
     assert "SAFETY_STOP" in stdout
     assert "FICTIONAL_SECRET" not in stdout
