@@ -77,7 +77,8 @@ def inspect(path: Path) -> tuple[str, Counter[str], int, int]:
     resolved = path.resolve()
     if resolved == REPO_ROOT or REPO_ROOT in resolved.parents:
         raise SafetyStop("repository_input_forbidden")
-    before = hashlib.file_digest(path.open("rb"), "sha256").hexdigest()
+    with path.open("rb") as stream:
+        before = hashlib.file_digest(stream, "sha256").hexdigest()
     counts: Counter[str] = Counter({name: 0 for name in CATEGORIES})
     xml_count = 0
     opaque_count = 0
@@ -119,7 +120,7 @@ def inspect(path: Path) -> tuple[str, Counter[str], int, int]:
                     opaque_count += 1
             if "[content_types].xml" not in seen or "_rels/.rels" not in seen:
                 raise SafetyStop("missing_opc_roots")
-    except (OSError, EOFError, RuntimeError, zipfile.BadZipFile, zipfile.LargeZipFile, ValueError):
+    except (OSError, EOFError, RuntimeError, zipfile.BadZipFile, zipfile.LargeZipFile, ValueError, ImportError):
         raise SafetyStop("unreadable_package") from None
     with path.open("rb") as stream:
         after = hashlib.file_digest(stream, "sha256").hexdigest()
