@@ -1102,3 +1102,12 @@ The first CI run for the new read-only module diagnostic exposed 17 failures in 
 - **Next mobile-safe source work**: build an isolated, synthetic-only textual surface findings layer reporting redacted counts; test it against fictional markers, malformed parts and non-disclosure. Separate this evidence from the already-GREEN structural inventory and from the PC-only embedded module identity diagnostic.
 - **Next PC-only action unchanged and PENDING**: guarded Git sync then read-only macros-disabled `diagnose_h10_v5_ledger_module_readonly.py` against the V5 candidate under the private operator directory. Do not execute the incomplete package scanner as a privacy-release gate yet.
 - Official acceptance stays **8/72**, D01.1 IN_PROGRESS / NOT PASSED, PRIVACY_ACCEPTANCE=NO, OPERATIONAL_ACCEPTANCE=NO; no Restore/Apply/Grouped Save/clinical writes; private source and V5 remain off GitHub.
+
+
+### 2026-12-10 — Redacted XML contact-pattern scan added; exact-head CI pending
+
+- Added XML text/attribute/tail scan for email and phone-like patterns, returning aggregate hit counts only; scans relationship XML as well. Added synthetic fictional-token, email, phone, attribute and relationship-target tests. Commits: `8303e7a8`, `0433017d`, `751382d5`, `4a8273b7`.
+- This is a limited heuristic only: does not detect names, national identifiers, arbitrary clinical prose, OCR/image content, binary VBA/OLE, or obfuscated data; phone-like regex can false-positive. It cannot grant privacy clearance and output remains `REVIEW_REQUIRED`.
+- CI run `48575065784` was started at an earlier test commit, not the latest combined source/test head. Last checked: Ubuntu full regression + Ubuntu synthetic safety SUCCESS; Windows full regression + Windows synthetic safety IN_PROGRESS. No confirmed exact-head CI for commits after `751382d5`; latest test commit `4a8273b7`. Check completion and ensure CI validates latest combined code before calling GREEN.
+- Contract limitations and exact verification state recorded at `DIOMIL_H10_V5_DEEP_PRIVACY_AUDIT_CONTRACT_20261210.md`, commit `7e09faae6e6cc81be561767b6883ac1dcc18648a`.
+- Official acceptance unchanged: **8/72**, D01.1 IN_PROGRESS / NOT PASSED, PRIVACY_ACCEPTANCE=NO, OPERATIONAL_ACCEPTANCE=NO. No private V5/source workbook in GitHub; no macro execution, workbook saves, Restore/Apply/Grouped Save or clinical writes. PC-first pending action remains read-only macro-disabled `modDailyChangeLedger` identity diagnostic.
