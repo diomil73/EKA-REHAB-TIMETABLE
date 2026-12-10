@@ -24,7 +24,13 @@ def _sha256(text: str) -> str:
 
 def inspect_candidate(workbook_path: Path) -> int:
     path = workbook_path.resolve()
-    if not path.is_file() or path.suffix.casefold() != ".xlsm":
+    if (
+        workbook_path.is_symlink()
+        or not path.is_file()
+        or path.suffix.casefold() != ".xlsm"
+        or path == REPO_ROOT
+        or REPO_ROOT in path.parents
+    ):
         print("SAFETY STOP: an existing private XLSM candidate is required")
         return 2
     if sys.platform != "win32":
@@ -94,10 +100,10 @@ def inspect_candidate(workbook_path: Path) -> int:
         result = 0 if headers_match and source_match else 3
         print(f"H10_V5_LEDGER_MODULE_STATUS={'GREEN' if result == 0 else 'MISMATCH'}")
     except Exception as exc:
-        # Never dump workbook contents or patient data into the console.
-        print(f"H10_V5_LEDGER_MODULE_DIAGNOSTIC=SAFETY_STOP")
+        # COM exception text can embed paths, workbook cell values or patient data.
+        # Report only the bounded exception class, never the exception message.
+        print("H10_V5_LEDGER_MODULE_DIAGNOSTIC=SAFETY_STOP")
         print(f"ERROR_CLASS={type(exc).__name__}")
-        print(f"ERROR={exc}")
         print("WORKBOOK_SAVED=NO")
         print("MACROS_EXECUTED=NO")
         result = 2
