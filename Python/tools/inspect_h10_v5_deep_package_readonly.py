@@ -196,8 +196,7 @@ def inspect(path: Path, *, private_root: Path | None = None) -> tuple[str, Count
                     except ET.ParseError:
                         raise SafetyStop("invalid_xml") from None
                     xml_count += 1
-                    if not item.filename.casefold().endswith(".rels"):
-                        textual_findings += _scan_xml_text(data)
+                    textual_findings += _scan_xml_text(data)
                     if item.filename.casefold().endswith(".rels"):
                         rels.append((item.filename, data))
                 else:
