@@ -233,3 +233,22 @@ def test_xml_text_scanner_counts_only_and_never_exposes_matched_values(tmp_path,
 def test_xml_text_scanner_rejects_malformed_xml():
     with pytest.raises(Exception):
         _scan_xml_text(b"<broken>")
+
+
+def test_xml_text_scanner_checks_attribute_values_and_phone_like_values():
+    payload = (
+        b'<root contact="attribute.person@example.invalid">'
+        b'<phone>+30 210 555 0199</phone></root>'
+    )
+    assert _scan_xml_text(payload) == 2
+
+
+def test_xml_relationship_targets_are_included_in_redacted_text_scan():
+    payload = (
+        f'<Relationships xmlns="{REL_NS}">'
+        '<Relationship Id="rId1" Type="urn:test" '
+        'Target="https://fictional.example.invalid/contact@example.invalid" '
+        'TargetMode="External"/>'
+        '</Relationships>'
+    ).encode("utf-8")
+    assert _scan_xml_text(payload) == 1
