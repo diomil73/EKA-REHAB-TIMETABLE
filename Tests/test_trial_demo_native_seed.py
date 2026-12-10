@@ -23,9 +23,9 @@ def _blank_shell(tmp_path: Path) -> Path:
     wb = Workbook()
     patients = wb.active
     patients.title = "PATIENTS"
-    patients.append(["PatientID", "Θάλαμος", "Ασθενής", "Λοιμώδης", "Κατάσταση"])
+    patients.append(["PatientID", "Θάλαμος", "Ασθενής", "Μολυσματικός", "Κατάσταση"])
     planner = wb.create_sheet("PATIENT_PLANNER")
-    planner.append(["PatientID", "Θάλαμος", "Ασθενής", "Λοιμώδης", "Κατάσταση", "ΦΘ_Ώρα"])
+    planner.append(["PatientID", "Θάλαμος", "Ασθενής", "Μολυσματικός", "Κατάσταση", "ΦΘ_Ώρα"])
     for name in ("MASTER_SCHEDULE", "DAILY_INPUT", "THERAPIST_DAILY", "SETTINGS"):
         wb.create_sheet(name)
     path = tmp_path / "SYNTHETIC_SHELL.xlsm"
