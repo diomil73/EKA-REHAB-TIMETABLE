@@ -1153,3 +1153,23 @@ The first CI run for the new read-only module diagnostic exposed 17 failures in 
 - **This does not run or prove the private V5 candidate.** Next real gate remains PC-only: sync branch to exact tested commit, then run `Python/tools/diagnose_h10_v5_ledger_module_readonly.py --workbook "$env:USERPROFILE\Documents\DIOMIL_PRIVATE\DIOMIL_H10_CLEAN_SHELL_V5.xlsm"`. Must be native Windows Excel with Trust access to VBA project object model. Expected checks: modern A:L exact headers and embedded `modDailyChangeLedger` source exact match; macros disabled before Open, events disabled, ReadOnly open, no Save, close SaveChanges=False. On mismatch/access denial, stop; no module installation/replacement, no workbook save, no macros. Do not paste private paths or workbook content in output beyond the required diagnostic's sanitized lines.
 - Mobile-safe source work has reached the point where more changes would not close the next operational dependency. Keep the next step as PC-only rather than inventing further scanner work. User explicitly deprioritized generic phone detection; no phone feature is required by DIOMIL.
 - Acceptance remains **8/72**, D01.1 IN_PROGRESS / NOT PASSED, privacy and operational acceptance NO. Do not repeat completed V5 build/cell audit, the prior 4/4 source CI, or scoped native ledger/statistics/therapist/replacement facts checks. No Restore/Apply/Grouped Save/clinical writes.
+
+
+### 2026-12-10 — Actual private V5 procedure-level fingerprint comparison
+
+Operator ran the read-only Excel COM procedure inventory and procedure-level SHA256 comparison against current repository reference `VBA_CODE`.
+
+**Observed private V5 facts:**
+- Preamble: exact match (8 canonical lines; SHA256 `0b6b2e91115523ba7c899ad22998221771c212d4c24b1def7fde0f834ad2db12`).
+- Procedures: expected 21, actual 20; no extra procedures.
+- Missing: `IsOwnedDailyChangeLedgerShape`.
+- Exact procedure matches: `GreekLedgerReason`, `PayloadValue`, `QuoteArg`, `ReadUtf8Text`, `RestoreDailyChangeTransaction`, `ValidateDailyChangePayload`, `WriteRestoreDiagnostic`, `WriteUtf8Text`.
+- Different bodies: `ActiveLedgerChangeExists`, `ApplyDailyChangeRestorePayload` (110 expected / 82 actual lines), `MarkLedgerChangeRestored`, `PersistDailyChangePayload` (27/25), `RefreshDailyChangeLedgerView` (120/116), `ResolveDailyChangeRestoreScript`, `RestoreAllDailyChanges`, `RestoreDailyChangeLedgerFromRollback` (5/3), `RestoreDailyChangeRow`, `RestoreOneSheetFromRollback`, `RestoreSelectedDailyChanges`, `RunDailyChangeRestore` (43/35).
+- Earlier whole-module comparison: 546 expected / 459 actual; 397 matching lines; multiple delete/replace blocks.
+- All inspections were ReadOnly; `WORKBOOK_SAVED=NO`, `MACROS_EXECUTED=NO`.
+
+**Interpretation:** This is not a one-procedure omission. V5 has a related but materially different module implementation. The exact creation/provenance date of the current reference and the private V5 embedded module is still UNRESOLVED. Do not patch or replace the V5 module based only on the current reference hash or the V16/V86/V92 recovery candidates.
+
+**Next evidence needed:** operator to run Git history command for `Python/rehab_excel/daily_change_ledger_in_place_vba.py` using `git log --all --follow --diff-filter=A --format="%aI|%cI|%H|%s"`, plus full history. In parallel search prior ChatGPT conversations around the module's original creation/integration and successful real-Excel smoke test. Need establish which exact module revision was embedded in the private V5 and whether it was intentionally scoped. Then compare provenance and behavior before any recovery plan.
+
+Private workbook stays untouched. No source lines, patient values, or raw VBA printed. Overall demo acceptance remains 8/72; privacy/operational acceptance NO.
