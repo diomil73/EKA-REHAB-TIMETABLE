@@ -252,3 +252,9 @@ def test_xml_relationship_targets_are_included_in_redacted_text_scan():
         '</Relationships>'
     ).encode("utf-8")
     assert _scan_xml_text(payload) == 1
+
+
+@pytest.mark.parametrize("candidate", ["123456789", "12345678901"])
+def test_xml_text_scanner_flags_possible_national_identifier_shapes(candidate):
+    payload = f"<root><identifier>{candidate}</identifier></root>".encode("ascii")
+    assert _scan_xml_text(payload) == 1
