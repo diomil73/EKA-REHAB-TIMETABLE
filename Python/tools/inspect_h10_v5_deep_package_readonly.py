@@ -10,6 +10,7 @@ from collections import Counter
 import hashlib
 from pathlib import Path, PurePosixPath
 import posixpath
+import re
 from urllib.parse import unquote, urlsplit
 import sys
 import zipfile
@@ -20,6 +21,8 @@ MAX_MEMBER_BYTES = 64 * 1024 * 1024
 MAX_TOTAL_BYTES = 512 * 1024 * 1024
 MAX_RATIO = 1000
 MAX_MEMBERS = 10000
+EMAIL_PATTERN = re.compile(r"(?i)\b[A-Z0-9._%+-]+@[A-Z0-9.-]+\.[A-Z]{2,}\b")
+PHONE_PATTERN = re.compile(r"(?<!\d)(?:\+?\d[\d .()/-]{6,}\d)(?!\d)")
 
 CATEGORIES = (
     "worksheets", "shared_strings", "charts", "drawings", "comments",
@@ -74,6 +77,21 @@ def _safe_member(name: str) -> bool:
 
 
 
+
+def _scan_xml_text(data: bytes, *, probe_tokens: tuple[str, ...] = ()) -> int:
+    """Return only an aggregate hit count; never return or log matched text."""
+    root = ET.fromstring(data)
+    hits = 0
+    for element in root.iter():
+        candidates = [element.text or "", element.tail or "", *element.attrib.values()]
+        for value in candidates:
+            if EMAIL_PATTERN.search(value) or PHONE_PATTERN.search(value):
+                hits += 1
+            if any(token and token.casefold() in value.casefold() for token in probe_tokens):
+                hits += 1
+    return hits
+
+
 def _validate_relationships(name: str, data: bytes, members: set[str]) -> None:
     """Check that every internal OPC relationship resolves to an existing part."""
     if name == "_rels/.rels":
@@ -120,7 +138,7 @@ def _validate_relationships(name: str, data: bytes, members: set[str]) -> None:
         if canonical.casefold() not in members:
             raise SafetyStop("missing_relationship_target")
 
-def inspect(path: Path, *, private_root: Path | None = None) -> tuple[str, Counter[str], int, int]:
+def inspect(path: Path, *, private_root: Path | None = None) -> tuple[str, Counter[str], int, int, int]:
     if path.is_symlink() or not path.is_file() or path.suffix.casefold() != ".xlsm":
         raise SafetyStop("invalid_input")
     resolved = path.resolve()
@@ -142,6 +160,7 @@ def inspect(path: Path, *, private_root: Path | None = None) -> tuple[str, Count
     counts: Counter[str] = Counter({name: 0 for name in CATEGORIES})
     xml_count = 0
     opaque_count = 0
+    textual_findings = 0
     try:
         with zipfile.ZipFile(path, "r") as archive:
             members = archive.infolist()
@@ -177,6 +196,8 @@ def inspect(path: Path, *, private_root: Path | None = None) -> tuple[str, Count
                     except ET.ParseError:
                         raise SafetyStop("invalid_xml") from None
                     xml_count += 1
+                    if not item.filename.casefold().endswith(".rels"):
+                        textual_findings += _scan_xml_text(data)
                     if item.filename.casefold().endswith(".rels"):
                         rels.append((item.filename, data))
                 else:
@@ -196,7 +217,7 @@ def inspect(path: Path, *, private_root: Path | None = None) -> tuple[str, Count
         raise SafetyStop("input_changed")
     # Conservative regardless of structural success: personal data in opaque
     # binary/media contents cannot be cleared by a ZIP/XML inventory.
-    return "REVIEW_REQUIRED", counts, xml_count, opaque_count
+    return "REVIEW_REQUIRED", counts, xml_count, opaque_count, textual_findings
 
 
 def main(argv: list[str] | None = None) -> int:
@@ -205,7 +226,7 @@ def main(argv: list[str] | None = None) -> int:
     parser.add_argument("--private-root", type=Path, required=True)
     args = parser.parse_args(argv)
     try:
-        status, counts, xml_count, opaque_count = inspect(args.workbook, private_root=args.private_root)
+        status, counts, xml_count, opaque_count, textual_findings = inspect(args.workbook, private_root=args.private_root)
     except SafetyStop as exc:
         # Only the controlled reason code is printed, never an exception path/content.
         print("H10_V5_DEEP_PACKAGE_AUDIT=SAFETY_STOP")
@@ -215,6 +236,7 @@ def main(argv: list[str] | None = None) -> int:
     print(f"H10_V5_DEEP_PACKAGE_AUDIT={status}")
     print(f"XML_PARTS_PARSED={xml_count}")
     print(f"OPAQUE_PARTS_REQUIRING_REVIEW={opaque_count}")
+    print(f"TEXTUAL_SENSITIVE_FINDINGS={textual_findings}")
     for category in CATEGORIES:
         print(f"COUNT_{category.upper()}={counts[category]}")
     print("INPUT_UNCHANGED=YES")
