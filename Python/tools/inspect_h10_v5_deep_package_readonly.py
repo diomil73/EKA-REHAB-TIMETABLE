@@ -71,14 +71,25 @@ def _safe_member(name: str) -> bool:
     )
 
 
-def inspect(path: Path) -> tuple[str, Counter[str], int, int]:
+def inspect(path: Path, *, private_root: Path | None = None) -> tuple[str, Counter[str], int, int]:
     if path.is_symlink() or not path.is_file() or path.suffix.casefold() != ".xlsm":
         raise SafetyStop("invalid_input")
     resolved = path.resolve()
     if resolved == REPO_ROOT or REPO_ROOT in resolved.parents:
         raise SafetyStop("repository_input_forbidden")
-    with path.open("rb") as stream:
-        before = hashlib.file_digest(stream, "sha256").hexdigest()
+    if private_root is not None:
+        if private_root.is_symlink() or not private_root.is_dir():
+            raise SafetyStop("invalid_private_root")
+        root = private_root.resolve()
+        if root == REPO_ROOT or REPO_ROOT in root.parents:
+            raise SafetyStop("repository_input_forbidden")
+        if root not in resolved.parents:
+            raise SafetyStop("outside_private_root")
+    try:
+        with path.open("rb") as stream:
+            before = hashlib.file_digest(stream, "sha256").hexdigest()
+    except OSError:
+        raise SafetyStop("unreadable_input") from None
     counts: Counter[str] = Counter({name: 0 for name in CATEGORIES})
     xml_count = 0
     opaque_count = 0
@@ -122,8 +133,11 @@ def inspect(path: Path) -> tuple[str, Counter[str], int, int]:
                 raise SafetyStop("missing_opc_roots")
     except (OSError, EOFError, RuntimeError, zipfile.BadZipFile, zipfile.LargeZipFile, ValueError, ImportError):
         raise SafetyStop("unreadable_package") from None
-    with path.open("rb") as stream:
-        after = hashlib.file_digest(stream, "sha256").hexdigest()
+    try:
+        with path.open("rb") as stream:
+            after = hashlib.file_digest(stream, "sha256").hexdigest()
+    except OSError:
+        raise SafetyStop("unreadable_input") from None
     if before != after:
         raise SafetyStop("input_changed")
     # Conservative regardless of structural success: personal data in opaque
@@ -134,9 +148,10 @@ def inspect(path: Path) -> tuple[str, Counter[str], int, int]:
 def main(argv: list[str] | None = None) -> int:
     parser = argparse.ArgumentParser(description="Read-only private V5 XLSM package inventory")
     parser.add_argument("--workbook", type=Path, required=True)
+    parser.add_argument("--private-root", type=Path, required=True)
     args = parser.parse_args(argv)
     try:
-        status, counts, xml_count, opaque_count = inspect(args.workbook)
+        status, counts, xml_count, opaque_count = inspect(args.workbook, private_root=args.private_root)
     except SafetyStop as exc:
         # Only the controlled reason code is printed, never an exception path/content.
         print("H10_V5_DEEP_PACKAGE_AUDIT=SAFETY_STOP")
