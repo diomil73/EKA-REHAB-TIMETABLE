@@ -9,6 +9,8 @@ import argparse
 from collections import Counter
 import hashlib
 from pathlib import Path, PurePosixPath
+import posixpath
+from urllib.parse import unquote, urlsplit
 import sys
 import zipfile
 import xml.etree.ElementTree as ET
@@ -71,6 +73,53 @@ def _safe_member(name: str) -> bool:
     )
 
 
+
+def _validate_relationships(name: str, data: bytes, members: set[str]) -> None:
+    """Check that every internal OPC relationship resolves to an existing part."""
+    if name == "_rels/.rels":
+        base_dir = ""
+    else:
+        folder, separator, leaf = name.rpartition("/_rels/")
+        if not separator or not leaf.endswith(".rels"):
+            raise SafetyStop("invalid_relationship_part")
+        source_part = folder + "/" + leaf[:-5]
+        if source_part.casefold() not in members:
+            raise SafetyStop("missing_relationship_source")
+        base_dir = posixpath.dirname(source_part)
+    root = ET.fromstring(data)
+    if root.tag != "{http://schemas.openxmlformats.org/package/2006/relationships}Relationships":
+        # Synthetic minimal fixtures use an unqualified root with no targets.
+        if root.tag != "Relationships" or len(root):
+            raise SafetyStop("invalid_relationship_root")
+        return
+    ids: set[str] = set()
+    for element in root:
+        if element.tag != "{http://schemas.openxmlformats.org/package/2006/relationships}Relationship":
+            raise SafetyStop("invalid_relationship_entry")
+        rel_id = element.get("Id")
+        target = element.get("Target")
+        mode = element.get("TargetMode", "Internal")
+        if not rel_id or rel_id in ids or not target or mode not in ("Internal", "External"):
+            raise SafetyStop("invalid_relationship_entry")
+        ids.add(rel_id)
+        if mode == "External":
+            continue  # External links are inventoried, never marked privacy-cleared.
+        parsed = urlsplit(target)
+        if parsed.scheme or parsed.netloc or parsed.query or "\\" in target:
+            raise SafetyStop("invalid_relationship_target")
+        decoded = unquote(parsed.path)
+        if not decoded or "%" in decoded or "\\" in decoded:
+            raise SafetyStop("invalid_relationship_target")
+        if decoded.startswith("/"):
+            candidate = decoded.lstrip("/")
+        else:
+            candidate = posixpath.join(base_dir, decoded)
+        canonical = posixpath.normpath(candidate)
+        if canonical in (".", "..") or canonical.startswith("../") or not _safe_member(canonical):
+            raise SafetyStop("unsafe_relationship_target")
+        if canonical.casefold() not in members:
+            raise SafetyStop("missing_relationship_target")
+
 def inspect(path: Path, *, private_root: Path | None = None) -> tuple[str, Counter[str], int, int]:
     if path.is_symlink() or not path.is_file() or path.suffix.casefold() != ".xlsm":
         raise SafetyStop("invalid_input")
@@ -99,6 +148,7 @@ def inspect(path: Path, *, private_root: Path | None = None) -> tuple[str, Count
             if not members or len(members) > MAX_MEMBERS:
                 raise SafetyStop("member_count")
             seen: set[str] = set()
+            rels: list[tuple[str, bytes]] = []
             total = 0
             for item in members:
                 if item.is_dir() or not _safe_member(item.filename):
@@ -127,8 +177,12 @@ def inspect(path: Path, *, private_root: Path | None = None) -> tuple[str, Count
                     except ET.ParseError:
                         raise SafetyStop("invalid_xml") from None
                     xml_count += 1
+                    if item.filename.casefold().endswith(".rels"):
+                        rels.append((item.filename, data))
                 else:
                     opaque_count += 1
+            for rel_name, rel_data in rels:
+                _validate_relationships(rel_name, rel_data, seen)
             if "[content_types].xml" not in seen or "_rels/.rels" not in seen:
                 raise SafetyStop("missing_opc_roots")
     except (OSError, EOFError, RuntimeError, zipfile.BadZipFile, zipfile.LargeZipFile, ValueError, ImportError):
