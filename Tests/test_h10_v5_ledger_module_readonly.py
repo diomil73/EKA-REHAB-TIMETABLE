@@ -35,3 +35,27 @@ def test_v5_ledger_diagnostic_fails_closed_on_schema_or_module_mismatch():
     source = inspect.getsource(diagnostic.inspect_candidate)
     assert "result = 0 if headers_match and source_match else 3" in source
     assert "SAFETY_STOP" in source
+
+
+
+def test_v5_ledger_diagnostic_redacts_exception_messages():
+    source = inspect.getsource(diagnostic.inspect_candidate)
+    assert 'print(f"ERROR_CLASS={type(exc).__name__}")' in source
+    assert 'print(f"ERROR={exc}")' not in source
+    assert "print(str(exc))" not in source
+    assert "WORKBOOK_SAVED=NO" in source
+
+
+def test_v5_ledger_diagnostic_rejects_repo_workbooks_and_symlinks(tmp_path, capsys):
+    source = inspect.getsource(diagnostic.inspect_candidate)
+    assert "workbook_path.is_symlink()" in source
+    assert "REPO_ROOT in path.parents" in source
+    candidate = tmp_path / "synthetic.xlsm"
+    candidate.write_bytes(b"synthetic-not-an-excel-workbook")
+    link = tmp_path / "synthetic-link.xlsm"
+    try:
+        link.symlink_to(candidate)
+    except (OSError, NotImplementedError):
+        return
+    assert diagnostic.inspect_candidate(link) == 2
+    assert "SAFETY STOP" in capsys.readouterr().out
