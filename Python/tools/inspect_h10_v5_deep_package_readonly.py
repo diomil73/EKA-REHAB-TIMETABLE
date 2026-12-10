@@ -22,7 +22,7 @@ MAX_TOTAL_BYTES = 512 * 1024 * 1024
 MAX_RATIO = 1000
 MAX_MEMBERS = 10000
 EMAIL_PATTERN = re.compile(r"(?i)\b[A-Z0-9._%+-]+@[A-Z0-9.-]+\.[A-Z]{2,}\b")
-PHONE_PATTERN = re.compile(r"(?<!\d)(?:\+?\d[\d .()/-]{6,}\d)(?!\d)")
+PHONE_PATTERN = re.compile(r"(?<!\\d)(?:\\+\\d[\\d .()/-]{6,}\\d|\\d{2,4}[ .()/-]\\d{2,4}[ .()/-]\\d{2,6})(?!\\d)")
 IDENTIFIER_PATTERN = re.compile(r"(?<!\d)(?:\d{9}|\d{11})(?!\d)")
 
 CATEGORIES = (
