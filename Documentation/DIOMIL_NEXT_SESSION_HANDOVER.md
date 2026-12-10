@@ -1036,3 +1036,8 @@ Therefore the final private demo inherits ledger schema/module from the exact su
   `$repo="$HOME\Documents\GitHub\EKA-REHAB-TIMETABLE"; $env:PYTHONPATH="$repo\Python"; python "$repo\Python\tools\diagnose_h10_v5_ledger_module_readonly.py" --workbook "$HOME\Documents\DIOMIL_PRIVATE\DIOMIL_H10_CLEAN_SHELL_V5.xlsm"; "DIAGNOSTIC_EXIT_CODE=$LASTEXITCODE"`
   Expected success markers: `H10_V5_LEDGER_MODULE_STATUS=GREEN`, `WORKBOOK_OPEN_READONLY=YES`, `MACROS_DISABLED=YES`, `WORKBOOK_SAVED=NO`, `MACROS_EXECUTED=NO`. A mismatch is a useful safety stop, not permission to install/replace the module in place.
 - No acceptance count change: **8/72**, D01.1 IN_PROGRESS, privacy acceptance NO, operational acceptance NO. Do not repeat V5 build, independent audit, or intake preflight.
+
+
+### CI follow-up — stale synthetic header fixtures corrected (2026-12-10)
+
+The first CI run for the new read-only module diagnostic exposed 17 failures in older Tests/test_trial_demo_native_seed.py cases: their synthetic PATIENTS/PATIENT_PLANNER fixture headers still used the retired **Λοιμώδης** spelling, so the intended downstream fail-closed assertions were never reached. Production contract correctly requires the operator-approved **Μολυσματικός** header. Corrected only the two stale synthetic fixture header values (no production source change) in commit `bd5ef425e15c804042638ad44ae856a8fe74c6ce`. Follow-up Actions run `48569498341` is in progress; do not call the full suite GREEN until all four jobs finish successfully. This fixture-only alignment does not change the V5 candidate or its preflight evidence.
