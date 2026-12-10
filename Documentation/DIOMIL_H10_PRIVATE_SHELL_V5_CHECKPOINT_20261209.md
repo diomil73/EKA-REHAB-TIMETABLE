@@ -56,3 +56,12 @@ Acceptance still **8/72** (not 72 pytest tests). D01.1 **IN_PROGRESS / NOT PASSE
 - The macro-disabled, read-only V5 ledger module identity diagnostic and its four source-level tests are now CI-covered. The diagnostic sets `AutomationSecurity=3` and disables events before opening the candidate with `ReadOnly=True`, checks exact modern A:L headers and compares embedded `modDailyChangeLedger` source to the approved Python VBA source, then closes with `SaveChanges=False`. This is source/CI validation only, **not proof about the private V5 workbook**.
 - **Next step is PC-only and remains unperformed:** after local Git sync, run `Python/tools/diagnose_h10_v5_ledger_module_readonly.py` against `%USERPROFILE%\Documents\DIOMIL_PRIVATE\DIOMIL_H10_CLEAN_SHELL_V5.xlsm`. Expected: `H10_V5_LEDGER_MODULE_STATUS=GREEN`, `WORKBOOK_OPEN_READONLY=YES`, `MACROS_DISABLED=YES`, `WORKBOOK_SAVED=NO`, `MACROS_EXECUTED=NO`. Requires native Windows Excel and Trust access to VBA project object model. A mismatch/access denial is a fail-closed diagnostic only; do not install/replace modules or save the workbook.
 - Status unchanged: acceptance **8/72**, D01.1 **IN_PROGRESS / NOT PASSED**, privacy acceptance NO, operational acceptance NO. No live Restore/Apply/Grouped Save. Keep private XLSM and clinical data off GitHub.
+
+
+### 2026-12-10 — Read-only ledger identity diagnostic hardened and CI verified
+
+- Hardened `Python/tools/diagnose_h10_v5_ledger_module_readonly.py`: rejects symlink inputs and XLSM candidates located within the public repository; exception output is restricted to exception class only, never raw COM exception text.
+- Added synthetic no-leak/input-guard tests. Exact code/test commit `46696485719fbf879323ac931a4f8ab05b6983d4`, Actions run `48580913099`: **4/4 SUCCESS** across Windows/Ubuntu full regression and synthetic safety.
+- This is source-level validation only. The private candidate `%USERPROFILE%\Documents\DIOMIL_PRIVATE\DIOMIL_H10_CLEAN_SHELL_V5.xlsm` has **not** been opened by this diagnostic.
+- Next and only immediate V5 gate: operator-PC native Windows Excel, Trust access to VBA project object model, read-only and macro-disabled invocation of `diagnose_h10_v5_ledger_module_readonly.py`. Verify exact modern A:L headers and embedded module source. No Save, no VBA execution, no module replacement. Any mismatch/access denial is a stop.
+- Privacy/operational acceptance remain NO; overall demo acceptance **8/72**, D01.1 IN_PROGRESS / NOT PASSED.
