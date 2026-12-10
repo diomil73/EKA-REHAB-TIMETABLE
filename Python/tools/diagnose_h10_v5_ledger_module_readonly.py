@@ -1,0 +1,128 @@
+from __future__ import annotations
+
+import argparse
+import hashlib
+from pathlib import Path
+import sys
+
+REPO_ROOT = Path(__file__).resolve().parents[2]
+PYTHON_ROOT = REPO_ROOT / "Python"
+if str(PYTHON_ROOT) not in sys.path:
+    sys.path.insert(0, str(PYTHON_ROOT))
+
+from rehab_excel.daily_change_ledger_in_place_vba import (
+    HEADERS,
+    MODULE_NAME,
+    VBA_CODE,
+)
+from tools.inspect_patient_program_vba_readback import canonical_source
+
+
+def _sha256(text: str) -> str:
+    return hashlib.sha256(canonical_source(text).encode("utf-8")).hexdigest()
+
+
+def inspect_candidate(workbook_path: Path) -> int:
+    path = workbook_path.resolve()
+    if not path.is_file() or path.suffix.casefold() != ".xlsm":
+        print("SAFETY STOP: an existing private XLSM candidate is required")
+        return 2
+    if sys.platform != "win32":
+        print("SAFETY STOP: Windows + native Excel is required")
+        return 2
+
+    try:
+        import win32com.client  # type: ignore[import-not-found]
+    except ImportError:
+        print("SAFETY STOP: pywin32 is required")
+        return 2
+
+    excel = None
+    workbook = None
+    result = 2
+    try:
+        excel = win32com.client.DispatchEx("Excel.Application")
+        excel.Visible = False
+        excel.DisplayAlerts = False
+        excel.ScreenUpdating = False
+        excel.EnableEvents = False
+        # msoAutomationSecurityForceDisable. Set before opening the candidate.
+        excel.AutomationSecurity = 3
+        workbook = excel.Workbooks.Open(
+            str(path),
+            UpdateLinks=0,
+            ReadOnly=True,
+            AddToMru=False,
+            IgnoreReadOnlyRecommended=True,
+        )
+        if not bool(workbook.ReadOnly):
+            raise RuntimeError("Excel did not open the candidate read-only")
+        if not bool(workbook.HasVBProject):
+            raise RuntimeError("Candidate has no VBA project")
+
+        ledger = workbook.Worksheets("DAILY_CHANGE_LEDGER")
+        actual_headers = tuple(
+            str(ledger.Cells(1, col).Value or "").strip()
+            for col in range(1, len(HEADERS) + 1)
+        )
+        headers_match = actual_headers == HEADERS
+
+        components = workbook.VBProject.VBComponents
+        try:
+            component = components.Item(MODULE_NAME)
+        except Exception:
+            component = components(MODULE_NAME)
+        code_module = component.CodeModule
+        line_count = int(code_module.CountOfLines)
+        actual_source = str(code_module.Lines(1, line_count)) if line_count else ""
+        expected_source = canonical_source(VBA_CODE)
+        actual_canonical = canonical_source(actual_source)
+        source_match = actual_canonical == expected_source
+
+        print("H10_V5_LEDGER_MODULE_DIAGNOSTIC=COMPLETE")
+        print("WORKBOOK_OPEN_READONLY=YES")
+        print("MACROS_DISABLED=YES")
+        print(f"LEDGER_HEADERS_MODERN_A_L={'YES' if headers_match else 'NO'}")
+        print(f"MODULE_PRESENT={MODULE_NAME}")
+        print(f"MODULE_SOURCE_MATCH={'YES' if source_match else 'NO'}")
+        print(f"EXPECTED_MODULE_LINES={len(expected_source.splitlines())}")
+        print(f"ACTUAL_MODULE_LINES={len(actual_canonical.splitlines())}")
+        print(f"EXPECTED_MODULE_SHA256={_sha256(expected_source)}")
+        print(f"ACTUAL_MODULE_SHA256={_sha256(actual_canonical)}")
+        print("WORKBOOK_SAVED=NO")
+        print("MACROS_EXECUTED=NO")
+        result = 0 if headers_match and source_match else 3
+        print(f"H10_V5_LEDGER_MODULE_STATUS={'GREEN' if result == 0 else 'MISMATCH'}")
+    except Exception as exc:
+        # Never dump workbook contents or patient data into the console.
+        print(f"H10_V5_LEDGER_MODULE_DIAGNOSTIC=SAFETY_STOP")
+        print(f"ERROR_CLASS={type(exc).__name__}")
+        print(f"ERROR={exc}")
+        print("WORKBOOK_SAVED=NO")
+        print("MACROS_EXECUTED=NO")
+        result = 2
+    finally:
+        if workbook is not None:
+            try:
+                workbook.Close(SaveChanges=False)
+            except Exception:
+                pass
+        if excel is not None:
+            try:
+                excel.Quit()
+            except Exception:
+                pass
+    return result
+
+
+def main(argv: list[str] | None = None) -> int:
+    parser = argparse.ArgumentParser(
+        description="Read-only, macro-disabled identity check for the V5 modern A:L ledger module"
+    )
+    parser.add_argument("--workbook", required=True, type=Path)
+    args = parser.parse_args(argv)
+    return inspect_candidate(args.workbook)
+
+
+if __name__ == "__main__":
+    raise SystemExit(main())
