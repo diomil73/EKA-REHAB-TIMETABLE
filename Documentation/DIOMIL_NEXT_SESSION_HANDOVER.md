@@ -1173,3 +1173,16 @@ Operator ran the read-only Excel COM procedure inventory and procedure-level SHA
 **Next evidence needed:** operator to run Git history command for `Python/rehab_excel/daily_change_ledger_in_place_vba.py` using `git log --all --follow --diff-filter=A --format="%aI|%cI|%H|%s"`, plus full history. In parallel search prior ChatGPT conversations around the module's original creation/integration and successful real-Excel smoke test. Need establish which exact module revision was embedded in the private V5 and whether it was intentionally scoped. Then compare provenance and behavior before any recovery plan.
 
 Private workbook stays untouched. No source lines, patient values, or raw VBA printed. Overall demo acceptance remains 8/72; privacy/operational acceptance NO.
+
+
+### 2026-12-10 — Private V5 module does not exactly match any canonical Git-history revision
+
+- Operator ran read-only historical fingerprint comparison against all 12 revisions reachable via `git log --all --follow` for `Python/rehab_excel/daily_change_ledger_in_place_vba.py`.
+- Private V5 embedded module: 459 canonical lines, SHA256 `9f068e05eb6d9173e939157cada1a1fe9584c91ecd72b0275d925e8bd3c38826`.
+- Exact historical matches: **0/12**. Workbook remained ReadOnly; `WORKBOOK_SAVED=NO`, `MACROS_EXECUTED=NO`.
+- Therefore the V5 embedded source is not byte/canonical-text identical to any revision of this one canonical Python source file in the examined Git history. Do not infer the V5 module's origin or approval status from the current source history. Possible origins still open: another source path/branch/repository, a manually edited or transformed VBA export, or an earlier workbook-embedded revision never represented by this canonical file's history.
+- Historical source-file creation remains 2026-10-31 17:38:20 +02:00 (commit `63247d647ea39b2b412a1bd3c52b399f104ebafc`); restore recovery moved into canonical source on 2026-11-01 11:43:24 +02:00 (`96ecd6cc`). These are source-file history dates, not proven private V5 embed/approval timestamps.
+- Operator is searching prior conversations around 2026-10-31 17:38 and 2026-11-01 11:43 for original module creation, actual Excel source readback, and successful smoke-test evidence. Continue source-provenance investigation; no V5 patch/replacement.
+- Current V5 procedure-level comparison: preamble matches; 20 procedures present, 1 missing (`IsOwnedDailyChangeLedgerShape`); 8 procedure bodies exact matches, 12 bodies differ; no extra procedure. Full source 546 expected / 459 actual, matching-line report 397, multiple diff regions. This reinforces materially different implementation, not a one-line omission.
+- Next technical comparison, if continuing before chat-history evidence: compute nearest historical canonical revision by normalized SequenceMatcher similarity and report only commit/date/score/line count/hash, no source text. Also inspect repository history for alternate module source paths only if grounded by repository search. Keep private workbook read-only and unmodified.
+- Acceptance remains 8/72; privacy/operational acceptance NO. No Save/Apply/Restore/Grouped Save or VBA write.
