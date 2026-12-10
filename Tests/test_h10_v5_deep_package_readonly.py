@@ -40,7 +40,7 @@ def test_synthetic_inventory_is_read_only_and_never_approves_privacy(tmp_path, c
         "xl/embeddings/oleObject1.bin": b"FICTIONAL_G",
     })
     before = hashlib.sha256(candidate.read_bytes()).hexdigest()
-    assert main(["--workbook", str(candidate)]) == 0
+    assert main(["--workbook", str(candidate), "--private-root", str(tmp_path)]) == 0
     stdout = capsys.readouterr().out
     assert "H10_V5_DEEP_PACKAGE_AUDIT=REVIEW_REQUIRED" in stdout
     assert "PRIVACY_ACCEPTANCE=NO" in stdout
@@ -128,3 +128,26 @@ def test_category_contract_contains_all_known_risk_surfaces():
     }
     for member, category in examples.items():
         assert _category(member) == category
+
+
+def test_cli_rejects_candidate_outside_explicit_private_root(tmp_path, capsys):
+    private_root = tmp_path / "private"
+    private_root.mkdir()
+    elsewhere = tmp_path / "outside"
+    elsewhere.mkdir()
+    candidate = elsewhere / "fictional.xlsm"
+    _package(candidate)
+    assert main(["--workbook", str(candidate), "--private-root", str(private_root)]) == 2
+    output = capsys.readouterr().out
+    assert "REASON_CODE=outside_private_root" in output
+    assert "PRIVACY_ACCEPTANCE=NO" in output
+    assert str(candidate) not in output
+
+
+def test_cli_rejects_invalid_private_root(tmp_path, capsys):
+    candidate = tmp_path / "fictional.xlsm"
+    _package(candidate)
+    assert main(["--workbook", str(candidate), "--private-root", str(tmp_path / "missing")]) == 2
+    output = capsys.readouterr().out
+    assert "REASON_CODE=invalid_private_root" in output
+    assert str(candidate) not in output
