@@ -258,3 +258,9 @@ def test_xml_relationship_targets_are_included_in_redacted_text_scan():
 def test_xml_text_scanner_flags_possible_national_identifier_shapes(candidate):
     payload = f"<root><identifier>{candidate}</identifier></root>".encode("ascii")
     assert _scan_xml_text(payload) == 1
+
+
+@pytest.mark.parametrize("candidate", ["0123456789", "123456789012"])
+def test_xml_text_scanner_does_not_match_identifier_shapes_inside_longer_numbers(candidate):
+    payload = f"<root><identifier>{candidate}</identifier></root>".encode("ascii")
+    assert _scan_xml_text(payload) == 0
