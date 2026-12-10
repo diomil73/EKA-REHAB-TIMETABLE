@@ -11,7 +11,7 @@ import pytest
 ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT / "Python"))
 from tools.inspect_h10_v5_deep_package_readonly import (  # noqa: E402
-    SafetyStop, _category, _safe_member, inspect, main,
+    SafetyStop, _category, _safe_member, _scan_xml_text, inspect, main,
 )
 
 
@@ -171,7 +171,7 @@ def test_internal_opc_relationship_target_resolves(tmp_path):
         "_rels/.rels": _rels("xl/workbook.xml"),
         "xl/_rels/workbook.xml.rels": _rels("worksheets/sheet1.xml"),
     })
-    status, _, _, _ = inspect(candidate, private_root=tmp_path)
+    status, _, _, _, _ = inspect(candidate, private_root=tmp_path)
     assert status == "REVIEW_REQUIRED"
 
 
@@ -192,7 +192,7 @@ def test_external_relationship_is_not_treated_as_private_clearance(tmp_path):
     _package(candidate, {
         "_rels/.rels": _rels("https://example.invalid/fictional", external=True),
     })
-    status, counts, _, _ = inspect(candidate, private_root=tmp_path)
+    status, counts, _, _, _ = inspect(candidate, private_root=tmp_path)
     assert status == "REVIEW_REQUIRED"
     assert counts["relationships"] == 1
 
@@ -204,3 +204,32 @@ def test_relationship_for_nonexistent_source_part_rejected(tmp_path):
     })
     with pytest.raises(SafetyStop, match="missing_relationship_source"):
         inspect(candidate, private_root=tmp_path)
+
+
+def test_xml_text_scanner_detects_fictional_probes_and_contact_patterns_without_returning_values():
+    payload = (
+        b'<root><cell>FICTIONAL_PATIENT_731</cell>'
+        b'<contact>demo.person@example.invalid</contact>'
+        b'<phone>+30 210 555 0199</phone></root>'
+    )
+    assert _scan_xml_text(payload, probe_tokens=("FICTIONAL_PATIENT_731",)) == 3
+
+
+def test_xml_text_scanner_counts_only_and_never_exposes_matched_values(tmp_path, capsys):
+    candidate = tmp_path / "fictional-sensitive.xlsm"
+    _package(candidate, {
+        "xl/comments/comment1.xml": (
+            b'<comments><text>fictional.contact@example.invalid</text>'
+            b'<text>FICTIONAL_PATIENT_992</text></comments>'
+        )
+    })
+    assert main(["--workbook", str(candidate), "--private-root", str(tmp_path)]) == 0
+    output = capsys.readouterr().out
+    assert "TEXTUAL_SENSITIVE_FINDINGS=1" in output
+    assert "fictional.contact@example.invalid" not in output
+    assert "FICTIONAL_PATIENT_992" not in output
+
+
+def test_xml_text_scanner_rejects_malformed_xml():
+    with pytest.raises(Exception):
+        _scan_xml_text(b"<broken>")
