@@ -151,3 +151,56 @@ def test_cli_rejects_invalid_private_root(tmp_path, capsys):
     output = capsys.readouterr().out
     assert "REASON_CODE=invalid_private_root" in output
     assert str(candidate) not in output
+
+
+REL_NS = "http://schemas.openxmlformats.org/package/2006/relationships"
+
+
+def _rels(target: str, *, external: bool = False) -> bytes:
+    mode = ' TargetMode="External"' if external else ""
+    return (
+        f'<Relationships xmlns="{REL_NS}">'
+        f'<Relationship Id="rId1" Type="urn:fictional" Target="{target}"{mode}/>'
+        '</Relationships>'
+    ).encode("utf-8")
+
+
+def test_internal_opc_relationship_target_resolves(tmp_path):
+    candidate = tmp_path / "linked.xlsm"
+    _package(candidate, {
+        "_rels/.rels": _rels("xl/workbook.xml"),
+        "xl/_rels/workbook.xml.rels": _rels("worksheets/sheet1.xml"),
+    })
+    status, _, _, _ = inspect(candidate, private_root=tmp_path)
+    assert status == "REVIEW_REQUIRED"
+
+
+@pytest.mark.parametrize("target, reason", [
+    ("xl/missing.xml", "missing_relationship_target"),
+    ("../../outside.xml", "unsafe_relationship_target"),
+    ("https://example.invalid/path", "invalid_relationship_target"),
+])
+def test_internal_opc_relationship_bad_target_fails_closed(tmp_path, target, reason):
+    candidate = tmp_path / "untrusted.xlsm"
+    _package(candidate, {"_rels/.rels": _rels(target)})
+    with pytest.raises(SafetyStop, match=reason):
+        inspect(candidate, private_root=tmp_path)
+
+
+def test_external_relationship_is_not_treated_as_private_clearance(tmp_path):
+    candidate = tmp_path / "external.xlsm"
+    _package(candidate, {
+        "_rels/.rels": _rels("https://example.invalid/fictional", external=True),
+    })
+    status, counts, _, _ = inspect(candidate, private_root=tmp_path)
+    assert status == "REVIEW_REQUIRED"
+    assert counts["relationships"] == 1
+
+
+def test_relationship_for_nonexistent_source_part_rejected(tmp_path):
+    candidate = tmp_path / "orphan-rels.xlsm"
+    _package(candidate, {
+        "xl/_rels/missing.xml.rels": _rels("../worksheets/sheet1.xml"),
+    })
+    with pytest.raises(SafetyStop, match="missing_relationship_source"):
+        inspect(candidate, private_root=tmp_path)
