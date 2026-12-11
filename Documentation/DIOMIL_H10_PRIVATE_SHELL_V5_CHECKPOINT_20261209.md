@@ -65,3 +65,14 @@ Acceptance still **8/72** (not 72 pytest tests). D01.1 **IN_PROGRESS / NOT PASSE
 - This is source-level validation only. The private candidate `%USERPROFILE%\Documents\DIOMIL_PRIVATE\DIOMIL_H10_CLEAN_SHELL_V5.xlsm` has **not** been opened by this diagnostic.
 - Next and only immediate V5 gate: operator-PC native Windows Excel, Trust access to VBA project object model, read-only and macro-disabled invocation of `diagnose_h10_v5_ledger_module_readonly.py`. Verify exact modern A:L headers and embedded module source. No Save, no VBA execution, no module replacement. Any mismatch/access denial is a stop.
 - Privacy/operational acceptance remain NO; overall demo acceptance **8/72**, D01.1 IN_PROGRESS / NOT PASSED.
+
+
+### 2026-12-11 — V5/history VBA source comparison prepared; exact-head CI GREEN
+
+- Added `Python/tools/compare_private_v5_vba_source_readonly.py` and `Tests/test_compare_private_v5_vba_source_readonly.py`.
+- The new native Windows/Excel diagnostic inventories each VBA component by component name and canonical source SHA-256, then compares the private V5 against operator-supplied historical S–X XLSM workbooks. It reports exact source matches, missing component names and source digests only; it never prints or writes VBA source. Inputs must be existing XLSM files under an explicit private root and outside the public repository. Every workbook opens ReadOnly with `AutomationSecurity=3`, events disabled, and closes with `SaveChanges=False`. No macros are invoked.
+- Synthetic tests cover canonical line endings, exact source match/difference, missing historical components, path containment, symlink/extension rejection and no source-text disclosure.
+- Exact combined HEAD `782d931e4b61e54606e07d2caba15b6bfde13813`, GitHub Actions run `48888645207`: **4/4 SUCCESS**. Windows full regression: 3553 passed, 30 warnings. Ubuntu full regression: 3552 passed, 1 skipped, 32 warnings. Synthetic safety passed on both Windows and Ubuntu.
+- This is source/CI validation only. Neither diagnostic has yet been run against the operator's private V5 workbook. The **first PC gate remains** `Python/tools/diagnose_h10_v5_ledger_module_readonly.py` against `%USERPROFILE%\\Documents\\DIOMIL_PRIVATE\\DIOMIL_H10_CLEAN_SHELL_V5.xlsm`. Run that first; do not jump to the S–X source comparison until the ledger identity is GREEN.
+- After the ledger gate is GREEN, run the new source comparison with the actual private historical S–X XLSM paths, all under the same private root. Do not guess filenames or locations. If historical copies are unavailable, report which labels are missing; do not substitute repository source revisions for embedded workbook source.
+- No local PC sync is implied. No private workbook was opened, saved or macro-executed by this mobile/GitHub work. No clinical content or source text was committed. Acceptance remains 8/72, D01.1 IN_PROGRESS / NOT PASSED, privacy acceptance NO, operational acceptance NO.
