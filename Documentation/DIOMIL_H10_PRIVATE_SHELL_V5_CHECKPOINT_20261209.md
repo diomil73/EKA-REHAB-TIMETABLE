@@ -76,3 +76,33 @@ Acceptance still **8/72** (not 72 pytest tests). D01.1 **IN_PROGRESS / NOT PASSE
 - This is source/CI validation only. Neither diagnostic has yet been run against the operator's private V5 workbook. The **first PC gate remains** `Python/tools/diagnose_h10_v5_ledger_module_readonly.py` against `%USERPROFILE%\\Documents\\DIOMIL_PRIVATE\\DIOMIL_H10_CLEAN_SHELL_V5.xlsm`. Run that first; do not jump to the S–X source comparison until the ledger identity is GREEN.
 - After the ledger gate is GREEN, run the new source comparison with the actual private historical S–X XLSM paths, all under the same private root. Do not guess filenames or locations. If historical copies are unavailable, report which labels are missing; do not substitute repository source revisions for embedded workbook source.
 - No local PC sync is implied. No private workbook was opened, saved or macro-executed by this mobile/GitHub work. No clinical content or source text was committed. Acceptance remains 8/72, D01.1 IN_PROGRESS / NOT PASSED, privacy acceptance NO, operational acceptance NO.
+
+
+### 2026-12-12 — Operator PC V5 ledger identity gate: MISMATCH (fail closed)
+
+Operator executed the documented native diagnostic against the private V5 candidate:
+
+```text
+H10_V5_LEDGER_MODULE_DIAGNOSTIC=COMPLETE
+WORKBOOK_OPEN_READONLY=YES
+MACROS_DISABLED=YES
+LEDGER_HEADERS_MODERN_A_L=YES
+MODULE_PRESENT=modDailyChangeLedger
+MODULE_SOURCE_MATCH=NO
+EXPECTED_MODULE_LINES=546
+ACTUAL_MODULE_LINES=459
+EXPECTED_MODULE_SHA256=073e2d7ee259cf76148019efcfe87b4080a306aafb12b58aa946485c4db691d4
+ACTUAL_MODULE_SHA256=9f068e05eb6d9173e939157cada1a1fe9584c91ecd72b0275d925e8bd3c38826
+WORKBOOK_SAVED=NO
+MACROS_EXECUTED=NO
+H10_V5_LEDGER_MODULE_STATUS=MISMATCH
+EXIT_CODE=3
+```
+
+Interpretation: the private V5 candidate has the modern A:L ledger headers and the expected component name, but its embedded VBA source is not the currently approved 546-line canonical in-place module. This is a genuine identity mismatch, not a COM/access failure. The candidate was opened read-only with macros disabled and was not saved; no macro was executed.
+
+Historical context reviewed on 2026-12-12: the in-place ledger module at commit `96ecd6ccb938aabb1630e14d166569317b5167cd` contains 460 extracted VBA lines (459 non-empty/source lines in the historical operator comparison) and was previously measured against the V5 component as non-identical (34 difference blocks). The current approved source at `b0d0d5fadc44ff06c17c87f6a17c5dfac8389999` contains 547 extracted lines including the terminal newline (546 logical source lines), matching the approved 546-line contract. Equal/near-equal line counts do not establish provenance or safety.
+
+**Stop rule:** do not run the S–X comparative workbook diagnostic yet, do not install/replace the module, do not save V5, and do not bridge to legacy A:S Restore. The first V5 ledger identity gate remains NOT PASSED. Next work is source-only provenance analysis to identify the exact approved historical module contract and explain the 459-line embedded variant; any proposed remediation must be built only into a new disposable candidate and separately reviewed. The 2026-12-11 S–X diagnostic and its 4/4 CI success validate only the diagnostic code, not this private workbook's module identity.
+
+Acceptance remains 8/72; D01.1 IN_PROGRESS / NOT PASSED; privacy acceptance NO; operational acceptance NO.
