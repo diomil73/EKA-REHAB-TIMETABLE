@@ -1235,3 +1235,17 @@ The operator approved shifting effort toward the critical functional path rather
 **Immediate next work while on mobile:** continue source-only review of the daily Apply/replacement/day-close write paths and their journal gates, then reconcile them against the grouped transaction and authorization boundary. Do not open or modify private V5 from mobile; the next V5 identity gate remains PC-only, macro-disabled and ReadOnly. On PC, first sync safely without cleaning the numerous untracked forensic files, then run only the documented V5 identity diagnostic. No live Apply/Restore/Grouped Save, no clinical writes.
 
 Acceptance remains **8/72**; D01.1 **IN_PROGRESS / NOT PASSED**; privacy acceptance NO; operational acceptance NO. Preserve all prior GREEN evidence within its exact scope.
+
+
+### 2026-12-11 — Daily operational write-gate source audit
+
+Read-only review of the current tracked VBA source payloads (no workbook or VBA execution):
+
+- `daily_input_journal_vba.py` explicitly defines `DailyInputJournalApplyEnabled() = False` and comments that the complete Apply/Restore state machine is deliberately not enabled; the gate prevents legacy unjournaled Apply from mutating the workbook.
+- Both public daily-input Apply entry points (`ApplyDailyInputPreview`, `ApplyValidatedDailyInputPayload`) check this gate before writes. The global replacement public resolver and its private payload persistence worker check the same gate. Double-booking review remains readable, but `ApplySelectedDoubleBooking` and its commit path are gated. `CloseOperationalDay` and its private persistence worker are gated. `StartClosedDayAmendment` and its persistence worker are gated. Manual replacement persistence actions (confirm, postpone, undo and private persistence helpers) are gated; unguarded public replacement workflow functions are orchestration/UI paths that delegate to guarded persistence or perform no business write in the inspected body.
+- These are intentional fail-closed controls, not evidence that the operations are ready. Do not remove or bypass them. The daily transaction receipt/journal proposal confirms there is no complete bundle-to-journal pointer, trusted verifier attestation, positive phase authorization, or crash-recovery executor. `DailyInputJournalApplyEnabled() = False` must remain until that trust chain is genuinely implemented and independently accepted.
+- The current ledger-schema preflight in `restore_daily_replacement_facts.py` is a distinct legacy A:S guard for its batch restore path; it does not resolve the daily journal trust gate or prove the private V5 embedded module identity.
+
+**Functional dependency clarified:** Daily Apply, replacement, double-booking commit, day close and amendment cannot be enabled merely by passing their source tests. Their common blocker is the absent trusted, durable journal/receipt lifecycle and independently verifiable recovery. The safe engineering sequence is: finish the non-authorizing journal/receipt linkage and crash-state design; implement and test the missing trusted verifier/attestation and durable bundle pointer; exercise disposable persistence/crash states and native Excel reopen; only then reconsider any write-gate change under a separate explicit acceptance decision. Gate 2 remains closed.
+
+This review did not change production code, journal schema, VBA, workbook, patient data or the hard-false gate. No successful tests were repeated.
