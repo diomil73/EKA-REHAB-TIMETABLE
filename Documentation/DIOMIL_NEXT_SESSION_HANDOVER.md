@@ -1269,3 +1269,28 @@ The V5 checkpoint says V5 was derived from `H10_CC_PSYCH_NAV_MASTER_OLE_RESTORED
 **Next PC gate:** metadata-only inventory of XLSM files under the private DIOMIL directory and known preview folders (filename, size, last-write time, SHA-256 only; no workbook opening, no clinical values). Compare against the recorded source hash and any actual `--shell` argument from the private preflight/build command. Identify the approved intake shell by provenance before running any further ledger diagnostics. Then inspect only that exact shell ReadOnly with macros disabled. No module installation, Save, Restore, Apply or S–X workbook comparison until the intake shell is identified.
 
 The newly added historical source trace script is a separate optional diagnostic and must not be run against V5 as a substitute for identifying the correct shell. Its exact-head CI still needs verification before use. Preserve all untracked files. Acceptance 8/72; D01.1 IN_PROGRESS / NOT PASSED; privacy and operational acceptance NO.
+
+
+### 2026-12-12 — Native VBA inventory comparison V5 versus S–X (metadata-only)
+
+Operator uploaded `DIOMIL_V5_SX_VBA_INVENTORY.txt` (1,476 lines; UTF-16 text). It records seven native Excel inventory runs. Each candidate was opened ReadOnly, macros disabled before open, events disabled; source workbook hash unchanged; VBA source text, cell values and formulas were not printed; no workbook was modified. A warning was recorded that Excel manual calculation mode was unavailable due to a COM error; this does not invalidate the inventory fields but must remain visible as a diagnostic caveat.
+
+Workbook identities from the report:
+- V5 `DIOMIL_H10_CLEAN_SHELL_V5.xlsm`: 716,438 bytes; SHA256 `dbe6faafc87548502afa58a0d095b419f7a209f3c1e69e75d66ed04921eef958`; 66 VBA components.
+- S: 523,771 bytes; SHA256 `da624fa2ccda2651191a09220500b3add4d2097e792a5b35226a8b5a12a4c90e`; 54 components.
+- T: SHA256 `2d177df824e45caef7b850479acd3927c2c0b56bb4c6c37773d0b6fac2f602fc`; 54 components.
+- U: SHA256 `a2c42304d4d9b72ed447242726d4cd4ac1eb75da75b2352ff681e2dfae94ce17`; 54 components.
+- V: SHA256 `1dd912b91d232e631897fa99bf2a309d39c809add5fa8d0b1b912844695ec80e`; 54 components.
+- W: SHA256 `4fb71926f998f3b3b86e572c82b55f327707b722feef9520c85699765a97c908`; 54 components.
+- X: SHA256 `06e1eebb752b38a7a461902eea0c9b4442de872e9418ebd9043ff695f7499561`; 54 components.
+
+Comparison by component identity and CodeModule line count:
+- V5 contains all 54 component identities present in S–X plus 12 additional components: `modDayAmendmentAction`, `modPatientHistoryReport`, `modTherapistHistoryReport`, `modUnifiedDaySave`, and eight additional document modules with Excel-generated names.
+- Against S, V5 line counts differ in `Module1` (618 vs 617), `Module10` (125 vs 124), `Module2` (396 vs 395), `Module3` (66 vs 51), `Module4` (929 vs 928), `modCloseDayAction` (429 vs 363), and `modDailyInputAction` (674 vs 622).
+- `modDailyInputAction` progresses by line count across S/T/U/V/W/X: 622/632/641/660/660/674. V5 also reports 674 lines.
+- All other shared component line counts are equal across S–X and V5 in this inventory.
+- The inventory reports `modDailyChangeLedger` as 461 CodeModule lines in every candidate, including V5. This line-count field is not a source identity check and must not be conflated with the separate source-extraction diagnostic reporting 459 logical lines and a SHA256 mismatch.
+
+Interpretation limits: this inventory proves component names/types/counts and line counts only. It does NOT compare VBA source bodies, establish a parent/child relationship, or prove that V5 was built from X. Similar line counts (including the 674-line `modDailyInputAction`) are clues only. The V5's 12 additional components and 66-component project suggest it may be a later/expanded workbook, but provenance is not established.
+
+**Next action:** retain the metadata-only result; do not infer that X is the correct master or that V5 is the final shell. Continue identifying the actual operator-selected `--shell` and approved intake workbook by file hashes and build provenance. Only then perform targeted source-body comparison for the relevant components. No module replacement, workbook Save, Restore/Apply, or operational acceptance. Acceptance remains 8/72; D01.1 IN_PROGRESS / NOT PASSED; privacy and operational acceptance NO.
