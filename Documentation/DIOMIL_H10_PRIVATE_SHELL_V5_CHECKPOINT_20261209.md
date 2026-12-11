@@ -106,3 +106,18 @@ Historical context reviewed on 2026-12-12: the in-place ledger module at commit 
 **Stop rule:** do not run the S–X comparative workbook diagnostic yet, do not install/replace the module, do not save V5, and do not bridge to legacy A:S Restore. The first V5 ledger identity gate remains NOT PASSED. Next work is source-only provenance analysis to identify the exact approved historical module contract and explain the 459-line embedded variant; any proposed remediation must be built only into a new disposable candidate and separately reviewed. The 2026-12-11 S–X diagnostic and its 4/4 CI success validate only the diagnostic code, not this private workbook's module identity.
 
 Acceptance remains 8/72; D01.1 IN_PROGRESS / NOT PASSED; privacy acceptance NO; operational acceptance NO.
+
+
+### 2026-12-12 — Re-check of actual private demo shell inheritance: V5 may be an intermediate candidate, not proven intake shell
+
+A source-level cross-check of the official acceptance tracker and native seed path materially changes the investigation:
+
+- The V5 checkpoint identifies its immediate source as `Excel/previews/H10_CC_PSYCH_NAV_MASTER_OLE_RESTORED_20261129.xlsm` (762,065 bytes; SHA256 `444D99C7D3F1ECF785C61EAD3A3E468905853D152BB392E9C93FDBCAB24888FE`). The filename and location identify this as an OLE-restored preview artifact, not proof of the canonical approved empty intake shell.
+- V5 was created as a clean-shell candidate from that source. The V5 ledger identity mismatch may therefore reflect inherited intermediate VBA, rather than identify the correct final demo shell.
+- More importantly, the official tracker § “Final private demo shell inheritance path clarified” states that `prepare_real_data_practice_demo.py::run_private_trial` passes the explicit operator-supplied `--shell` to `seed_trial_demo_workbook`; the native seed byte-copies that exact shell and does **not** install, replace or migrate the daily ledger. `assert_clean_native_demo_shell` checks that an existing ledger has no data rows, but does not validate ledger headers or embedded module identity.
+- Therefore the actual final demo's ledger schema and VBA are inherited from the exact `--shell` path. The repository does not establish that the private V5 candidate is the approved `--shell`, nor does it establish which other private workbook is the approved intake shell.
+- `build_unified_preview.py` / registration-menu builder installs the modern A:L ledger, while the separate daily-restore bridge preview is legacy A:S. Neither is evidence that the actual `--shell` used by the private seed workflow was built from either path.
+
+**Corrected next step:** stop treating the V5 candidate as the presumed canonical source. On the operator PC, inventory only filenames, sizes, timestamps and SHA-256 values of existing XLSM files under the private DIOMIL directory and known preview folders; do not open/save any workbook or print clinical content. Reconcile this inventory against the recorded source hash above, original master provenance, and any actual `--shell` argument used in a real-data preflight/build. Then select the approved intake shell from evidence, not from filename resemblance. Only after identifying that exact shell should its ledger headers and embedded source be inspected ReadOnly with macros disabled.
+
+No workbook was opened or modified during this source review. No clinical data was read. The prior V5 mismatch remains valid for that candidate but is not evidence that the canonical approved intake shell is mismatched. Do not patch V5, install modules, run Restore/Apply, or perform the S–X workbook comparison yet. Acceptance remains 8/72; D01.1 IN_PROGRESS / NOT PASSED; privacy and operational acceptance NO.
