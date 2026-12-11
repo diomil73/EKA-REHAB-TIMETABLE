@@ -242,8 +242,8 @@ def validate_prepared_snapshot_receipt(
     PREPARED has no previous operation, so it must not be passed through
     required_evidence_for_transition() or the ordinary transition validator.
     This is structural binding only: the registry is not authenticated.
-    This function does not validate a phase report/attestation, and it does not
-    authorize any workbook mutation. It does not create a bundle manifest or append a journal row.
+    This function does not validate a phase report/attestation and does not authorize any workbook mutation.
+    It does not create a bundle manifest or append a journal row.
     """
     if type(receipt) is not DailyInputTransactionReceipt:
         raise TransactionReceiptError("Invalid PREPARED receipt type")
