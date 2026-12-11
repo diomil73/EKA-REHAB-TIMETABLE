@@ -229,6 +229,65 @@ def validate_receipt_binding(
 
 
 
+
+def validate_prepared_snapshot_receipt(
+    receipt: DailyInputTransactionReceipt,
+    operation: DailyInputOperation,
+    *,
+    verifier_registry: dict[str, str],
+    evidence_root: str | Path,
+) -> DailyInputTransactionReceipt:
+    """Validate the PREPARED revision-zero genesis receipt and exact snapshot bytes.
+
+    PREPARED has no previous operation, so it must not be passed through
+    required_evidence_for_transition() or the ordinary transition validator.
+    This is structural binding only: the registry is not authenticated, and
+    this function does not validate a phase report/attestation, create a bundle
+    manifest, append a journal row, or authorize any workbook mutation.
+    """
+    if type(receipt) is not DailyInputTransactionReceipt:
+        raise TransactionReceiptError("Invalid PREPARED receipt type")
+    if type(operation) is not DailyInputOperation:
+        raise TransactionReceiptError("Invalid PREPARED operation type")
+    if (
+        operation.phase.value != "PREPARED"
+        or operation.revision != 0
+    ):
+        raise TransactionReceiptError("PREPARED genesis requires phase PREPARED at revision zero")
+    if (
+        receipt.operation_id,
+        receipt.source_workbook_sha256,
+        receipt.service_date,
+        receipt.journal_revision,
+        receipt.journal_phase,
+        receipt.evidence_kind,
+        receipt.previous_receipt_sha256,
+    ) != (
+        operation.operation_id,
+        operation.source_sha256,
+        operation.service_date,
+        0,
+        "PREPARED",
+        EvidenceKind.PREPARED_SNAPSHOT.value,
+        None,
+    ):
+        raise TransactionReceiptError("PREPARED receipt does not match genesis operation identity")
+    expected_digest = sha256(_canonical_json(receipt.unsigned_dict()).encode("ascii")).hexdigest()
+    if receipt.receipt_sha256 != expected_digest:
+        raise TransactionReceiptError("Receipt SHA-256 mismatch")
+    if type(verifier_registry) is not dict or any(
+        type(key) is not str or not key.strip()
+        or type(value) is not str or not value.strip()
+        for key, value in verifier_registry.items()
+    ):
+        raise TransactionReceiptError("Verifier registry must be an explicit non-empty string mapping")
+    if verifier_registry.get(receipt.verifier_id) != receipt.verifier_version:
+        raise TransactionReceiptError("Verifier identity/version is not pinned in registry")
+    verify_receipt_artifact_bytes(receipt, evidence_root)
+    return receipt
+
+
+
 def validate_transition_receipt_bundle(
     receipts,
     operation: DailyInputOperation,
