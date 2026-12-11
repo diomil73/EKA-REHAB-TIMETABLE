@@ -264,3 +264,58 @@ def test_xml_text_scanner_flags_possible_national_identifier_shapes(candidate):
 def test_xml_text_scanner_does_not_match_identifier_shapes_inside_longer_numbers(candidate):
     payload = f"<root><identifier>{candidate}</identifier></root>".encode("ascii")
     assert _scan_xml_text(payload) == 0
+
+
+def test_package_inspection_applies_synthetic_probes_across_textual_surfaces(tmp_path):
+    candidate = tmp_path / "fictional-probe-surfaces.xlsm"
+    _package(candidate, {
+        "xl/worksheets/sheet1.xml": (
+            b'<worksheet><c><f>1+1</f><v>FICTIONAL_CACHED_VALUE</v></c></worksheet>'
+        ),
+        "xl/charts/chart1.xml": b"<chart><cache>FICTIONAL_CHART_CACHE</cache></chart>",
+        "xl/drawings/drawing1.xml": (
+            b'<drawing><shape descr="FICTIONAL_SHAPE_TEXT"/></drawing>'
+        ),
+        "xl/comments/comment1.xml": b"<comments><text>FICTIONAL_COMMENT</text></comments>",
+        "docProps/core.xml": b"<properties><title>FICTIONAL_PROPERTY</title></properties>",
+        "customXml/item1.xml": b"<root>FICTIONAL_CUSTOM_XML</root>",
+        "_rels/.rels": _rels(
+            "https://example.invalid/FICTIONAL_EXTERNAL_TARGET",
+            external=True,
+        ),
+    })
+    probes = (
+        "FICTIONAL_A",
+        "FICTIONAL_B",
+        "FICTIONAL_CACHED_VALUE",
+        "FICTIONAL_CHART_CACHE",
+        "FICTIONAL_SHAPE_TEXT",
+        "FICTIONAL_COMMENT",
+        "FICTIONAL_PROPERTY",
+        "FICTIONAL_CUSTOM_XML",
+        "FICTIONAL_EXTERNAL_TARGET",
+    )
+
+    status, _, xml_count, opaque_count, findings = inspect(
+        candidate,
+        private_root=tmp_path,
+        probe_tokens=probes,
+    )
+
+    assert status == "REVIEW_REQUIRED"
+    assert xml_count >= len(probes)
+    assert opaque_count >= 1
+    assert findings == len(probes)
+
+
+@pytest.mark.parametrize("probe_tokens", [
+    ["FICTIONAL_LIST_IS_NOT_ALLOWED"],
+    ("",),
+    ("X" * 129,),
+    (None,),
+])
+def test_package_inspection_rejects_invalid_synthetic_probe_tokens(tmp_path, probe_tokens):
+    candidate = tmp_path / "invalid-probe-tokens.xlsm"
+    _package(candidate)
+    with pytest.raises(SafetyStop, match="invalid_probe_tokens"):
+        inspect(candidate, private_root=tmp_path, probe_tokens=probe_tokens)
