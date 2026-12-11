@@ -139,7 +139,17 @@ def _validate_relationships(name: str, data: bytes, members: set[str]) -> None:
         if canonical.casefold() not in members:
             raise SafetyStop("missing_relationship_target")
 
-def inspect(path: Path, *, private_root: Path | None = None) -> tuple[str, Counter[str], int, int, int]:
+def inspect(
+    path: Path,
+    *,
+    private_root: Path | None = None,
+    probe_tokens: tuple[str, ...] = (),
+) -> tuple[str, Counter[str], int, int, int]:
+    if (
+        not isinstance(probe_tokens, tuple)
+        or any(not isinstance(token, str) or not token or len(token) > 128 for token in probe_tokens)
+    ):
+        raise SafetyStop("invalid_probe_tokens")
     if path.is_symlink() or not path.is_file() or path.suffix.casefold() != ".xlsm":
         raise SafetyStop("invalid_input")
     resolved = path.resolve()
@@ -197,7 +207,7 @@ def inspect(path: Path, *, private_root: Path | None = None) -> tuple[str, Count
                     except ET.ParseError:
                         raise SafetyStop("invalid_xml") from None
                     xml_count += 1
-                    textual_findings += _scan_xml_text(data)
+                    textual_findings += _scan_xml_text(data, probe_tokens=probe_tokens)
                     if item.filename.casefold().endswith(".rels"):
                         rels.append((item.filename, data))
                 else:
