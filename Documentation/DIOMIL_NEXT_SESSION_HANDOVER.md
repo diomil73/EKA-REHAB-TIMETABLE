@@ -1249,3 +1249,12 @@ Read-only review of the current tracked VBA source payloads (no workbook or VBA 
 **Functional dependency clarified:** Daily Apply, replacement, double-booking commit, day close and amendment cannot be enabled merely by passing their source tests. Their common blocker is the absent trusted, durable journal/receipt lifecycle and independently verifiable recovery. The safe engineering sequence is: finish the non-authorizing journal/receipt linkage and crash-state design; implement and test the missing trusted verifier/attestation and durable bundle pointer; exercise disposable persistence/crash states and native Excel reopen; only then reconsider any write-gate change under a separate explicit acceptance decision. Gate 2 remains closed.
 
 This review did not change production code, journal schema, VBA, workbook, patient data or the hard-false gate. No successful tests were repeated.
+
+
+### 2026-12-12 — Latest PC result and mandatory stop
+
+The operator ran the native macro-disabled, ReadOnly V5 ledger identity diagnostic on the private candidate. Result: `H10_V5_LEDGER_MODULE_STATUS=MISMATCH`, expected approved source 546 lines / SHA256 `073e2d7ee259cf76148019efcfe87b4080a306aafb12b58aa946485c4db691d4`; actual embedded source 459 lines / SHA256 `9f068e05eb6d9173e939157cada1a1fe9584c91ecd72b0275d925e8bd3c38826`. Modern A:L headers and component presence were verified. Workbook opened ReadOnly, macros disabled, no save, no macro execution; exit code 3.
+
+**Do not run the S–X comparative workbook diagnostic until the V5 ledger identity gate is resolved.** The 2026-12-11 source-comparison tool's CI GREEN validates the diagnostic implementation only; it does not accept the private V5 embedded module. Do not install/replace the module, save V5, or bridge to legacy A:S. Continue source-only provenance analysis of the 459-line variant and determine the exact approved module contract. Any remediation must be a new disposable candidate, never the existing V5.
+
+Current documented GitHub branch checkpoint before this handover update: `fc2a97ff1d4b9f6578752f6b11a69c5074bda091`. After documentation changes, verify the branch tip and CI before PC sync. Acceptance remains 8/72; D01.1 IN_PROGRESS / NOT PASSED; privacy and operational acceptance NO.
