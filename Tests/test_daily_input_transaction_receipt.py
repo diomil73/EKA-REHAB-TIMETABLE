@@ -14,6 +14,7 @@ from rehab_excel.daily_input_transaction_receipt import (
     validate_receipt_binding,
     verify_receipt_artifact_bytes,
     validate_transition_receipt_bundle,
+    validate_prepared_snapshot_receipt,
 )
 
 
@@ -376,3 +377,94 @@ def test_binding_rechecks_digest_even_for_direct_dataclass_instances():
             expected_previous_receipt_sha256="b" * 64,
             verifier_registry={"native-reopen-verifier": "v2"},
         )
+
+
+def test_prepared_genesis_receipt_validates_without_fake_previous_operation(tmp_path):
+    from rehab_excel.daily_input_operation import DailyInputOperationPhase
+
+    root = tmp_path / "prepared-evidence"
+    target = root / "op-20261125-001" / "prepared.bin"
+    target.parent.mkdir(parents=True)
+    target.write_bytes(b"fictional prepared snapshot")
+    receipt = create_transaction_receipt(**receipt_fields(
+        evidence_sha256=sha256(target.read_bytes()).hexdigest(),
+    ))
+    op = DailyInputOperation(
+        "op-20261125-001", "a" * 64, "2026-11-25",
+        phase=DailyInputOperationPhase.PREPARED, revision=0,
+    )
+
+    assert validate_prepared_snapshot_receipt(
+        receipt, op,
+        verifier_registry={"native-reopen-verifier": "v1"},
+        evidence_root=root,
+    ) == receipt
+
+
+@pytest.mark.parametrize("operation_overrides", [
+    {"revision": 1},
+    {"phase": Phase.COMPLETE},
+    {"source_sha256": "b" * 64},
+    {"operation_id": "different-operation"},
+    {"service_date": "2026-11-26"},
+])
+def test_prepared_genesis_receipt_rejects_operation_identity_or_phase_drift(
+    tmp_path, operation_overrides,
+):
+    from rehab_excel.daily_input_operation import DailyInputOperationPhase
+
+    root = tmp_path / "prepared-evidence"
+    target = root / "op-20261125-001" / "prepared.bin"
+    target.parent.mkdir(parents=True)
+    target.write_bytes(b"fictional prepared snapshot")
+    receipt = create_transaction_receipt(**receipt_fields(
+        evidence_sha256=sha256(target.read_bytes()).hexdigest(),
+    ))
+    base = {
+        "operation_id": "op-20261125-001",
+        "source_sha256": "a" * 64,
+        "service_date": "2026-11-25",
+        "phase": DailyInputOperationPhase.PREPARED,
+        "revision": 0,
+    }
+    base.update(operation_overrides)
+    op = DailyInputOperation(**base)
+
+    with pytest.raises(TransactionReceiptError, match="PREPARED genesis|PREPARED receipt"):
+        validate_prepared_snapshot_receipt(
+            receipt, op,
+            verifier_registry={"native-reopen-verifier": "v1"},
+            evidence_root=root,
+        )
+
+
+def test_prepared_genesis_receipt_rejects_unpinned_verifier_and_changed_snapshot(tmp_path):
+    root = tmp_path / "prepared-evidence"
+    target = root / "op-20261125-001" / "prepared.bin"
+    target.parent.mkdir(parents=True)
+    target.write_bytes(b"fictional prepared snapshot")
+    receipt = create_transaction_receipt(**receipt_fields(
+        evidence_sha256=sha256(target.read_bytes()).hexdigest(),
+    ))
+    op = previous_operation()
+    args = {"evidence_root": root}
+
+    with pytest.raises(TransactionReceiptError, match="not pinned"):
+        validate_prepared_snapshot_receipt(
+            receipt, op, verifier_registry={"native-reopen-verifier": "v2"}, **args,
+        )
+    target.write_bytes(b"changed fictional snapshot")
+    with pytest.raises(TransactionReceiptError, match="SHA-256 mismatch"):
+        validate_prepared_snapshot_receipt(
+            receipt, op, verifier_registry={"native-reopen-verifier": "v1"}, **args,
+        )
+
+
+def test_prepared_genesis_validator_remains_non_authorizing():
+    import inspect
+    from rehab_excel import daily_input_transaction_receipt as module
+
+    source = inspect.getsource(module.validate_prepared_snapshot_receipt)
+    assert "does not validate a phase report/attestation" in source
+    assert "does not authorize any workbook mutation" in source
+    assert "DailyInputJournalApplyEnabled = True" not in source
