@@ -282,9 +282,9 @@ def classify_form_storage_failure(error: NativeJournalProvisionError) -> dict[st
     tail = str(error).partition("; detail=")[2]
     regex = (
         r"^Embedded UserForm storage stream mismatch: "
-        r"forms_missing=(\\d+) forms_added=(\\d+) "
-        r"streams_missing=(\\d+) streams_added=(\\d+) "
-        r"streams_changed=(\\d+) forms_with_changed_streams=(\\d+)$"
+        r"forms_missing=(\d+) forms_added=(\d+) "
+        r"streams_missing=(\d+) streams_added=(\d+) "
+        r"streams_changed=(\d+) forms_with_changed_streams=(\d+)$"
     )
     match = re.fullmatch(regex, tail)
     if not match:
