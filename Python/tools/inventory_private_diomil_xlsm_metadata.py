@@ -80,7 +80,7 @@ def main() -> int:
     print("XLSM_COUNT=" + str(len(rows)))
     for index, row in enumerate(rows, 1):
         print(f"ITEM_{index}_ROOT={row['root']}")
-        print(f"ITEM_{index}_RELATIVE_PATH={row['relative']}")
+        print(f"ITEM_{index}_FILENAME={row['name']}")
         print(f"ITEM_{index}_SIZE={row['size']}")
         print(f"ITEM_{index}_MTIME={row['mtime']}")
         print(f"ITEM_{index}_SHA256={row['sha256']}")
