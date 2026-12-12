@@ -1351,3 +1351,31 @@ The metadata inventory is no longer the immediate next action: the operator has 
 **Next operator-PC request, minimal and privacy-safe:** inspect only the local PowerShell PSReadLine history for the most recent `prepare_real_data_practice_demo.py` invocation and report only the basename of the value supplied to `--shell` (not the command, full path, or any other arguments). If no literal invocation exists, report `NO_LITERAL_SHELL_ARGUMENT`; do not infer a shell. Once provenance identifies the exact approved shell, run the existing read-only, macro-disabled ledger identity check against that exact file. Do not run S–X comparison, install/replace VBA, Save, Restore or Apply.
 
 Acceptance remains **8/72**; D01.1 IN_PROGRESS / NOT PASSED; privacy and operational acceptance NO. Navigation result is a scoped technical pass only and does not increase the 72 accepted criteria.
+
+
+### 2026-12-12 — No literal demo shell in PowerShell history; continue with known V5 candidate
+
+Operator ran the bounded PSReadLine-history lookup. Result: \`DEMO_COMMAND=NOT_FOUND\`. Do not infer the approved demo shell from history. Do not request broad private-folder inventory or further workbook uploads.
+
+A specific existing private candidate is already identified from the uploaded evidence and prior exact hash check: \`DIOMIL_H10_V5_LEDGER_CANDIDATE_20261212.xlsm\`, expected SHA-256 \`FA1318C6BE93669BBCB3C7E16A21FF0598483BB6B8D2840F7A6A0E0E2E87569A\`. Its two \`ekaHistory_*\` shape bindings passed native read-only audit. The next available targeted step is the **existing** \`Python/tools/diagnose_h10_v5_ledger_module_readonly.py\` against this exact candidate. It opens Excel ReadOnly with \`AutomationSecurity=3\`, checks modern A:L headers and the embedded \`modDailyChangeLedger\` source hash, emits no private source, and never saves or executes macros. This does not establish that the candidate is the approved production intake shell; it only establishes its ledger identity.
+
+Separately, a real safety gap was found and patched: the single-record \`_mark_ledger_restored\` path wrote L/12 and Q/17 without schema preflight, while bulk Restore already enforced exact legacy A:S. Shared \`LEGACY_DAILY_CHANGE_LEDGER_HEADERS\` and \`_validate_legacy_daily_change_ledger_headers\` now live in \`restore_daily_replacement_fact.py\`; both single and bulk Restore use the same fail-closed exact A:S check. Added \`Tests/test_daily_change_ledger_schema_guard.py\` for exact legacy acceptance, modern A:L/unknown/malformed rejection, and guard-before-write ordering. Current commit \`2f752d5925dfd696b6a2dae07caa9280bcad6ee3\`; Actions run **49012256976** was still in progress at checkpoint (Ubuntu synthetic safety SUCCESS; other three jobs running). Do not treat this change as green until all four jobs pass.
+
+Next PC action after latest branch sync and CI success:
+\`\`\`powershell
+$repo = Join-Path $HOME 'Documents\\GitHub\\EKA-REHAB-TIMETABLE'
+$private = Join-Path $HOME 'Documents\\DIOMIL_PRIVATE'
+$branch = 'work/afternoon-medical-scope-20261115'
+if ((git -C $repo branch --show-current) -ne $branch) { throw 'SAFETY STOP: wrong branch' }
+if (git -C $repo status --porcelain) { throw 'SAFETY STOP: local changes or untracked files exist; preserve them' }
+git -C $repo pull --ff-only origin $branch
+if ($LASTEXITCODE -ne 0) { throw 'SAFETY STOP: sync failed' }
+$candidate = Join-Path $private 'DIOMIL_H10_V5_LEDGER_CANDIDATE_20261212.xlsm'
+$expected = 'FA1318C6BE93669BBCB3C7E16A21FF0598483BB6B8D2840F7A6A0E0E2E87569A'
+$actual = (Get-FileHash -LiteralPath $candidate -Algorithm SHA256).Hash
+if ($actual -ne $expected) { throw 'SAFETY STOP: candidate hash mismatch' }
+$env:PYTHONPATH = Join-Path $repo 'Python'
+python (Join-Path $repo 'Python\\tools\\diagnose_h10_v5_ledger_module_readonly.py') --workbook $candidate
+'H10_LEDGER_IDENTITY_EXIT_CODE=' + $LASTEXITCODE
+\`\`\`
+This check is read-only and macro-disabled. It proves candidate module identity only, not canonical shell provenance. No Save, Restore, Apply, S–X comparison, or real-patient writes. D01.1 remains IN_PROGRESS / NOT PASSED; acceptance 8/72; privacy/operational acceptance NO.
