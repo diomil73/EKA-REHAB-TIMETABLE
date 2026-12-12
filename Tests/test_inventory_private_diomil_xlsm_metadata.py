@@ -30,4 +30,6 @@ def test_shell_history_returns_only_basename(tmp_path):
         encoding="utf-8",
     )
     assert shell_history_basename(history) == "MASTER.xlsm"
+    history.write_text("tool --shell C:/private/approved/MASTER2.xlsm --build\\n", encoding="utf-8")
+    assert shell_history_basename(history) == "MASTER2.xlsm"
     assert shell_history_basename(tmp_path / "missing.txt") is None
