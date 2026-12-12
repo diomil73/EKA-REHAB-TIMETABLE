@@ -151,3 +151,19 @@ def test_matches_private_attribute_namespaces_to_public_ms_xlsx_appendix_without
     assert 'Write-Output ($attributeNamespace' not in source
     assert 'MATCHED_VALUES_PRINTED=NO' in source
     assert 'PRIVATE_XML_NAMES_PRINTED=NO' in source
+
+
+def test_ms_xlsx_revision_uid_semantics_are_aggregate_only():
+    source = SCRIPT.read_text(encoding="utf-8")
+    assert '$revisionUidStats = @{' in source
+    assert '$element.LocalName -ceq "dataValidation"' in source
+    assert '$attribute.LocalName -ceq "uid"' in source
+    assert '$stGuidPattern.IsMatch([string]$attribute.Value)' in source
+    assert 'MSXLSX15_UID_ON_CT_DATAVALIDATION=' in source
+    assert 'MSXLSX15_UID_ST_GUID_LEXICAL_VALID=' in source
+    assert 'MSXLSX15_UID_ST_GUID_LEXICAL_INVALID=' in source
+    assert 'MSXLSX15_UID_PHONE_LIKE_DETECTOR_MATCHES=' in source
+    assert 'Write-Output ($attribute.LocalName' not in source
+    assert 'Write-Output ($attribute.Value' not in source
+    assert 'MATCHED_VALUES_PRINTED=NO' in source
+    assert 'PRIVATE_XML_NAMES_PRINTED=NO' in source
