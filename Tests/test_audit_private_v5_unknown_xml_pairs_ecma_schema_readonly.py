@@ -121,3 +121,21 @@ def test_spreadsheet_root_schema_uses_and_verifies_its_explicit_target_namespace
     assert '$declaredRootNamespace -cne $spreadsheetNamespace' in source
     assert '$schemaSet.Add($spreadsheetNamespace, $rootSchema[0].FullName)' in source
     assert '$schemaSet.Add($null, $rootSchema[0].FullName)' not in source
+
+
+def test_validation_diagnostics_are_aggregate_only_and_distinguish_matched_attribute_errors():
+    source = SCRIPT.read_text(encoding="utf-8")
+    assert '$eventArgs.Exception.SourceObject' in source
+    assert 'matched_attribute_source' in source
+    assert 'SCHEMA_VALIDATION_ERRORS_ON_MATCHED_ATTRIBUTES=' in source
+    assert 'SCHEMA_VALIDATION_ERROR_SOURCE_ATTRIBUTE=' in source
+    assert 'SCHEMA_VALIDATION_ERROR_SOURCE_ELEMENT=' in source
+    assert 'SCHEMA_VALIDATION_ERROR_SOURCE_OTHER_OR_NULL=' in source
+    assert 'MATCHED_ATTRIBUTE_NAMESPACE_EMPTY=' in source
+    assert 'MATCHED_ATTRIBUTE_NAMESPACE_SPREADSHEETML=' in source
+    assert 'MATCHED_ATTRIBUTE_NAMESPACE_OPENXML_STANDARD_OTHER=' in source
+    assert 'MATCHED_ATTRIBUTE_NAMESPACE_MICROSOFT_OFFICE_EXTENSION=' in source
+    assert 'MATCHED_ATTRIBUTE_NAMESPACE_OTHER=' in source
+    assert '$eventArgs.Message' not in source
+    assert 'MATCHED_VALUES_PRINTED=NO' in source
+    assert 'PRIVATE_XML_NAMES_PRINTED=NO' in source
