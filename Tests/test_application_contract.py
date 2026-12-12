@@ -85,7 +85,9 @@ def test_ledger_identity_accepts_only_approved_embedded_source():
             return VBA_CODE.replace("\n", "\r\n") + "\r\n"
 
     class Component:
-        CodeModule = CodeModule()
+        pass
+
+    Component.CodeModule = CodeModule()
 
     class Components:
         def Item(self, name):
@@ -111,7 +113,9 @@ def test_ledger_identity_rejects_stale_embedded_source():
             return "Option Explicit"
 
     class Component:
-        CodeModule = CodeModule()
+        pass
+
+    Component.CodeModule = CodeModule()
 
     class Components:
         def Item(self, name):
