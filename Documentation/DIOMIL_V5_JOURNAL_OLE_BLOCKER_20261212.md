@@ -199,3 +199,29 @@ All **21** worksheet-related detector matches are in XML **attributes** and no m
 New focused read-only private tool `Python/tools/classify_private_v5_worksheet_xml_attribute_roles_readonly.py` classifies only matched worksheet XML attributes by fixed allowlisted element/attribute roles (references, layout, view/print, protection/validation, drawings, styles, other known, or `UNKNOWN_REVIEW`), reconciling its results against prior 21-field checks. It never outputs raw values, sheet names, paths, or unknown field names. Neither a known XML role nor successful execution proves privacy clearance.
 
 **No previously passed audit is separately rerun.** The new scanner internally enforces earlier full-package and detector-count gates. Privacy acceptance and operational acceptance remain **NO**; blocked journal/Apply/Restore remain unchanged.
+
+## 2026-12-12 — Worksheet attribute roles GREEN; 21 fields in known-element group, not yet cleared
+
+Operator executed `Python/tools/classify_private_v5_worksheet_xml_attribute_roles_readonly.py` against the pinned ledger-only candidate, exit 0:
+
+```text
+V5_WORKSHEET_ATTRIBUTE_ROLE_AUDIT=COMPLETE
+ATTRIBUTE_ROLE_PROTECTION_OR_VALIDATION_PHONE_LIKE=8
+ATTRIBUTE_ROLE_OTHER_KNOWN_SCHEMA_PHONE_LIKE=12
+ATTRIBUTE_ROLE_OTHER_KNOWN_SCHEMA_IDENTIFIER_LIKE=1
+ALL_MATCHED_VALUES_REDACTED=YES
+KNOWN_SCHEMA_DOES_NOT_MEAN_PRIVACY_CLEARED=YES
+OPAQUE_VBA_REVIEW_REQUIRED=YES
+WORKBOOK_SAVED=NO
+MACROS_EXECUTED=NO
+SOURCE_HASH_UNCHANGED=YES
+PRIVACY_ACCEPTANCE=NO
+OPERATIONAL_ACCEPTANCE=NO
+ATTRIBUTE_ROLE_EXIT_CODE=0
+```
+
+All **21** worksheet matches are now grouped into **8 protection/validation** and **13 other known-element** attributes. This classifier used a broad known-*element* fallback, which cannot establish whether the *attribute name* is actually specified by the standard or is an extension/custom field. There were no matches in `UNKNOWN_REVIEW` **under this broad categorizer**, which is not privacy approval.
+
+New focused privacy-safe source tool `Python/tools/classify_private_v5_worksheet_xml_exact_pairs_readonly.py` checks allowlisted **exact OOXML element + attribute pairs**. Unknown pairs remain `UNKNOWN_ELEMENT_ATTRIBUTE_PAIR_REVIEW`. The output contains aggregate role counts only, never raw values, sheet names, paths, or cell coordinates. The tool retains the earlier package and detector count gates; it does not broaden acceptance.
+
+**Do not rerun past GREEN probes separately.** All validation remains read-only against the pinned private candidate. Journal OLE integrity remains blocked; privacy acceptance and operational acceptance **NO**.
