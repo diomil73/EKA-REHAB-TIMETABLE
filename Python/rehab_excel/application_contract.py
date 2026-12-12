@@ -4,6 +4,8 @@ from dataclasses import dataclass
 from pathlib import Path
 import sys
 
+from rehab_excel.daily_change_ledger_in_place_vba import VBA_CODE as APPROVED_LEDGER_VBA_CODE
+
 
 REQUIRED_APP_COMPONENTS: tuple[str, ...] = (
     "modApplicationShell",
@@ -82,6 +84,24 @@ def _headers(workbook, sheet_name: str, expected: tuple[str, ...]) -> tuple[str,
     )
 
 
+def _canonical_vba_source(value: str) -> str:
+    return value.replace("\r\n", "\n").replace("\r", "\n").rstrip("\n")
+
+
+def _assert_ledger_module_identity(vbproject) -> None:
+    """Refuse an embedded ledger implementation unlike the approved source."""
+    try:
+        component = vbproject.VBComponents.Item("modDailyChangeLedger")
+        module = component.CodeModule
+        count = int(module.CountOfLines)
+        actual = str(module.Lines(1, count)) if count else ""
+    except Exception as exc:
+        # COM exception messages may contain private source or local paths.
+        raise ApplicationContractError("Could not verify embedded ledger VBA identity") from None
+    if _canonical_vba_source(actual) != _canonical_vba_source(APPROVED_LEDGER_VBA_CODE):
+        raise ApplicationContractError("Embedded DAILY_CHANGE_LEDGER VBA source identity mismatch")
+
+
 def assert_application_contract(workbook_path: str | Path) -> ApplicationContractReport:
     """Require the workbook to contain the established canonical application stack."""
 
@@ -134,6 +154,8 @@ def assert_application_contract(workbook_path: str | Path) -> ApplicationContrac
                 "Workbook is not a complete application artifact; missing VBA component(s): "
                 + ", ".join(missing)
             )
+
+        _assert_ledger_module_identity(vbproject)
 
         sheet_names = {
             str(workbook.Worksheets.Item(index).Name)
