@@ -5,6 +5,7 @@ from pathlib import Path
 import sys
 
 from rehab_excel.daily_change_ledger_in_place_vba import VBA_CODE as APPROVED_LEDGER_VBA_CODE
+from rehab_excel.vba_source_equivalence import equivalent_vba_readback
 
 
 REQUIRED_APP_COMPONENTS: tuple[str, ...] = (
@@ -98,7 +99,7 @@ def _assert_ledger_module_identity(vbproject) -> None:
     except Exception as exc:
         # COM exception messages may contain private source or local paths.
         raise ApplicationContractError("Could not verify embedded ledger VBA identity") from None
-    if _canonical_vba_source(actual) != _canonical_vba_source(APPROVED_LEDGER_VBA_CODE):
+    if not equivalent_vba_readback(APPROVED_LEDGER_VBA_CODE, actual):
         raise ApplicationContractError("Embedded DAILY_CHANGE_LEDGER VBA source identity mismatch")
 
 
