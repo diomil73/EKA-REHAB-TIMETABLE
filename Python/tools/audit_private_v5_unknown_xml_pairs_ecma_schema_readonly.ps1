@@ -218,9 +218,20 @@ try {
     if ($rootSchema.Count -ne 1) {
         Stop-Safe "spreadsheet_root_schema_missing_or_ambiguous"
     }
+    # XmlSchemaSet.Add(targetNamespace, schemaUri) treats a null targetNamespace
+    # as the empty namespace. sml.xsd is explicitly the SpreadsheetML namespace,
+    # so pass that namespace rather than null.
+    $spreadsheetNamespace = "http://schemas.openxmlformats.org/spreadsheetml/2006/main"
+    $rootSchemaDocument = New-Object System.Xml.XmlDocument
+    $rootSchemaDocument.XmlResolver = $null
+    $rootSchemaDocument.Load($rootSchema[0].FullName)
+    $declaredRootNamespace = [string]$rootSchemaDocument.DocumentElement.GetAttribute("targetNamespace")
+    if ($declaredRootNamespace -cne $spreadsheetNamespace) {
+        Stop-Safe "spreadsheet_root_schema_target_namespace_mismatch"
+    }
     $stage = "add_spreadsheet_root_schema"
     try {
-        [void]$schemaSet.Add($null, $rootSchema[0].FullName)
+        [void]$schemaSet.Add($spreadsheetNamespace, $rootSchema[0].FullName)
     }
     catch {
         # At this point only public ECMA XSD files have been read; the private
