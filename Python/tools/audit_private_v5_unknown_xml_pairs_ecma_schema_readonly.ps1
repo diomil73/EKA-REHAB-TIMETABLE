@@ -1,0 +1,321 @@
+# Read-only ECMA-376 Transitional XSD audit for the four private V5 worksheet XML pairs.
+# All XML names and values stay on the operator's PC. Only aggregate counts are printed.
+$ErrorActionPreference = 'Stop'
+
+function Stop-Safe([string]$Code) {
+    throw ("SAFETY STOP: " + $Code)
+}
+
+$privateRoot = Join-Path $HOME "Documents\DIOMIL_PRIVATE"
+$workbook = Join-Path $privateRoot "DIOMIL_H10_V5_LEDGER_CANDIDATE_20261212.xlsm"
+$report = Join-Path $privateRoot "DIOMIL_V5_UNRESOLVED_XML_PAIR_REVIEW_PRIVATE.csv"
+$decisions = Join-Path $privateRoot "DIOMIL_V5_XML_PAIR_REVIEW_DECISIONS_PRIVATE.csv"
+
+$expectedWorkbookSha256 = "fa1318c6be93669bbcb3c7e16a21ff0598483bb6b8d2840f7a6a0e0e2e87569a"
+$expectedEcmaPart4Sha256 = "bd25da1109f73762356596918bf5ff8b74a1331642dba5f1c1d1dfc6bed34ecd"
+$ecmaPart4Url = "https://ecma-international.org/wp-content/uploads/ECMA-376-4_5th_edition_december_2016.zip"
+$innerSchemaZipName = "OfficeOpenXML-XMLSchema-Transitional.zip"
+
+$downloadPath = $null
+$stagingPath = $null
+$outerArchive = $null
+$innerArchive = $null
+$workbookArchive = $null
+$memory = $null
+$innerStream = $null
+$innerEntryStream = $null
+
+try {
+    if (-not (Test-Path -LiteralPath $privateRoot -PathType Container)) {
+        Stop-Safe "private_root_missing"
+    }
+    $rootItem = Get-Item -LiteralPath $privateRoot -Force
+    if (($rootItem.Attributes -band [IO.FileAttributes]::ReparsePoint) -ne 0 -or
+        $rootItem.Name -ne "DIOMIL_PRIVATE") {
+        Stop-Safe "private_root_rejected"
+    }
+
+    foreach ($required in @($workbook, $report, $decisions)) {
+        if (-not (Test-Path -LiteralPath $required -PathType Leaf)) {
+            Stop-Safe "required_private_input_missing"
+        }
+        $item = Get-Item -LiteralPath $required -Force
+        if (($item.Attributes -band [IO.FileAttributes]::ReparsePoint) -ne 0) {
+            Stop-Safe "private_input_reparse_point"
+        }
+    }
+
+    $workbookBefore = (Get-FileHash -LiteralPath $workbook -Algorithm SHA256).Hash.ToLowerInvariant()
+    if ($workbookBefore -ne $expectedWorkbookSha256) {
+        Stop-Safe "candidate_hash_mismatch"
+    }
+
+    $reportRows = @(Import-Csv -LiteralPath $report -Encoding UTF8)
+    $decisionRows = @(Import-Csv -LiteralPath $decisions -Encoding UTF8)
+    if ($reportRows.Count -ne 4 -or $decisionRows.Count -ne 4) {
+        Stop-Safe "unexpected_private_group_count"
+    }
+
+    $expectedGroups = @{}
+    $expectedTotal = 0
+    foreach ($row in $reportRows) {
+        if ($row.review_status -ne "NOT_CLEARED") {
+            Stop-Safe "source_report_already_cleared"
+        }
+        if ($row.detector -notin @("email", "phone_like", "identifier_like")) {
+            Stop-Safe "invalid_detector"
+        }
+        $count = 0
+        if (-not [int]::TryParse([string]$row.matching_field_count, [ref]$count) -or $count -lt 1) {
+            Stop-Safe "invalid_expected_count"
+        }
+        $key = ("{0}|{1}|{2}" -f $row.xml_element_name_private.ToLowerInvariant(),
+            $row.xml_attribute_name_private.ToLowerInvariant(), $row.detector)
+        if ($expectedGroups.ContainsKey($key)) {
+            Stop-Safe "duplicate_private_group"
+        }
+        $expectedGroups[$key] = $count
+        $expectedTotal += $count
+    }
+    if ($expectedTotal -ne 21) {
+        Stop-Safe "unexpected_private_finding_total"
+    }
+
+    foreach ($row in $decisionRows) {
+        if ($row.local_reviewer_classification -ne "UNKNOWN_REQUIRES_REVIEW" -or
+            $row.clearance -ne "NOT_CLEARED") {
+            Stop-Safe "unexpected_human_review_state"
+        }
+    }
+
+    Add-Type -AssemblyName System.IO.Compression
+    Add-Type -AssemblyName System.IO.Compression.FileSystem
+
+    $downloadPath = Join-Path $privateRoot (".ecma376-part4-" + [Guid]::NewGuid().ToString("N") + ".download")
+    $stagingPath = Join-Path $privateRoot (".ecma376-xsd-" + [Guid]::NewGuid().ToString("N"))
+    if ((Test-Path -LiteralPath $downloadPath) -or (Test-Path -LiteralPath $stagingPath)) {
+        Stop-Safe "temporary_path_collision"
+    }
+
+    Invoke-WebRequest -Uri $ecmaPart4Url -OutFile $downloadPath -UseBasicParsing
+    $ecmaHash = (Get-FileHash -LiteralPath $downloadPath -Algorithm SHA256).Hash.ToLowerInvariant()
+    if ($ecmaHash -ne $expectedEcmaPart4Sha256) {
+        Stop-Safe "official_ecma_archive_hash_mismatch"
+    }
+
+    [void][IO.Directory]::CreateDirectory($stagingPath)
+    $outerArchive = [IO.Compression.ZipFile]::OpenRead($downloadPath)
+    $innerMatches = @($outerArchive.Entries | Where-Object {
+        [IO.Path]::GetFileName($_.FullName) -eq $innerSchemaZipName
+    })
+    if ($innerMatches.Count -ne 1) {
+        Stop-Safe "transitional_schema_archive_missing_or_ambiguous"
+    }
+
+    $memory = New-Object IO.MemoryStream
+    $innerEntryStream = $innerMatches[0].Open()
+    $innerEntryStream.CopyTo($memory)
+    $innerEntryStream.Dispose()
+    $innerEntryStream = $null
+    $memory.Position = 0
+    $innerArchive = [IO.Compression.ZipArchive]::new($memory, [IO.Compression.ZipArchiveMode]::Read, $false)
+
+    $schemaNames = @{}
+    foreach ($entry in $innerArchive.Entries) {
+        if (-not $entry.FullName.EndsWith(".xsd", [StringComparison]::OrdinalIgnoreCase)) {
+            continue
+        }
+        $name = [IO.Path]::GetFileName($entry.FullName)
+        if ([string]::IsNullOrWhiteSpace($name) -or $name -ne $entry.FullName -or $schemaNames.ContainsKey($name)) {
+            Stop-Safe "unsafe_or_duplicate_schema_member"
+        }
+        $schemaNames[$name] = $true
+        $target = Join-Path $stagingPath $name
+        $inputStream = $entry.Open()
+        $outputStream = [IO.File]::Open($target, [IO.FileMode]::CreateNew, [IO.FileAccess]::Write, [IO.FileShare]::None)
+        try {
+            $inputStream.CopyTo($outputStream)
+        }
+        finally {
+            $outputStream.Dispose()
+            $inputStream.Dispose()
+        }
+    }
+
+    $schemaFiles = @(Get-ChildItem -LiteralPath $stagingPath -Filter "*.xsd" -File)
+    if ($schemaFiles.Count -lt 20 -or -not (Test-Path -LiteralPath (Join-Path $stagingPath "sml.xsd") -PathType Leaf)) {
+        Stop-Safe "incomplete_transitional_schema_set"
+    }
+
+    # Refuse schemaLocation paths that escape the pinned, locally extracted XSD set.
+    $ns = New-Object Xml.XmlNamespaceManager((New-Object Xml.NameTable))
+    $ns.AddNamespace("xsd", "http://www.w3.org/2001/XMLSchema")
+    foreach ($schemaFile in $schemaFiles) {
+        $schemaDoc = New-Object Xml.XmlDocument
+        $schemaDoc.XmlResolver = $null
+        $schemaDoc.Load($schemaFile.FullName)
+        $dependencies = $schemaDoc.SelectNodes("//xsd:import[@schemaLocation] | //xsd:include[@schemaLocation] | //xsd:redefine[@schemaLocation]", $ns)
+        foreach ($dependency in $dependencies) {
+            $location = $dependency.GetAttribute("schemaLocation")
+            if ([IO.Path]::IsPathRooted($location) -or $location.Contains("..") -or
+                $location -match "^[A-Za-z][A-Za-z0-9+.-]*:") {
+                Stop-Safe "external_or_escaping_schema_dependency"
+            }
+            if (-not (Test-Path -LiteralPath (Join-Path $stagingPath $location) -PathType Leaf)) {
+                Stop-Safe "schema_dependency_missing"
+            }
+        }
+    }
+
+    $schemaSet = New-Object System.Xml.Schema.XmlSchemaSet
+    $schemaSet.XmlResolver = New-Object System.Xml.XmlUrlResolver
+    foreach ($schemaFile in $schemaFiles) {
+        [void]$schemaSet.Add($null, $schemaFile.FullName)
+    }
+    $schemaSet.Compile()
+
+    $detectors = @{
+        email = [regex]::new('(?i)\b[A-Z0-9._%+-]+@[A-Z0-9.-]+\.[A-Z]{2,}\b')
+        phone_like = [regex]::new('(?<!\d)(?:\+\d[\d .()/-]{6,}\d|\d{2,4}[ .()/-]\d{2,4}[ .()/-]\d{2,6})(?!\d)')
+        identifier_like = [regex]::new('(?<!\d)(?:\d{9}|\d{11})(?!\d)')
+    }
+    $observed = @{}
+    foreach ($key in $expectedGroups.Keys) { $observed[$key] = 0 }
+
+    $declaredValid = 0
+    $declaredInvalid = 0
+    $declaredValidityUnknown = 0
+    $notDeclaredOrWildcard = 0
+    $schemaInfoUnavailable = 0
+    $worksheetSchemaErrors = 0
+    $worksheetCount = 0
+
+    $workbookArchive = [IO.Compression.ZipFile]::OpenRead($workbook)
+    $worksheetEntries = @($workbookArchive.Entries | Where-Object {
+        $_.FullName -match '^xl/worksheets/[^/]+\.xml$'
+    })
+    if ($worksheetEntries.Count -eq 0) {
+        Stop-Safe "worksheet_parts_missing"
+    }
+
+    foreach ($entry in $worksheetEntries) {
+        $worksheetCount++
+        $entryStream = $entry.Open()
+        $settings = New-Object Xml.XmlReaderSettings
+        $settings.DtdProcessing = [Xml.DtdProcessing]::Prohibit
+        $settings.XmlResolver = $null
+        $reader = [Xml.XmlReader]::Create($entryStream, $settings)
+        $document = New-Object Xml.XmlDocument
+        $document.XmlResolver = $null
+        $document.Schemas = $schemaSet
+        try {
+            $document.Load($reader)
+        }
+        finally {
+            $reader.Dispose()
+            $entryStream.Dispose()
+        }
+
+        $validationEvents = New-Object 'System.Collections.Generic.List[bool]'
+        $handler = [System.Xml.Schema.ValidationEventHandler]{
+            param($sender, $eventArgs)
+            $validationEvents.Add($eventArgs.Severity -eq [System.Xml.Schema.XmlSeverityType]::Error)
+        }
+        $document.Validate($handler)
+        if (@($validationEvents | Where-Object { $_ }).Count -gt 0) {
+            $worksheetSchemaErrors++
+        }
+
+        foreach ($element in $document.SelectNodes("//*")) {
+            foreach ($attribute in $element.Attributes) {
+                foreach ($rule in @("email", "phone_like", "identifier_like")) {
+                    if (-not $detectors[$rule].IsMatch($attribute.Value)) { continue }
+                    $key = ("{0}|{1}|{2}" -f $element.LocalName.ToLowerInvariant(),
+                        $attribute.LocalName.ToLowerInvariant(), $rule)
+                    if (-not $expectedGroups.ContainsKey($key)) { continue }
+
+                    $observed[$key]++
+                    $info = $attribute.SchemaInfo
+                    if ($null -eq $info) {
+                        $schemaInfoUnavailable++
+                    }
+                    elseif ($null -eq $info.SchemaAttribute) {
+                        $notDeclaredOrWildcard++
+                    }
+                    elseif ($info.Validity -eq [Xml.Schema.XmlSchemaValidity]::Valid) {
+                        $declaredValid++
+                    }
+                    elseif ($info.Validity -eq [Xml.Schema.XmlSchemaValidity]::Invalid) {
+                        $declaredInvalid++
+                    }
+                    else {
+                        $declaredValidityUnknown++
+                    }
+                }
+            }
+        }
+    }
+
+    $observedTotal = 0
+    foreach ($key in $expectedGroups.Keys) {
+        if ($observed[$key] -ne $expectedGroups[$key]) {
+            Stop-Safe "candidate_pair_count_reconciliation_failed"
+        }
+        $observedTotal += $observed[$key]
+    }
+    if ($observedTotal -ne 21) {
+        Stop-Safe "candidate_field_total_reconciliation_failed"
+    }
+
+    $workbookAfter = (Get-FileHash -LiteralPath $workbook -Algorithm SHA256).Hash.ToLowerInvariant()
+    if ($workbookAfter -ne $workbookBefore) {
+        Stop-Safe "candidate_hash_changed"
+    }
+
+    Write-Output "V5_ECMA376_SCHEMA_ATTRIBUTE_AUDIT=COMPLETE"
+    Write-Output "ECMA376_PART4_ARCHIVE_SHA256=VERIFIED"
+    Write-Output ("TRANSITIONAL_XSD_FILES_LOADED=" + $schemaFiles.Count)
+    Write-Output ("WORKSHEET_PARTS_READONLY=" + $worksheetCount)
+    Write-Output "MATCHED_FIELDS=21"
+    Write-Output ("ECMA_SCHEMA_DECLARED_AND_VALID=" + $declaredValid)
+    Write-Output ("ECMA_SCHEMA_DECLARED_BUT_VALUE_INVALID=" + $declaredInvalid)
+    Write-Output ("ECMA_SCHEMA_DECLARED_VALIDITY_UNKNOWN=" + $declaredValidityUnknown)
+    Write-Output ("NO_DECLARATION_OR_WILDCARD=" + $notDeclaredOrWildcard)
+    Write-Output ("SCHEMA_INFO_UNAVAILABLE=" + $schemaInfoUnavailable)
+    Write-Output ("WORKSHEETS_WITH_SCHEMA_ERRORS=" + $worksheetSchemaErrors)
+    Write-Output "ALL_FINDINGS_REMAIN_NOT_CLEARED=YES"
+    Write-Output "PRIVATE_XML_NAMES_PRINTED=NO"
+    Write-Output "MATCHED_VALUES_PRINTED=NO"
+    Write-Output "WORKBOOK_SAVED=NO"
+    Write-Output "MACROS_EXECUTED=NO"
+    Write-Output "SOURCE_HASH_UNCHANGED=YES"
+    Write-Output "PRIVACY_ACCEPTANCE=NO"
+    Write-Output "OPERATIONAL_ACCEPTANCE=NO"
+}
+catch {
+    $message = $_.Exception.Message
+    if ($message -like "SAFETY STOP:*") {
+        Write-Output "V5_ECMA376_SCHEMA_ATTRIBUTE_AUDIT=SAFETY_STOP"
+        Write-Output ("REASON_CODE=" + $message.Substring("SAFETY STOP: ".Length))
+    }
+    else {
+        Write-Output "V5_ECMA376_SCHEMA_ATTRIBUTE_AUDIT=SAFETY_STOP"
+        Write-Output ("REASON_CODE=" + $_.Exception.GetType().Name)
+    }
+    Write-Output "PRIVACY_ACCEPTANCE=NO"
+    Write-Output "OPERATIONAL_ACCEPTANCE=NO"
+    exit 2
+}
+finally {
+    if ($null -ne $workbookArchive) { $workbookArchive.Dispose() }
+    if ($null -ne $innerArchive) { $innerArchive.Dispose() }
+    if ($null -ne $memory) { $memory.Dispose() }
+    if ($null -ne $outerArchive) { $outerArchive.Dispose() }
+    if ($null -ne $innerEntryStream) { $innerEntryStream.Dispose() }
+    if ($null -ne $downloadPath -and (Test-Path -LiteralPath $downloadPath)) {
+        Remove-Item -LiteralPath $downloadPath -Force
+    }
+    if ($null -ne $stagingPath -and (Test-Path -LiteralPath $stagingPath)) {
+        Remove-Item -LiteralPath $stagingPath -Recurse -Force
+    }
+}
