@@ -26,6 +26,7 @@ from openpyxl import load_workbook
 from rehab_core.programme_mapping import parse_clock
 from rehab_core.day_patterns import parse_day_pattern
 from rehab_excel.application_contract import assert_application_contract
+from rehab_excel.daily_change_ledger_in_place_vba import HEADERS as DAILY_CHANGE_LEDGER_HEADERS
 from rehab_excel.afternoon_slots_source import (
     SHEET_NAME as AFTERNOON_SHEET, HEADERS as AFTERNOON_HEADERS,
 )
@@ -196,6 +197,18 @@ def assert_clean_native_demo_shell(intake: str | Path) -> None:
             ):
                 if _nonempty(row):
                     raise TrialDemoNativeSeedError("Demo shell contains old treatments")
+            # Empty rows alone do not prove a compatible ledger schema.
+            # This is a structural safety gate, NOT embedded-VBA approval.
+            if "DAILY_CHANGE_LEDGER" in wb.sheetnames:
+                ledger = wb["DAILY_CHANGE_LEDGER"]
+                actual_headers = tuple(
+                    ledger.cell(1, col).value
+                    for col in range(1, max(ledger.max_column, len(DAILY_CHANGE_LEDGER_HEADERS)) + 1)
+                )
+                if actual_headers != DAILY_CHANGE_LEDGER_HEADERS:
+                    raise TrialDemoNativeSeedError(
+                        "Demo shell DAILY_CHANGE_LEDGER header contract mismatch"
+                    )
             # A clean practice seed cannot inherit hidden/old operational
             # bookings, student assignments or previous daily decisions.
             old_operational_sources = (
