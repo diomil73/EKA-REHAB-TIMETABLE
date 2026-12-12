@@ -449,3 +449,41 @@ Commits:
 GitHub Actions run 48993160499 on code/test HEAD 8a7f15c550406e5ac5fb5de4adad8f553060af97: all four jobs passed (Windows and Ubuntu synthetic safety; Windows and Ubuntu full regression). Ubuntu full regression: 3,645 passed, 1 skipped, 29 warnings. Windows full regression also passed. CI validates code, static safety contracts and PowerShell parsing; it does not execute the private workbook audit.
 
 Next operator-PC action: fast-forward to the latest branch tip (including this documentation update), rerun the same read-only ECMA audit, and return only the aggregate console output. The workbook must remain unchanged, macros disabled/not run, and all privacy / operational acceptance gates remain NO.
+
+## 2026-12-12 — Office extension namespace finding and Microsoft schema-catalog probe
+
+Operator-PC result from the aggregate-only ECMA audit at the prior code checkpoint:
+
+```text
+SCHEMA_VALIDATION_ERROR_EVENTS_TOTAL=3169
+SCHEMA_VALIDATION_WARNING_EVENTS_TOTAL=0
+SCHEMA_VALIDATION_ERROR_SOURCE_ATTRIBUTE=3167
+SCHEMA_VALIDATION_ERROR_SOURCE_ELEMENT=2
+SCHEMA_VALIDATION_ERROR_SOURCE_OTHER_OR_NULL=0
+SCHEMA_VALIDATION_ERRORS_ON_MATCHED_ATTRIBUTES=32
+MATCHED_ATTRIBUTE_NAMESPACE_EMPTY=0
+MATCHED_ATTRIBUTE_NAMESPACE_SPREADSHEETML=0
+MATCHED_ATTRIBUTE_NAMESPACE_OPENXML_STANDARD_OTHER=0
+MATCHED_ATTRIBUTE_NAMESPACE_MICROSOFT_OFFICE_EXTENSION=21
+MATCHED_ATTRIBUTE_NAMESPACE_OTHER=0
+WORKBOOK_SAVED=NO
+MACROS_EXECUTED=NO
+SOURCE_HASH_UNCHANGED=YES
+PRIVACY_ACCEPTANCE=NO
+OPERATIONAL_ACCEPTANCE=NO
+AUDIT_EXIT_CODE=0
+```
+
+Interpretation: all 21 distinct flagged worksheet attributes use Microsoft Office extension namespaces, outside the ECMA SpreadsheetML namespace currently loaded. There are 32 validation error events directly associated with the flagged attributes. The 3,169 total validation events are predominantly attribute-level and cannot be treated as 3,169 privacy findings; most relate to unsupported extension attributes outside the ECMA schema set. This does not clear the 21 findings. It explains why ECMA-only SchemaInfo did not resolve them.
+
+External standard research found the Microsoft Open Specifications [MS-XLSX] Appendix A explicitly publishes W3C XML schemas for Excel SpreadsheetML extensions, including multiple Microsoft Office extension namespaces. The Appendix A index lists 45 schema namespaces; the [MS-XLSX] specification itself describes these as extensions to ISO/IEC 29500 SpreadsheetML and provides the extension schema catalog. Sources: Microsoft Learn MS-XLSX Appendix A (schema list and statement that full W3C schemas are provided) and MS-XLSX specification page (published version 31.0 dated 2026-11-18). The ECMA-376 audit did not include this Microsoft extension schema catalog.
+
+Added a privacy-safe catalog-mapping stage to the same read-only audit. It compares each of the 21 matched attribute namespace URIs locally against the 45 public namespace identifiers from the MS-XLSX Appendix A index. Console output contains only opaque catalog IDs (MSXLSX_01 through MSXLSX_45), counts, and unmatched totals; it does not print private XML names, namespace URIs, values, or file paths. This is a namespace identification step only, not a declaration/type validation and not privacy clearance. Once the nonzero catalog IDs are known, the next diagnostic can be limited to the exact Microsoft extension schema(s) relevant to the flagged attributes.
+
+Code/test commits:
+- de19e932625a51c1f97c133f9ef2f861ce5b1181 — MS-XLSX 45-namespace catalog mapping.
+- ccc3740f8415326d94a17ed5b21ae75360ba0766 — privacy-safe mapping test.
+
+GitHub Actions run 48994540184 is validating the code/test change on Windows and Ubuntu. Ubuntu synthetic safety passed; Ubuntu full regression passed (3,646 passed, 1 skipped, 29 warnings). Both Windows jobs were still running when this note was prepared. Do not sync/run this updated probe until Windows full regression also passes.
+
+Next operator-PC action after CI success: fast-forward to the verified branch tip and rerun the same read-only audit. Return the aggregate output including the nonzero MATCHED_MSXLSX_NN counts. Keep all four private groups UNKNOWN_REQUIRES_REVIEW / NOT_CLEARED. Workbook remains unchanged; no macros; privacy and operational acceptance remain NO.
