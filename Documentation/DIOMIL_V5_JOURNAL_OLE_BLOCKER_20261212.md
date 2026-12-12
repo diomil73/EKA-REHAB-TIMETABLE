@@ -91,3 +91,40 @@ NAVIGATION_AUDIT_EXIT_CODE=0
 This confirms the two expected `THERAPIST_HISTORY_REPORT` shape-button bindings and visibility via native Excel COM read-only. It does **not** prove click execution, runtime navigation, form functionality, privacy clearance, journal integration, or full demo readiness. The scope is closed GREEN; **do not repeat absent a relevant workbook or contract change**.
 
 Next parallel, non-mutating delivery work: investigate other distinct workbook UI surfaces and package privacy proof. Journal UserForm OLE differences remain unresolved. No clinical/patient writes, no Apply/Restore/Grouped Save, no distribution of private XLSM. Acceptance remains **8/72**, D01.1 **IN_PROGRESS / NOT PASSED**.
+
+## 2026-12-12 — Ledger candidate deep-package privacy scan: REVIEW_REQUIRED
+
+Actual operator read-only `Python/tools/inspect_h10_v5_deep_package_readonly.py` result for the SHA-pinned private ledger-only candidate:
+
+```text
+H10_V5_DEEP_PACKAGE_AUDIT=REVIEW_REQUIRED
+XML_PARTS_PARSED=66
+OPAQUE_PARTS_REQUIRING_REVIEW=3
+TEXTUAL_SENSITIVE_FINDINGS=44
+COUNT_WORKSHEETS=34
+COUNT_SHARED_STRINGS=1
+COUNT_CHARTS=3
+COUNT_DRAWINGS=13
+COUNT_COMMENTS=0
+COUNT_PIVOT=0
+COUNT_NAMES_AND_PROPERTIES=3
+COUNT_EXTERNAL_AND_CONNECTIONS=0
+COUNT_CUSTOM_XML=0
+COUNT_VBA=1
+COUNT_EMBEDDINGS=0
+COUNT_MEDIA=0
+COUNT_RELATIONSHIPS=2
+COUNT_OTHER_XML=12
+COUNT_OTHER_BINARY=0
+INPUT_UNCHANGED=YES
+WORKBOOK_SAVED=NO
+MACROS_EXECUTED=NO
+PRIVACY_ACCEPTANCE=NO
+OPERATIONAL_ACCEPTANCE=NO
+SOURCE_HASH_UNCHANGED=YES
+DEEP_PACKAGE_EXIT_CODE=0
+```
+
+**Interpretation:** `exit 0` means a completed structural scan, **not** privacy clearance. The 44 are XML text/attribute fields matching at least one broad contact/identifier-shaped detector; they are neither 44 proven patients nor necessarily 44 real personal data values. The 3 opaque ZIP members require independent binary inspection, including embedded VBA; never publicly upload the XLSM or any matched content.
+
+New focused next probe: `Python/tools/classify_private_v5_xml_privacy_findings_readonly.py`, comparing the same SHA-pinned input and reporting **only category x email/phone-like/identifier-like counts** while reusing the strict ZIP/OPC scanner. No actual values, file paths or VBA contents are emitted. This further classification does not mark values harmless and never authorizes privacy or operational acceptance.
