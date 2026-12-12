@@ -72,7 +72,7 @@ def test_powershell_parser_accepts_script_when_host_is_available(tmp_path):
         "[System.Management.Automation.Language.Parser]::ParseFile("
         "$env:DIOMIL_PS_SCRIPT,[ref]$tokens,[ref]$errors) | Out-Null; "
         "if ($errors.Count -gt 0) { "
-        "$errors | ForEach-Object { Write-Output (("{0}:{1}:{2}" -f $_.Extent.StartLineNumber, $_.Extent.StartColumnNumber, $_.ErrorId)) }; exit 1 }"
+        '$errors | ForEach-Object { Write-Output (("{0}:{1}:{2}" -f $_.Extent.StartLineNumber, $_.Extent.StartColumnNumber, $_.ErrorId)) }; exit 1 }'
     )
     result = subprocess.run(
         [executable, "-NoProfile", "-Command", command],
