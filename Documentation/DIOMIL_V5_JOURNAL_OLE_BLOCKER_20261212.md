@@ -349,3 +349,29 @@ Added a static regression test that enforces root-only schema registration and c
 GitHub Actions run `48990636777`: Ubuntu full regression and both synthetic safety jobs completed successfully; Windows full regression was still running at the time of this note. These CI checks do not execute the audit against the private workbook. Operator-PC rerun remains required. Privacy and operational acceptance remain NO.
 
 Follow-up: GitHub Actions run `48990636777` completed successfully on code/test commit `19231ba1cfe7b181e6a8b5a12a7bd62c63e46400`; all four jobs passed, including Windows full regression. The later documentation-only commit does not change the tested script or tests.
+
+## Follow-up — root-only XSD registration also fails (2026-12-12)
+
+Operator reran the corrected audit at HEAD `dbc13fab5ee098daddb45334c9b3aca5297bbe47`. Git fast-forward and preservation checks passed, but the schema load still stopped:
+
+```text
+FAILURE_STAGE=add_spreadsheet_root_schema
+EXCEPTION_CLASS=MethodInvocationException
+ROOT_CAUSE_CLASS=XmlSchemaException
+REASON_CODE=UNEXPECTED_METHOD_OR_RUNTIME_FAILURE
+WORKBOOK_SAVED=NO
+MACROS_EXECUTED=NO
+PRIVACY_ACCEPTANCE=NO
+OPERATIONAL_ACCEPTANCE=NO
+AUDIT_EXIT_CODE=2
+```
+
+This disproves the earlier duplicate-registration explanation as a sufficient fix. The failure is still before the candidate workbook package is opened. Do not treat it as a workbook finding or privacy clearance.
+
+Added a narrowly scoped diagnostic around the public ECMA root XSD load. On the next run it reports only the public XSD source filename, line, position, and schema exception message, with local staging/private-root paths redacted. The private workbook is not opened until after this stage. No private workbook XML names or matched values are emitted. This is diagnostic instrumentation only; no change to the workbook, macros, journal, Apply/Restore, or acceptance gates.
+
+Commits:
+- `753a9c9025ad51a97fb6b67b17aac9bf8dfcfa33` — public-XSD-only failure detail.
+- `74ee5c3b6c6fbc2a7ca8ff2d68993c8d25793f81` — regression test for safe diagnostics.
+
+Next required evidence: rerun on the operator PC after fast-forward, then inspect the sanitized schema filename/line/message. Privacy and operational acceptance remain NO.
