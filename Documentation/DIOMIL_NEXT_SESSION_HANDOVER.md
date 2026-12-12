@@ -1303,3 +1303,31 @@ Added `Python/tools/review_private_v5_uid_parent_contexts_local.py` and `Tests/t
 Exact GitHub Actions run **49001229468**, commit `1e29f7b4ad72da2fd7fcc46bf53e712a6e97a6a8`: **4/4 SUCCESS**. Windows full regression **3,649 passed / 30 warnings**; Ubuntu **3,648 passed / 1 skipped / 29 warnings**; synthetic safety both OS SUCCESS. Documentation follow-up commit `85c1d63142cc3bff969edbab0ff62aece25bdcdf` also passed 4/4 in run **49001229468**. This is code/CI validation only, not a private PC run and not privacy acceptance.
 
 **Current next PC-only task remains the one already identified, not another scanner:** metadata-only inventory of XLSM files in private DIOMIL and known preview folders (filename, size, last-write time, SHA-256 only; do not open files or expose clinical content). Reconcile the actual approved `--shell` supplied to `prepare_real_data_practice_demo.py` with its recorded hash/provenance. Do not assume V5 is the canonical intake shell: it is an intermediate candidate from an OLE-restored preview and its ledger module identity mismatch does not prove the actual `--shell` is wrong. After identifying the exact shell, inspect only that shell read-only with macros disabled. No module replacement, Save, Restore, Apply, S–X comparison, or clinical writes. Acceptance remains **8/72**, D01.1 IN_PROGRESS / NOT PASSED, privacy and operational acceptance NO.
+
+
+### 2026-12-12 — PC-only metadata inventory to identify the actual private demo --shell
+
+The V5/S–X ledger mismatch is not the next investigation target until the actual operator-selected `--shell` is identified. Added `Python/tools/inventory_private_diomil_xlsm_metadata.py` and `Tests/test_inventory_private_diomil_xlsm_metadata.py`. It recursively inventories only XLSM filenames, byte sizes, modification timestamps and SHA-256 under the private DIOMIL directory and repository `Excel/previews`; it does not open Excel, parse XLSM ZIP/XML, inspect cells, read VBA, or modify files. It optionally scans PowerShell PSReadLine history for the most recent literal `--shell` argument and outputs only the basename, never the command/path. The output lists only basenames, not directory paths.
+
+CI validation: commit `1516ac397639a3c2e4f134f712e66d3351688fb1`, Actions run **49010843141**, 4/4 SUCCESS: Windows **3,651 passed / 31 warnings**; Ubuntu **3,650 passed / 1 skipped / 31 warnings**; synthetic safety both OS SUCCESS. The final output-privacy adjustment (basename instead of relative path) is commit `84e2b640e88ee780d0327457bebdaf13f539b214`; exact-head Actions run **49010979972** has Ubuntu full regression and both synthetic jobs SUCCESS, with Windows full regression still IN_PROGRESS at checkpoint time. Do not claim final-head 4/4 until that job completes.
+
+**PC action (after syncing latest branch):**
+```powershell
+$repo = Join-Path $HOME 'Documents\GitHub\EKA-REHAB-TIMETABLE'
+$privateRoot = Join-Path $HOME 'Documents\DIOMIL_PRIVATE'
+$previewRoot = Join-Path $repo 'Excel\previews'
+$history = $null
+if (Get-Command Get-PSReadLineOption -ErrorAction SilentlyContinue) {
+    $history = (Get-PSReadLineOption).HistorySavePath
+}
+$env:PYTHONPATH = Join-Path $repo 'Python'
+$script = Join-Path $repo 'Python\tools\inventory_private_diomil_xlsm_metadata.py'
+$args = @('--private-root', $privateRoot, '--preview-root', $previewRoot)
+if ($history -and (Test-Path -LiteralPath $history)) { $args += @('--history', $history) }
+python $script @args
+'INVENTORY_EXIT_CODE=' + $LASTEXITCODE
+```
+
+Return the complete output. It contains only file metadata and basenames; if any basename itself contains a patient/person name, redact that basename but retain its ITEM number, root label, size, timestamp and SHA-256. Do not upload workbooks, open any XLSM, or run ledger diagnostics yet. Compare the inventory to known source SHA256 `444D99C7...` and V5 candidate SHA256 `dbe6faaf...`; reconcile any history `--shell` basename. If the history reports `$variable` or NOT_FOUND, metadata inventory plus the actual invocation context is still needed. After identifying the exact intake shell by provenance, inspect only that exact file ReadOnly with macros disabled.
+
+No change to acceptance: **8/72**, D01.1 IN_PROGRESS / NOT PASSED, privacy and operational acceptance NO. No Save, module replacement, Restore, Apply, S–X comparison or clinical write.
