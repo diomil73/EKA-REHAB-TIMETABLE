@@ -70,3 +70,73 @@ def test_readonly_contract_disables_macros_before_open():
     opened = source.index("excel.Workbooks.Open(")
     assert security < opened
     assert "ReadOnly=True" in source[opened:]
+
+
+def test_ledger_identity_accepts_only_approved_embedded_source():
+    from rehab_excel.application_contract import _assert_ledger_module_identity
+    from rehab_excel.daily_change_ledger_in_place_vba import VBA_CODE
+
+    class CodeModule:
+        CountOfLines = len(VBA_CODE.splitlines())
+
+        def Lines(self, first, count):
+            assert first == 1
+            assert count == self.CountOfLines
+            return VBA_CODE.replace("\n", "\r\n") + "\r\n"
+
+    class Component:
+        CodeModule = CodeModule()
+
+    class Components:
+        def Item(self, name):
+            assert name == "modDailyChangeLedger"
+            return Component()
+
+    class Project:
+        VBComponents = Components()
+
+    _assert_ledger_module_identity(Project())
+
+
+def test_ledger_identity_rejects_stale_embedded_source():
+    import pytest
+    from rehab_excel.application_contract import (
+        ApplicationContractError, _assert_ledger_module_identity,
+    )
+
+    class CodeModule:
+        CountOfLines = 1
+
+        def Lines(self, first, count):
+            return "Option Explicit"
+
+    class Component:
+        CodeModule = CodeModule()
+
+    class Components:
+        def Item(self, name):
+            return Component()
+
+    class Project:
+        VBComponents = Components()
+
+    with pytest.raises(ApplicationContractError, match="identity mismatch"):
+        _assert_ledger_module_identity(Project())
+
+
+def test_ledger_identity_rejects_uninspectable_vba_without_leaking_com_error():
+    import pytest
+    from rehab_excel.application_contract import (
+        ApplicationContractError, _assert_ledger_module_identity,
+    )
+
+    class Components:
+        def Item(self, name):
+            raise RuntimeError("PRIVATE_PATH_OR_SOURCE_MUST_NOT_LEAK")
+
+    class Project:
+        VBComponents = Components()
+
+    with pytest.raises(ApplicationContractError, match="Could not verify embedded ledger VBA identity") as error:
+        _assert_ledger_module_identity(Project())
+    assert "PRIVATE_PATH_OR_SOURCE_MUST_NOT_LEAK" not in str(error.value)
