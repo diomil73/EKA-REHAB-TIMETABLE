@@ -206,12 +206,21 @@ try {
     $stage = "create_schema_set"
     $schemaSet = New-Object System.Xml.Schema.XmlSchemaSet
     $schemaSet.XmlResolver = New-Object System.Xml.XmlUrlResolver
-    foreach ($schemaFile in $schemaFiles) {
-        $stage = "add_schema_to_schema_set"
-        [void]$schemaSet.Add($null, $schemaFile.FullName)
+    # Add only the SpreadsheetML root. XmlSchemaSet resolves its imports recursively
+    # through the preflight-checked local schemaLocation files. Adding every imported
+    # dependency again duplicates schemas already loaded by the resolver and can raise
+    # XmlSchemaException during Add().
+    $rootSchema = @($schemaFiles | Where-Object { $_.Name -eq "sml.xsd" })
+    if ($rootSchema.Count -ne 1) {
+        Stop-Safe "spreadsheet_root_schema_missing_or_ambiguous"
     }
+    $stage = "add_spreadsheet_root_schema"
+    [void]$schemaSet.Add($null, $rootSchema[0].FullName)
     $stage = "compile_transitional_schema_set"
     $schemaSet.Compile()
+    if ($schemaSet.Count -lt $requiredSchemaNames.Count) {
+        Stop-Safe "transitional_schema_dependency_closure_incomplete"
+    }
 
     $detectors = @{
         email = [regex]::new('(?i)\b[A-Z0-9._%+-]+@[A-Z0-9.-]+\.[A-Z]{2,}\b')
@@ -325,7 +334,8 @@ try {
 
     Write-Output "V5_ECMA376_SCHEMA_ATTRIBUTE_AUDIT=COMPLETE"
     Write-Output "ECMA376_PART4_ARCHIVE_SHA256=VERIFIED"
-    Write-Output ("TRANSITIONAL_XSD_FILES_LOADED=" + $schemaFiles.Count)
+    Write-Output ("TRANSITIONAL_XSD_FILES_PREFLIGHTED=" + $schemaFiles.Count)
+    Write-Output ("TRANSITIONAL_XSD_SCHEMAS_RESOLVED=" + $schemaSet.Count)
     Write-Output ("WORKSHEET_PARTS_READONLY=" + $worksheetCount)
     Write-Output "MATCHED_FIELDS=21"
     Write-Output ("ECMA_SCHEMA_DECLARED_AND_VALID=" + $declaredValid)
