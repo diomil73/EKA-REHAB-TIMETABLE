@@ -259,7 +259,7 @@ def classify_native_provision_failure(error: NativeJournalProvisionError) -> tup
     import re
 
     message = str(error)
-    match = re.match(r"^Stage=([^;\\r\\n]+); cause=([A-Za-z_][A-Za-z_0-9]*); detail=", message)
+    match = re.match(r"^Stage=([^;\r\n]+); cause=([A-Za-z_][A-Za-z_0-9]*); detail=", message)
     if match is None:
         return "UNKNOWN_STAGE", "UNCLASSIFIED"
     stage, cause = match.groups()
