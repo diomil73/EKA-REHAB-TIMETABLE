@@ -487,3 +487,38 @@ Code/test commits:
 GitHub Actions run 48994540184 is validating the code/test change on Windows and Ubuntu. Ubuntu synthetic safety passed; Ubuntu full regression passed (3,646 passed, 1 skipped, 29 warnings). Both Windows jobs were still running when this note was prepared. Do not sync/run this updated probe until Windows full regression also passes.
 
 Next operator-PC action after CI success: fast-forward to the verified branch tip and rerun the same read-only audit. Return the aggregate output including the nonzero MATCHED_MSXLSX_NN counts. Keep all four private groups UNKNOWN_REQUIRES_REVIEW / NOT_CLEARED. Workbook remains unchanged; no macros; privacy and operational acceptance remain NO.
+
+## 2026-12-12 — MS-XLSX_15 maps to the data-validation UID definition
+
+The operator-PC aggregate run confirmed:
+
+```text
+MATCHED_MSXLSX_15=21
+MS_XLSX_APPENDIX_SCHEMA_NAMESPACE_MATCHES=21
+MS_XLSX_APPENDIX_SCHEMA_NAMESPACE_GROUPS=1
+MS_XLSX_APPENDIX_SCHEMA_NAMESPACE_UNMATCHED=0
+ALL_FINDINGS_REMAIN_NOT_CLEARED=YES
+WORKBOOK_SAVED=NO
+MACROS_EXECUTED=NO
+SOURCE_HASH_UNCHANGED=YES
+PRIVACY_ACCEPTANCE=NO
+OPERATIONAL_ACCEPTANCE=NO
+AUDIT_EXIT_CODE=0
+```
+
+Public Microsoft specification research identifies MSXLSX_15 as the 2014 revision namespace. The Microsoft MS-XLSX definition of CT_DataValidation (section 2.6.5) says that its `xr:uid` attribute is an ST_Guid and specifies a unique identifier associated with that data-validation rule; its schema fragment explicitly references `xr:uid`. The global `uid` declaration is defined in section 2.5.10 and section 5.15. This is a strong candidate explanation for the 21 worksheet matches, but the private attribute local names, parent element contexts, and values have not yet been verified against that definition. Do not claim that all 21 are CT_DataValidation UIDs until the next local aggregate-only check confirms it.
+
+Microsoft sources:
+- MS-XLSX CT_DataValidation (section 2.6.5), especially target namespace, unique-identifier description, and schema reference to xr:uid: https://learn.microsoft.com/en-us/openspecs/office_standards/ms-xlsx/89029dfc-1ca8-4ff9-afe0-46f9454d09c6
+- MS-XLSX uid (section 2.5.10), namespace and ST_Guid type: https://learn.microsoft.com/en-us/openspecs/office_standards/ms-xlsx/05198417-f8f7-4ee4-9678-59599f962c90
+- MS-XLSX section 5.15 full schema: https://learn.microsoft.com/en-us/openspecs/office_standards/ms-xlsx/5ba37a83-255b-4e2d-ae7b-b4d14d44ad3a
+
+Added aggregate-only private diagnostics to verify (without printing any private names or values): count of attributes in the 2014 revision namespace whose local name is `uid`, count of those whose parent is the public CT_DataValidation element, count of other contexts, and count of UID values matching / failing the ST_Guid lexical form. It also reports how many UID values triggered each existing privacy detector. These checks are diagnostic evidence only; even a complete schema match does not by itself clear a persistent unique identifier for privacy purposes.
+
+Code/test commits:
+- `932a63d82278ad1e0fab7f6f0c56e5ccfa2b76a4` — aggregate-only revision UID semantic diagnostics.
+- `db0f169220895ba1421877a70f923cfd7e3d00d5` — static regression contract.
+
+GitHub Actions validation for these commits is pending at the time of this note. Do not ask the operator to sync or execute until Windows and Ubuntu synthetic-safety and full-regression jobs all pass.
+
+Next step after CI green: rerun the same read-only audit at the verified branch tip and inspect only the new `MSXLSX15_*` aggregate counters. If the 21 fields are confirmed as `uid` on CT_DataValidation with valid ST_Guid lexical values, prepare an evidence-backed classification as standard Excel technical metadata / unique identifiers, while retaining a separate explicit privacy decision about persistence/linkability. No workbook edit, no macros, no privacy or operational acceptance.
