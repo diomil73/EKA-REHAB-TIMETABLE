@@ -281,6 +281,23 @@ try {
     $schemaInfoUnavailable = 0
     $worksheetSchemaErrors = 0
     $worksheetCount = 0
+    # Keep validation diagnostics aggregate-only. Never print messages, XML names,
+    # namespace URIs, source paths, or matched attribute values.
+    $validationStats = @{
+        error_events = 0
+        warning_events = 0
+        source_attribute = 0
+        source_element = 0
+        source_other_or_null = 0
+        matched_attribute_source = 0
+    }
+    $matchedNamespaceStats = @{
+        empty = 0
+        spreadsheetml = 0
+        openxml_standard_other = 0
+        microsoft_office_extension = 0
+        other = 0
+    }
 
     $stage = "open_candidate_package_readonly"
     $workbookArchive = [System.IO.Compression.ZipFile]::OpenRead($workbook)
@@ -314,11 +331,38 @@ try {
         $validationEvents = New-Object 'System.Collections.Generic.List[bool]'
         $handler = [System.Xml.Schema.ValidationEventHandler]{
             param($sender, $eventArgs)
-            $validationEvents.Add($eventArgs.Severity -eq [System.Xml.Schema.XmlSeverityType]::Error)
+            if ($eventArgs.Severity -eq [System.Xml.Schema.XmlSeverityType]::Error) {
+                $validationEvents.Add($true)
+                $validationStats["error_events"] = [int]$validationStats["error_events"] + 1
+                $sourceObject = $eventArgs.Exception.SourceObject
+                if ($sourceObject -is [System.Xml.XmlAttribute]) {
+                    $validationStats["source_attribute"] = [int]$validationStats["source_attribute"] + 1
+                    $sourceKey = ("{0}|{1}|{2}" -f $sourceObject.OwnerElement.LocalName.ToLowerInvariant(),
+                        $sourceObject.LocalName.ToLowerInvariant(), "phone_like")
+                    $sourceKeyEmail = ("{0}|{1}|{2}" -f $sourceObject.OwnerElement.LocalName.ToLowerInvariant(),
+                        $sourceObject.LocalName.ToLowerInvariant(), "email")
+                    $sourceKeyIdentifier = ("{0}|{1}|{2}" -f $sourceObject.OwnerElement.LocalName.ToLowerInvariant(),
+                        $sourceObject.LocalName.ToLowerInvariant(), "identifier_like")
+                    if ($expectedGroups.ContainsKey($sourceKey) -or
+                        $expectedGroups.ContainsKey($sourceKeyEmail) -or
+                        $expectedGroups.ContainsKey($sourceKeyIdentifier)) {
+                        $validationStats["matched_attribute_source"] = [int]$validationStats["matched_attribute_source"] + 1
+                    }
+                }
+                elseif ($sourceObject -is [System.Xml.XmlElement]) {
+                    $validationStats["source_element"] = [int]$validationStats["source_element"] + 1
+                }
+                else {
+                    $validationStats["source_other_or_null"] = [int]$validationStats["source_other_or_null"] + 1
+                }
+            }
+            else {
+                $validationStats["warning_events"] = [int]$validationStats["warning_events"] + 1
+            }
         }
         $stage = "validate_worksheet_against_ecma_schema"
         $document.Validate($handler)
-        if (@($validationEvents | Where-Object { $_ }).Count -gt 0) {
+        if ($validationEvents.Count -gt 0) {
             $worksheetSchemaErrors++
         }
 
@@ -332,6 +376,22 @@ try {
                     if (-not $expectedGroups.ContainsKey($key)) { continue }
 
                     $observed[$key]++
+                    $attributeNamespace = [string]$attribute.NamespaceURI
+                    if ([string]::IsNullOrEmpty($attributeNamespace)) {
+                        $matchedNamespaceStats["empty"] = [int]$matchedNamespaceStats["empty"] + 1
+                    }
+                    elseif ($attributeNamespace -ceq "http://schemas.openxmlformats.org/spreadsheetml/2006/main") {
+                        $matchedNamespaceStats["spreadsheetml"] = [int]$matchedNamespaceStats["spreadsheetml"] + 1
+                    }
+                    elseif ($attributeNamespace.StartsWith("http://schemas.openxmlformats.org/", [StringComparison]::Ordinal)) {
+                        $matchedNamespaceStats["openxml_standard_other"] = [int]$matchedNamespaceStats["openxml_standard_other"] + 1
+                    }
+                    elseif ($attributeNamespace.StartsWith("http://schemas.microsoft.com/office/", [StringComparison]::Ordinal)) {
+                        $matchedNamespaceStats["microsoft_office_extension"] = [int]$matchedNamespaceStats["microsoft_office_extension"] + 1
+                    }
+                    else {
+                        $matchedNamespaceStats["other"] = [int]$matchedNamespaceStats["other"] + 1
+                    }
                     try {
                         $stage = "inspect_matched_attribute_schema_info"
                         $info = $attribute.SchemaInfo
@@ -388,6 +448,17 @@ try {
     Write-Output ("NO_DECLARATION_OR_WILDCARD=" + $notDeclaredOrWildcard)
     Write-Output ("SCHEMA_INFO_UNAVAILABLE=" + $schemaInfoUnavailable)
     Write-Output ("WORKSHEETS_WITH_SCHEMA_ERRORS=" + $worksheetSchemaErrors)
+    Write-Output ("SCHEMA_VALIDATION_ERROR_EVENTS_TOTAL=" + $validationStats["error_events"])
+    Write-Output ("SCHEMA_VALIDATION_WARNING_EVENTS_TOTAL=" + $validationStats["warning_events"])
+    Write-Output ("SCHEMA_VALIDATION_ERROR_SOURCE_ATTRIBUTE=" + $validationStats["source_attribute"])
+    Write-Output ("SCHEMA_VALIDATION_ERROR_SOURCE_ELEMENT=" + $validationStats["source_element"])
+    Write-Output ("SCHEMA_VALIDATION_ERROR_SOURCE_OTHER_OR_NULL=" + $validationStats["source_other_or_null"])
+    Write-Output ("SCHEMA_VALIDATION_ERRORS_ON_MATCHED_ATTRIBUTES=" + $validationStats["matched_attribute_source"])
+    Write-Output ("MATCHED_ATTRIBUTE_NAMESPACE_EMPTY=" + $matchedNamespaceStats["empty"])
+    Write-Output ("MATCHED_ATTRIBUTE_NAMESPACE_SPREADSHEETML=" + $matchedNamespaceStats["spreadsheetml"])
+    Write-Output ("MATCHED_ATTRIBUTE_NAMESPACE_OPENXML_STANDARD_OTHER=" + $matchedNamespaceStats["openxml_standard_other"])
+    Write-Output ("MATCHED_ATTRIBUTE_NAMESPACE_MICROSOFT_OFFICE_EXTENSION=" + $matchedNamespaceStats["microsoft_office_extension"])
+    Write-Output ("MATCHED_ATTRIBUTE_NAMESPACE_OTHER=" + $matchedNamespaceStats["other"])
     Write-Output "ALL_FINDINGS_REMAIN_NOT_CLEARED=YES"
     Write-Output "PRIVATE_XML_NAMES_PRINTED=NO"
     Write-Output "MATCHED_VALUES_PRINTED=NO"
