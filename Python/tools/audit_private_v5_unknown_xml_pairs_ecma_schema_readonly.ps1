@@ -28,6 +28,10 @@ $innerEntryStream = $null
 $downloadCreated = $false
 $stagingCreated = $false
 $stage = "initial_preflight"
+$schemaFailureSource = $null
+$schemaFailureLine = 0
+$schemaFailurePosition = 0
+$schemaFailureMessage = $null
 
 try {
     if (-not (Test-Path -LiteralPath $privateRoot -PathType Container)) {
@@ -215,7 +219,36 @@ try {
         Stop-Safe "spreadsheet_root_schema_missing_or_ambiguous"
     }
     $stage = "add_spreadsheet_root_schema"
-    [void]$schemaSet.Add($null, $rootSchema[0].FullName)
+    try {
+        [void]$schemaSet.Add($null, $rootSchema[0].FullName)
+    }
+    catch {
+        # At this point only public ECMA XSD files have been read; the private
+        # workbook package has not been opened. Capture schema-only diagnostics.
+        $schemaException = $_.Exception
+        while ($null -ne $schemaException.InnerException) {
+            $schemaException = $schemaException.InnerException
+        }
+        if ($schemaException -is [System.Xml.Schema.XmlSchemaException]) {
+            if (-not [string]::IsNullOrWhiteSpace($schemaException.SourceUri)) {
+                try {
+                    $schemaFailureSource = [System.IO.Path]::GetFileName(([Uri]$schemaException.SourceUri).LocalPath)
+                }
+                catch {
+                    $schemaFailureSource = "SOURCE_URI_UNAVAILABLE"
+                }
+            }
+            $schemaFailureLine = [int]$schemaException.LineNumber
+            $schemaFailurePosition = [int]$schemaException.LinePosition
+            $schemaFailureMessage = [string]$schemaException.Message
+            foreach ($localPath in @($stagingPath, $privateRoot)) {
+                if (-not [string]::IsNullOrEmpty($localPath)) {
+                    $schemaFailureMessage = $schemaFailureMessage.Replace($localPath, "[LOCAL_PATH]")
+                }
+            }
+        }
+        throw
+    }
     $stage = "compile_transitional_schema_set"
     $schemaSet.Compile()
     if ($schemaSet.Count -lt $requiredSchemaNames.Count) {
@@ -365,6 +398,13 @@ catch {
     Write-Output ("EXCEPTION_CLASS=" + $caughtException.GetType().Name)
     if ($rootException.GetType().Name -ne $caughtException.GetType().Name) {
         Write-Output ("ROOT_CAUSE_CLASS=" + $rootException.GetType().Name)
+    }
+    if ($null -ne $schemaFailureMessage) {
+        Write-Output "SCHEMA_DIAGNOSTIC_SCOPE=PUBLIC_ECMA_XSD_ONLY"
+        Write-Output ("SCHEMA_FAILURE_SOURCE_FILE=" + $schemaFailureSource)
+        Write-Output ("SCHEMA_FAILURE_LINE=" + $schemaFailureLine)
+        Write-Output ("SCHEMA_FAILURE_POSITION=" + $schemaFailurePosition)
+        Write-Output ("SCHEMA_FAILURE_MESSAGE=" + $schemaFailureMessage)
     }
     if ($message -like "SAFETY STOP:*") {
         Write-Output ("REASON_CODE=" + $message.Substring("SAFETY STOP: ".Length))
