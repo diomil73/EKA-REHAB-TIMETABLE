@@ -14,6 +14,11 @@ from __future__ import annotations
 import argparse
 from collections import Counter
 from pathlib import Path
+import sys
+
+ROOT = Path(__file__).resolve().parents[2]
+if str(ROOT / 'Python') not in sys.path:
+    sys.path.insert(0, str(ROOT / 'Python'))
 
 from tools.review_private_v5_unknown_xml_pairs_local import load_report, SafetyStop
 
