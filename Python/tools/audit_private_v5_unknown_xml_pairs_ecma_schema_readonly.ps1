@@ -291,6 +291,56 @@ try {
         source_other_or_null = 0
         matched_attribute_source = 0
     }
+$msXlsxAppendixNamespaces = [ordered]@{
+        "MSXLSX_01" = "http://schemas.microsoft.com/office/excel/2006/main"
+        "MSXLSX_02" = "http://schemas.microsoft.com/office/drawing/2010/slicer"
+        "MSXLSX_03" = "http://schemas.microsoft.com/office/spreadsheetml/2010/11/main"
+        "MSXLSX_04" = "http://schemas.microsoft.com/office/spreadsheetml/2009/9/main"
+        "MSXLSX_05" = "http://schemas.microsoft.com/office/spreadsheetml/2009/9/ac"
+        "MSXLSX_06" = "http://schemas.microsoft.com/office/spreadsheetml/2011/1/ac"
+        "MSXLSX_07" = "http://schemas.microsoft.com/office/drawing/2012/timeslicer"
+        "MSXLSX_08" = "http://schemas.microsoft.com/office/excel/2010/spreadsheetDrawing"
+        "MSXLSX_09" = "http://schemas.microsoft.com/office/spreadsheetml/2010/11/ac"
+        "MSXLSX_10" = "http://schemas.microsoft.com/office/spreadsheetml/2014/11/main"
+        "MSXLSX_11" = "http://schemas.microsoft.com/office/spreadsheetml/2015/02/main"
+        "MSXLSX_12" = "http://schemas.microsoft.com/office/spreadsheetml/2016/revision10"
+        "MSXLSX_13" = "http://schemas.microsoft.com/office/spreadsheetml/2016/revision9"
+        "MSXLSX_14" = "http://schemas.microsoft.com/office/spreadsheetml/2016/revision6"
+        "MSXLSX_15" = "http://schemas.microsoft.com/office/spreadsheetml/2014/revision"
+        "MSXLSX_16" = "http://schemas.microsoft.com/office/spreadsheetml/2015/revision2"
+        "MSXLSX_17" = "http://schemas.microsoft.com/office/spreadsheetml/2016/revision3"
+        "MSXLSX_18" = "http://schemas.microsoft.com/office/spreadsheetml/2016/revision5"
+        "MSXLSX_19" = "http://schemas.microsoft.com/office/spreadsheetml/2016/pivotdefaultlayout"
+        "MSXLSX_20" = "http://schemas.microsoft.com/office/spreadsheetml/2017/richdata2"
+        "MSXLSX_21" = "http://schemas.microsoft.com/office/spreadsheetml/2017/richdata"
+        "MSXLSX_22" = "http://schemas.microsoft.com/office/spreadsheetml/2018/calcfeatures"
+        "MSXLSX_23" = "http://schemas.microsoft.com/office/spreadsheetml/2018/threadedcomments"
+        "MSXLSX_24" = "http://schemas.microsoft.com/office/spreadsheetml/2018/08/main"
+        "MSXLSX_25" = "http://schemas.microsoft.com/office/spreadsheetml/2017/dynamicarray"
+        "MSXLSX_26" = "http://schemas.microsoft.com/office/spreadsheetml/2019/namedsheetviews"
+        "MSXLSX_27" = "http://schemas.microsoft.com/office/spreadsheetml/2019/extlinksprops"
+        "MSXLSX_28" = "http://schemas.microsoft.com/office/spreadsheetml/2020/richdatawebimage"
+        "MSXLSX_29" = "http://schemas.microsoft.com/office/spreadsheetml/2020/pivotNov2020"
+        "MSXLSX_30" = "http://schemas.microsoft.com/office/spreadsheetml/2020/threadedcomments2"
+        "MSXLSX_31" = "http://schemas.microsoft.com/office/spreadsheetml/2020/richvaluerefresh"
+        "MSXLSX_32" = "http://schemas.microsoft.com/office/spreadsheetml/2022/pivotVersionInfo"
+        "MSXLSX_33" = "http://schemas.microsoft.com/office/spreadsheetml/2022/pivotRichData"
+        "MSXLSX_34" = "http://schemas.microsoft.com/office/spreadsheetml/2021/extlinks2021"
+        "MSXLSX_35" = "http://schemas.microsoft.com/office/spreadsheetml/2022/richvaluerel"
+        "MSXLSX_36" = "http://schemas.microsoft.com/office/spreadsheetml/2022/featurepropertybag"
+        "MSXLSX_37" = "http://schemas.microsoft.com/office/spreadsheetml/2023/msForms"
+        "MSXLSX_38" = "http://schemas.microsoft.com/office/spreadsheetml/2023/externalCodeService"
+        "MSXLSX_39" = "http://schemas.microsoft.com/office/spreadsheetml/2023/python"
+        "MSXLSX_40" = "http://schemas.microsoft.com/office/spreadsheetml/2023/pivot2023Calculation"
+        "MSXLSX_41" = "http://schemas.microsoft.com/office/spreadsheetml/2024/pivotAutoRefresh"
+        "MSXLSX_42" = "http://schemas.microsoft.com/office/spreadsheetml/2024/workbookCompatibilityVersion"
+        "MSXLSX_43" = "http://schemas.microsoft.com/office/spreadsheetml/2023/showDataTypeIcons"
+        "MSXLSX_44" = "http://schemas.microsoft.com/office/spreadsheetml/2025/externalCodeService2"
+        "MSXLSX_45" = "http://schemas.microsoft.com/office/spreadsheetml/2025/pivotDataSource"
+    }
+    $msXlsxAppendixNamespaceStats = @{}
+    foreach ($namespaceCode in $msXlsxAppendixNamespaces.Keys) { $msXlsxAppendixNamespaceStats[$namespaceCode] = 0 }
+    $msXlsxAppendixNamespaceUnmatched = 0
     $matchedNamespaceStats = @{
         empty = 0
         spreadsheetml = 0
@@ -377,6 +427,17 @@ try {
 
                     $observed[$key]++
                     $attributeNamespace = [string]$attribute.NamespaceURI
+                    $matchedPublishedNamespace = $false
+                    foreach ($namespaceCode in $msXlsxAppendixNamespaces.Keys) {
+                        if ($attributeNamespace -ceq [string]$msXlsxAppendixNamespaces[$namespaceCode]) {
+                            $msXlsxAppendixNamespaceStats[$namespaceCode] = [int]$msXlsxAppendixNamespaceStats[$namespaceCode] + 1
+                            $matchedPublishedNamespace = $true
+                            break
+                        }
+                    }
+                    if (-not $matchedPublishedNamespace) {
+                        $msXlsxAppendixNamespaceUnmatched++
+                    }
                     if ([string]::IsNullOrEmpty($attributeNamespace)) {
                         $matchedNamespaceStats["empty"] = [int]$matchedNamespaceStats["empty"] + 1
                     }
@@ -459,6 +520,19 @@ try {
     Write-Output ("MATCHED_ATTRIBUTE_NAMESPACE_OPENXML_STANDARD_OTHER=" + $matchedNamespaceStats["openxml_standard_other"])
     Write-Output ("MATCHED_ATTRIBUTE_NAMESPACE_MICROSOFT_OFFICE_EXTENSION=" + $matchedNamespaceStats["microsoft_office_extension"])
     Write-Output ("MATCHED_ATTRIBUTE_NAMESPACE_OTHER=" + $matchedNamespaceStats["other"])
+    $publishedNamespaceTotal = 0
+    $publishedNamespaceGroups = 0
+    foreach ($namespaceCode in $msXlsxAppendixNamespaces.Keys) {
+        $namespaceCount = [int]$msXlsxAppendixNamespaceStats[$namespaceCode]
+        $publishedNamespaceTotal += $namespaceCount
+        if ($namespaceCount -gt 0) {
+            $publishedNamespaceGroups++
+            Write-Output ("MATCHED_" + $namespaceCode + "=" + $namespaceCount)
+        }
+    }
+    Write-Output ("MS_XLSX_APPENDIX_SCHEMA_NAMESPACE_MATCHES=" + $publishedNamespaceTotal)
+    Write-Output ("MS_XLSX_APPENDIX_SCHEMA_NAMESPACE_GROUPS=" + $publishedNamespaceGroups)
+    Write-Output ("MS_XLSX_APPENDIX_SCHEMA_NAMESPACE_UNMATCHED=" + $msXlsxAppendixNamespaceUnmatched)
     Write-Output "ALL_FINDINGS_REMAIN_NOT_CLEARED=YES"
     Write-Output "PRIVATE_XML_NAMES_PRINTED=NO"
     Write-Output "MATCHED_VALUES_PRINTED=NO"
