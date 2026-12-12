@@ -17,7 +17,10 @@ PYTHON_ROOT = REPO_ROOT / "Python"
 if str(PYTHON_ROOT) not in sys.path:
     sys.path.insert(0, str(PYTHON_ROOT))
 
-from rehab_excel.application_contract import assert_application_contract
+from rehab_excel.application_contract import (
+    ApplicationContractError, REQUIRED_APP_COMPONENTS, REQUIRED_APP_SHEETS,
+    assert_application_contract,
+)
 from rehab_excel.trial_demo_native_seed import assert_clean_native_demo_shell
 
 EXPECTED_SOURCE_SHA = "dbe6faafc87548502afa58a0d095b419f7a209f3c1e69e75d66ed04921eef958"
@@ -75,6 +78,34 @@ def inspect_packages(original: Path, candidate: Path) -> tuple[int, int]:
         raise CandidateVerificationError("unreadable_office_package") from None
 
 
+def classify_application_contract_error(error: ApplicationContractError) -> tuple[str, str]:
+    """Expose only predetermined schema/module identifiers, never COM paths/data."""
+    message = str(error)
+    component_prefix = (
+        "Workbook is not a complete application artifact; missing VBA component(s): "
+    )
+    sheet_prefix = (
+        "Workbook is not a complete application artifact; missing required sheet(s): "
+    )
+    if message.startswith(component_prefix):
+        names = tuple(part.strip() for part in message[len(component_prefix):].split(","))
+        if names and all(name in REQUIRED_APP_COMPONENTS for name in names):
+            return "MISSING_REQUIRED_VBA_COMPONENTS", ",".join(names)
+    if message.startswith(sheet_prefix):
+        names = tuple(part.strip() for part in message[len(sheet_prefix):].split(","))
+        if names and all(name in REQUIRED_APP_SHEETS for name in names):
+            return "MISSING_REQUIRED_SHEETS", ",".join(names)
+    known = {
+        "Workbook has no VBA project": "MISSING_VBA_PROJECT",
+        "Could not inspect VBA components. Enable Trust access to the VBA project object model.": "VBA_OBJECT_MODEL_UNAVAILABLE",
+        "Could not verify embedded ledger VBA identity": "LEDGER_MODULE_READBACK_UNAVAILABLE",
+        "Embedded DAILY_CHANGE_LEDGER VBA source identity mismatch": "LEDGER_MODULE_IDENTITY_MISMATCH",
+        "Workbook is not a complete application artifact; OUTPATIENT_SCHEDULE header schema is invalid": "OUTPATIENT_HEADER_MISMATCH",
+        "Workbook is not a complete application artifact; DAILY_CHANGE_LEDGER header schema is invalid": "LEDGER_HEADER_MISMATCH",
+    }
+    return known.get(message, "UNCLASSIFIED_APPLICATION_CONTRACT_FAILURE"), "NONE"
+
+
 def verify(source: Path, candidate: Path, private_root: Path) -> int:
     if sys.platform != "win32":
         raise CandidateVerificationError("native_windows_excel_required")
@@ -115,13 +146,16 @@ def main() -> int:
     try:
         return verify(args.source, args.candidate, args.private_root)
     except Exception as exc:
-        # Never output exception details; they may contain clinical values/paths.
-        if isinstance(exc, CandidateVerificationError):
-            reason = str(exc)
+        # Never output exception text unless mapped to fixed, non-clinical tokens.
+        if isinstance(exc, ApplicationContractError):
+            reason, detail = classify_application_contract_error(exc)
+        elif isinstance(exc, CandidateVerificationError):
+            reason, detail = str(exc), "NONE"
         else:
-            reason = type(exc).__name__
+            reason, detail = type(exc).__name__, "NONE"
         print("V5_LEDGER_CANDIDATE_VERIFY=SAFETY_STOP")
         print("REASON_CODE=" + reason)
+        print("SAFE_CONTRACT_DETAIL=" + detail)
         print("PRIVACY_ACCEPTANCE=NO")
         print("OPERATIONAL_ACCEPTANCE=NO")
         return 2
