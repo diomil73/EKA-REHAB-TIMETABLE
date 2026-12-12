@@ -396,3 +396,36 @@ def test_private_provider_schedule_preserves_inpatient_outpatient_shared_gate():
     )
     assert merged.patients == 3
     assert merged.weekday_slot_count == 3
+
+
+def test_empty_modern_ledger_headers_pass_readonly_shell_gate(tmp_path):
+    from rehab_excel.daily_change_ledger_in_place_vba import HEADERS
+    path = _blank_shell(tmp_path)
+    wb = load_workbook(path, keep_vba=True)
+    wb.create_sheet("DAILY_CHANGE_LEDGER").append(HEADERS)
+    wb.save(path)
+    wb.close()
+    original = path.read_bytes()
+    assert_clean_native_demo_shell(path)
+    assert path.read_bytes() == original
+
+
+@pytest.mark.parametrize("headers", [
+    ("ChangeID", "Date", "Incorrect"),
+    ("ChangeID", "Date", "ChangeType", "SubjectID", "Subject",
+     "FromText", "ToText", "Reason", "SourceRow", "Status",
+     "RestoredAt", "DisplayRow", "Unexpected"),
+    ("ChangeID", "Date", "ChangeType", "SubjectID", "Subject",
+     "FromText", "ToText", "Reason", "SourceRow", "Status",
+     "RestoredAt"),
+])
+def test_empty_mismatched_ledger_headers_fail_closed_without_file_change(tmp_path, headers):
+    path = _blank_shell(tmp_path)
+    wb = load_workbook(path, keep_vba=True)
+    wb.create_sheet("DAILY_CHANGE_LEDGER").append(headers)
+    wb.save(path)
+    wb.close()
+    original = path.read_bytes()
+    with pytest.raises(TrialDemoNativeSeedError, match="header contract mismatch"):
+        assert_clean_native_demo_shell(path)
+    assert path.read_bytes() == original
