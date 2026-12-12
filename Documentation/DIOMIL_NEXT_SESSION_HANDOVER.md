@@ -1412,3 +1412,21 @@ python (Join-Path $repo 'Python\\tools\\diagnose_h10_v5_ledger_module_readonly.p
 'H10_LEDGER_IDENTITY_EXIT_CODE=' + $LASTEXITCODE
 \`\`\`
 Return the bounded first-difference output. Review the actual changed VBA logic against the canonical module and prior agreed design before deciding whether the candidate is stale, contains an intentional unmerged change, or is incompatible. Do not copy/replace the module until a line-by-line semantic review is complete and provenance is established. No S–X comparison, production Apply/Restore, or real-patient writes. D01.1 remains IN_PROGRESS / NOT PASSED; acceptance 8/72; privacy/operational acceptance NO.
+
+
+### 2026-12-12 — V5 VBA mismatch narrowed to first observed case-only difference
+
+Operator reran the read-only module diagnostic. First exact mismatch:
+- line 24, column 27: expected \`ws.Rows.Count\`, actual \`ws.rows.count\`.
+- Context lines 22–26 show the same statement structure and identifiers; line 26 similarly shows \`.Value\` vs \`.value\`.
+- Both module exports remain 546 lines. Workbook opened ReadOnly, macros disabled, no save, no macro execution.
+This first mismatch is case-only. VBA identifiers and keywords are case-insensitive, so this observation alone does NOT prove a functional difference. However, only the first mismatch was reported; do not conclude the entire module is equivalent until a whole-source case-insensitive comparison passes.
+
+Updated \`diagnose_h10_v5_ledger_module_readonly.py\` to emit \`MODULE_SOURCE_CASE_INSENSITIVE_MATCH=YES/NO\` based on line-by-line casefolded canonical source, while retaining the strict exact source match as a separate field. Added a test for the new diagnostic. This deliberately does not relax identity acceptance or alter the workbook. Commit \`d47f978df255b4d78bba365df0002e812df3f0c1\`; Actions run **49013727833** queued at checkpoint.
+
+The preceding diagnostic-enhancement CI commit \`62715c13ebbec704a0d21da3d9194b30609741d1\` passed Actions **49013196871**. The first attempt \`27c2e3c4...\` had failed only because an existing test still asserted the old comparator expression; that test was corrected and the correction CI passed.
+
+**Next PC step only after run 49013727833 passes all 4 jobs:** sync latest branch, verify candidate hash, rerun \`diagnose_h10_v5_ledger_module_readonly.py --workbook $candidate\`. Interpret:
+- If \`MODULE_SOURCE_CASE_INSENSITIVE_MATCH=YES\`, source differs only by letter case after canonicalization; document as VBA textual casing normalization, while retaining strict hash mismatch as a byte/source identity distinction. Do not copy or replace module.
+- If NO, inspect the new first differing line/column and context. No source replacement until semantic differences are reviewed.
+No Save, macros, Apply, Restore, or clinical writes. Candidate remains non-promoted pending full evidence; D01.1 IN_PROGRESS / NOT PASSED; acceptance 8/72; privacy/operational acceptance NO.
