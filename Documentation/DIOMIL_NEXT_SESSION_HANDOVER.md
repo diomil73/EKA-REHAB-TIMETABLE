@@ -1430,3 +1430,8 @@ The preceding diagnostic-enhancement CI commit \`62715c13ebbec704a0d21da3d9194b3
 - If \`MODULE_SOURCE_CASE_INSENSITIVE_MATCH=YES\`, source differs only by letter case after canonicalization; document as VBA textual casing normalization, while retaining strict hash mismatch as a byte/source identity distinction. Do not copy or replace module.
 - If NO, inspect the new first differing line/column and context. No source replacement until semantic differences are reviewed.
 No Save, macros, Apply, Restore, or clinical writes. Candidate remains non-promoted pending full evidence; D01.1 IN_PROGRESS / NOT PASSED; acceptance 8/72; privacy/operational acceptance NO.
+
+
+### 2026-12-12 — Case-insensitive V5 ledger comparison CI closed
+
+Exact source/test commit `d47f978df255b4d78bba365df0002e812df3f0c1`, GitHub Actions run `49013727833`: **4/4 SUCCESS**. Windows complete regression **3,658 passed / 31 warnings**; Ubuntu complete regression **3,657 passed / 1 skipped / 29 warnings**; both synthetic safety jobs SUCCESS. This validates the new diagnostic code, not the private workbook's casefold result. The next operator PC run is the pre-existing hash-pinned ReadOnly macro-disabled `diagnose_h10_v5_ledger_module_readonly.py`, now reporting `MODULE_SOURCE_CASE_INSENSITIVE_MATCH`. Do not infer this field before the operator result; retain strict identity mismatch, no VBA installation or operational acceptance.
