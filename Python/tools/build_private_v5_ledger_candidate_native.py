@@ -145,6 +145,7 @@ def build(source: Path, output: Path, private_root: Path) -> int:
     original_sha = digest(src)
     excel = workbook = reopen = None
     success = False
+    published_by_this_run = False
     # Stage only inside the private directory, not inside the repository.
     with tempfile.TemporaryDirectory(prefix="DIOMIL_LEDGER_STAGE_", dir=private_root) as tmp:
         staged = Path(tmp) / "V5_LEDGER_STAGE.xlsm"
@@ -180,10 +181,14 @@ def build(source: Path, output: Path, private_root: Path) -> int:
             if digest(src) != original_sha or dst.exists():
                 raise SafetyStop("original_changed_or_destination_occupied")
             # Exclusive create, never overwrite a private file.
-            with staged.open("rb") as inp, dst.open("xb") as out:
-                shutil.copyfileobj(inp, out)
+            with dst.open("xb") as out:
+                published_by_this_run = True
+                with staged.open("rb") as inp:
+                    shutil.copyfileobj(inp, out)
             if digest(dst) != digest(staged):
                 raise SafetyStop("published_candidate_hash_mismatch")
+            if digest(src) != original_sha:
+                raise SafetyStop("source_changed_during_publishing")
             success = True
         finally:
             if reopen is not None:
@@ -195,7 +200,7 @@ def build(source: Path, output: Path, private_root: Path) -> int:
             if excel is not None:
                 try: excel.Quit()
                 except Exception: pass
-            if not success and dst.exists():
+            if not success and published_by_this_run and dst.exists():
                 try: dst.unlink()
                 except Exception: pass
     if digest(src) != original_sha:
