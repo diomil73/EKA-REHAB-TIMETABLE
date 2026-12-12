@@ -30,7 +30,7 @@ try {
         Stop-Safe "private_root_missing"
     }
     $rootItem = Get-Item -LiteralPath $privateRoot -Force
-    if (($rootItem.Attributes -band [IO.FileAttributes]::ReparsePoint) -ne 0 -or
+    if (($rootItem.Attributes -band [System.IO.FileAttributes]::ReparsePoint) -ne 0 -or
         $rootItem.Name -ne "DIOMIL_PRIVATE") {
         Stop-Safe "private_root_rejected"
     }
@@ -40,7 +40,7 @@ try {
             Stop-Safe "required_private_input_missing"
         }
         $item = Get-Item -LiteralPath $required -Force
-        if (($item.Attributes -band [IO.FileAttributes]::ReparsePoint) -ne 0) {
+        if (($item.Attributes -band [System.IO.FileAttributes]::ReparsePoint) -ne 0) {
             Stop-Safe "private_input_reparse_point"
         }
     }
@@ -103,36 +103,36 @@ try {
         Stop-Safe "official_ecma_archive_hash_mismatch"
     }
 
-    [void][IO.Directory]::CreateDirectory($stagingPath)
-    $outerArchive = [IO.Compression.ZipFile]::OpenRead($downloadPath)
+    [void][System.IO.Directory]::CreateDirectory($stagingPath)
+    $outerArchive = [System.IO.Compression.ZipFile]::OpenRead($downloadPath)
     $innerMatches = @($outerArchive.Entries | Where-Object {
-        [IO.Path]::GetFileName($_.FullName) -eq $innerSchemaZipName
+        [System.IO.Path]::GetFileName($_.FullName) -eq $innerSchemaZipName
     })
     if ($innerMatches.Count -ne 1) {
         Stop-Safe "transitional_schema_archive_missing_or_ambiguous"
     }
 
-    $memory = New-Object IO.MemoryStream
+    $memory = New-Object System.IO.MemoryStream
     $innerEntryStream = $innerMatches[0].Open()
     $innerEntryStream.CopyTo($memory)
     $innerEntryStream.Dispose()
     $innerEntryStream = $null
     $memory.Position = 0
-    $innerArchive = [IO.Compression.ZipArchive]::new($memory, [IO.Compression.ZipArchiveMode]::Read, $false)
+    $innerArchive = [System.IO.Compression.ZipArchive]::new($memory, [System.IO.Compression.ZipArchiveMode]::Read, $false)
 
     $schemaNames = @{}
     foreach ($entry in $innerArchive.Entries) {
         if (-not $entry.FullName.EndsWith(".xsd", [StringComparison]::OrdinalIgnoreCase)) {
             continue
         }
-        $name = [IO.Path]::GetFileName($entry.FullName)
-        if ([string]::IsNullOrWhiteSpace($name) -or $name -ne $entry.FullName -or $schemaNames.ContainsKey($name)) {
+        $name = [System.IO.Path]::GetFileName($entry.FullName)
+        if ([string]::IsNullOrWhiteSpace($name) -or $entry.FullName.Contains('..') -or $entry.FullName.StartsWith('/') -or $entry.FullName.Contains('\\') -or $schemaNames.ContainsKey($name)) {
             Stop-Safe "unsafe_or_duplicate_schema_member"
         }
         $schemaNames[$name] = $true
         $target = Join-Path $stagingPath $name
         $inputStream = $entry.Open()
-        $outputStream = [IO.File]::Open($target, [IO.FileMode]::CreateNew, [IO.FileAccess]::Write, [IO.FileShare]::None)
+        $outputStream = [System.IO.File]::Open($target, [System.IO.FileMode]::CreateNew, [System.IO.FileAccess]::Write, [System.IO.FileShare]::None)
         try {
             $inputStream.CopyTo($outputStream)
         }
@@ -148,16 +148,16 @@ try {
     }
 
     # Refuse schemaLocation paths that escape the pinned, locally extracted XSD set.
-    $ns = New-Object Xml.XmlNamespaceManager((New-Object Xml.NameTable))
+    $ns = New-Object System.Xml.XmlNamespaceManager((New-Object System.Xml.NameTable))
     $ns.AddNamespace("xsd", "http://www.w3.org/2001/XMLSchema")
     foreach ($schemaFile in $schemaFiles) {
-        $schemaDoc = New-Object Xml.XmlDocument
+        $schemaDoc = New-Object System.Xml.XmlDocument
         $schemaDoc.XmlResolver = $null
         $schemaDoc.Load($schemaFile.FullName)
         $dependencies = $schemaDoc.SelectNodes("//xsd:import[@schemaLocation] | //xsd:include[@schemaLocation] | //xsd:redefine[@schemaLocation]", $ns)
         foreach ($dependency in $dependencies) {
             $location = $dependency.GetAttribute("schemaLocation")
-            if ([IO.Path]::IsPathRooted($location) -or $location.Contains("..") -or
+            if ([System.IO.Path]::IsPathRooted($location) -or $location.Contains("..") -or
                 $location -match "^[A-Za-z][A-Za-z0-9+.-]*:") {
                 Stop-Safe "external_or_escaping_schema_dependency"
             }
@@ -190,7 +190,7 @@ try {
     $worksheetSchemaErrors = 0
     $worksheetCount = 0
 
-    $workbookArchive = [IO.Compression.ZipFile]::OpenRead($workbook)
+    $workbookArchive = [System.IO.Compression.ZipFile]::OpenRead($workbook)
     $worksheetEntries = @($workbookArchive.Entries | Where-Object {
         $_.FullName -match '^xl/worksheets/[^/]+\.xml$'
     })
@@ -201,11 +201,11 @@ try {
     foreach ($entry in $worksheetEntries) {
         $worksheetCount++
         $entryStream = $entry.Open()
-        $settings = New-Object Xml.XmlReaderSettings
-        $settings.DtdProcessing = [Xml.DtdProcessing]::Prohibit
+        $settings = New-Object System.Xml.XmlReaderSettings
+        $settings.DtdProcessing = [System.Xml.DtdProcessing]::Prohibit
         $settings.XmlResolver = $null
-        $reader = [Xml.XmlReader]::Create($entryStream, $settings)
-        $document = New-Object Xml.XmlDocument
+        $reader = [System.Xml.XmlReader]::Create($entryStream, $settings)
+        $document = New-Object System.Xml.XmlDocument
         $document.XmlResolver = $null
         $document.Schemas = $schemaSet
         try {
@@ -242,10 +242,10 @@ try {
                     elseif ($null -eq $info.SchemaAttribute) {
                         $notDeclaredOrWildcard++
                     }
-                    elseif ($info.Validity -eq [Xml.Schema.XmlSchemaValidity]::Valid) {
+                    elseif ($info.Validity -eq [System.Xml.Schema.XmlSchemaValidity]::Valid) {
                         $declaredValid++
                     }
-                    elseif ($info.Validity -eq [Xml.Schema.XmlSchemaValidity]::Invalid) {
+                    elseif ($info.Validity -eq [System.Xml.Schema.XmlSchemaValidity]::Invalid) {
                         $declaredInvalid++
                     }
                     else {
