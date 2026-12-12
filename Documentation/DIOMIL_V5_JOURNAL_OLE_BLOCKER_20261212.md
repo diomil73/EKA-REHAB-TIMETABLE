@@ -173,3 +173,29 @@ All **21 worksheet matches are still generic `OTHER_XML_FIELD`**. The first cont
 Next single focused tool: `Python/tools/classify_private_v5_worksheet_xml_fields_readonly.py` groups **only worksheet-originated** matches by fixed ancestry-aware field roles (cell value/formula/text/attribute; row-column attributes; formatting; worksheet structure; unclassified) and by detector. It validates counts against all existing read-only OPC/privacy scans and exposes no raw values, sheet identities, XML paths or cell coordinates. No prior GREEN native probe needs rerunning separately.
 
 Operational acceptance: **NO**; privacy acceptance: **NO**. Journal integration remains blocked at UserForm OLE differences. No private XLSM uploaded.
+
+## 2026-12-12 — Worksheet XML ancestry scan GREEN; all 21 flagged fields are structural attributes
+
+Operator output for `Python/tools/classify_private_v5_worksheet_xml_fields_readonly.py`:
+
+```text
+V5_WORKSHEET_XML_FIELD_TRIAGE=COMPLETE
+ORIGINAL_SCANNER_FLAGGED_FIELDS=44
+FIELD_WORKSHEET_STRUCTURE_ATTRIBUTE_PHONE_LIKE=20
+FIELD_WORKSHEET_STRUCTURE_ATTRIBUTE_IDENTIFIER_LIKE=1
+ALL_VALUES_REDACTED=YES
+UNKNOWN_FIELDS_NOT_DISMISSED=YES
+OPAQUE_VBA_REVIEW_REQUIRED=YES
+WORKBOOK_SAVED=NO
+MACROS_EXECUTED=NO
+SOURCE_HASH_UNCHANGED=YES
+PRIVACY_ACCEPTANCE=NO
+OPERATIONAL_ACCEPTANCE=NO
+WORKSHEET_TRIAGE_EXIT_CODE=0
+```
+
+All **21** worksheet-related detector matches are in XML **attributes** and no matching worksheet cell text, formulas or values were identified by this particular scanner. The prior broad category `WORKSHEET_STRUCTURE` covers arbitrary descendant elements and **does not prove** a matching attribute belongs to a harmless Excel technical field; the unknown structural attributes still require classification. In particular, do not claim these 21 are all safe.
+
+New focused read-only private tool `Python/tools/classify_private_v5_worksheet_xml_attribute_roles_readonly.py` classifies only matched worksheet XML attributes by fixed allowlisted element/attribute roles (references, layout, view/print, protection/validation, drawings, styles, other known, or `UNKNOWN_REVIEW`), reconciling its results against prior 21-field checks. It never outputs raw values, sheet names, paths, or unknown field names. Neither a known XML role nor successful execution proves privacy clearance.
+
+**No previously passed audit is separately rerun.** The new scanner internally enforces earlier full-package and detector-count gates. Privacy acceptance and operational acceptance remain **NO**; blocked journal/Apply/Restore remain unchanged.
