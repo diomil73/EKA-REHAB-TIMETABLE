@@ -281,3 +281,38 @@ The 23 other XML findings (chart/drawing/metadata) plus 3 opaque ZIP members rem
 Added `Python/tools/review_private_v5_unknown_xml_pairs_local.py`. It reads only the existing **four-row, 21-field** local reviewer CSV and displays the *element/attribute names only to the operator's private console*, not to GitHub. It requests a **preliminary** 1/2/3 local classification for each group: possibly standard technical (independent standards proof still required), unknown, or possible personal content requiring escalation. Blank defaults to UNKNOWN. It saves the four preliminary decisions in an exclusive-create CSV under `DIOMIL_PRIVATE`. **Every row retains `clearance=NOT_CLEARED`**. The report, private console transcript and element/attribute names must never be pasted into ChatGPT, uploaded to GitHub, or otherwise shared; only the final aggregate console summary is safe to share.
 
 This tool is **not** automated validation of the OOXML schema and does not infer a user's judgment. Without verified evidence, choose UNKNOWN (2). The tool does not open the XLSM, use COM, modify any original XML, execute macros, or approve privacy. If a prior decisions file exists it fails closed rather than overwriting human work. Continue to treat other 23 XML findings, opaque ZIP parts and blocked UserForm OLE as unresolved. No operational acceptance.
+
+## 2026-12-12 — Operator completed preliminary review; all four groups remain UNKNOWN
+
+Confirmed operator-PC output of `Python/tools/review_private_v5_unknown_xml_pairs_local.py`:
+
+```text
+PRIVATE_XML_REVIEW_DECISIONS=SAVED
+REVIEWED_GROUPS=4
+MATCHED_FIELDS=21
+REVIEW_POSSIBLE_STANDARD_TECHNICAL_NEEDS_EVIDENCE=0
+REVIEW_UNKNOWN_REQUIRES_REVIEW=4
+REVIEW_POSSIBLE_PERSONAL_CONTENT_ESCALATE=0
+DECISIONS_FILE_LOCAL_ONLY=YES
+PRIVATE_CONSOLE_TRANSCRIPT_MUST_NOT_BE_SHARED=YES
+WORKBOOK_OPENED=NO
+WORKBOOK_SAVED=NO
+PRIVACY_ACCEPTANCE=NO
+OPERATIONAL_ACCEPTANCE=NO
+PRIVATE_REVIEW_EXIT_CODE=0
+```
+
+All four decisions were conservatively set to UNKNOWN by the operator. This is correct: no operator technical judgment is inferred and no field is cleared. The local decisions CSV remains private and must not be uploaded or pasted.
+
+## 2026-12-12 — Next technical probe prepared: exact worksheet attribute schema validation
+
+Added `Python/tools/audit_private_v5_unknown_xml_pairs_ecma_schema_readonly.ps1`. It:
+- verifies the exact pinned candidate workbook SHA-256 and reconciles the four private groups / 21 matches against the private decision file;
+- downloads ECMA-376 Part 4, 5th edition (Transitional Migration Features, Dec 2016) from the official Ecma download URL and verifies its SHA-256 `bd25da1109f73762356596918bf5ff8b74a1331642dba5f1c1d1dfc6bed34ecd` before using its embedded `OfficeOpenXML-XMLSchema-Transitional.zip`;
+- compiles only the SpreadsheetML schema dependency closure (SML + the required DrawingML schemas);
+- reads worksheet XML directly from the XLSM ZIP in read-only mode and inspects .NET post-schema-validation info for the 21 matching attributes;
+- prints aggregate counts only. No XML names, namespace URIs, paths, or matched values are printed. Download and extraction staging are temporary under `DIOMIL_PRIVATE` and removed by the script. It does not launch Excel, save the workbook, or execute VBA.
+
+This probe answers only whether the matched attributes are declared by the ECMA-376 Transitional XSD and whether their values satisfy the declared schema type. A declared string attribute can still contain private content; schema validity is **not** privacy approval. Unrecognized / wildcard attributes remain unresolved. All findings stay `NOT_CLEARED`, privacy acceptance `NO`, operational acceptance `NO`.
+
+Primary standard source: ECMA-376 page identifies Part 4 as “Transitional Migration Features”, 5th edition, Dec 2016. Its Part 4 ZIP identity is pinned to the SHA-256 in the artifact manifest. Microsoft documents `XmlDocument.Validate` as XSD validation and `XmlNode.SchemaInfo` as the post-schema-validation infoset used for attribute declaration/type information. The PowerShell tool is Windows-only and must be run on the operator PC; GitHub synthetic tests check the safety contract, not execution against the private workbook.
