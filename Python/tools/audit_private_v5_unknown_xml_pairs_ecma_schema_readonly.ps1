@@ -341,6 +341,312 @@ $msXlsxAppendixNamespaces = [ordered]@{
     $msXlsxAppendixNamespaceStats = @{}
     foreach ($namespaceCode in $msXlsxAppendixNamespaces.Keys) { $msXlsxAppendixNamespaceStats[$namespaceCode] = 0 }
     $msXlsxAppendixNamespaceUnmatched = 0
+    # Match the single observed Microsoft extension namespace against its published
+    # MS-XLSX semantics. Only aggregate counts leave this process.
+    $revisionUidStats = @{
+        namespace_total = 0
+        uid_attribute = 0
+        non_uid_attribute = 0
+        uid_on_data_validation = 0
+        uid_on_other_context = 0
+        uid_guid_lexical_valid = 0
+        uid_guid_lexical_invalid = 0
+        uid_phone_like = 0
+        uid_identifier_like = 0
+        uid_email_like = 0
+    }
+    $revisionNamespace = [string]$msXlsxAppendixNamespaces["MSXLSX_15"]
+    $dataValidationNamespace = "http://schemas.microsoft.com/office/spreadsheetml/2009/9/main"
+    $stGuidPattern = [regex]::new('^\{[0-9A-F]{8}-[0-9A-F]{4}-[0-9A-F]{4}-[0-9A-F]{4}-[0-9A-F]{12}\}
+        empty = 0
+        spreadsheetml = 0
+        openxml_standard_other = 0
+        microsoft_office_extension = 0
+        other = 0
+    }
+
+    $stage = "open_candidate_package_readonly"
+    $workbookArchive = [System.IO.Compression.ZipFile]::OpenRead($workbook)
+    $worksheetEntries = @($workbookArchive.Entries | Where-Object {
+        $_.FullName -match '^xl/worksheets/[^/]+\.xml$'
+    })
+    if ($worksheetEntries.Count -eq 0) {
+        Stop-Safe "worksheet_parts_missing"
+    }
+
+    foreach ($entry in $worksheetEntries) {
+        $worksheetCount++
+        $entryStream = $entry.Open()
+        $settings = New-Object System.Xml.XmlReaderSettings
+        $settings.DtdProcessing = [System.Xml.DtdProcessing]::Prohibit
+        $settings.XmlResolver = $null
+        $stage = "create_worksheet_xml_reader"
+        $reader = [System.Xml.XmlReader]::Create($entryStream, $settings)
+        $document = New-Object System.Xml.XmlDocument
+        $document.XmlResolver = $null
+        $document.Schemas = $schemaSet
+        try {
+            $stage = "parse_worksheet_xml"
+            $document.Load($reader)
+        }
+        finally {
+            $reader.Dispose()
+            $entryStream.Dispose()
+        }
+
+        $validationEvents = New-Object 'System.Collections.Generic.List[bool]'
+        $handler = [System.Xml.Schema.ValidationEventHandler]{
+            param($sender, $eventArgs)
+            if ($eventArgs.Severity -eq [System.Xml.Schema.XmlSeverityType]::Error) {
+                $validationEvents.Add($true)
+                $validationStats["error_events"] = [int]$validationStats["error_events"] + 1
+                $sourceObject = $eventArgs.Exception.SourceObject
+                if ($sourceObject -is [System.Xml.XmlAttribute]) {
+                    $validationStats["source_attribute"] = [int]$validationStats["source_attribute"] + 1
+                    $sourceKey = ("{0}|{1}|{2}" -f $sourceObject.OwnerElement.LocalName.ToLowerInvariant(),
+                        $sourceObject.LocalName.ToLowerInvariant(), "phone_like")
+                    $sourceKeyEmail = ("{0}|{1}|{2}" -f $sourceObject.OwnerElement.LocalName.ToLowerInvariant(),
+                        $sourceObject.LocalName.ToLowerInvariant(), "email")
+                    $sourceKeyIdentifier = ("{0}|{1}|{2}" -f $sourceObject.OwnerElement.LocalName.ToLowerInvariant(),
+                        $sourceObject.LocalName.ToLowerInvariant(), "identifier_like")
+                    if ($expectedGroups.ContainsKey($sourceKey) -or
+                        $expectedGroups.ContainsKey($sourceKeyEmail) -or
+                        $expectedGroups.ContainsKey($sourceKeyIdentifier)) {
+                        $validationStats["matched_attribute_source"] = [int]$validationStats["matched_attribute_source"] + 1
+                    }
+                }
+                elseif ($sourceObject -is [System.Xml.XmlElement]) {
+                    $validationStats["source_element"] = [int]$validationStats["source_element"] + 1
+                }
+                else {
+                    $validationStats["source_other_or_null"] = [int]$validationStats["source_other_or_null"] + 1
+                }
+            }
+            else {
+                $validationStats["warning_events"] = [int]$validationStats["warning_events"] + 1
+            }
+        }
+        $stage = "validate_worksheet_against_ecma_schema"
+        $document.Validate($handler)
+        if ($validationEvents.Count -gt 0) {
+            $worksheetSchemaErrors++
+        }
+
+        foreach ($element in $document.SelectNodes("//*")) {
+            foreach ($attribute in $element.Attributes) {
+                if (-not $attribute.Specified) { continue }
+                foreach ($rule in @("email", "phone_like", "identifier_like")) {
+                    if (-not $detectors[$rule].IsMatch($attribute.Value)) { continue }
+                    $key = ("{0}|{1}|{2}" -f $element.LocalName.ToLowerInvariant(),
+                        $attribute.LocalName.ToLowerInvariant(), $rule)
+                    if (-not $expectedGroups.ContainsKey($key)) { continue }
+
+                    $observed[$key]++
+                    $attributeNamespace = [string]$attribute.NamespaceURI
+                    $matchedPublishedNamespace = $false
+                    foreach ($namespaceCode in $msXlsxAppendixNamespaces.Keys) {
+                        if ($attributeNamespace -ceq [string]$msXlsxAppendixNamespaces[$namespaceCode]) {
+                            $msXlsxAppendixNamespaceStats[$namespaceCode] = [int]$msXlsxAppendixNamespaceStats[$namespaceCode] + 1
+                            $matchedPublishedNamespace = $true
+                            break
+                        }
+                    }
+                    if (-not $matchedPublishedNamespace) {
+                        $msXlsxAppendixNamespaceUnmatched++
+                    }
+                    if ($attributeNamespace -ceq $revisionNamespace) {
+                        $revisionUidStats["namespace_total"] = [int]$revisionUidStats["namespace_total"] + 1
+                        if ($attribute.LocalName -ceq "uid") {
+                            $revisionUidStats["uid_attribute"] = [int]$revisionUidStats["uid_attribute"] + 1
+                            if ($element.LocalName -ceq "dataValidation" -and
+                                $element.NamespaceURI -ceq $dataValidationNamespace) {
+                                $revisionUidStats["uid_on_data_validation"] = [int]$revisionUidStats["uid_on_data_validation"] + 1
+                            }
+                            else {
+                                $revisionUidStats["uid_on_other_context"] = [int]$revisionUidStats["uid_on_other_context"] + 1
+                            }
+                            if ($stGuidPattern.IsMatch([string]$attribute.Value)) {
+                                $revisionUidStats["uid_guid_lexical_valid"] = [int]$revisionUidStats["uid_guid_lexical_valid"] + 1
+                            }
+                            else {
+                                $revisionUidStats["uid_guid_lexical_invalid"] = [int]$revisionUidStats["uid_guid_lexical_invalid"] + 1
+                            }
+                            if ($detectors["phone_like"].IsMatch([string]$attribute.Value)) {
+                                $revisionUidStats["uid_phone_like"] = [int]$revisionUidStats["uid_phone_like"] + 1
+                            }
+                            if ($detectors["identifier_like"].IsMatch([string]$attribute.Value)) {
+                                $revisionUidStats["uid_identifier_like"] = [int]$revisionUidStats["uid_identifier_like"] + 1
+                            }
+                            if ($detectors["email"].IsMatch([string]$attribute.Value)) {
+                                $revisionUidStats["uid_email_like"] = [int]$revisionUidStats["uid_email_like"] + 1
+                            }
+                        }
+                        else {
+                            $revisionUidStats["non_uid_attribute"] = [int]$revisionUidStats["non_uid_attribute"] + 1
+                        }
+                    }
+                    if ([string]::IsNullOrEmpty($attributeNamespace)) {
+                        $matchedNamespaceStats["empty"] = [int]$matchedNamespaceStats["empty"] + 1
+                    }
+                    elseif ($attributeNamespace -ceq "http://schemas.openxmlformats.org/spreadsheetml/2006/main") {
+                        $matchedNamespaceStats["spreadsheetml"] = [int]$matchedNamespaceStats["spreadsheetml"] + 1
+                    }
+                    elseif ($attributeNamespace.StartsWith("http://schemas.openxmlformats.org/", [StringComparison]::Ordinal)) {
+                        $matchedNamespaceStats["openxml_standard_other"] = [int]$matchedNamespaceStats["openxml_standard_other"] + 1
+                    }
+                    elseif ($attributeNamespace.StartsWith("http://schemas.microsoft.com/office/", [StringComparison]::Ordinal)) {
+                        $matchedNamespaceStats["microsoft_office_extension"] = [int]$matchedNamespaceStats["microsoft_office_extension"] + 1
+                    }
+                    else {
+                        $matchedNamespaceStats["other"] = [int]$matchedNamespaceStats["other"] + 1
+                    }
+                    try {
+                        $stage = "inspect_matched_attribute_schema_info"
+                        $info = $attribute.SchemaInfo
+                    }
+                    catch {
+                        $info = $null
+                    }
+                    if ($null -eq $info) {
+                        $schemaInfoUnavailable++
+                    }
+                    elseif ($null -eq $info.SchemaAttribute) {
+                        $notDeclaredOrWildcard++
+                    }
+                    elseif ($info.Validity -eq [System.Xml.Schema.XmlSchemaValidity]::Valid) {
+                        $declaredValid++
+                    }
+                    elseif ($info.Validity -eq [System.Xml.Schema.XmlSchemaValidity]::Invalid) {
+                        $declaredInvalid++
+                    }
+                    else {
+                        $declaredValidityUnknown++
+                    }
+                }
+            }
+        }
+    }
+
+    $observedTotal = 0
+    foreach ($key in $expectedGroups.Keys) {
+        if ($observed[$key] -ne $expectedGroups[$key]) {
+            Stop-Safe "candidate_pair_count_reconciliation_failed"
+        }
+        $observedTotal += $observed[$key]
+    }
+    if ($observedTotal -ne 21) {
+        Stop-Safe "candidate_field_total_reconciliation_failed"
+    }
+
+    $stage = "verify_candidate_hash_after"
+    $workbookAfter = (Get-FileHash -LiteralPath $workbook -Algorithm SHA256).Hash.ToLowerInvariant()
+    if ($workbookAfter -ne $workbookBefore) {
+        Stop-Safe "candidate_hash_changed"
+    }
+
+    Write-Output "V5_ECMA376_SCHEMA_ATTRIBUTE_AUDIT=COMPLETE"
+    Write-Output "ECMA376_PART4_ARCHIVE_SHA256=VERIFIED"
+    Write-Output ("TRANSITIONAL_XSD_FILES_PREFLIGHTED=" + $schemaFiles.Count)
+    Write-Output ("TRANSITIONAL_XSD_SCHEMAS_RESOLVED=" + $schemaSet.Count)
+    Write-Output ("WORKSHEET_PARTS_READONLY=" + $worksheetCount)
+    Write-Output "MATCHED_FIELDS=21"
+    Write-Output ("ECMA_SCHEMA_DECLARED_AND_VALID=" + $declaredValid)
+    Write-Output ("ECMA_SCHEMA_DECLARED_BUT_VALUE_INVALID=" + $declaredInvalid)
+    Write-Output ("ECMA_SCHEMA_DECLARED_VALIDITY_UNKNOWN=" + $declaredValidityUnknown)
+    Write-Output ("NO_DECLARATION_OR_WILDCARD=" + $notDeclaredOrWildcard)
+    Write-Output ("SCHEMA_INFO_UNAVAILABLE=" + $schemaInfoUnavailable)
+    Write-Output ("WORKSHEETS_WITH_SCHEMA_ERRORS=" + $worksheetSchemaErrors)
+    Write-Output ("SCHEMA_VALIDATION_ERROR_EVENTS_TOTAL=" + $validationStats["error_events"])
+    Write-Output ("SCHEMA_VALIDATION_WARNING_EVENTS_TOTAL=" + $validationStats["warning_events"])
+    Write-Output ("SCHEMA_VALIDATION_ERROR_SOURCE_ATTRIBUTE=" + $validationStats["source_attribute"])
+    Write-Output ("SCHEMA_VALIDATION_ERROR_SOURCE_ELEMENT=" + $validationStats["source_element"])
+    Write-Output ("SCHEMA_VALIDATION_ERROR_SOURCE_OTHER_OR_NULL=" + $validationStats["source_other_or_null"])
+    Write-Output ("SCHEMA_VALIDATION_ERRORS_ON_MATCHED_ATTRIBUTES=" + $validationStats["matched_attribute_source"])
+    Write-Output ("MATCHED_ATTRIBUTE_NAMESPACE_EMPTY=" + $matchedNamespaceStats["empty"])
+    Write-Output ("MATCHED_ATTRIBUTE_NAMESPACE_SPREADSHEETML=" + $matchedNamespaceStats["spreadsheetml"])
+    Write-Output ("MATCHED_ATTRIBUTE_NAMESPACE_OPENXML_STANDARD_OTHER=" + $matchedNamespaceStats["openxml_standard_other"])
+    Write-Output ("MATCHED_ATTRIBUTE_NAMESPACE_MICROSOFT_OFFICE_EXTENSION=" + $matchedNamespaceStats["microsoft_office_extension"])
+    Write-Output ("MATCHED_ATTRIBUTE_NAMESPACE_OTHER=" + $matchedNamespaceStats["other"])
+    $publishedNamespaceTotal = 0
+    $publishedNamespaceGroups = 0
+    foreach ($namespaceCode in $msXlsxAppendixNamespaces.Keys) {
+        $namespaceCount = [int]$msXlsxAppendixNamespaceStats[$namespaceCode]
+        $publishedNamespaceTotal += $namespaceCount
+        if ($namespaceCount -gt 0) {
+            $publishedNamespaceGroups++
+            Write-Output ("MATCHED_" + $namespaceCode + "=" + $namespaceCount)
+        }
+    }
+    Write-Output ("MS_XLSX_APPENDIX_SCHEMA_NAMESPACE_MATCHES=" + $publishedNamespaceTotal)
+    Write-Output ("MS_XLSX_APPENDIX_SCHEMA_NAMESPACE_GROUPS=" + $publishedNamespaceGroups)
+    Write-Output ("MS_XLSX_APPENDIX_SCHEMA_NAMESPACE_UNMATCHED=" + $msXlsxAppendixNamespaceUnmatched)
+    Write-Output ("MSXLSX15_REVISION_NAMESPACE_MATCHES=" + $revisionUidStats["namespace_total"])
+    Write-Output ("MSXLSX15_UID_ATTRIBUTE_MATCHES=" + $revisionUidStats["uid_attribute"])
+    Write-Output ("MSXLSX15_NON_UID_ATTRIBUTE_MATCHES=" + $revisionUidStats["non_uid_attribute"])
+    Write-Output ("MSXLSX15_UID_ON_CT_DATAVALIDATION=" + $revisionUidStats["uid_on_data_validation"])
+    Write-Output ("MSXLSX15_UID_ON_OTHER_CONTEXT=" + $revisionUidStats["uid_on_other_context"])
+    Write-Output ("MSXLSX15_UID_ST_GUID_LEXICAL_VALID=" + $revisionUidStats["uid_guid_lexical_valid"])
+    Write-Output ("MSXLSX15_UID_ST_GUID_LEXICAL_INVALID=" + $revisionUidStats["uid_guid_lexical_invalid"])
+    Write-Output ("MSXLSX15_UID_PHONE_LIKE_DETECTOR_MATCHES=" + $revisionUidStats["uid_phone_like"])
+    Write-Output ("MSXLSX15_UID_IDENTIFIER_LIKE_DETECTOR_MATCHES=" + $revisionUidStats["uid_identifier_like"])
+    Write-Output ("MSXLSX15_UID_EMAIL_DETECTOR_MATCHES=" + $revisionUidStats["uid_email_like"])
+    Write-Output "ALL_FINDINGS_REMAIN_NOT_CLEARED=YES"
+    Write-Output "PRIVATE_XML_NAMES_PRINTED=NO"
+    Write-Output "MATCHED_VALUES_PRINTED=NO"
+    Write-Output "WORKBOOK_SAVED=NO"
+    Write-Output "MACROS_EXECUTED=NO"
+    Write-Output "SOURCE_HASH_UNCHANGED=YES"
+    Write-Output "PRIVACY_ACCEPTANCE=NO"
+    Write-Output "OPERATIONAL_ACCEPTANCE=NO"
+}
+catch {
+    $caughtException = $_.Exception
+    $message = $caughtException.Message
+    $rootException = $caughtException
+    while ($null -ne $rootException.InnerException) {
+        $rootException = $rootException.InnerException
+    }
+    Write-Output "V5_ECMA376_SCHEMA_ATTRIBUTE_AUDIT=SAFETY_STOP"
+    Write-Output ("FAILURE_STAGE=" + $stage)
+    Write-Output ("EXCEPTION_CLASS=" + $caughtException.GetType().Name)
+    if ($rootException.GetType().Name -ne $caughtException.GetType().Name) {
+        Write-Output ("ROOT_CAUSE_CLASS=" + $rootException.GetType().Name)
+    }
+    if ($null -ne $schemaFailureMessage) {
+        Write-Output "SCHEMA_DIAGNOSTIC_SCOPE=PUBLIC_ECMA_XSD_ONLY"
+        Write-Output ("SCHEMA_FAILURE_SOURCE_FILE=" + $schemaFailureSource)
+        Write-Output ("SCHEMA_FAILURE_LINE=" + $schemaFailureLine)
+        Write-Output ("SCHEMA_FAILURE_POSITION=" + $schemaFailurePosition)
+        Write-Output ("SCHEMA_FAILURE_MESSAGE=" + $schemaFailureMessage)
+    }
+    if ($message -like "SAFETY STOP:*") {
+        Write-Output ("REASON_CODE=" + $message.Substring("SAFETY STOP: ".Length))
+    }
+    else {
+        Write-Output "REASON_CODE=UNEXPECTED_METHOD_OR_RUNTIME_FAILURE"
+    }
+    Write-Output "PRIVATE_XML_NAMES_PRINTED=NO"
+    Write-Output "MATCHED_VALUES_PRINTED=NO"
+    Write-Output "WORKBOOK_SAVED=NO"
+    Write-Output "MACROS_EXECUTED=NO"
+    Write-Output "PRIVACY_ACCEPTANCE=NO"
+    Write-Output "OPERATIONAL_ACCEPTANCE=NO"
+    exit 2
+}
+finally {
+    if ($null -ne $workbookArchive) { $workbookArchive.Dispose() }
+    if ($null -ne $innerArchive) { $innerArchive.Dispose() }
+    if ($null -ne $memory) { $memory.Dispose() }
+    if ($null -ne $outerArchive) { $outerArchive.Dispose() }
+    if ($null -ne $innerEntryStream) { $innerEntryStream.Dispose() }
+    if ($downloadCreated -and $null -ne $downloadPath -and (Test-Path -LiteralPath $downloadPath)) {
+        Remove-Item -LiteralPath $downloadPath -Force
+    }
+    if ($stagingCreated -and $null -ne $stagingPath -and (Test-Path -LiteralPath $stagingPath)) {
+        Remove-Item -LiteralPath $stagingPath -Recurse -Force
+    }
+}
+)
     $matchedNamespaceStats = @{
         empty = 0
         spreadsheetml = 0
