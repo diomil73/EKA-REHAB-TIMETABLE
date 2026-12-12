@@ -140,7 +140,11 @@ def test_old_operational_sources_are_not_inherited_into_new_demo(tmp_path, sheet
     path = _blank_shell(tmp_path)
     wb = load_workbook(path, keep_vba=True)
     ws = wb.create_sheet(sheet)
-    ws.append(["SampleHeader"])
+    if sheet == "DAILY_CHANGE_LEDGER":
+        from rehab_excel.daily_change_ledger_in_place_vba import HEADERS
+        ws.append(HEADERS)
+    else:
+        ws.append(["SampleHeader"])
     ws.append(["OLD SYNTHETIC RECORD"])
     wb.save(path)
     wb.close()
