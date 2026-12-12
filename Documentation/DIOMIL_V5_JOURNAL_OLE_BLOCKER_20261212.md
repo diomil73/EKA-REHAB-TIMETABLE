@@ -318,3 +318,32 @@ This probe answers only whether the matched attributes are declared by the ECMA-
 Primary standard source: ECMA-376 page identifies Part 4 as “Transitional Migration Features”, 5th edition, Dec 2016. Its Part 4 ZIP identity is pinned to the SHA-256 in the artifact manifest. Microsoft documents `XmlDocument.Validate` as XSD validation and `XmlNode.SchemaInfo` as the post-schema-validation infoset used for attribute declaration/type information. The PowerShell tool is Windows-only and must be run on the operator PC; GitHub synthetic tests check the safety contract, not execution against the private workbook.
 
 The new ECMA audit and its static privacy-contract tests passed the full GitHub workflow, including the Windows PowerShell parser check and complete Python regression on both operating systems. Workflow run: `48983532686`, all four jobs successful. This validates repository tests and PowerShell syntax only; it does **not** substitute for running the audit against the private workbook on the operator PC.
+
+## 2026-12-12 — ECMA XSD loader correction
+
+Operator-PC diagnostic of the first ECMA audit run:
+
+```text
+V5_ECMA376_SCHEMA_ATTRIBUTE_AUDIT=SAFETY_STOP
+FAILURE_STAGE=add_schema_to_schema_set
+EXCEPTION_CLASS=MethodInvocationException
+ROOT_CAUSE_CLASS=XmlSchemaException
+REASON_CODE=UNEXPECTED_METHOD_OR_RUNTIME_FAILURE
+PRIVATE_XML_NAMES_PRINTED=NO
+MATCHED_VALUES_PRINTED=NO
+WORKBOOK_SAVED=NO
+MACROS_EXECUTED=NO
+PRIVACY_ACCEPTANCE=NO
+OPERATIONAL_ACCEPTANCE=NO
+AUDIT_EXIT_CODE=2
+```
+
+The failure occurred while adding public ECMA schema files to `XmlSchemaSet`, before the candidate workbook package was opened. It is not evidence of a workbook or privacy defect.
+
+Corrected `Python/tools/audit_private_v5_unknown_xml_pairs_ecma_schema_readonly.ps1` to add only the SpreadsheetML root `sml.xsd`. The `XmlSchemaSet` resolver now resolves its imports recursively from the locally extracted and preflight-checked dependency closure. The previous loop manually added each imported schema a second time, risking duplicate registration and `XmlSchemaException`. The audit now checks the resolved schema count against the 10-schema closure and prints both preflighted and resolved aggregate counts.
+
+Added a static regression test that enforces root-only schema registration and closure verification. GitHub commit sequence:
+- `de47a24bc9645ad84ca765754760f6769def6975` — XSD loader correction.
+- `19231ba1cfe7b181e6a8b5a12a7bd62c63e46400` — regression test.
+
+GitHub Actions run `48990636777`: Ubuntu full regression and both synthetic safety jobs completed successfully; Windows full regression was still running at the time of this note. These CI checks do not execute the audit against the private workbook. Operator-PC rerun remains required. Privacy and operational acceptance remain NO.
