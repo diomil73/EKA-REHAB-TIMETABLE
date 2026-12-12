@@ -1379,3 +1379,36 @@ python (Join-Path $repo 'Python\\tools\\diagnose_h10_v5_ledger_module_readonly.p
 'H10_LEDGER_IDENTITY_EXIT_CODE=' + $LASTEXITCODE
 \`\`\`
 This check is read-only and macro-disabled. It proves candidate module identity only, not canonical shell provenance. No Save, Restore, Apply, S–X comparison, or real-patient writes. D01.1 remains IN_PROGRESS / NOT PASSED; acceptance 8/72; privacy/operational acceptance NO.
+
+
+### 2026-12-12 — V5 candidate ledger module identity mismatch; forensic diff added
+
+Operator ran \`diagnose_h10_v5_ledger_module_readonly.py\` against the exact hash-pinned private candidate. Evidence:
+- \`WORKBOOK_OPEN_READONLY=YES\`, \`MACROS_DISABLED=YES\`, \`WORKBOOK_SAVED=NO\`, \`MACROS_EXECUTED=NO\`.
+- Modern ledger A:L headers match; \`modDailyChangeLedger\` exists.
+- Source mismatch: both sources have 546 lines, expected SHA256 \`073e2d7ee259cf76148019efcfe87b4080a306aafb12b58aa946485c4db691d4\`, actual SHA256 \`5a109b4a3b84a323b432282b04a359590664d5344891d2375597507e07a4bb0d\`.
+- Exit code 3. This candidate is NOT identity-accepted and must not be modified, repaired, applied, restored, or promoted. The difference has not yet been characterized; do not assume cosmetic or functional.
+
+Added bounded first-difference evidence to the same read-only diagnostic in commit \`27c2e3c497f5dd7c39b5a1f28b8d5009b9e12aea\`. It now uses the existing canonical VBA source comparator and prints first differing line/column, codepoints, and ±2 lines of expected/actual module source, without saving workbook or executing macros. This is diagnostic output only; it does not change candidate or install source. Actions run \`49012514574\` was queued at checkpoint.
+
+Prior Restore schema guard commit \`2f752d5925dfd696b6a2dae07caa9280bcad6ee3\` completed all four Actions jobs successfully: Ubuntu full regression \`3657 passed, 1 skipped, 29 warnings\`; Windows full regression \`3658 passed, 30 warnings\`; both synthetic safety jobs SUCCESS. Handover documentation update was committed separately as \`4afed80556988eb724aa5826572b43ffa1b9dbc9\`.
+
+Next PC step after syncing latest branch:
+\`\`\`powershell
+$repo = Join-Path $HOME 'Documents\\GitHub\\EKA-REHAB-TIMETABLE'
+$private = Join-Path $HOME 'Documents\\DIOMIL_PRIVATE'
+$branch = 'work/afternoon-medical-scope-20261115'
+if ((git -C $repo branch --show-current) -ne $branch) { throw 'SAFETY STOP: wrong branch' }
+if (git -C $repo status --porcelain) { throw 'SAFETY STOP: preserve local changes before sync' }
+git -C $repo pull --ff-only origin $branch
+if ($LASTEXITCODE -ne 0) { throw 'SAFETY STOP: sync failed' }
+$candidate = Join-Path $private 'DIOMIL_H10_V5_LEDGER_CANDIDATE_20261212.xlsm'
+$expected = 'FA1318C6BE93669BBCB3C7E16A21FF0598483BB6B8D2840F7A6A0E0E2E87569A'
+if ((Get-FileHash -LiteralPath $candidate -Algorithm SHA256).Hash -ne $expected) {
+    throw 'SAFETY STOP: candidate hash mismatch'
+}
+$env:PYTHONPATH = Join-Path $repo 'Python'
+python (Join-Path $repo 'Python\\tools\\diagnose_h10_v5_ledger_module_readonly.py') --workbook $candidate
+'H10_LEDGER_IDENTITY_EXIT_CODE=' + $LASTEXITCODE
+\`\`\`
+Return the bounded first-difference output. Review the actual changed VBA logic against the canonical module and prior agreed design before deciding whether the candidate is stale, contains an intentional unmerged change, or is incompatible. Do not copy/replace the module until a line-by-line semantic review is complete and provenance is established. No S–X comparison, production Apply/Restore, or real-patient writes. D01.1 remains IN_PROGRESS / NOT PASSED; acceptance 8/72; privacy/operational acceptance NO.
