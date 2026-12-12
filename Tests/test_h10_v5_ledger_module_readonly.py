@@ -63,3 +63,27 @@ def test_v5_ledger_diagnostic_rejects_repo_workbooks_and_symlinks(tmp_path, caps
         return
     assert diagnostic.inspect_candidate(link) == 2
     assert "SAFETY STOP" in capsys.readouterr().out
+
+
+def test_vba_literal_audit_treats_identifier_casing_as_nonliteral():
+    original = 'lastRow = ws.Cells(ws.Rows.Count, 1).End(xlUp).Row'
+    updated = 'lastRow = ws.Cells(ws.rows.count, 1).End(xlUp).row'
+    assert diagnostic._module_literal_audit(original, updated) == (1, 0, True)
+
+
+def test_vba_literal_audit_detects_changed_case_in_quoted_value():
+    original = 'If marker = "ACTIVE" Then Exit Sub'
+    updated = 'If marker = "active" Then Exit Sub'
+    assert diagnostic._module_literal_audit(original, updated) == (1, 1, False)
+
+
+def test_vba_quoted_literal_parser_supports_escaped_quotes_and_comments():
+    source = 'value = "A""B" & "X"  \' comment "ignored"'
+    assert diagnostic._vba_quoted_literals(source) == ('"A""B"', '"X"')
+
+
+def test_diagnostic_reports_aggregate_literal_changes_without_approving_mismatch():
+    source = inspect.getsource(diagnostic.inspect_candidate)
+    assert "MODULE_QUOTED_LITERAL_CHANGED_LINES" in source
+    assert "MODULE_QUOTED_LITERALS_EXACT" in source
+    assert "result = 0 if headers_match and source_match else 3" in source
