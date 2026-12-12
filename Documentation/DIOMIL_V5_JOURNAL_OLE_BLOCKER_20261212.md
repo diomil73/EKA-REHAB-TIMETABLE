@@ -225,3 +225,28 @@ All **21** worksheet matches are now grouped into **8 protection/validation** an
 New focused privacy-safe source tool `Python/tools/classify_private_v5_worksheet_xml_exact_pairs_readonly.py` checks allowlisted **exact OOXML element + attribute pairs**. Unknown pairs remain `UNKNOWN_ELEMENT_ATTRIBUTE_PAIR_REVIEW`. The output contains aggregate role counts only, never raw values, sheet names, paths, or cell coordinates. The tool retains the earlier package and detector count gates; it does not broaden acceptance.
 
 **Do not rerun past GREEN probes separately.** All validation remains read-only against the pinned private candidate. Journal OLE integrity remains blocked; privacy acceptance and operational acceptance **NO**.
+
+## 2026-12-12 — Exact XML pair control completed; all 21 worksheet matches unresolved
+
+Operator executed `Python/tools/classify_private_v5_worksheet_xml_exact_pairs_readonly.py` against the pinned ledger-only candidate with exit 0:
+
+```text
+V5_EXACT_XML_PAIR_AUDIT=COMPLETE
+EXACT_ROLE_UNKNOWN_ELEMENT_ATTRIBUTE_PAIR_REVIEW_PHONE_LIKE=20
+EXACT_ROLE_UNKNOWN_ELEMENT_ATTRIBUTE_PAIR_REVIEW_IDENTIFIER_LIKE=1
+KNOWN_PAIR_IS_NOT_PRIVACY_CLEARANCE=YES
+UNKNOWN_PAIRS_REQUIRE_PRIVATE_REVIEW=YES
+OPAQUE_VBA_REVIEW_REQUIRED=YES
+SOURCE_HASH_UNCHANGED=YES
+WORKBOOK_SAVED=NO
+MACROS_EXECUTED=NO
+PRIVACY_ACCEPTANCE=NO
+OPERATIONAL_ACCEPTANCE=NO
+EXACT_XML_PAIR_EXIT_CODE=0
+```
+
+All **21** worksheet XML field matches are **unrecognized by the strict allowlist of exact OOXML element/attribute pairs**, including the previous 8 broad protection/validation matches. This is not a finding of 21 actual persons or records, and it does not mean every pair is nonstandard: the exact-pair allowlist may be incomplete. Nonetheless, none are cleared.
+
+**Stop the blind chain of generic aggregate scanners.** Next useful evidence is a **locally retained, redacted reviewer CSV** listing *names of XML elements and attributes only* (names can themselves be sensitive), detector type, counts, and `NOT_CLEARED` status. The new `Python/tools/prepare_private_v5_unknown_xml_pairs_report.py` generates this CSV *only* in `DIOMIL_PRIVATE`, never overwrites, reconciles the 21 matches with the existing strict private audit, and prints **only aggregate counts**. The report must **never be pasted into a conversation, uploaded to GitHub, or otherwise shared**. Human private review can distinguish known missing schema pairs from custom fields before any targeted code correction.
+
+The other **23** XML findings (charts/drawings/metadata) and **3 opaque parts** have not been independently cleared. Private distribution is prohibited; privacy acceptance `NO`, operational acceptance `NO`. Journal OLE proof remains blocked. No Apply/Restore/Grouped Save.
