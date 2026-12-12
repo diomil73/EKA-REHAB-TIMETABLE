@@ -88,3 +88,37 @@ def test_main_reports_only_safe_stage_and_class():
     assert "PROVISION_FAILURE_STAGE=" in source
     assert "PROVISION_FAILURE_CAUSE_CLASS=" in source
     assert "print(str(exc))" not in source
+
+
+def test_form_storage_failure_report_extracts_counts_only():
+    from tools.provision_daily_input_journal_native import NativeJournalProvisionError
+
+    e = NativeJournalProvisionError(
+        "Stage=verify saved embedded UserForm OLE streams; cause=VbaFormStorageError; "
+        "detail=Embedded UserForm storage stream mismatch: "
+        "forms_missing=0 forms_added=0 streams_missing=0 streams_added=0 "
+        "streams_changed=11 forms_with_changed_streams=5"
+    )
+    assert d.classify_form_storage_failure(e) == {
+        "forms_missing": 0, "forms_added": 0,
+        "streams_missing": 0, "streams_added": 0,
+        "streams_changed": 11, "forms_with_changed_streams": 5,
+    }
+
+
+def test_form_storage_failure_unknown_text_and_other_stages_redact():
+    from tools.provision_daily_input_journal_native import NativeJournalProvisionError
+
+    private = "PRIVATE_NAME_AND_STREAM_PATH_3344"
+    a = NativeJournalProvisionError(
+        "Stage=verify saved embedded UserForm OLE streams; cause=VbaFormStorageError; "
+        "detail=" + private
+    )
+    b = NativeJournalProvisionError(
+        "Stage=audit original embedded UserForm OLE streams; cause=VbaFormStorageError; "
+        "detail=Embedded UserForm storage stream mismatch: "
+        "forms_missing=0 forms_added=0 streams_missing=0 streams_added=0 "
+        "streams_changed=2 forms_with_changed_streams=1"
+    )
+    assert d.classify_form_storage_failure(a) is None
+    assert d.classify_form_storage_failure(b) is None
