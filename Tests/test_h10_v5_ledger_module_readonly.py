@@ -21,6 +21,8 @@ def test_v5_ledger_diagnostic_requires_exact_modern_headers_and_module_source():
     assert "components.Item(MODULE_NAME)" in source
     assert "comparison = compare_source(expected_source, actual_canonical)" in source
     assert 'source_match = bool(comparison["matches"])' in source
+    assert "MODULE_SOURCE_CASE_INSENSITIVE_MATCH" in source
+    assert "line.casefold()" in source
     assert '"first_difference_line"' in source
 
 
