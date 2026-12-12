@@ -1340,3 +1340,14 @@ python $script @inventoryArgs
 Return the complete output. It contains only file metadata and basenames; if any basename itself contains a patient/person name, redact that basename but retain its ITEM number, root label, size, timestamp and SHA-256. Do not upload workbooks, open any XLSM, or run ledger diagnostics yet. Compare the inventory to known source SHA256 `444D99C7...` and V5 candidate SHA256 `dbe6faaf...`; reconcile any history `--shell` basename. If the history reports `$variable` or NOT_FOUND, metadata inventory plus the actual invocation context is still needed. After identifying the exact intake shell by provenance, inspect only that exact file ReadOnly with macros disabled.
 
 No change to acceptance: **8/72**, D01.1 IN_PROGRESS / NOT PASSED, privacy and operational acceptance NO. No Save, module replacement, Restore, Apply, S–X comparison or clinical write.
+
+
+### 2026-12-12 — V5 candidate navigation native read-only GREEN
+
+Operator ran `Python/tools/audit_private_v5_ui_navigation_readonly.py` against the V5 ledger candidate. Exact result: `V5_PRIVATE_NAVIGATION_READONLY=COMPLETE`; `EKAHISTORY_BACK_BINDING=GREEN`; `EKAHISTORY_MASTER_BINDING=GREEN`; `SOURCE_HASH_UNCHANGED=YES`; `WORKBOOK_SAVED=NO`; `MACROS_EXECUTED=NO`; `JOURNAL_INTEGRATION_ATTEMPTED=NO`; exit 0. This confirms only the two named visible shape bindings in `THERAPIST_HISTORY_REPORT`, with macros disabled and workbook ReadOnly. It does not prove UserForm/OLE journal integration, ledger module identity, or overall operational/privacy acceptance.
+
+The metadata inventory is no longer the immediate next action: the operator has already supplied the three XLSM candidates and two reviewer CSV artifacts in this conversation. Do not ask for a broad `DIOMIL_PRIVATE` inventory or upload of any more workbook. The one unresolved provenance fact is which exact `--shell` was supplied to `prepare_real_data_practice_demo.py` (or is approved for the actual demo). The uploaded V5 candidate is not automatically canonical merely because its two history buttons passed.
+
+**Next operator-PC request, minimal and privacy-safe:** inspect only the local PowerShell PSReadLine history for the most recent `prepare_real_data_practice_demo.py` invocation and report only the basename of the value supplied to `--shell` (not the command, full path, or any other arguments). If no literal invocation exists, report `NO_LITERAL_SHELL_ARGUMENT`; do not infer a shell. Once provenance identifies the exact approved shell, run the existing read-only, macro-disabled ledger identity check against that exact file. Do not run S–X comparison, install/replace VBA, Save, Restore or Apply.
+
+Acceptance remains **8/72**; D01.1 IN_PROGRESS / NOT PASSED; privacy and operational acceptance NO. Navigation result is a scoped technical pass only and does not increase the 72 accepted criteria.
