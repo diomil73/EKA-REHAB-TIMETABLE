@@ -250,3 +250,28 @@ All **21** worksheet XML field matches are **unrecognized by the strict allowlis
 **Stop the blind chain of generic aggregate scanners.** Next useful evidence is a **locally retained, redacted reviewer CSV** listing *names of XML elements and attributes only* (names can themselves be sensitive), detector type, counts, and `NOT_CLEARED` status. The new `Python/tools/prepare_private_v5_unknown_xml_pairs_report.py` generates this CSV *only* in `DIOMIL_PRIVATE`, never overwrites, reconciles the 21 matches with the existing strict private audit, and prints **only aggregate counts**. The report must **never be pasted into a conversation, uploaded to GitHub, or otherwise shared**. Human private review can distinguish known missing schema pairs from custom fields before any targeted code correction.
 
 The other **23** XML findings (charts/drawings/metadata) and **3 opaque parts** have not been independently cleared. Private distribution is prohibited; privacy acceptance `NO`, operational acceptance `NO`. Journal OLE proof remains blocked. No Apply/Restore/Grouped Save.
+
+## 2026-12-12 — Private-only unknown XML pair reviewer report created, 4 groups / 21 fields
+
+Confirmed operator-PC output of `Python/tools/prepare_private_v5_unknown_xml_pairs_report.py`:
+
+```text
+PRIVATE_XML_PAIR_REVIEW_REPORT=CREATED
+UNKNOWN_PAIR_GROUPS=4
+UNKNOWN_PAIR_MATCHED_FIELDS=21
+REPORT_LOCATION=DIOMIL_PRIVATE_ONLY
+REPORT_MUST_NOT_BE_UPLOADED_OR_PASTED=YES
+REPORT_CONTAINS_NO_MATCHED_ATTRIBUTE_VALUES=YES
+SOURCE_HASH_UNCHANGED=YES
+WORKBOOK_SAVED=NO
+MACROS_EXECUTED=NO
+PRIVACY_ACCEPTANCE=NO
+OPERATIONAL_ACCEPTANCE=NO
+PRIVATE_REVIEW_EXIT_CODE=0
+```
+
+**Precise scope:** 21 detector-matched worksheet XML attribute fields group into **4 distinct (element name, attribute name, detector) combinations** in a local CSV. The output alone does not establish the four XML names or whether they are standard Microsoft extension attributes, hashes, numeric parameters, or private content. Do **not** make up that classification, call them harmless, or assume these are 21 patients.
+
+**Next actual decision:** review the CSV *only on the private operator PC* and classify the four groups by inspecting their element and attribute names against trusted OOXML/Excel extension specifications, without copying private CSV content into ChatGPT, GitHub or public files. If a pair cannot be proven technical, retain `NOT_CLEARED` and use private human review. Classifying a standard schema attribute still does **not** certify the underlying matched values; the privacy clearance gate remains separate. Do not generate any more aggregate-only report until the four local pairs have been reviewed.
+
+The 23 other XML findings (chart/drawing/metadata) plus 3 opaque ZIP members remain independently unresolved. The original workbook and the private ledger candidate are unchanged; no macros/save. **Privacy acceptance NO, operational acceptance NO, journal UserForm OLE guard blocked, Apply/Restore and Grouped Save prohibited.** Acceptance baseline 8/72, D01.1 not accepted. The CSV must stay under `DIOMIL_PRIVATE` and must never be uploaded or pasted.
