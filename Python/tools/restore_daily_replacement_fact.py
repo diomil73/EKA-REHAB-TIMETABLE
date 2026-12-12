@@ -65,6 +65,24 @@ class AuthoritativeDailyRestoreError(RuntimeError):
     pass
 
 
+LEGACY_DAILY_CHANGE_LEDGER_HEADERS = (
+    "ChangeID", "Date", "PatientID", "Patient", "OriginalProvider",
+    "OriginalTime", "EffectiveProvider", "EffectiveTime", "Reason",
+    "OriginalCell", "EffectiveCell", "Status", "OriginalSnapshot",
+    "EffectiveSnapshot", "ExpectedOriginal", "ExpectedEffective",
+    "RestoredAt", "Reserved", "DisplayRow",
+)
+
+
+def _validate_legacy_daily_change_ledger_headers(actual_headers) -> None:
+    """Fail closed unless the ledger uses the exact legacy 19-column A:S schema."""
+    actual = tuple(str(value or "").strip() for value in actual_headers)
+    if actual != LEGACY_DAILY_CHANGE_LEDGER_HEADERS:
+        raise AuthoritativeDailyRestoreError(
+            "DAILY_CHANGE_LEDGER schema mismatch; expected legacy A:S headers"
+        )
+
+
 def _sha256(path: Path) -> str:
     digest = hashlib.sha256()
     with path.open("rb") as handle:
@@ -121,6 +139,12 @@ def _mark_ledger_restored(workbook_path: Path, replacement_id: str) -> None:
         except Exception:
             workbook.Save()
             return
+
+        actual_headers = tuple(
+            ws.Cells(1, col).Value
+            for col in range(1, len(LEGACY_DAILY_CHANGE_LEDGER_HEADERS) + 1)
+        )
+        _validate_legacy_daily_change_ledger_headers(actual_headers)
 
         last_row = int(ws.Cells(ws.Rows.Count, 1).End(-4162).Row)
         matches: list[int] = []
