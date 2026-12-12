@@ -27,7 +27,9 @@ from rehab_excel.daily_input_journal_vba import (
 from rehab_excel.daily_input_journal_sheet import read_native_journal_rows
 from rehab_excel.trial_demo_native_seed import assert_clean_native_demo_shell
 from rehab_excel.vba_source_equivalence import equivalent_vba_readback
-from tools.provision_daily_input_journal_native import provision_daily_input_journal
+from tools.provision_daily_input_journal_native import (
+    NativeJournalProvisionError, provision_daily_input_journal,
+)
 
 EXPECTED_INPUT_SHA = "fa1318c6be93669bbcb3c7e16a21ff0598483bb6b8d2840f7a6a0e0e2e87569a"
 PRIVATE_ROOT_NAME = "DIOMIL_PRIVATE"
@@ -217,6 +219,55 @@ def build(source: Path, destination: Path, private_root: Path) -> int:
     return 0
 
 
+# Explicit allowlist of in-repository native provisioner stages. Never show the
+# exception's embedded COM message, path, source code, workbook cell or patient.
+PROVISION_STAGES = (
+    "create isolated copy",
+    "verify source unchanged after copy",
+    "start isolated Excel instance",
+    "configure isolated Excel instance",
+    "open disposable workbook for provisioning",
+    "verify unsigned source VBA project",
+    "inspect original worksheet roster",
+    "audit baseline VBA component exports",
+    "audit original embedded UserForm OLE streams",
+    "audit baseline UserForm designer properties",
+    "create or validate protected journal sheet",
+    "save disposable workbook in native Excel",
+    "close provisioned workbook",
+    "inspect VBA binary hash after native save",
+    "reopen disposable workbook read-only",
+    "verify native journal and original worksheet readback",
+    "audit saved VBA modules and resources",
+    "verify saved UserForm designer control semantics",
+    "verify saved embedded UserForm OLE streams",
+    "compare VBA modules after independent form resource verification",
+    "close verification workbook and Excel",
+    "verify final source and VBA hashes",
+)
+SAFE_CAUSE_CLASSES = frozenset({
+    "NativeJournalProvisionError", "VbaSemanticAuditError",
+    "VbaFormStorageError", "VbaFormDesignerAuditError",
+    "DailyInputJournalSheetError", "com_error", "RuntimeError",
+    "ValueError", "TypeError", "AttributeError", "PermissionError",
+    "FileNotFoundError", "OSError", "KeyError",
+})
+
+
+def classify_native_provision_failure(error: NativeJournalProvisionError) -> tuple[str, str]:
+    """Reveal only an approved static stage code and exception class."""
+    import re
+
+    message = str(error)
+    match = re.match(r"^Stage=([^;\\r\\n]+); cause=([A-Za-z_][A-Za-z_0-9]*); detail=", message)
+    if match is None:
+        return "UNKNOWN_STAGE", "UNCLASSIFIED"
+    stage, cause = match.groups()
+    safe_stage = stage.upper().replace(" ", "_") if stage in PROVISION_STAGES else "UNKNOWN_STAGE"
+    safe_cause = cause if cause in SAFE_CAUSE_CLASSES else "UNCLASSIFIED"
+    return safe_stage, safe_cause
+
+
 def main() -> int:
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--source", type=Path, required=True)
@@ -230,6 +281,10 @@ def main() -> int:
         reason = exc.args[0] if isinstance(exc, CandidateSafetyStop) else type(exc).__name__
         print("V5_JOURNAL_COMPLETED_CANDIDATE=SAFETY_STOP")
         print("REASON_CODE=" + str(reason))
+        if isinstance(exc, NativeJournalProvisionError):
+            stage, cause = classify_native_provision_failure(exc)
+            print("PROVISION_FAILURE_STAGE=" + stage)
+            print("PROVISION_FAILURE_CAUSE_CLASS=" + cause)
         print("OPERATIONAL_ACCEPTANCE=NO")
         print("PRIVACY_ACCEPTANCE=NO")
         return 2
