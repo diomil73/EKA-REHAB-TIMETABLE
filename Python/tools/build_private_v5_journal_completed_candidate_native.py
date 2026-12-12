@@ -268,6 +268,37 @@ def classify_native_provision_failure(error: NativeJournalProvisionError) -> tup
     return safe_stage, safe_cause
 
 
+def classify_form_storage_failure(error: NativeJournalProvisionError) -> dict[str, int] | None:
+    """Extract ONLY numerical OLE change totals from our trusted audit format.
+
+    This does not classify differences as harmless, and never exposes user
+    form names, stream names, actual data or exception details.
+    """
+    import re
+
+    stage, cause = classify_native_provision_failure(error)
+    if stage != "VERIFY_SAVED_EMBEDDED_USERFORM_OLE_STREAMS" or cause != "VbaFormStorageError":
+        return None
+    tail = str(error).partition("; detail=")[2]
+    regex = (
+        r"^Embedded UserForm storage stream mismatch: "
+        r"forms_missing=(\\d+) forms_added=(\\d+) "
+        r"streams_missing=(\\d+) streams_added=(\\d+) "
+        r"streams_changed=(\\d+) forms_with_changed_streams=(\\d+)$"
+    )
+    match = re.fullmatch(regex, tail)
+    if not match:
+        return None
+    keys = (
+        "forms_missing", "forms_added", "streams_missing",
+        "streams_added", "streams_changed", "forms_with_changed_streams",
+    )
+    result = dict(zip(keys, map(int, match.groups())))
+    if any(value > 100000 for value in result.values()):
+        return None
+    return result
+
+
 def main() -> int:
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--source", type=Path, required=True)
@@ -285,6 +316,10 @@ def main() -> int:
             stage, cause = classify_native_provision_failure(exc)
             print("PROVISION_FAILURE_STAGE=" + stage)
             print("PROVISION_FAILURE_CAUSE_CLASS=" + cause)
+            counts = classify_form_storage_failure(exc)
+            if counts is not None:
+                for name, count in counts.items():
+                    print("OLE_" + name.upper() + "=" + str(count))
         print("OPERATIONAL_ACCEPTANCE=NO")
         print("PRIVACY_ACCEPTANCE=NO")
         return 2
