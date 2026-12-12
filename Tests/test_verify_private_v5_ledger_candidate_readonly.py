@@ -56,3 +56,35 @@ def test_preflight_has_readonly_contract_no_write_and_no_operational_acceptance(
     assert "MACROS_EXECUTED=NO" in source
     assert ".Save(" not in source
     assert ".SaveAs(" not in source
+
+
+def test_contract_failures_are_classified_without_disclosing_private_details():
+    from rehab_excel.application_contract import ApplicationContractError
+    cases = {
+        "Workbook is not a complete application artifact; missing VBA component(s): frmNewPatient, modCloseDayAction":
+            ("MISSING_REQUIRED_VBA_COMPONENTS", "frmNewPatient,modCloseDayAction"),
+        "Workbook is not a complete application artifact; missing required sheet(s): OUTPATIENT_SCHEDULE":
+            ("MISSING_REQUIRED_SHEETS", "OUTPATIENT_SCHEDULE"),
+        "Could not inspect VBA components. Enable Trust access to the VBA project object model.":
+            ("VBA_OBJECT_MODEL_UNAVAILABLE", "NONE"),
+        "Embedded DAILY_CHANGE_LEDGER VBA source identity mismatch":
+            ("LEDGER_MODULE_IDENTITY_MISMATCH", "NONE"),
+        "Workbook is not a complete application artifact; OUTPATIENT_SCHEDULE header schema is invalid":
+            ("OUTPATIENT_HEADER_MISMATCH", "NONE"),
+    }
+    for message, expected in cases.items():
+        assert d.classify_application_contract_error(ApplicationContractError(message)) == expected
+
+
+def test_unknown_contract_error_is_redacted():
+    from rehab_excel.application_contract import ApplicationContractError
+    secret = "PRIVATE_PATIENT_STRING_8731"
+    result = d.classify_application_contract_error(ApplicationContractError(secret))
+    assert result == ("UNCLASSIFIED_APPLICATION_CONTRACT_FAILURE", "NONE")
+    assert secret not in repr(result)
+    spoofed = (
+        "Workbook is not a complete application artifact; missing VBA component(s): "
+        + secret
+    )
+    result = d.classify_application_contract_error(ApplicationContractError(spoofed))
+    assert result == ("UNCLASSIFIED_APPLICATION_CONTRACT_FAILURE", "NONE")
