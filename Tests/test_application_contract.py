@@ -62,3 +62,11 @@ def test_application_contract_requires_windows_excel_component_inspection():
     assert 'DispatchEx("Excel.Application")' in source
     assert "workbook.VBProject" in source
     assert "REQUIRED_APP_COMPONENTS" in source
+
+def test_readonly_contract_disables_macros_before_open():
+    """ReadOnly and EnableEvents=False do not replace macro execution protection."""
+    source = inspect.getsource(assert_application_contract)
+    security = source.index("excel.AutomationSecurity = 3")
+    opened = source.index("excel.Workbooks.Open(")
+    assert security < opened
+    assert "ReadOnly=True" in source[opened:]
