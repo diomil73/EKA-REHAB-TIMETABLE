@@ -578,3 +578,10 @@ Added `Python/tools/inventory_private_diomil_xlsm_metadata.py` and its synthetic
 Full CI at commit `1516ac397639a3c2e4f134f712e66d3351688fb1`, run **49010843141**, 4/4 SUCCESS: Windows 3,651 passed / 31 warnings; Ubuntu 3,650 passed / 1 skipped / 31 warnings; synthetic safety both OS SUCCESS. Final privacy-only output adjustment commit `84e2b640e88ee780d0327457bebdaf13f539b214`, run **49010979972**, Ubuntu full regression + synthetic safety both OS SUCCESS; Windows full regression pending at time of checkpoint. The helper is ready for one operator-PC metadata run after syncing.
 
 Next: identify the actual `--shell` before any further V5 ledger source analysis. Do not assume V5 is the canonical intake. The handover file contains the exact PowerShell invocation. Await operator output only for this metadata inventory; do not request the XLSM or any clinical source.
+
+
+## 2026-12-12 — V5 candidate history navigation native read-only GREEN
+
+Operator result from `audit_private_v5_ui_navigation_readonly.py`: `V5_PRIVATE_NAVIGATION_READONLY=COMPLETE`; `EKAHISTORY_BACK_BINDING=GREEN`; `EKAHISTORY_MASTER_BINDING=GREEN`; source hash unchanged; workbook not saved; macros not executed; journal integration not attempted; exit 0. The evidence is limited to the two visible shape bindings on `THERAPIST_HISTORY_REPORT`. It does not close the UserForm/OLE journal blocker, prove ledger module identity, or grant privacy/operational acceptance.
+
+The operator has already supplied the relevant XLSM candidates and two review CSV artifacts in the conversation. Do not request a broad private-folder inventory or further workbook uploads. The only outstanding provenance input is the basename of the exact `--shell` argument from the local PowerShell history for `prepare_real_data_practice_demo.py`, if a literal invocation exists. After that, inspect only the identified approved shell's ledger headers and embedded module source ReadOnly with macros disabled. No S–X comparison, VBA replacement, Save, Restore or Apply. Acceptance stays 8/72; D01.1 IN_PROGRESS / NOT PASSED; privacy/operational acceptance NO.
