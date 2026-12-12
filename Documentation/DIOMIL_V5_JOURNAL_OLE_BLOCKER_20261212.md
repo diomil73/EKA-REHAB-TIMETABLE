@@ -69,3 +69,25 @@ NOEDIT_CONTROL_EXIT_CODE=0
 The earlier **NO-EDIT vs JOURNAL** comparison failed `Journal and no-edit change footprints differ`. That failure **still blocks** journal integration. A successful no-edit control is *not* a waiver or automatic fix for this different result. Do not retry the same journal builder until a genuinely different preservation strategy has independent evidence.
 
 **Next delivery action:** proceed with non-mutating, read-only shape/button navigation audits and deep private-package review of the existing ledger-only candidate. Keep `modDailyInputJournal` missing, journal completed demo blocked, Apply/Restore and Grouped Save locked, privacy and operational acceptance **NO**. No private XLSM uploaded to GitHub.
+
+## 2026-12-12 — Native private ledger-only candidate navigation GREEN
+
+Operator executed `Python/tools/audit_private_v5_ui_navigation_readonly.py` against the hash-pinned private ledger-only candidate. Actual output:
+
+```text
+V5_PRIVATE_NAVIGATION_READONLY=COMPLETE
+EKAHISTORY_BACK_BINDING=GREEN
+EKAHISTORY_MASTER_BINDING=GREEN
+SOURCE_HASH_UNCHANGED=YES
+WORKBOOK_SAVED=NO
+MACROS_EXECUTED=NO
+JOURNAL_INTEGRATION_ATTEMPTED=NO
+OPERATIONAL_ACCEPTANCE=NO
+PRIVACY_ACCEPTANCE=NO
+V5_PRIVATE_NAVIGATION=GREEN
+NAVIGATION_AUDIT_EXIT_CODE=0
+```
+
+This confirms the two expected `THERAPIST_HISTORY_REPORT` shape-button bindings and visibility via native Excel COM read-only. It does **not** prove click execution, runtime navigation, form functionality, privacy clearance, journal integration, or full demo readiness. The scope is closed GREEN; **do not repeat absent a relevant workbook or contract change**.
+
+Next parallel, non-mutating delivery work: investigate other distinct workbook UI surfaces and package privacy proof. Journal UserForm OLE differences remain unresolved. No clinical/patient writes, no Apply/Restore/Grouped Save, no distribution of private XLSM. Acceptance remains **8/72**, D01.1 **IN_PROGRESS / NOT PASSED**.
