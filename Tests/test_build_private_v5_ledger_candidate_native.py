@@ -100,3 +100,23 @@ def test_build_guards_protect_source_and_prevent_macro_execution():
     assert "if not success and published_by_this_run and dst.exists()" in source
     assert "APPLY_RESTORE_INVOKED=NO" in source
     assert "PRIVACY_ACCEPTANCE=NO" in source
+
+
+def test_readback_mismatch_metadata_never_reveals_vba_source(capsys):
+    sentinel = "PRIVATE_SYNTHETIC_CLINICAL_MARKER_701"
+    data = d.mismatch_metadata("Option Explicit\n" + sentinel, "Option Explicit\n" + sentinel[:-1])
+    assert data["changed_line_count"] == 1
+    assert data["changed_line_indexes_first_12"] == "2"
+    assert sentinel not in repr(data)
+    d.emit_mismatch_metadata("Option Explicit\n" + sentinel, "Option Explicit\nDifferent")
+    output = capsys.readouterr().out
+    assert sentinel not in output
+    assert "VBA_READBACK_CHANGED_LINE_COUNT=1" in output
+
+
+def test_readback_metadata_distinguishes_case_whitespace_and_character_loss():
+    data = d.mismatch_metadata("Option Explicit\nSub Φ()", "option explicit\nSub ?( )")
+    assert data["casefold_equal"] is False
+    assert data["whitespace_and_case_equal"] is False
+    assert data["actual_question_marks"] == 1
+    assert data["expected_nonascii"] > data["actual_nonascii"]
