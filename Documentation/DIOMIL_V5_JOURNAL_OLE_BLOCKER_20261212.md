@@ -585,3 +585,18 @@ Next: identify the actual `--shell` before any further V5 ledger source analysis
 Operator result from `audit_private_v5_ui_navigation_readonly.py`: `V5_PRIVATE_NAVIGATION_READONLY=COMPLETE`; `EKAHISTORY_BACK_BINDING=GREEN`; `EKAHISTORY_MASTER_BINDING=GREEN`; source hash unchanged; workbook not saved; macros not executed; journal integration not attempted; exit 0. The evidence is limited to the two visible shape bindings on `THERAPIST_HISTORY_REPORT`. It does not close the UserForm/OLE journal blocker, prove ledger module identity, or grant privacy/operational acceptance.
 
 The operator has already supplied the relevant XLSM candidates and two review CSV artifacts in the conversation. Do not request a broad private-folder inventory or further workbook uploads. The only outstanding provenance input is the basename of the exact `--shell` argument from the local PowerShell history for `prepare_real_data_practice_demo.py`, if a literal invocation exists. After that, inspect only the identified approved shell's ledger headers and embedded module source ReadOnly with macros disabled. No S–X comparison, VBA replacement, Save, Restore or Apply. Acceptance stays 8/72; D01.1 IN_PROGRESS / NOT PASSED; privacy/operational acceptance NO.
+
+
+### 2026-12-12 — V5 candidate 546-line casefold proof, literal-sensitivity follow-up
+
+Native ReadOnly macro-disabled PC diagnostic on hash-pinned \`DIOMIL_H10_V5_LEDGER_CANDIDATE_20261212.xlsm\` returned:
+\`LEDGER_HEADERS_MODERN_A_L=YES\`, \`MODULE_PRESENT=modDailyChangeLedger\`,
+\`MODULE_SOURCE_MATCH=NO\`, \`MODULE_SOURCE_CASE_INSENSITIVE_MATCH=YES\`,
+546 actual/expected logical lines,
+expected SHA256 \`073e2d7ee259cf76148019efcfe87b4080a306aafb12b58aa946485c4db691d4\`,
+actual SHA256 \`5a109b4a3b84a323b432282b04a359590664d5344891d2375597507e07a4bb0d\`.
+First difference line 24 was \`ws.Rows.Count\` vs \`ws.rows.count\`; context also showed \`.Value\` vs \`.value\`. No workbook Save or macro execution, exit 3 due to strict source identity mismatch.
+
+This proves whole-source case-insensitive textual equality, NOT full VBA semantic equivalence, because string literals inside double quotes can have case-sensitive runtime meaning. Do not waive strict identity gate or claim full acceptance based on casefold alone.
+
+New focused aggregate-only literal sensitivity diagnostic added in \`Python/tools/diagnose_h10_v5_ledger_module_readonly.py\` with tests in \`Tests/test_h10_v5_ledger_module_readonly.py\`. Reports \`MODULE_CHANGED_LINES\`, \`MODULE_QUOTED_LITERAL_CHANGED_LINES\`, and \`MODULE_QUOTED_LITERALS_EXACT\`, without printing any literal bodies beyond the already-existing first-difference context. Original strict SHA/source check stays unchanged. Source/test commit \`1f0d33bfd4e174b32d4c27cba7d0034339a7a6c7\`, CI not yet verified at entry creation. No workbook edits, no VBA replacements, no journal Apply or Restore; D01.1 IN_PROGRESS and 8/72 accepted; privacy/operational acceptance NO.
