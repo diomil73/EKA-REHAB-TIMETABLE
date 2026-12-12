@@ -111,3 +111,13 @@ def test_root_schema_failure_emits_only_public_xsd_diagnostics():
     assert '$schemaSet.Add($null, $rootSchema[0].FullName)' in source
     assert 'WORKBOOK_SAVED=NO' in source
     assert 'MATCHED_VALUES_PRINTED=NO' in source
+
+
+def test_spreadsheet_root_schema_uses_and_verifies_its_explicit_target_namespace():
+    source = SCRIPT.read_text(encoding="utf-8")
+    namespace = "http://schemas.openxmlformats.org/spreadsheetml/2006/main"
+    assert f'$spreadsheetNamespace = "{namespace}"' in source
+    assert '$declaredRootNamespace = [string]$rootSchemaDocument.DocumentElement.GetAttribute("targetNamespace")' in source
+    assert '$declaredRootNamespace -cne $spreadsheetNamespace' in source
+    assert '$schemaSet.Add($spreadsheetNamespace, $rootSchema[0].FullName)' in source
+    assert '$schemaSet.Add($null, $rootSchema[0].FullName)' not in source
