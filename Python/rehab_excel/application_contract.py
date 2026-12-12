@@ -108,6 +108,8 @@ def assert_application_contract(workbook_path: str | Path) -> ApplicationContrac
         excel.DisplayAlerts = False
         excel.ScreenUpdating = False
         excel.EnableEvents = False
+        # No VBA/Auto_Open code may execute during a read-only contract inspection.
+        excel.AutomationSecurity = 3  # msoAutomationSecurityForceDisable
         workbook = excel.Workbooks.Open(str(path), UpdateLinks=0, ReadOnly=True)
 
         if not bool(workbook.HasVBProject):
