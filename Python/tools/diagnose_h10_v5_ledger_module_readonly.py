@@ -84,6 +84,10 @@ def inspect_candidate(workbook_path: Path) -> int:
         expected_source = canonical_source(VBA_CODE)
         actual_canonical = canonical_source(actual_source)
         comparison = compare_source(expected_source, actual_canonical)
+        casefold_match = (
+            [line.casefold() for line in comparison["expected_lines"]]
+            == [line.casefold() for line in comparison["actual_lines"]]
+        )
         source_match = bool(comparison["matches"])
 
         print("H10_V5_LEDGER_MODULE_DIAGNOSTIC=COMPLETE")
@@ -92,6 +96,7 @@ def inspect_candidate(workbook_path: Path) -> int:
         print(f"LEDGER_HEADERS_MODERN_A_L={'YES' if headers_match else 'NO'}")
         print(f"MODULE_PRESENT={MODULE_NAME}")
         print(f"MODULE_SOURCE_MATCH={'YES' if source_match else 'NO'}")
+        print(f"MODULE_SOURCE_CASE_INSENSITIVE_MATCH={'YES' if casefold_match else 'NO'}")
         print(f"EXPECTED_MODULE_LINES={len(expected_source.splitlines())}")
         print(f"ACTUAL_MODULE_LINES={len(actual_canonical.splitlines())}")
         print(f"EXPECTED_MODULE_SHA256={_sha256(expected_source)}")
