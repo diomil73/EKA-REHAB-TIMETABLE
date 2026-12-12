@@ -60,7 +60,7 @@ def shell_history_basename(history: Path) -> str | None:
     if not matches:
         return None
     candidate = next((part for part in reversed(matches[-1]) if part), "")
-    return candidate.rstrip("\`'").replace("\\", "/").rsplit("/", 1)[-1] or None
+    return candidate.rstrip("`'").replace("\\\\", "/").rsplit("/", 1)[-1] or None
 
 
 def main() -> int:
