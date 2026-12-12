@@ -1435,3 +1435,18 @@ No Save, macros, Apply, Restore, or clinical writes. Candidate remains non-promo
 ### 2026-12-12 — Case-insensitive V5 ledger comparison CI closed
 
 Exact source/test commit `d47f978df255b4d78bba365df0002e812df3f0c1`, GitHub Actions run `49013727833`: **4/4 SUCCESS**. Windows complete regression **3,658 passed / 31 warnings**; Ubuntu complete regression **3,657 passed / 1 skipped / 29 warnings**; both synthetic safety jobs SUCCESS. This validates the new diagnostic code, not the private workbook's casefold result. The next operator PC run is the pre-existing hash-pinned ReadOnly macro-disabled `diagnose_h10_v5_ledger_module_readonly.py`, now reporting `MODULE_SOURCE_CASE_INSENSITIVE_MATCH`. Do not infer this field before the operator result; retain strict identity mismatch, no VBA installation or operational acceptance.
+
+
+### 2026-12-12 — V5 candidate 546-line casefold proof, literal-sensitivity follow-up
+
+Native ReadOnly macro-disabled PC diagnostic on hash-pinned \`DIOMIL_H10_V5_LEDGER_CANDIDATE_20261212.xlsm\` returned:
+\`LEDGER_HEADERS_MODERN_A_L=YES\`, \`MODULE_PRESENT=modDailyChangeLedger\`,
+\`MODULE_SOURCE_MATCH=NO\`, \`MODULE_SOURCE_CASE_INSENSITIVE_MATCH=YES\`,
+546 actual/expected logical lines,
+expected SHA256 \`073e2d7ee259cf76148019efcfe87b4080a306aafb12b58aa946485c4db691d4\`,
+actual SHA256 \`5a109b4a3b84a323b432282b04a359590664d5344891d2375597507e07a4bb0d\`.
+First difference line 24 was \`ws.Rows.Count\` vs \`ws.rows.count\`; context also showed \`.Value\` vs \`.value\`. No workbook Save or macro execution, exit 3 due to strict source identity mismatch.
+
+This proves whole-source case-insensitive textual equality, NOT full VBA semantic equivalence, because string literals inside double quotes can have case-sensitive runtime meaning. Do not waive strict identity gate or claim full acceptance based on casefold alone.
+
+New focused aggregate-only literal sensitivity diagnostic added in \`Python/tools/diagnose_h10_v5_ledger_module_readonly.py\` with tests in \`Tests/test_h10_v5_ledger_module_readonly.py\`. Reports \`MODULE_CHANGED_LINES\`, \`MODULE_QUOTED_LITERAL_CHANGED_LINES\`, and \`MODULE_QUOTED_LITERALS_EXACT\`, without printing any literal bodies beyond the already-existing first-difference context. Original strict SHA/source check stays unchanged. Source/test commit \`1f0d33bfd4e174b32d4c27cba7d0034339a7a6c7\`, CI not yet verified at entry creation. No workbook edits, no VBA replacements, no journal Apply or Restore; D01.1 IN_PROGRESS and 8/72 accepted; privacy/operational acceptance NO.
