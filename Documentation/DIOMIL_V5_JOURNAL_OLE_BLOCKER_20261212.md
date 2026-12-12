@@ -411,3 +411,41 @@ Code/test commits:
 GitHub Actions run `48992198014` on commit `65ae2f85e6bdc2e4d156de91e54fef3525a3a7e1`: all four jobs passed (Windows + Ubuntu synthetic safety and full regression). Ubuntu full regression reported 3,644? tests must be taken from its log if needed; do not infer a total from earlier run. The workflow validates repository tests and PowerShell parsing only; the private workbook audit has not yet been rerun with the explicit namespace fix.
 
 Next operator-PC action: fast-forward to the verified code/test HEAD and rerun the read-only ECMA audit. The next output should either show schema compilation success and proceed to worksheet-only validation, or provide a new public-schema diagnostic. No private workbook save or macro execution is authorized. All 21 XML findings remain unresolved until the audit and private review evidence support a disposition. Privacy acceptance and operational acceptance remain NO.
+
+## Follow-up — ECMA audit interpretation and aggregate-only validation diagnostics (2026-12-12)
+
+Operator-PC run at HEAD 4b7f7734ba13513d29a26743a51b3eafc370ab00 completed the XSD loader and worksheet scan:
+
+```text
+V5_ECMA376_SCHEMA_ATTRIBUTE_AUDIT=COMPLETE
+ECMA376_PART4_ARCHIVE_SHA256=VERIFIED
+TRANSITIONAL_XSD_FILES_PREFLIGHTED=10
+TRANSITIONAL_XSD_SCHEMAS_RESOLVED=10
+WORKSHEET_PARTS_READONLY=25
+MATCHED_FIELDS=21
+ECMA_SCHEMA_DECLARED_AND_VALID=0
+ECMA_SCHEMA_DECLARED_BUT_VALUE_INVALID=0
+ECMA_SCHEMA_DECLARED_VALIDITY_UNKNOWN=0
+NO_DECLARATION_OR_WILDCARD=21
+SCHEMA_INFO_UNAVAILABLE=0
+WORKSHEETS_WITH_SCHEMA_ERRORS=25
+ALL_FINDINGS_REMAIN_NOT_CLEARED=YES
+WORKBOOK_SAVED=NO
+MACROS_EXECUTED=NO
+SOURCE_HASH_UNCHANGED=YES
+PRIVACY_ACCEPTANCE=NO
+OPERATIONAL_ACCEPTANCE=NO
+AUDIT_EXIT_CODE=0
+```
+
+Interpretation: the selected ECMA-376 Transitional schema set did not provide a declaration or wildcard for any of the 21 matched attributes. All 25 worksheet parts also raised at least one schema validation error. Therefore this run does not establish that the 21 values are personal content, nor that they are harmless technical metadata. In particular, the presence of validation errors means the current aggregate SchemaInfo result must not be used as privacy clearance. All four private groups remain UNKNOWN_REQUIRES_REVIEW / NOT_CLEARED.
+
+Added aggregate-only instrumentation to the same read-only audit. It records validation-event source classes (attribute / element / other-or-null), how many validation error events point directly at one of the 21 matched attributes, and broad namespace classes for the matched attributes (empty / SpreadsheetML / other OpenXML / Microsoft Office extension / other). It emits no XML names, namespace URIs, validation messages, file paths or values. This is intended to determine whether the 25 worksheet errors are directly associated with the 21 flagged attributes or with other unsupported worksheet markup.
+
+Commits:
+- 63e68a361948856adaaae096c8ec2b1c29a36a00 — aggregate-only diagnostics.
+- 8a7f15c550406e5ac5fb5de4adad8f553060af97 — static regression contract.
+
+GitHub Actions run 48993160499 on code/test HEAD 8a7f15c550406e5ac5fb5de4adad8f553060af97: all four jobs passed (Windows and Ubuntu synthetic safety; Windows and Ubuntu full regression). Ubuntu full regression: 3,645 passed, 1 skipped, 29 warnings. Windows full regression also passed. CI validates code, static safety contracts and PowerShell parsing; it does not execute the private workbook audit.
+
+Next operator-PC action: fast-forward to the latest branch tip (including this documentation update), rerun the same read-only ECMA audit, and return only the aggregate console output. The workbook must remain unchanged, macros disabled/not run, and all privacy / operational acceptance gates remain NO.
