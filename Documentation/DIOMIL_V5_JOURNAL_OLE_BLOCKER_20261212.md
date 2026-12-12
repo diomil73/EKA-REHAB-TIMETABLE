@@ -347,3 +347,5 @@ Added a static regression test that enforces root-only schema registration and c
 - `19231ba1cfe7b181e6a8b5a12a7bd62c63e46400` — regression test.
 
 GitHub Actions run `48990636777`: Ubuntu full regression and both synthetic safety jobs completed successfully; Windows full regression was still running at the time of this note. These CI checks do not execute the audit against the private workbook. Operator-PC rerun remains required. Privacy and operational acceptance remain NO.
+
+Follow-up: GitHub Actions run `48990636777` completed successfully on code/test commit `19231ba1cfe7b181e6a8b5a12a7bd62c63e46400`; all four jobs passed, including Windows full regression. The later documentation-only commit does not change the tested script or tests.
