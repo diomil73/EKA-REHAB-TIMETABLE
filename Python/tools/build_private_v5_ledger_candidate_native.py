@@ -109,13 +109,49 @@ def require_ledger_and_ui_contract(workbook) -> tuple[object, dict[str, str]]:
     return get_component(components, MODULE_NAME), untouched
 
 
+def mismatch_metadata(expected: str, actual: str) -> dict[str, object]:
+    """Bounded, non-content diagnostics of COM VBA source normalization."""
+    import unicodedata
+
+    expected = canonical_source(expected)
+    actual = canonical_source(actual)
+    left, right = expected.splitlines(), actual.splitlines()
+    changed = [
+        index + 1 for index in range(min(len(left), len(right)))
+        if left[index] != right[index]
+    ]
+    def folded(value: str) -> str:
+        return "".join(value.split()).casefold()
+
+    return {
+        "expected_lines": len(left),
+        "actual_lines": len(right),
+        "changed_line_count": len(changed) + abs(len(left) - len(right)),
+        "changed_line_indexes_first_12": ",".join(map(str, changed[:12])) or "NONE",
+        "casefold_equal": expected.casefold() == actual.casefold(),
+        "nfkc_equal": unicodedata.normalize("NFKC", expected) == unicodedata.normalize("NFKC", actual),
+        "whitespace_and_case_equal": folded(expected) == folded(actual),
+        "expected_question_marks": expected.count("?"),
+        "actual_question_marks": actual.count("?"),
+        "expected_nonascii": sum(ord(char) > 127 for char in expected),
+        "actual_nonascii": sum(ord(char) > 127 for char in actual),
+    }
+
+
+def emit_mismatch_metadata(expected: str, actual: str) -> None:
+    for label, value in mismatch_metadata(expected, actual).items():
+        print(f"VBA_READBACK_{label.upper()}={value}")
+
+
 def install_only_ledger_source(component) -> None:
     module = component.CodeModule
     old_lines = int(module.CountOfLines)
     if old_lines:
         module.DeleteLines(1, old_lines)
     module.AddFromString(VBA_CODE)
-    if module_source(component) != canonical_source(VBA_CODE):
+    actual = module_source(component)
+    if actual != canonical_source(VBA_CODE):
+        emit_mismatch_metadata(VBA_CODE, actual)
         raise SafetyStop("ledger_write_readback_mismatch")
 
 
