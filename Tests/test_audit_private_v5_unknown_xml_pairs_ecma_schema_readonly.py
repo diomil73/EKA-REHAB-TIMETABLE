@@ -55,3 +55,27 @@ def test_schema_dependencies_are_local_and_temporary_cleanup_is_owned():
     assert "if ($stagingCreated -and" in source
     assert "XmlResolver = $null" in source
     assert "DtdProcessing]::Prohibit" in source
+
+def test_powershell_parser_accepts_script_when_host_is_available(tmp_path):
+    import os
+    import shutil
+    import subprocess
+
+    executable = shutil.which("pwsh") or shutil.which("powershell")
+    if executable is None:
+        import pytest
+        pytest.skip("PowerShell parser is unavailable on this runner")
+    env = os.environ.copy()
+    env["DIOMIL_PS_SCRIPT"] = str(SCRIPT)
+    command = (
+        "$tokens=$null; $errors=$null; "
+        "[System.Management.Automation.Language.Parser]::ParseFile("
+        "$env:DIOMIL_PS_SCRIPT,[ref]$tokens,[ref]$errors) | Out-Null; "
+        "if ($errors.Count -gt 0) { "
+        "$errors | ForEach-Object { Write-Output $_.ErrorId }; exit 1 }"
+    )
+    result = subprocess.run(
+        [executable, "-NoProfile", "-Command", command],
+        capture_output=True, text=True, env=env, check=False,
+    )
+    assert result.returncode == 0, result.stdout + result.stderr
