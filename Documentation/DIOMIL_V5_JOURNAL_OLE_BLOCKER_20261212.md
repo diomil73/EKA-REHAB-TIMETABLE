@@ -522,3 +522,20 @@ Code/test commits:
 GitHub Actions validation for these commits is pending at the time of this note. Do not ask the operator to sync or execute until Windows and Ubuntu synthetic-safety and full-regression jobs all pass.
 
 Next step after CI green: rerun the same read-only audit at the verified branch tip and inspect only the new `MSXLSX15_*` aggregate counters. If the 21 fields are confirmed as `uid` on CT_DataValidation with valid ST_Guid lexical values, prepare an evidence-backed classification as standard Excel technical metadata / unique identifiers, while retaining a separate explicit privacy decision about persistence/linkability. No workbook edit, no macros, no privacy or operational acceptance.
+
+## 2026-12-12 — UID semantic probe implementation and CI recovery
+
+The first implementation attempt for the aggregate UID probe introduced a malformed PowerShell block and a malformed Python test string. CI caught these before any operator-PC execution. The PowerShell parser reported the errors; the script was then rebuilt from the known-good 592-line namespace-catalog version, with only the intended aggregate declarations, in-loop counters and output fields inserted. The final script is 650 lines and has no repeated audit body. The parser test now reports line/column if a future syntax error occurs.
+
+Final code/test state:
+- `fda98e869d43a1a15c6be17287a014b15ac2d192` — restored clean audit base plus aggregate MSXLSX_15 UID diagnostics.
+- `2a022506190e17915c54229bda7805c28728bb40` — parser-test diagnostic string quoting fix.
+- The current audit code is still read-only: it only counts the 2014 revision namespace, whether the attribute local name matches the public `uid` declaration, whether the parent is the public data-validation element, whether the value matches the ST_Guid lexical form, and overlap with the existing detectors. No private XML names or values are emitted.
+
+GitHub Actions run `48996386946` completed all four jobs successfully:
+- Ubuntu synthetic safety: PASS.
+- Windows synthetic safety: PASS.
+- Ubuntu full regression: 3,647 passed, 1 skipped, 29 warnings.
+- Windows full regression: 3,648 passed, 30 warnings.
+
+This CI run validates the code, tests and PowerShell parser only. It does not execute the private workbook. The next operator-PC action is to fast-forward to the verified branch tip and rerun the same read-only audit. Review only the new `MSXLSX15_*` aggregate counters. Expected evidence to confirm the hypothesis is: all 21 namespace matches have local name `uid`, all 21 are on the Microsoft `CT_DataValidation` element, and all 21 conform to the imported `ST_Guid` lexical type. Any mismatch remains unresolved. Do not clear the four groups automatically. Even if confirmed, classify them as standard Excel data-validation unique identifiers for review, and separately assess persistence/linkability. Workbook stays unchanged; no macros; privacy and operational acceptance remain NO.
