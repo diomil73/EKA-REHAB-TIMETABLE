@@ -357,7 +357,9 @@ $msXlsxAppendixNamespaces = [ordered]@{
     }
     $revisionNamespace = [string]$msXlsxAppendixNamespaces["MSXLSX_15"]
     $dataValidationNamespace = "http://schemas.microsoft.com/office/spreadsheetml/2009/9/main"
-    $stGuidPattern = [regex]::new('^[{][0-9A-F]{8}-[0-9A-F]{4}-[0-9A-F]{4}-[0-9A-F]{4}-[0-9A-F]{12}[}]
+    $stGuidPattern = [regex]::new('^[{][0-9A-F]{8}-[0-9A-F]{4}-[0-9A-F]{4}-[0-9A-F]{4}-[0-9A-F]{12}[}]$')
+    $matchedNamespaceStats = @{
+        empty = 0
         spreadsheetml = 0
         openxml_standard_other = 0
         microsoft_office_extension = 0
