@@ -147,3 +147,29 @@ These are detector-shaped fields, **not identified patient records**. Some match
 A next focused value-free classifier, `Python/tools/classify_private_v5_xml_field_context_readonly.py`, reports only fixed XML context buckets (cell values/formulas, chart data, drawing geometry/text, metadata, other) by detector and existing package category, while reconciling counts to the original validated scanner. It reads only the hash-pinned private ledger-only candidate, prints no cell value/name/path, and grants no privacy acceptance.
 
 **Do not retry prior deep package and category breakdown separately.** This new classifier internally reuses their preflight for consistency, not as a separate operator test.
+
+## 2026-12-12 — XML field-context triage GREEN; worksheet classification unresolved
+
+Operator read-only `Python/tools/classify_private_v5_xml_field_context_readonly.py` output, `XML_CONTEXT_EXIT_CODE=0`, unchanged source SHA and no workbook save/macros:
+
+```text
+V5_XML_FIELD_CONTEXT_AUDIT=COMPLETE
+ORIGINAL_SCANNER_FLAGGED_FIELDS=44
+CONTEXT_WORKSHEETS_OTHER_XML_FIELD_PHONE_LIKE=20
+CONTEXT_WORKSHEETS_OTHER_XML_FIELD_IDENTIFIER_LIKE=1
+CONTEXT_CHARTS_CHART_DATA_OR_REFERENCE_PHONE_LIKE=1
+CONTEXT_CHARTS_CHART_DATA_OR_REFERENCE_IDENTIFIER_LIKE=6
+CONTEXT_DRAWINGS_DRAWING_GEOMETRY_PHONE_LIKE=2
+CONTEXT_DRAWINGS_DRAWING_TEXT_OR_PROPERTY_PHONE_LIKE=11
+CONTEXT_NAMES_AND_PROPERTIES_WORKBOOK_METADATA_PHONE_LIKE=3
+UNCLASSIFIED_VALUES_REMAIN_POSSIBLE=YES
+OPAQUE_VBA_BINARY_REVIEW_REQUIRED=YES
+PRIVACY_ACCEPTANCE=NO
+OPERATIONAL_ACCEPTANCE=NO
+```
+
+All **21 worksheet matches are still generic `OTHER_XML_FIELD`**. The first context classifier only recognized specific leaf XML tags as cell data, so it cannot infer whether these 21 are genuine clinical entries or Excel technical metadata. No findings have been cleared. The 11 drawing text/property matches also remain unclassified for privacy significance.
+
+Next single focused tool: `Python/tools/classify_private_v5_worksheet_xml_fields_readonly.py` groups **only worksheet-originated** matches by fixed ancestry-aware field roles (cell value/formula/text/attribute; row-column attributes; formatting; worksheet structure; unclassified) and by detector. It validates counts against all existing read-only OPC/privacy scans and exposes no raw values, sheet identities, XML paths or cell coordinates. No prior GREEN native probe needs rerunning separately.
+
+Operational acceptance: **NO**; privacy acceptance: **NO**. Journal integration remains blocked at UserForm OLE differences. No private XLSM uploaded.
