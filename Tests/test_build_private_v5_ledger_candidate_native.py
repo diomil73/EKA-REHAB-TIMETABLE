@@ -97,6 +97,6 @@ def test_build_guards_protect_source_and_prevent_macro_execution():
     assert "assert_clean_native_demo_shell(src)" in source
     assert "dst.open(\"xb\")" in source
     assert "workbook.Close(SaveChanges=False)" in source
-    assert "if not success and dst.exists()" in source
+    assert "if not success and published_by_this_run and dst.exists()" in source
     assert "APPLY_RESTORE_INVOKED=NO" in source
     assert "PRIVACY_ACCEPTANCE=NO" in source
