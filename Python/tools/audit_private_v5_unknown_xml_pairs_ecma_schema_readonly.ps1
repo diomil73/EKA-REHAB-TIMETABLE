@@ -24,6 +24,8 @@ $workbookArchive = $null
 $memory = $null
 $innerStream = $null
 $innerEntryStream = $null
+$downloadCreated = $false
+$stagingCreated = $false
 
 try {
     if (-not (Test-Path -LiteralPath $privateRoot -PathType Container)) {
@@ -98,12 +100,14 @@ try {
     }
 
     Invoke-WebRequest -Uri $ecmaPart4Url -OutFile $downloadPath -UseBasicParsing
+    $downloadCreated = $true
     $ecmaHash = (Get-FileHash -LiteralPath $downloadPath -Algorithm SHA256).Hash.ToLowerInvariant()
     if ($ecmaHash -ne $expectedEcmaPart4Sha256) {
         Stop-Safe "official_ecma_archive_hash_mismatch"
     }
 
     [void][System.IO.Directory]::CreateDirectory($stagingPath)
+    $stagingCreated = $true
     $outerArchive = [System.IO.Compression.ZipFile]::OpenRead($downloadPath)
     $innerMatches = @($outerArchive.Entries | Where-Object {
         [System.IO.Path]::GetFileName($_.FullName) -eq $innerSchemaZipName
@@ -122,15 +126,20 @@ try {
 
     $schemaNames = @{}
     foreach ($entry in $innerArchive.Entries) {
-        if (-not $entry.FullName.EndsWith(".xsd", [StringComparison]::OrdinalIgnoreCase)) {
+        if (-not $entry.FullName.EndsWith('.xsd', [StringComparison]::OrdinalIgnoreCase)) {
             continue
         }
-        $name = [System.IO.Path]::GetFileName($entry.FullName)
-        if ([string]::IsNullOrWhiteSpace($name) -or $entry.FullName.Contains('..') -or $entry.FullName.StartsWith('/') -or $entry.FullName.Contains('\\') -or $schemaNames.ContainsKey($name)) {
-            Stop-Safe "unsafe_or_duplicate_schema_member"
+        $relative = $entry.FullName.Replace([string][char]92, '/')
+        $segments = @($relative.Split('/'))
+        if ([string]::IsNullOrWhiteSpace($relative) -or $relative.StartsWith('/') -or
+            $relative.Contains(':') -or ($segments -contains '..') -or
+            ($segments -contains '.') -or $schemaNames.ContainsKey($relative)) {
+            Stop-Safe 'unsafe_or_duplicate_schema_member'
         }
-        $schemaNames[$name] = $true
-        $target = Join-Path $stagingPath $name
+        $schemaNames[$relative] = $true
+        $target = Join-Path $stagingPath ($relative.Replace('/', [System.IO.Path]::DirectorySeparatorChar))
+        $targetDirectory = Split-Path -Parent $target
+        [void][System.IO.Directory]::CreateDirectory($targetDirectory)
         $inputStream = $entry.Open()
         $outputStream = [System.IO.File]::Open($target, [System.IO.FileMode]::CreateNew, [System.IO.FileAccess]::Write, [System.IO.FileShare]::None)
         try {
@@ -141,14 +150,14 @@ try {
             $inputStream.Dispose()
         }
     }
-
-    $schemaFiles = @(Get-ChildItem -LiteralPath $stagingPath -Filter "*.xsd" -File)
-    if ($schemaFiles.Count -lt 20 -or -not (Test-Path -LiteralPath (Join-Path $stagingPath "sml.xsd") -PathType Leaf)) {
+    $schemaFiles = @(Get-ChildItem -LiteralPath $stagingPath -Filter "*.xsd" -File -Recurse)
+    if ($schemaFiles.Count -lt 20 -or @($schemaFiles | Where-Object { $_.Name -eq "sml.xsd" }).Count -ne 1) {
         Stop-Safe "incomplete_transitional_schema_set"
     }
 
     # Refuse schemaLocation paths that escape the pinned, locally extracted XSD set.
-    $ns = New-Object System.Xml.XmlNamespaceManager((New-Object System.Xml.NameTable))
+    $nameTable = New-Object System.Xml.NameTable
+    $ns = New-Object System.Xml.XmlNamespaceManager -ArgumentList $nameTable
     $ns.AddNamespace("xsd", "http://www.w3.org/2001/XMLSchema")
     foreach ($schemaFile in $schemaFiles) {
         $schemaDoc = New-Object System.Xml.XmlDocument
@@ -157,12 +166,16 @@ try {
         $dependencies = $schemaDoc.SelectNodes("//xsd:import[@schemaLocation] | //xsd:include[@schemaLocation] | //xsd:redefine[@schemaLocation]", $ns)
         foreach ($dependency in $dependencies) {
             $location = $dependency.GetAttribute("schemaLocation")
-            if ([System.IO.Path]::IsPathRooted($location) -or $location.Contains("..") -or
-                $location -match "^[A-Za-z][A-Za-z0-9+.-]*:") {
+            if ([System.IO.Path]::IsPathRooted($location) -or $location.Contains([string][char]92) -or
+                $location -match "^[A-Za-z][A-Za-z0-9+.-]*:" -or
+                (@($location.Replace([string][char]92, '/').Split('/')) -contains '..')) {
                 Stop-Safe "external_or_escaping_schema_dependency"
             }
-            if (-not (Test-Path -LiteralPath (Join-Path $stagingPath $location) -PathType Leaf)) {
-                Stop-Safe "schema_dependency_missing"
+            $resolvedDependency = [System.IO.Path]::GetFullPath((Join-Path $schemaFile.DirectoryName $location))
+            $stagingPrefix = [System.IO.Path]::GetFullPath($stagingPath) + [System.IO.Path]::DirectorySeparatorChar
+            if (-not $resolvedDependency.StartsWith($stagingPrefix, [StringComparison]::OrdinalIgnoreCase) -or
+                -not (Test-Path -LiteralPath $resolvedDependency -PathType Leaf)) {
+                Stop-Safe "schema_dependency_missing_or_escaping"
             }
         }
     }
@@ -312,10 +325,10 @@ finally {
     if ($null -ne $memory) { $memory.Dispose() }
     if ($null -ne $outerArchive) { $outerArchive.Dispose() }
     if ($null -ne $innerEntryStream) { $innerEntryStream.Dispose() }
-    if ($null -ne $downloadPath -and (Test-Path -LiteralPath $downloadPath)) {
+    if ($downloadCreated -and $null -ne $downloadPath -and (Test-Path -LiteralPath $downloadPath)) {
         Remove-Item -LiteralPath $downloadPath -Force
     }
-    if ($null -ne $stagingPath -and (Test-Path -LiteralPath $stagingPath)) {
+    if ($stagingCreated -and $null -ne $stagingPath -and (Test-Path -LiteralPath $stagingPath)) {
         Remove-Item -LiteralPath $stagingPath -Recurse -Force
     }
 }
