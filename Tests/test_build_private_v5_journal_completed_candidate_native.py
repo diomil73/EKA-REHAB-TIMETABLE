@@ -54,3 +54,37 @@ def test_fake_journal_sheet_has_no_record_writes():
     assert "APPLY_RESTORE_INVOKED=NO" in source
     assert "OPERATIONAL_ACCEPTANCE=NO" in source
     assert "PRIVACY_ACCEPTANCE=NO" in source
+
+
+def test_native_provision_stage_redaction():
+    from tools.provision_daily_input_journal_native import NativeJournalProvisionError
+
+    error = NativeJournalProvisionError(
+        "Stage=audit baseline VBA component exports; cause=VbaSemanticAuditError; "
+        "detail=PRIVATE_PATIENT_NAME_AND_PATH_681"
+    )
+    result = d.classify_native_provision_failure(error)
+    assert result == ("AUDIT_BASELINE_VBA_COMPONENT_EXPORTS", "VbaSemanticAuditError")
+    assert "PRIVATE_PATIENT" not in repr(result)
+
+
+def test_native_provision_stage_unknown_values_fail_closed():
+    from tools.provision_daily_input_journal_native import NativeJournalProvisionError
+
+    invalid = NativeJournalProvisionError(
+        "Stage=PRIVATE_USER_NAME; cause=PRIVATE_SOURCE; detail=PRIVATE_PATIENT_NAME"
+    )
+    assert d.classify_native_provision_failure(invalid) == (
+        "UNKNOWN_STAGE", "UNCLASSIFIED"
+    )
+    assert d.classify_native_provision_failure(
+        NativeJournalProvisionError("PRIVATE_PATH_OR_PATIENT_DATA")
+    ) == ("UNKNOWN_STAGE", "UNCLASSIFIED")
+
+
+def test_main_reports_only_safe_stage_and_class():
+    source = inspect.getsource(d.main)
+    assert "classify_native_provision_failure(exc)" in source
+    assert "PROVISION_FAILURE_STAGE=" in source
+    assert "PROVISION_FAILURE_CAUSE_CLASS=" in source
+    assert "print(str(exc))" not in source
