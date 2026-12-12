@@ -15,7 +15,7 @@ from rehab_excel.daily_change_ledger_in_place_vba import (
     MODULE_NAME,
     VBA_CODE,
 )
-from tools.inspect_patient_program_vba_readback import canonical_source
+from tools.inspect_patient_program_vba_readback import canonical_source, compare_source
 
 
 def _sha256(text: str) -> str:
@@ -83,7 +83,8 @@ def inspect_candidate(workbook_path: Path) -> int:
         actual_source = str(code_module.Lines(1, line_count)) if line_count else ""
         expected_source = canonical_source(VBA_CODE)
         actual_canonical = canonical_source(actual_source)
-        source_match = actual_canonical == expected_source
+        comparison = compare_source(expected_source, actual_canonical)
+        source_match = bool(comparison["matches"])
 
         print("H10_V5_LEDGER_MODULE_DIAGNOSTIC=COMPLETE")
         print("WORKBOOK_OPEN_READONLY=YES")
@@ -95,6 +96,32 @@ def inspect_candidate(workbook_path: Path) -> int:
         print(f"ACTUAL_MODULE_LINES={len(actual_canonical.splitlines())}")
         print(f"EXPECTED_MODULE_SHA256={_sha256(expected_source)}")
         print(f"ACTUAL_MODULE_SHA256={_sha256(actual_canonical)}")
+        if not source_match:
+            for key in (
+                "first_difference_line",
+                "first_difference_column",
+                "expected_character",
+                "actual_character",
+                "expected_line",
+                "actual_line",
+            ):
+                if key in comparison:
+                    print(f"{key.upper()}={comparison[key]!r}")
+            line = comparison.get("first_difference_line")
+            if isinstance(line, int):
+                expected_lines = comparison["expected_lines"]
+                actual_lines = comparison["actual_lines"]
+                for context_line in range(max(1, line - 2), line + 3):
+                    expected_value = (
+                        expected_lines[context_line - 1]
+                        if context_line <= len(expected_lines) else "<NO LINE>"
+                    )
+                    actual_value = (
+                        actual_lines[context_line - 1]
+                        if context_line <= len(actual_lines) else "<NO LINE>"
+                    )
+                    print(f"CONTEXT_LINE_{context_line}_EXPECTED={expected_value!r}")
+                    print(f"CONTEXT_LINE_{context_line}_ACTUAL={actual_value!r}")
         print("WORKBOOK_SAVED=NO")
         print("MACROS_EXECUTED=NO")
         result = 0 if headers_match and source_match else 3
