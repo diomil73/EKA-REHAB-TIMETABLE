@@ -22,6 +22,7 @@ from rehab_excel.daily_change_ledger_in_place_vba import (
     MODULE_NAME, HEADERS, VBA_CODE,
 )
 from tools.inspect_patient_program_vba_readback import canonical_source
+from rehab_excel.vba_source_equivalence import equivalent_vba_readback
 from rehab_excel.trial_demo_native_seed import assert_clean_native_demo_shell
 
 EXPECTED_V5_FILE_SHA = "dbe6faafc87548502afa58a0d095b419f7a209f3c1e69e75d66ed04921eef958"
@@ -150,7 +151,7 @@ def install_only_ledger_source(component) -> None:
         module.DeleteLines(1, old_lines)
     module.AddFromString(VBA_CODE)
     actual = module_source(component)
-    if actual != canonical_source(VBA_CODE):
+    if not equivalent_vba_readback(VBA_CODE, actual):
         emit_mismatch_metadata(VBA_CODE, actual)
         raise SafetyStop("ledger_write_readback_mismatch")
 
@@ -163,7 +164,9 @@ def verify_others(workbook, original: dict[str, str]) -> None:
     for name, old_sha in original.items():
         if source_digest(module_source(get_component(components, name))) != old_sha:
             raise SafetyStop("other_vba_module_source_changed")
-    if module_source(get_component(components, MODULE_NAME)) != canonical_source(VBA_CODE):
+    if not equivalent_vba_readback(
+        VBA_CODE, module_source(get_component(components, MODULE_NAME))
+    ):
         raise SafetyStop("approved_ledger_readback_mismatch")
 
 
