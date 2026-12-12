@@ -27,6 +27,7 @@ $innerStream = $null
 $innerEntryStream = $null
 $downloadCreated = $false
 $stagingCreated = $false
+$stage = "initial_preflight"
 
 try {
     if (-not (Test-Path -LiteralPath $privateRoot -PathType Container)) {
@@ -48,11 +49,13 @@ try {
         }
     }
 
+    $stage = "verify_candidate_hash_before"
     $workbookBefore = (Get-FileHash -LiteralPath $workbook -Algorithm SHA256).Hash.ToLowerInvariant()
     if ($workbookBefore -ne $expectedWorkbookSha256) {
         Stop-Safe "candidate_hash_mismatch"
     }
 
+    $stage = "read_private_review_inputs"
     $reportRows = @(Import-Csv -LiteralPath $report -Encoding UTF8)
     $decisionRows = @(Import-Csv -LiteralPath $decisions -Encoding UTF8)
     if ($reportRows.Count -ne 4 -or $decisionRows.Count -ne 4) {
@@ -91,6 +94,7 @@ try {
         }
     }
 
+    $stage = "load_compression_assemblies"
     Add-Type -AssemblyName System.IO.Compression
     Add-Type -AssemblyName System.IO.Compression.FileSystem
 
@@ -101,6 +105,7 @@ try {
     }
 
     [Net.ServicePointManager]::SecurityProtocol = [Net.SecurityProtocolType]::Tls12
+    $stage = "download_official_ecma_archive"
     Invoke-WebRequest -Uri $ecmaPart4Url -OutFile $downloadPath -UseBasicParsing
     $downloadCreated = $true
     $ecmaHash = (Get-FileHash -LiteralPath $downloadPath -Algorithm SHA256).Hash.ToLowerInvariant()
@@ -110,6 +115,7 @@ try {
 
     [void][System.IO.Directory]::CreateDirectory($stagingPath)
     $stagingCreated = $true
+    $stage = "open_official_ecma_archive"
     $outerArchive = [System.IO.Compression.ZipFile]::OpenRead($downloadPath)
     $innerMatches = @($outerArchive.Entries | Where-Object {
         [System.IO.Path]::GetFileName($_.FullName) -eq $innerSchemaZipName
@@ -119,11 +125,13 @@ try {
     }
 
     $memory = New-Object System.IO.MemoryStream
+    $stage = "open_embedded_transitional_schema_archive"
     $innerEntryStream = $innerMatches[0].Open()
     $innerEntryStream.CopyTo($memory)
     $innerEntryStream.Dispose()
     $innerEntryStream = $null
     $memory.Position = 0
+    $stage = "read_embedded_transitional_schema_archive"
     $innerArchive = [System.IO.Compression.ZipArchive]::new($memory, [System.IO.Compression.ZipArchiveMode]::Read, $false)
 
     $schemaNames = @{}
@@ -142,6 +150,7 @@ try {
         $target = Join-Path $stagingPath ($relative.Replace('/', [System.IO.Path]::DirectorySeparatorChar))
         $targetDirectory = Split-Path -Parent $target
         [void][System.IO.Directory]::CreateDirectory($targetDirectory)
+        $stage = "extract_verified_schema_members"
         $inputStream = $entry.Open()
         $outputStream = [System.IO.File]::Open($target, [System.IO.FileMode]::CreateNew, [System.IO.FileAccess]::Write, [System.IO.FileShare]::None)
         try {
@@ -170,10 +179,12 @@ try {
     # Refuse schemaLocation paths that escape the pinned, locally extracted XSD set.
     $nameTable = New-Object System.Xml.NameTable
     $ns = New-Object System.Xml.XmlNamespaceManager -ArgumentList $nameTable
+    $stage = "inspect_schema_dependency_declarations"
     $ns.AddNamespace("xsd", "http://www.w3.org/2001/XMLSchema")
     foreach ($schemaFile in $schemaFiles) {
         $schemaDoc = New-Object System.Xml.XmlDocument
         $schemaDoc.XmlResolver = $null
+        $stage = "parse_schema_documents"
         $schemaDoc.Load($schemaFile.FullName)
         $dependencies = $schemaDoc.SelectNodes("//xsd:import[@schemaLocation] | //xsd:include[@schemaLocation] | //xsd:redefine[@schemaLocation]", $ns)
         foreach ($dependency in $dependencies) {
@@ -192,11 +203,14 @@ try {
         }
     }
 
+    $stage = "create_schema_set"
     $schemaSet = New-Object System.Xml.Schema.XmlSchemaSet
     $schemaSet.XmlResolver = New-Object System.Xml.XmlUrlResolver
     foreach ($schemaFile in $schemaFiles) {
+        $stage = "add_schema_to_schema_set"
         [void]$schemaSet.Add($null, $schemaFile.FullName)
     }
+    $stage = "compile_transitional_schema_set"
     $schemaSet.Compile()
 
     $detectors = @{
@@ -215,6 +229,7 @@ try {
     $worksheetSchemaErrors = 0
     $worksheetCount = 0
 
+    $stage = "open_candidate_package_readonly"
     $workbookArchive = [System.IO.Compression.ZipFile]::OpenRead($workbook)
     $worksheetEntries = @($workbookArchive.Entries | Where-Object {
         $_.FullName -match '^xl/worksheets/[^/]+\.xml$'
@@ -229,11 +244,13 @@ try {
         $settings = New-Object System.Xml.XmlReaderSettings
         $settings.DtdProcessing = [System.Xml.DtdProcessing]::Prohibit
         $settings.XmlResolver = $null
+        $stage = "create_worksheet_xml_reader"
         $reader = [System.Xml.XmlReader]::Create($entryStream, $settings)
         $document = New-Object System.Xml.XmlDocument
         $document.XmlResolver = $null
         $document.Schemas = $schemaSet
         try {
+            $stage = "parse_worksheet_xml"
             $document.Load($reader)
         }
         finally {
@@ -246,6 +263,7 @@ try {
             param($sender, $eventArgs)
             $validationEvents.Add($eventArgs.Severity -eq [System.Xml.Schema.XmlSeverityType]::Error)
         }
+        $stage = "validate_worksheet_against_ecma_schema"
         $document.Validate($handler)
         if (@($validationEvents | Where-Object { $_ }).Count -gt 0) {
             $worksheetSchemaErrors++
@@ -262,6 +280,7 @@ try {
 
                     $observed[$key]++
                     try {
+                        $stage = "inspect_matched_attribute_schema_info"
                         $info = $attribute.SchemaInfo
                     }
                     catch {
@@ -298,6 +317,7 @@ try {
         Stop-Safe "candidate_field_total_reconciliation_failed"
     }
 
+    $stage = "verify_candidate_hash_after"
     $workbookAfter = (Get-FileHash -LiteralPath $workbook -Algorithm SHA256).Hash.ToLowerInvariant()
     if ($workbookAfter -ne $workbookBefore) {
         Stop-Safe "candidate_hash_changed"
@@ -324,15 +344,28 @@ try {
     Write-Output "OPERATIONAL_ACCEPTANCE=NO"
 }
 catch {
-    $message = $_.Exception.Message
+    $caughtException = $_.Exception
+    $message = $caughtException.Message
+    $rootException = $caughtException
+    while ($null -ne $rootException.InnerException) {
+        $rootException = $rootException.InnerException
+    }
+    Write-Output "V5_ECMA376_SCHEMA_ATTRIBUTE_AUDIT=SAFETY_STOP"
+    Write-Output ("FAILURE_STAGE=" + $stage)
+    Write-Output ("EXCEPTION_CLASS=" + $caughtException.GetType().Name)
+    if ($rootException.GetType().Name -ne $caughtException.GetType().Name) {
+        Write-Output ("ROOT_CAUSE_CLASS=" + $rootException.GetType().Name)
+    }
     if ($message -like "SAFETY STOP:*") {
-        Write-Output "V5_ECMA376_SCHEMA_ATTRIBUTE_AUDIT=SAFETY_STOP"
         Write-Output ("REASON_CODE=" + $message.Substring("SAFETY STOP: ".Length))
     }
     else {
-        Write-Output "V5_ECMA376_SCHEMA_ATTRIBUTE_AUDIT=SAFETY_STOP"
-        Write-Output ("REASON_CODE=" + $_.Exception.GetType().Name)
+        Write-Output "REASON_CODE=UNEXPECTED_METHOD_OR_RUNTIME_FAILURE"
     }
+    Write-Output "PRIVATE_XML_NAMES_PRINTED=NO"
+    Write-Output "MATCHED_VALUES_PRINTED=NO"
+    Write-Output "WORKBOOK_SAVED=NO"
+    Write-Output "MACROS_EXECUTED=NO"
     Write-Output "PRIVACY_ACCEPTANCE=NO"
     Write-Output "OPERATIONAL_ACCEPTANCE=NO"
     exit 2
