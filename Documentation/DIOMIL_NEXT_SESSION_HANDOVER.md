@@ -1314,6 +1314,15 @@ CI validation: commit `1516ac397639a3c2e4f134f712e66d3351688fb1`, Actions run **
 **PC action (after syncing latest branch):**
 ```powershell
 $repo = Join-Path $HOME 'Documents\GitHub\EKA-REHAB-TIMETABLE'
+$expectedBranch = 'work/afternoon-medical-scope-20261115'
+if ((git -C $repo branch --show-current) -ne $expectedBranch) { throw 'SAFETY STOP: unexpected local branch; do not switch branches automatically.' }
+git -C $repo diff --quiet
+if ($LASTEXITCODE -ne 0) { throw 'SAFETY STOP: tracked working-tree changes exist; preserve them.' }
+git -C $repo diff --cached --quiet
+if ($LASTEXITCODE -ne 0) { throw 'SAFETY STOP: staged changes exist; preserve them.' }
+git -C $repo pull --ff-only origin $expectedBranch
+if ($LASTEXITCODE -ne 0) { throw 'SAFETY STOP: fast-forward sync failed; preserve all local/untracked files.' }
+$repo = Join-Path $HOME 'Documents\GitHub\EKA-REHAB-TIMETABLE'
 $privateRoot = Join-Path $HOME 'Documents\DIOMIL_PRIVATE'
 $previewRoot = Join-Path $repo 'Excel\previews'
 $history = $null
@@ -1322,9 +1331,9 @@ if (Get-Command Get-PSReadLineOption -ErrorAction SilentlyContinue) {
 }
 $env:PYTHONPATH = Join-Path $repo 'Python'
 $script = Join-Path $repo 'Python\tools\inventory_private_diomil_xlsm_metadata.py'
-$args = @('--private-root', $privateRoot, '--preview-root', $previewRoot)
-if ($history -and (Test-Path -LiteralPath $history)) { $args += @('--history', $history) }
-python $script @args
+$inventoryArgs = @('--private-root', $privateRoot, '--preview-root', $previewRoot)
+if ($history -and (Test-Path -LiteralPath $history)) { $inventoryArgs += @('--history', $history) }
+python $script @inventoryArgs
 'INVENTORY_EXIT_CODE=' + $LASTEXITCODE
 ```
 
