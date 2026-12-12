@@ -34,3 +34,38 @@ If this too fails with source-relative footprint mismatch, Excel Save itself is 
 - Operational Apply/Restore and Grouped Save remain prohibited.
 - Privacy acceptance: **NO**; operational acceptance: **NO**.
 - Overall acceptance baseline remains **8/72**, D01.1 **IN_PROGRESS / NOT PASSED**. CI GREEN is not native/clinical acceptance.
+
+
+## 2026-12-12 — NO-EDIT vs NO-EDIT control completed GREEN
+
+Actual operator output on the hash-pinned private ledger-only candidate:
+
+```text
+EXCEL INDEPENDENT SAVE COMPARISON COMPLETED
+Comparison: NO-EDIT vs NO-EDIT
+UserForms compared: 10
+Designer structural readback: 10 forms matched
+Designer comparisons: baseline-to-reopen each copy + cross-save matched
+forms_missing=0
+forms_added=0
+streams_missing=0
+streams_added=0
+streams_changed=20
+forms_with_changed_streams=10
+form_f_changed=10
+form_o_changed=10
+other_streams_changed=0
+Source-relative OLE change footprint matched: YES
+Source-relative changed stream identities matched: 20
+Not binary/resource preservation approval
+Source untouched: YES
+Both temporary copies removed; no operational workbook created
+SOURCE_HASH_UNCHANGED=YES
+NOEDIT_CONTROL_EXIT_CODE=0
+```
+
+**Interpretation:** Two separate unchanged Excel Save operations modified the same 20 OLE stream identities (f and o, one each for all 10 forms) relative to the original. Their saved stream **bytes still differed** from each other. The 10 designer-property trees matched each other and their respective pre-save states. This proves native Save changes OLE bytes even without user edits; it does **not** make arbitrary byte differences safe.
+
+The earlier **NO-EDIT vs JOURNAL** comparison failed `Journal and no-edit change footprints differ`. That failure **still blocks** journal integration. A successful no-edit control is *not* a waiver or automatic fix for this different result. Do not retry the same journal builder until a genuinely different preservation strategy has independent evidence.
+
+**Next delivery action:** proceed with non-mutating, read-only shape/button navigation audits and deep private-package review of the existing ledger-only candidate. Keep `modDailyInputJournal` missing, journal completed demo blocked, Apply/Restore and Grouped Save locked, privacy and operational acceptance **NO**. No private XLSM uploaded to GitHub.
