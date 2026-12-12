@@ -139,3 +139,15 @@ def test_validation_diagnostics_are_aggregate_only_and_distinguish_matched_attri
     assert '$eventArgs.Message' not in source
     assert 'MATCHED_VALUES_PRINTED=NO' in source
     assert 'PRIVATE_XML_NAMES_PRINTED=NO' in source
+
+
+def test_matches_private_attribute_namespaces_to_public_ms_xlsx_appendix_without_printing_uris():
+    source = SCRIPT.read_text(encoding="utf-8")
+    assert '$msXlsxAppendixNamespaces = [ordered]@{' in source
+    assert 'MSXLSX_01' in source and 'MSXLSX_45' in source
+    assert 'MS_XLSX_APPENDIX_SCHEMA_NAMESPACE_MATCHES=' in source
+    assert 'MS_XLSX_APPENDIX_SCHEMA_NAMESPACE_GROUPS=' in source
+    assert 'MS_XLSX_APPENDIX_SCHEMA_NAMESPACE_UNMATCHED=' in source
+    assert 'Write-Output ($attributeNamespace' not in source
+    assert 'MATCHED_VALUES_PRINTED=NO' in source
+    assert 'PRIVATE_XML_NAMES_PRINTED=NO' in source
