@@ -79,3 +79,14 @@ def test_powershell_parser_accepts_script_when_host_is_available(tmp_path):
         capture_output=True, text=True, env=env, check=False,
     )
     assert result.returncode == 0, result.stdout + result.stderr
+
+
+def test_reports_safe_failure_stage_and_root_exception_class():
+    source = SCRIPT.read_text(encoding="utf-8")
+    assert '$stage = "initial_preflight"' in source
+    assert 'Write-Output ("FAILURE_STAGE=" + $stage)' in source
+    assert 'Write-Output ("EXCEPTION_CLASS=" + $caughtException.GetType().Name)' in source
+    assert 'Write-Output ("ROOT_CAUSE_CLASS=" + $rootException.GetType().Name)' in source
+    assert 'UNEXPECTED_METHOD_OR_RUNTIME_FAILURE' in source
+    assert 'MATCHED_VALUES_PRINTED=NO' in source
+    assert 'PRIVACY_ACCEPTANCE=NO' in source
