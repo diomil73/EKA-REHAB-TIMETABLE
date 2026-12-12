@@ -1,0 +1,57 @@
+"""Static safety-contract tests for the Windows-only ECMA-376 private XSD audit."""
+from pathlib import Path
+
+
+ROOT = Path(__file__).resolve().parents[1]
+SCRIPT = ROOT / "Python" / "tools" / "audit_private_v5_unknown_xml_pairs_ecma_schema_readonly.ps1"
+
+
+def test_uses_hash_pinned_official_ecma_transitional_schema_source():
+    source = SCRIPT.read_text(encoding="utf-8")
+    assert "https://ecma-international.org/wp-content/uploads/ECMA-376-4_5th_edition_december_2016.zip" in source
+    assert "bd25da1109f73762356596918bf5ff8b74a1331642dba5f1c1d1dfc6bed34ecd" in source
+    assert "OfficeOpenXML-XMLSchema-Transitional.zip" in source
+    assert "sml.xsd" in source
+    assert "dml-spreadsheetDrawing.xsd" in source
+    assert "shared-commonSimpleTypes.xsd" in source
+    assert "shared-relationshipReference.xsd" in source
+
+
+def test_reconciles_four_private_groups_and_keeps_all_findings_not_cleared():
+    source = SCRIPT.read_text(encoding="utf-8")
+    assert "DIOMIL_V5_UNRESOLVED_XML_PAIR_REVIEW_PRIVATE.csv" in source
+    assert "DIOMIL_V5_XML_PAIR_REVIEW_DECISIONS_PRIVATE.csv" in source
+    assert "$reportRows.Count -ne 4 -or $decisionRows.Count -ne 4" in source
+    assert '$expectedTotal -ne 21' in source
+    assert 'UNKNOWN_REQUIRES_REVIEW' in source
+    assert 'NOT_CLEARED' in source
+    assert "candidate_pair_count_reconciliation_failed" in source
+
+
+def test_schema_validation_is_read_only_and_outputs_no_private_names_or_values():
+    source = SCRIPT.read_text(encoding="utf-8")
+    assert "[System.IO.Compression.ZipFile]::OpenRead($workbook)" in source
+    assert "$document.Validate($handler)" in source
+    assert "$attribute.SchemaInfo" in source
+    assert "$info.SchemaAttribute" in source
+    assert "PRIVATE_XML_NAMES_PRINTED=NO" in source
+    assert "MATCHED_VALUES_PRINTED=NO" in source
+    assert "WORKBOOK_SAVED=NO" in source
+    assert "MACROS_EXECUTED=NO" in source
+    assert "PRIVACY_ACCEPTANCE=NO" in source
+    assert "OPERATIONAL_ACCEPTANCE=NO" in source
+    assert ".Save(" not in source
+    assert "Workbooks.Open" not in source
+    assert "Application.Run" not in source
+
+
+def test_schema_dependencies_are_local_and_temporary_cleanup_is_owned():
+    source = SCRIPT.read_text(encoding="utf-8")
+    assert "external_or_escaping_schema_dependency" in source
+    assert "schema_dependency_missing_or_escaping" in source
+    assert "$downloadCreated = $false" in source
+    assert "$stagingCreated = $false" in source
+    assert "if ($downloadCreated -and" in source
+    assert "if ($stagingCreated -and" in source
+    assert "XmlResolver = $null" in source
+    assert "DtdProcessing]::Prohibit" in source
