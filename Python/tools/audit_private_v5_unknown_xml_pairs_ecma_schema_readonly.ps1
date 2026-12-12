@@ -1,6 +1,7 @@
 # Read-only ECMA-376 Transitional XSD audit for the four private V5 worksheet XML pairs.
 # All XML names and values stay on the operator's PC. Only aggregate counts are printed.
 $ErrorActionPreference = 'Stop'
+if ($PSVersionTable.PSVersion.Major -lt 5) { throw 'SAFETY STOP: powershell_version_unsupported' }
 
 function Stop-Safe([string]$Code) {
     throw ("SAFETY STOP: " + $Code)
@@ -99,6 +100,7 @@ try {
         Stop-Safe "temporary_path_collision"
     }
 
+    [Net.ServicePointManager]::SecurityProtocol = [Net.SecurityProtocolType]::Tls12
     Invoke-WebRequest -Uri $ecmaPart4Url -OutFile $downloadPath -UseBasicParsing
     $downloadCreated = $true
     $ecmaHash = (Get-FileHash -LiteralPath $downloadPath -Algorithm SHA256).Hash.ToLowerInvariant()
@@ -150,9 +152,19 @@ try {
             $inputStream.Dispose()
         }
     }
-    $schemaFiles = @(Get-ChildItem -LiteralPath $stagingPath -Filter "*.xsd" -File -Recurse)
-    if ($schemaFiles.Count -lt 20 -or @($schemaFiles | Where-Object { $_.Name -eq "sml.xsd" }).Count -ne 1) {
+    $allSchemaFiles = @(Get-ChildItem -LiteralPath $stagingPath -Filter "*.xsd" -File -Recurse)
+    if ($allSchemaFiles.Count -lt 20 -or @($allSchemaFiles | Where-Object { $_.Name -eq "sml.xsd" }).Count -ne 1) {
         Stop-Safe "incomplete_transitional_schema_set"
+    }
+    # Only the SpreadsheetML schema and its explicit DrawingML dependencies are compiled.
+    $requiredSchemaNames = @(
+        "sml.xsd", "dml-spreadsheetDrawing.xsd", "shared-relationshipReference.xsd",
+        "shared-commonSimpleTypes.xsd", "dml-main.xsd", "dml-diagram.xsd",
+        "dml-chart.xsd", "dml-chartDrawing.xsd", "dml-picture.xsd", "dml-lockedCanvas.xsd"
+    )
+    $schemaFiles = @($allSchemaFiles | Where-Object { $requiredSchemaNames -contains $_.Name })
+    if ($schemaFiles.Count -ne $requiredSchemaNames.Count) {
+        Stop-Safe "required_spreadsheet_schema_dependency_missing_or_ambiguous"
     }
 
     # Refuse schemaLocation paths that escape the pinned, locally extracted XSD set.
@@ -241,6 +253,7 @@ try {
 
         foreach ($element in $document.SelectNodes("//*")) {
             foreach ($attribute in $element.Attributes) {
+                if (-not $attribute.Specified) { continue }
                 foreach ($rule in @("email", "phone_like", "identifier_like")) {
                     if (-not $detectors[$rule].IsMatch($attribute.Value)) { continue }
                     $key = ("{0}|{1}|{2}" -f $element.LocalName.ToLowerInvariant(),
@@ -248,7 +261,12 @@ try {
                     if (-not $expectedGroups.ContainsKey($key)) { continue }
 
                     $observed[$key]++
-                    $info = $attribute.SchemaInfo
+                    try {
+                        $info = $attribute.SchemaInfo
+                    }
+                    catch {
+                        $info = $null
+                    }
                     if ($null -eq $info) {
                         $schemaInfoUnavailable++
                     }
