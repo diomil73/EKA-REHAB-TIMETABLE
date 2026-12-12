@@ -90,3 +90,12 @@ def test_reports_safe_failure_stage_and_root_exception_class():
     assert 'UNEXPECTED_METHOD_OR_RUNTIME_FAILURE' in source
     assert 'MATCHED_VALUES_PRINTED=NO' in source
     assert 'PRIVACY_ACCEPTANCE=NO' in source
+
+
+def test_schema_set_adds_only_root_and_resolves_preflighted_dependencies_once():
+    source = SCRIPT.read_text(encoding="utf-8")
+    assert '$schemaSet.XmlResolver = New-Object System.Xml.XmlUrlResolver' in source
+    assert '$schemaSet.Add($null, $rootSchema[0].FullName)' in source
+    assert 'foreach ($schemaFile in $schemaFiles)' not in source[source.index('$schemaSet = New-Object'):source.index('$stage = "compile_transitional_schema_set"')]
+    assert 'transitional_schema_dependency_closure_incomplete' in source
+    assert 'TRANSITIONAL_XSD_SCHEMAS_RESOLVED=' in source
