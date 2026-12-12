@@ -28,25 +28,6 @@ from rehab_excel.daily_preview_composer import (  # noqa: E402
 from rehab_excel.daily_replacement_fact_batch import (  # noqa: E402
     validate_batch_restore_request,
 )
-LEGACY_DAILY_CHANGE_LEDGER_HEADERS = (
-    "ChangeID", "Date", "PatientID", "Patient", "OriginalProvider",
-    "OriginalTime", "EffectiveProvider", "EffectiveTime", "Reason",
-    "OriginalCell", "EffectiveCell", "Status", "OriginalSnapshot",
-    "EffectiveSnapshot", "ExpectedOriginal", "ExpectedEffective",
-    "RestoredAt", "Reserved", "DisplayRow",
-)
-
-
-def _validate_legacy_daily_change_ledger_headers(actual_headers) -> None:
-    """Fail closed unless the bridge ledger has its exact 19-column schema."""
-
-    actual = tuple(str(value or "").strip() for value in actual_headers)
-    if actual != LEGACY_DAILY_CHANGE_LEDGER_HEADERS:
-        raise AuthoritativeDailyRestoreError(
-            "DAILY_CHANGE_LEDGER schema mismatch; expected legacy A:S headers"
-        )
-
-
 from rehab_excel.daily_replacement_facts import (  # noqa: E402
     HEADERS as REPLACEMENT_FACT_HEADERS,
     SHEET_NAME as REPLACEMENT_FACTS_SHEET,
@@ -98,6 +79,8 @@ from tools.restore_daily_replacement_fact import (  # noqa: E402
     _has_vba,
     _read_daily_input_date,
     _sha256,
+    LEGACY_DAILY_CHANGE_LEDGER_HEADERS,
+    _validate_legacy_daily_change_ledger_headers,
 )
 
 
