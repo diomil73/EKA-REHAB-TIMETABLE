@@ -22,6 +22,56 @@ def _sha256(text: str) -> str:
     return hashlib.sha256(canonical_source(text).encode("utf-8")).hexdigest()
 
 
+def _vba_quoted_literals(line: str) -> tuple[str, ...]:
+    """Collect quoted VBA string literals without logging their contents.
+
+    The apostrophe starts a comment outside strings; paired double-quotes
+    inside strings represent an escaped quote. Unterminated strings are
+    retained conservatively, so they cannot silently count as unchanged.
+    """
+    literals: list[str] = []
+    position = 0
+    while position < len(line):
+        char = line[position]
+        if char == "'":
+            break
+        if char != '"':
+            position += 1
+            continue
+        start = position
+        position += 1
+        terminated = False
+        while position < len(line):
+            if line[position] != '"':
+                position += 1
+                continue
+            if position + 1 < len(line) and line[position + 1] == '"':
+                position += 2
+                continue
+            position += 1
+            terminated = True
+            break
+        literals.append(line[start:position] if terminated else "<UNTERMINATED>" + line[start:])
+    return tuple(literals)
+
+
+def _module_literal_audit(expected: str, actual: str) -> tuple[int, int, bool]:
+    """Count changed lines and changed quoted literals without exposing VBA."""
+    expected_lines = canonical_source(expected).splitlines()
+    actual_lines = canonical_source(actual).splitlines()
+    if len(expected_lines) != len(actual_lines):
+        return max(len(expected_lines), len(actual_lines)), -1, False
+    changed = 0
+    literal_changed = 0
+    for expected_line, actual_line in zip(expected_lines, actual_lines):
+        if expected_line == actual_line:
+            continue
+        changed += 1
+        if _vba_quoted_literals(expected_line) != _vba_quoted_literals(actual_line):
+            literal_changed += 1
+    return changed, literal_changed, literal_changed == 0
+
+
 def inspect_candidate(workbook_path: Path) -> int:
     path = workbook_path.resolve()
     if (
@@ -89,6 +139,9 @@ def inspect_candidate(workbook_path: Path) -> int:
             == [line.casefold() for line in comparison["actual_lines"]]
         )
         source_match = bool(comparison["matches"])
+        changed_lines, changed_literal_lines, quoted_literals_exact = (
+            _module_literal_audit(expected_source, actual_canonical)
+        )
 
         print("H10_V5_LEDGER_MODULE_DIAGNOSTIC=COMPLETE")
         print("WORKBOOK_OPEN_READONLY=YES")
@@ -97,6 +150,9 @@ def inspect_candidate(workbook_path: Path) -> int:
         print(f"MODULE_PRESENT={MODULE_NAME}")
         print(f"MODULE_SOURCE_MATCH={'YES' if source_match else 'NO'}")
         print(f"MODULE_SOURCE_CASE_INSENSITIVE_MATCH={'YES' if casefold_match else 'NO'}")
+        print(f"MODULE_CHANGED_LINES={changed_lines}")
+        print(f"MODULE_QUOTED_LITERAL_CHANGED_LINES={changed_literal_lines}")
+        print(f"MODULE_QUOTED_LITERALS_EXACT={'YES' if quoted_literals_exact else 'NO'}")
         print(f"EXPECTED_MODULE_LINES={len(expected_source.splitlines())}")
         print(f"ACTUAL_MODULE_LINES={len(actual_canonical.splitlines())}")
         print(f"EXPECTED_MODULE_SHA256={_sha256(expected_source)}")
