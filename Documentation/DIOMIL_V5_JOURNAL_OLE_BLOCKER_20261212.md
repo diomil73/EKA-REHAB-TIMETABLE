@@ -375,3 +375,39 @@ Commits:
 - `74ee5c3b6c6fbc2a7ca8ff2d68993c8d25793f81` — regression test for safe diagnostics.
 
 Next required evidence: rerun on the operator PC after fast-forward, then inspect the sanitized schema filename/line/message. Privacy and operational acceptance remain NO.
+
+## 2026-12-12 — SpreadsheetML targetNamespace correction
+
+Operator-PC diagnostic identified the exact public XSD loader defect:
+
+```text
+FAILURE_STAGE=add_spreadsheet_root_schema
+EXCEPTION_CLASS=MethodInvocationException
+ROOT_CAUSE_CLASS=XmlSchemaException
+SCHEMA_DIAGNOSTIC_SCOPE=PUBLIC_ECMA_XSD_ONLY
+SCHEMA_FAILURE_SOURCE_FILE=sml.xsd
+SCHEMA_FAILURE_LINE=2
+SCHEMA_FAILURE_POSITION=2
+SCHEMA_FAILURE_MESSAGE=The XmlSchemaSet.Add targetNamespace argument was empty while sml.xsd declares http://schemas.openxmlformats.org/spreadsheetml/2006/main.
+WORKBOOK_SAVED=NO
+MACROS_EXECUTED=NO
+PRIVACY_ACCEPTANCE=NO
+OPERATIONAL_ACCEPTANCE=NO
+AUDIT_EXIT_CODE=2
+```
+
+Corrected the loader to:
+- Read the root schema's declared `targetNamespace` from the official, hash-verified `sml.xsd`.
+- Require exact match to the expected SpreadsheetML namespace `http://schemas.openxmlformats.org/spreadsheetml/2006/main`.
+- Pass that explicit namespace to `XmlSchemaSet.Add()` instead of `$null`, which .NET treated as the empty namespace.
+
+Updated static tests to require the explicit namespace and reject the previous null-namespace call.
+
+Code/test commits:
+- `1e955feeb032b264c62157a311151aaa9daa482a` — explicit namespace in loader.
+- `7cc67e2396db149bdb1b338f3f05427d86037ac8` — initial regression assertions (two stale expectations caused CI-only test failures; no runtime behavior issue).
+- `65ae2f85e6bdc2e4d156de91e54fef3525a3a7e1` — corrected the two stale assertions.
+
+GitHub Actions run `48992198014` on commit `65ae2f85e6bdc2e4d156de91e54fef3525a3a7e1`: all four jobs passed (Windows + Ubuntu synthetic safety and full regression). Ubuntu full regression reported 3,644? tests must be taken from its log if needed; do not infer a total from earlier run. The workflow validates repository tests and PowerShell parsing only; the private workbook audit has not yet been rerun with the explicit namespace fix.
+
+Next operator-PC action: fast-forward to the verified code/test HEAD and rerun the read-only ECMA audit. The next output should either show schema compilation success and proceed to worksheet-only validation, or provide a new public-schema diagnostic. No private workbook save or macro execution is authorized. All 21 XML findings remain unresolved until the audit and private review evidence support a disposition. Privacy acceptance and operational acceptance remain NO.
