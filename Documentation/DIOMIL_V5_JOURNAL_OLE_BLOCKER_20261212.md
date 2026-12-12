@@ -128,3 +128,22 @@ DEEP_PACKAGE_EXIT_CODE=0
 **Interpretation:** `exit 0` means a completed structural scan, **not** privacy clearance. The 44 are XML text/attribute fields matching at least one broad contact/identifier-shaped detector; they are neither 44 proven patients nor necessarily 44 real personal data values. The 3 opaque ZIP members require independent binary inspection, including embedded VBA; never publicly upload the XLSM or any matched content.
 
 New focused next probe: `Python/tools/classify_private_v5_xml_privacy_findings_readonly.py`, comparing the same SHA-pinned input and reporting **only category x email/phone-like/identifier-like counts** while reusing the strict ZIP/OPC scanner. No actual values, file paths or VBA contents are emitted. This further classification does not mark values harmless and never authorizes privacy or operational acceptance.
+
+## 2026-12-12 — Private V5 XML privacy breakdown complete (44 flagged fields)
+
+Operator completed `Python/tools/classify_private_v5_xml_privacy_findings_readonly.py` with `PRIVACY_BREAKDOWN_EXIT_CODE=0`, unchanged source SHA and no macros or save. All 44 originally flagged XML text/attribute fields were accounted for:
+
+| XML category | Email-like | Phone-like | 9/11 digit identifier-like |
+| --- | ---: | ---: | ---: |
+| Worksheets | 0 | 20 | 1 |
+| Charts | 0 | 1 | 6 |
+| Drawings | 0 | 13 | 0 |
+| Workbook names/properties | 0 | 3 | 0 |
+| All other XML categories | 0 | 0 | 0 |
+| **Total** | **0** | **37** | **7** |
+
+These are detector-shaped fields, **not identified patient records**. Some matches may be worksheet numeric contents, chart serials or drawing geometry. None can be dismissed without context. Binary/OLE VBA and other opaque package members still require private review.
+
+A next focused value-free classifier, `Python/tools/classify_private_v5_xml_field_context_readonly.py`, reports only fixed XML context buckets (cell values/formulas, chart data, drawing geometry/text, metadata, other) by detector and existing package category, while reconciling counts to the original validated scanner. It reads only the hash-pinned private ledger-only candidate, prints no cell value/name/path, and grants no privacy acceptance.
+
+**Do not retry prior deep package and category breakdown separately.** This new classifier internally reuses their preflight for consistency, not as a separate operator test.
