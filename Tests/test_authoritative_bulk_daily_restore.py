@@ -143,6 +143,10 @@ def test_requested_restore_ids_rejects_empty_explicit_set():
 
 from tools.restore_daily_replacement_facts import (
     LEGACY_DAILY_CHANGE_LEDGER_HEADERS,
+    MODERN_DAILY_CHANGE_LEDGER_HEADERS,
+    MODERN_DAILY_CHANGE_LEDGER_SCHEMA,
+    LEGACY_DAILY_CHANGE_LEDGER_SCHEMA,
+    classify_daily_change_ledger_headers,
     _validate_legacy_daily_change_ledger_headers,
 )
 
@@ -153,14 +157,15 @@ def test_legacy_daily_change_ledger_schema_is_accepted():
     )
 
 
-def test_modern_twelve_column_daily_change_ledger_schema_is_rejected():
-    modern_headers = (
-        "ChangeID", "Date", "ChangeType", "SubjectID", "Subject",
-        "FromText", "ToText", "Reason", "SourceRow", "Status",
-        "RestoredAt", "DisplayRow",
+def test_modern_twelve_column_daily_change_ledger_schema_is_classified():
+    assert classify_daily_change_ledger_headers(MODERN_DAILY_CHANGE_LEDGER_HEADERS) == (
+        MODERN_DAILY_CHANGE_LEDGER_SCHEMA
     )
-    with pytest.raises(AuthoritativeDailyRestoreError, match="schema mismatch"):
-        _validate_legacy_daily_change_ledger_headers(modern_headers)
+    assert classify_daily_change_ledger_headers(LEGACY_DAILY_CHANGE_LEDGER_HEADERS) == (
+        LEGACY_DAILY_CHANGE_LEDGER_SCHEMA
+    )
+    with pytest.raises(AuthoritativeDailyRestoreError, match="expected legacy A:S"):
+        _validate_legacy_daily_change_ledger_headers(MODERN_DAILY_CHANGE_LEDGER_HEADERS)
 
 
 def test_unknown_or_mixed_daily_change_ledger_schema_is_rejected():
@@ -176,8 +181,11 @@ def test_bulk_restore_validates_ledger_schema_before_first_business_write():
         "self._apply_master_projection(workbook)"
     )
     validator = inspect.getsource(_RestoreOutputBackend._validate_ledger_schema)
-    assert "LEGACY_DAILY_CHANGE_LEDGER_HEADERS" in validator
-    assert "_validate_legacy_daily_change_ledger_headers" in validator
+    assert "classify_daily_change_ledger_headers(actual_headers)" in validator
+    assert "self.ledger_schema = None" in validator
+    mark_source = inspect.getsource(_RestoreOutputBackend._mark_ledger_rows)
+    assert "self.ledger_schema.status_column" in mark_source
+    assert "self.ledger_schema.restored_at_column" in mark_source
 
 
 def test_restore_master_clear_is_bounded_to_detected_schema_and_preserves_columns_after_it():
@@ -232,9 +240,13 @@ class _FakeLedgerWorkbook:
         return self.ledger
 
 
-def _restore_backend_for_ledger_test(replacement_ids=("R1",)):
+def _restore_backend_for_ledger_test(
+    replacement_ids=("R1",),
+    ledger_schema=LEGACY_DAILY_CHANGE_LEDGER_SCHEMA,
+):
     backend = object.__new__(_RestoreOutputBackend)
     backend.replacement_ids = replacement_ids
+    backend.ledger_schema = ledger_schema
     return backend
 
 
@@ -280,3 +292,39 @@ def test_legacy_ledger_restore_updates_only_status_and_restored_at_columns():
     assert ledger.values[(2, 12)] == STATUS_RESTORED
     assert isinstance(ledger.values[(2, 17)], datetime)
     assert ledger.values[(2, 19)] == 42
+
+
+def test_modern_ledger_restore_updates_only_modern_owned_status_and_timestamp_columns():
+    from datetime import datetime
+
+    ledger = _FakeLedger(
+        {
+            (2, 1): "R1",
+            (2, 10): "ACTIVE",
+            (2, 11): None,
+            (2, 12): 42,
+        },
+        last_row=2,
+    )
+
+    _restore_backend_for_ledger_test(
+        ledger_schema=MODERN_DAILY_CHANGE_LEDGER_SCHEMA
+    )._mark_ledger_rows(_FakeLedgerWorkbook(ledger))
+
+    assert [(row, col) for row, col, _value in ledger.writes] == [(2, 10), (2, 11)]
+    assert ledger.values[(2, 10)] == STATUS_RESTORED
+    assert isinstance(ledger.values[(2, 11)], datetime)
+    assert ledger.values[(2, 12)] == 42
+
+
+def test_bulk_ledger_write_requires_prior_schema_preflight():
+    backend = object.__new__(_RestoreOutputBackend)
+    backend.replacement_ids = ("R1",)
+    backend.ledger_schema = None
+    ledger = _FakeLedger({(2, 1): "R1"}, last_row=2)
+
+    with pytest.raises(AuthoritativeDailyRestoreError, match="not preflighted"):
+        backend._mark_ledger_rows(_FakeLedgerWorkbook(ledger))
+
+    assert ledger.writes == []
+
