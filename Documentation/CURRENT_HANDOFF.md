@@ -3829,3 +3829,10 @@ Exact HEAD `0115ddd240a6ea3690f55238d82aee8a7c73257d`, Actions run `49132616499`
 Native rerun at `5119f3c2894978ce1adc99ac4151d8af48c674b5`: 38 focused tests passed; five adapter preflights and transaction completed; read-only reopen failed immutable `DAILY_CHANGE_LEDGER` A:I comparison. Preserve output `DIOMIL_RESTORE_PRODUCTION_ADAPTERS_NATIVE_20261213_181537_524`. Exact differing field not yet identified.
 
 Diagnostic now reports exact cell/header, expected/actual values and types, NumberFormat, Text and Formula. Contract test added. Exact HEAD `3e514aee437c3023869d50b21540790943de17a7`, CI 4/4 green (Windows 3,779; Ubuntu 3,778 + 1 skipped; synthetic safety 233 each). Next: sync on PC, focused tests, rerun native diagnostic and inspect detailed mismatch. Production Restore/Apply remains closed.
+
+
+### DAILY_CHANGE_LEDGER Date fixture correction — 2026-12-13
+
+Native diagnostic isolated mismatch to B2 Date: Excel Value2 correctly reopened numeric serial `46369.0`; fixture expected string. The Greek date NumberFormat existed, but B column was too narrow (`########`). Synthetic fixture updated to Excel serial, date NumberFormat and width 14.0, with post-reopen checks and regression contract test. No production adapter behavior changed.
+
+Exact HEAD `f7004024a6984ce179ac5939b98e4e5f5d4308da`, Actions run `49133722401`: 4/4 green (Windows 3,780 passed; Ubuntu 3,779 passed, 1 skipped; synthetic safety 233 each OS). Next PC action: guarded sync, focused tests, native rerun. Production Restore/Apply closed.
