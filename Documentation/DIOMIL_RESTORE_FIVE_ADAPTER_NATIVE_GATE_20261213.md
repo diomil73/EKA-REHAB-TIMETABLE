@@ -747,3 +747,12 @@ PC rerun at HEAD `5119f3c2894978ce1adc99ac4151d8af48c674b5`: sync GREEN; focused
 Added exact per-cell diagnostics for A:I in `_assert_state`: address, header, expected/actual repr and types, NumberFormat, Text and Formula. Added contract test. Exact diagnostic-code HEAD `3e514aee437c3023869d50b21540790943de17a7`, Actions run `49133114483`: 4/4 success. Windows regression 3,779 passed; Ubuntu 3,778 passed, 1 skipped; synthetic safety 233 passed on each OS.
 
 Next PC action: guarded fast-forward to `3e514aee437c3023869d50b21540790943de17a7`, focused tests, rerun native diagnostic to a NEW output directory. Capture the detailed A:I difference payload. Only then identify whether the renderer, adapter transaction, or Excel serialization is responsible. No production Restore/Apply; preserve all previous outputs.
+
+
+## 2026-12-13 — Ledger Date fixture corrected to Excel serial; CI GREEN
+
+PC native run at `e6072b8fa21d6906d908dc216e44b660ed9e4e52`: focused tests 39 passed; all five adapter preflights and transaction passed. Reopen mismatch precisely isolated to `DAILY_CHANGE_LEDGER!B2` (`Date`): expected text `2026-12-13`, actual Excel `Value2` serial `46369.0`, NumberFormat `η/μ/εεεε`, display text `########`. This was the same established Excel date serial rule already corrected for DAILY_REPLACEMENT_FACTS; the synthetic ledger fixture had not been updated, and its B column was too narrow.
+
+Corrected synthetic fixture only: `LEDGER_ROW_IMMUTABLE` now expects `RESTORE_DATE_EXCEL_SERIAL`; B2 receives Greek date NumberFormat; ledger column B width is set to 14.0; post-reopen assertions check format and width. Added regression contract test. No production adapter behavior changed; no integrity assertion weakened. Exact HEAD `f7004024a6984ce179ac5939b98e4e5f5d4308da`, Actions run `49133722401`: 4/4 success. Windows full regression 3,780 passed; Ubuntu 3,779 passed, 1 skipped; Windows synthetic safety 233 passed; Ubuntu synthetic safety 233 passed.
+
+Next PC action: guarded fast-forward to the latest branch HEAD (including this checkpoint documentation), run focused tests (`Tests/test_daily_restore_production_adapters_native_contract.py` and `Tests/test_daily_restore_sheet_adapters.py`), then one native diagnostic into a NEW output directory. Preserve prior native output `DIOMIL_RESTORE_PRODUCTION_ADAPTERS_NATIVE_20261213_182130_373`. Production Restore/Apply remains closed.
