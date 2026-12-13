@@ -150,6 +150,8 @@ Public Sub RefreshDailyChangeLedgerView()
             wsDaily.Range("A" & previousStartRow & ":G" & previousEndRow).ClearContents
             wsDaily.Range("A" & previousStartRow & ":G" & previousEndRow).Font.Italic = False
             wsDaily.Range("A" & previousStartRow & ":G" & previousEndRow).Font.Bold = False
+            wsDaily.Range("A" & previousStartRow & ":G" & previousEndRow).Font.ColorIndex = xlAutomatic
+            wsDaily.Range("A" & previousStartRow & ":G" & previousEndRow).Interior.Pattern = xlNone
         End If
     End If
 
