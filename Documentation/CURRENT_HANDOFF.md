@@ -3836,3 +3836,10 @@ Diagnostic now reports exact cell/header, expected/actual values and types, Numb
 Native diagnostic isolated mismatch to B2 Date: Excel Value2 correctly reopened numeric serial `46369.0`; fixture expected string. The Greek date NumberFormat existed, but B column was too narrow (`########`). Synthetic fixture updated to Excel serial, date NumberFormat and width 14.0, with post-reopen checks and regression contract test. No production adapter behavior changed.
 
 Exact HEAD `f7004024a6984ce179ac5939b98e4e5f5d4308da`, Actions run `49133722401`: 4/4 green (Windows 3,780 passed; Ubuntu 3,779 passed, 1 skipped; synthetic safety 233 each OS). Next PC action: guarded sync, focused tests, native rerun. Production Restore/Apply closed.
+
+
+### DisplayRow diagnostic correction — 2026-12-13
+
+Native failure after 40 focused tests and all five adapter preflights/transaction was caused by a diagnostic expecting ledger column L DisplayRow to remain 17. The VBA renderer rewrites this renderer-owned field to the actual patient-panel row. Diagnostic now checks positive numeric pointer, confirms it points to the synthetic patient, and validates panel content at dynamically derived rows. No production adapter change or weakened immutable check.
+
+Exact HEAD `bf857e12e7924f2f5dd2ac0039ca50f398b7f9d2`; Actions run `49135288442`, 4/4 success: Windows regression 3,781 passed; Ubuntu 3,780 passed, 1 skipped; synthetic safety 233 per OS. Next PC: guarded sync, focused tests, native rerun in new output directory. Production Restore/Apply closed.
