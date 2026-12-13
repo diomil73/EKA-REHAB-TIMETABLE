@@ -1669,3 +1669,14 @@ The transaction protocol model and fault-injection unit tests passed the full Gi
 Added `Python/tools/diagnose_daily_restore_transaction_native.py` and `Tests/test_daily_restore_transaction_native_contract.py`. The native diagnostic creates five disposable fictional XLSX workbooks, injects a failure after each of the five sheet adapters has written its owned A2:B3 fixture region, exercises the coordinator rollback, then saves/closes/reopens read-only and verifies all five regions plus foreign D4 values and H20 formulas. It opens no existing workbook, enables no macros, and never invokes production Restore/Apply. This is native proof of the coordinator's COM adapter protocol only, not production sheet adapters or clinical workbook acceptance.
 
 The native diagnostic has NOT been executed yet. Next step after CI green: operator runs this one native command on Windows Excel. If it passes, next design work is the production-specific owned-range adapter contracts and non-cell object snapshots; the VBA `vbObjectError + 2912` guard remains until those are independently implemented and accepted. No operational acceptance.
+
+
+## 2026-12-13 — P0 native five-sheet coordinator rollback GREEN
+
+Operator executed `Python/tools/diagnose_daily_restore_transaction_native.py` in native Windows Excel COM. Exact aggregate result: `DAILY_RESTORE_TRANSACTION_NATIVE=GREEN`; `FAILURE_POINTS_TESTED=5`; `ALL_FIVE_SHEETS_ROLLED_BACK_AND_REOPEN_VERIFIED=YES`; `EXISTING_WORKBOOKS_OPENED=NO`; `MACROS_ENABLED=NO`; `PRODUCTION_RESTORE_INVOKED=NO`; exit code 0. Output: `Excel/previews/DIOMIL_RESTORE_TRANSACTION_NATIVE_20261213_131032`.
+
+This closes only the synthetic native coordinator COM fault-injection probe. The diagnostic uses generic fictional A2:B3 regions and does not exercise production-specific adapters or the in-session VBA bridge. Keep `vbObjectError + 2912` fail-closed. Do not invoke real Restore/Apply.
+
+**Next:** P1 production-specific adapter design/implementation, grounded in the existing five sheet writers and native ownership evidence. Require all-five preflight, owned-cell plus relevant object snapshots, exact per-sheet writes, post-write verification, and independently verified rollback. Add production-adapter synthetic fault injection and native Save/Close/ReadOnly-Reopen proof before considering any bridge integration. No repeated isolated probes.
+
+At the time of the native probe, live branch HEAD was `284dc84cde76a1156b654dc37a92fa96c0054b99`. Exact-head GitHub Actions run `49101403884` completed 4/4 SUCCESS. The live branch subsequently advances with this documentation update. Official acceptance remains 8/72; privacy and operational acceptance remain NO.
