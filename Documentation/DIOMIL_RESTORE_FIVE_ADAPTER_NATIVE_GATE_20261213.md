@@ -370,3 +370,61 @@ Exact code/test HEAD `494eb29799e8cccff1ed9edac9c145e8a46dd3a2`, workflow run `4
 - Ubuntu complete regression: 3,765 passed, 1 skipped.
 
 This confirms the matcher and regression test pass on both operating systems. The native Excel run remains required because CI does not execute the local Excel COM fixture.
+
+
+## 2026-12-13 — Case-insensitive VBIDE matcher correction and verified CI
+
+The whitespace-tolerant matcher from `494eb29799e8cccff1ed9edac9c145e8a46dd3a2` still assumed VBA keyword casing was stable. The native failure text showed the diagnostic's expected `Rows.Count` / `.Row` while VBIDE can return `Rows.count` / `.row`. Updated the regex fallback to use `re.IGNORECASE`; candidate-line reporting now also compares case-insensitively. The regression fixture explicitly tests lower-case `count` and `row` while retaining tabs, trailing spaces, and CRLF.
+
+Commits:
+- `10400c5cf4263eb98968ca983b8698fb3d412cc1` — case-insensitive matcher.
+- `cd5cb7b69567374b08147abe980129ee5558a18a` — regression test.
+
+Exact-head CI run `49122266727`: all 4 jobs SUCCESS.
+- Ubuntu synthetic safety: 233 passed.
+- Windows synthetic safety: 233 passed.
+- Windows complete regression: 3,766 passed, 30 warnings.
+- Ubuntu complete regression: 3,765 passed, 1 skipped, 27 warnings.
+
+## Next PC action — native Excel COM acceptance
+
+Remote branch `work/afternoon-medical-scope-20261115` is 9 commits ahead of the last known local HEAD `fb4f961351079e8ae9844443b53f3f94b0a979b9`, with no divergence. The PC worktree's present state is unknown. First inspect:
+
+```powershell
+Set-Location "$HOME\\Documents\\GitHub\\EKA-REHAB-TIMETABLE"
+git branch --show-current
+git rev-parse HEAD
+git status --short
+git diff --stat
+git diff --name-only
+git ls-files --others --exclude-standard
+```
+
+Require the expected branch and exact last-known local HEAD. Preserve every local modification and untracked file. Do not reset, clean, stash, checkout, or bulk-add. Confirm there are no untracked collisions with:
+- `Python/tools/diagnose_daily_restore_production_adapters_native.py`
+- `Tests/test_daily_restore_production_adapters_native_contract.py`
+
+Only if tracked worktree is clean and collision check is clear, fast-forward:
+
+```powershell
+git pull --ff-only origin work/afternoon-medical-scope-20261115
+if ($LASTEXITCODE -ne 0) { throw "SAFETY STOP: Git fast-forward failed" }
+```
+
+Then execute once in a NEW timestamped output folder:
+
+```powershell
+$source = "Python\\tools\\diagnose_daily_restore_production_adapters_native.py"
+$output = Join-Path "$PWD\\Excel\\previews" ("DIOMIL_RESTORE_PRODUCTION_ADAPTERS_NATIVE_" + (Get-Date -Format "yyyyMMdd_HHmmss_fff"))
+python $source --output-dir $output
+$nativeExit = $LASTEXITCODE
+"DAILY_RESTORE_PRODUCTION_ADAPTERS_NATIVE_EXIT_CODE=$nativeExit"
+"OUTPUT=$output"
+if ($nativeExit -ne 0) { throw "SAFETY STOP: preserve all generated synthetic outputs and complete diagnostic output" }
+```
+
+Do not repeat the standalone ledger source/schema test. The native diagnostic performs its own source check. Do not reuse or delete any prior output folder. If it fails, send the complete output and preserve the new folder; the synthetic instrumentation should now report `DIOMIL_RENDER_STAGE` and `ORIGINAL_VBA_ERROR` for renderer failures.
+
+Expected acceptance remains `DAILY_RESTORE_PRODUCTION_ADAPTERS_NATIVE=GREEN`, `FAILURE_POINTS_TESTED=5`, full Save/Close/ReadOnly-Reopen rollback verification, no existing workbooks opened, no production Restore/Apply invoked, and VBA gate still closed.
+
+**Native five-adapter acceptance remains PENDING. Production Restore gate remains CLOSED.** CI-GREEN does not constitute native Excel COM acceptance.
