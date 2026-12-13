@@ -1150,16 +1150,20 @@ class TherapistDailyRestoreAdapter:
             cell.Formula = snapshot.formula
         else:
             cell.Value2 = snapshot.value
-        cell.NumberFormat = snapshot.number_format
-        cell.WrapText = snapshot.wrap_text
-        cell.HorizontalAlignment = snapshot.horizontal_alignment
-        cell.VerticalAlignment = snapshot.vertical_alignment
-        cell.Orientation = snapshot.orientation
-        cell.ShrinkToFit = snapshot.shrink_to_fit
-        cell.IndentLevel = snapshot.indent_level
-        cell.ReadingOrder = snapshot.reading_order
-        cell.Locked = snapshot.locked
-        cell.FormulaHidden = snapshot.formula_hidden
+        for property_name, value in (
+            ("NumberFormat", snapshot.number_format),
+            ("WrapText", snapshot.wrap_text),
+            ("HorizontalAlignment", snapshot.horizontal_alignment),
+            ("VerticalAlignment", snapshot.vertical_alignment),
+            ("Orientation", snapshot.orientation),
+            ("ShrinkToFit", snapshot.shrink_to_fit),
+            ("IndentLevel", snapshot.indent_level),
+            ("ReadingOrder", snapshot.reading_order),
+            ("Locked", snapshot.locked),
+            ("FormulaHidden", snapshot.formula_hidden),
+        ):
+            if value is not None:
+                setattr(cell, property_name, value)
         if snapshot.font_name is not None:
             cell.Font.Name = snapshot.font_name
         if snapshot.font_size is not None:
@@ -1183,9 +1187,12 @@ class TherapistDailyRestoreAdapter:
             cell.Interior.PatternColor = snapshot.interior_pattern_color
         for edge, line_style, weight, color in snapshot.borders:
             border = cell.Borders(edge)
-            border.LineStyle = line_style
-            border.Weight = weight
-            border.Color = color
+            if line_style is not None:
+                border.LineStyle = line_style
+            if weight is not None:
+                border.Weight = weight
+            if color is not None:
+                border.Color = color
         if isinstance(snapshot.value, str) and snapshot.value:
             for index, (strike, italic, color, bold) in enumerate(snapshot.character_fonts, start=1):
                 font = cls._characters(cell, index, 1).Font
