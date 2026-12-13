@@ -368,3 +368,43 @@ def test_restore_cli_enables_required_ledger_only_for_vba_response_bridge():
         fromlist=["main"],
     ).main)
     assert "require_ledger=args.response is not None" in cli_source
+
+
+class _FakeExcelMacroRunner:
+    def __init__(self, result):
+        self.result = result
+        self.calls = []
+
+    def Run(self, macro_name):
+        self.calls.append(macro_name)
+        if isinstance(self.result, Exception):
+            raise self.result
+        return self.result
+
+
+class _NamedRestoreWorkbook:
+    Name = "FICTIONAL_RESTORE.xlsm"
+
+
+def test_in_session_restore_requires_matching_vba_renderer_schema():
+    backend = object.__new__(_RestoreOutputBackend)
+    backend.require_ledger = True
+    backend.ledger_schema = MODERN_DAILY_CHANGE_LEDGER_SCHEMA
+    excel = _FakeExcelMacroRunner("MODERN_A_L")
+    backend._validate_ledger_renderer(excel, _NamedRestoreWorkbook())
+    assert excel.calls == ["'FICTIONAL_RESTORE.xlsm'!DailyChangeLedgerSchemaVersion"]
+
+    mismatched = _FakeExcelMacroRunner("LEGACY_A_S")
+    with pytest.raises(AuthoritativeDailyRestoreError, match="renderer/schema mismatch"):
+        backend._validate_ledger_renderer(mismatched, _NamedRestoreWorkbook())
+
+    missing = _FakeExcelMacroRunner(RuntimeError("macro not available"))
+    with pytest.raises(AuthoritativeDailyRestoreError, match="readable.*schema marker"):
+        backend._validate_ledger_renderer(missing, _NamedRestoreWorkbook())
+
+
+def test_ledger_renderer_schema_preflight_runs_before_first_business_write():
+    source = inspect.getsource(_RestoreOutputBackend.apply)
+    assert source.index("self._validate_ledger_schema(workbook)") < source.index(
+        "self._validate_ledger_renderer(excel, workbook)"
+    ) < source.index("self._apply_master_projection(workbook)")
