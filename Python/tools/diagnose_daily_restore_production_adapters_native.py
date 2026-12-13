@@ -1,0 +1,507 @@
+"""Native Excel acceptance for the five production-specific Restore adapters.
+
+Creates only fictional XLSM fixtures. It exercises the real in-session Python
+bridge for one successful five-adapter commit, then injects a failure after
+each adapter commit and verifies full rollback after Save/Close/ReadOnly-Reopen.
+The VBA Restore gate remains closed; no Restore/Apply macro is invoked.
+"""
+from __future__ import annotations
+
+import argparse
+from datetime import date
+import hashlib
+import json
+from pathlib import Path
+import shutil
+import sys
+from typing import Any
+
+REPO_ROOT = Path(__file__).resolve().parents[2]
+PYTHON_ROOT = REPO_ROOT / "Python"
+if str(PYTHON_ROOT) not in sys.path:
+    sys.path.insert(0, str(PYTHON_ROOT))
+
+from rehab_excel.daily_change_ledger_in_place_vba import HEADERS as LEDGER_HEADERS  # noqa: E402
+from rehab_excel.daily_restore_sheet_adapters import (  # noqa: E402
+    DailyStatisticsRestoreAdapter,
+)
+from rehab_excel.daily_restore_transaction import (  # noqa: E402
+    RESTORE_SHEET_ORDER,
+    RestoreTransactionError,
+    execute_restore_transaction,
+)
+from rehab_excel.daily_replacement_facts import (  # noqa: E402
+    ACTIVE_STATUS,
+    HEADERS as FACT_HEADERS,
+    RESTORED_STATUS,
+)
+from rehab_excel.master_projection import MasterProjectionRow  # noqa: E402
+from rehab_excel.master_projection_writer import (  # noqa: E402
+    Win32ComMasterProjectionBackend,
+)
+from rehab_excel.daily_statistics_writer import REPORT_TITLE  # noqa: E402
+from tools.diagnose_therapist_daily_ledger_controls_native import (  # noqa: E402
+    _make_workbook,
+)
+from tools.sync_daily_restore_transaction_in_session import (  # noqa: E402
+    build_adapters,
+    build_transaction_inputs,
+    load_transaction_manifest,
+    run_in_session_restore,
+)
+
+
+REPLACEMENT_ID = "RID-SYNTH-RESTORE-001"
+PATIENT_ID = "P-SYNTH-001"
+RESTORE_DATE = "2026-12-13"
+RESTORE_TIMESTAMP = "2026-12-13T14:00:00"
+FACT_ROW = (
+    REPLACEMENT_ID,
+    "SESSION-SYNTH-001",
+    PATIENT_ID,
+    "THERAPIST-OLD",
+    "THERAPIST-NEW",
+    RESTORE_DATE,
+    "09:00",
+    "synthetic replacement reason",
+    "PHYSIO",
+)
+LEDGER_ROW_IMMUTABLE = (
+    REPLACEMENT_ID,
+    RESTORE_DATE,
+    "patient_absence",
+    PATIENT_ID,
+    "FICTIONAL PATIENT",
+    "THERAPIST-OLD 08:00",
+    "THERAPIST-NEW 09:00",
+    "synthetic replacement reason",
+    23,
+)
+
+
+def _sha256(path: Path) -> str:
+    return hashlib.sha256(path.read_bytes()).hexdigest()
+
+
+def _add_daily_input_stub(workbook) -> None:
+    component = workbook.VBProject.VBComponents.Add(1)
+    component.Name = "modDailyInputAction"
+    component.CodeModule.AddFromString(
+        "Option Explicit\n"
+        "Public Function DailyInputJournalApplyEnabled() As Boolean\n"
+        "    DailyInputJournalApplyEnabled = False\n"
+        "End Function"
+    )
+
+
+def _add_facts_sheet(workbook):
+    sheet = workbook.Worksheets.Add(After=workbook.Worksheets.Item(int(workbook.Worksheets.Count)))
+    sheet.Name = "DAILY_REPLACEMENT_FACTS"
+    for column, header in enumerate(FACT_HEADERS, start=1):
+        sheet.Cells(1, column).Value2 = header
+    for column, value in enumerate(FACT_ROW + (ACTIVE_STATUS,), start=1):
+        sheet.Cells(2, column).Value2 = value
+    sheet.Visible = 2  # xlSheetVeryHidden
+    return sheet
+
+
+def _add_master_and_planner(workbook):
+    master = workbook.Worksheets.Add(After=workbook.Worksheets.Item(int(workbook.Worksheets.Count)))
+    master.Name = "MASTER_SCHEDULE"
+    headers = (
+        "Μολυσματικός", "Θάλαμος", "Ασθενής", "ΦΘ", "Ρομποτικό",
+        "Πισίνα", "Ανακλινόμενο", "Εργο", "Λογο", "ΕΦΑ", "Κατάσταση",
+    )
+    for column, header in enumerate(headers, start=1):
+        master.Cells(1, column).Value2 = header
+    formulas = Win32ComMasterProjectionBackend._canonical_formula_templates(11)
+    for column, formula in formulas.items():
+        master.Cells(2, column).Formula = formula
+    master.Cells(2, 14).Value2 = "N_OUT_OF_SCHEMA_SENTINEL"
+    master.Cells(2, 16).Formula = "=7+11"
+
+    planner = workbook.Worksheets.Add(After=master)
+    planner.Name = "PATIENT_PLANNER"
+    planner.Cells(1, 1).Value2 = "PatientID"
+    planner.Cells(1, 2).Value2 = "Room"
+    planner.Cells(1, 3).Value2 = "Patient"
+    planner.Cells(1, 4).Value2 = "Infectious"
+    planner.Cells(1, 5).Value2 = "Status"
+    planner.Cells(1, 6).Value2 = "PT"
+    planner.Cells(1, 9).Value2 = "Robotic"
+    planner.Cells(1, 12).Value2 = "Reclining"
+    planner.Cells(1, 14).Value2 = "Pool"
+    planner.Cells(1, 16).Value2 = "Occupational"
+    planner.Cells(1, 18).Value2 = "Speech"
+    planner.Cells(1, 20).Value2 = "EFA"
+    planner.Cells(2, 1).Value2 = PATIENT_ID
+    planner.Cells(2, 2).Value2 = "A01"
+    planner.Cells(2, 3).Value2 = "FICTIONAL PATIENT"
+    planner.Cells(2, 4).Value2 = False
+    planner.Cells(2, 5).Value2 = "ACTIVE"
+    planner.Cells(2, 6).Value2 = "08:00"
+    for column in (9, 12, 14, 16, 18, 20):
+        planner.Cells(2, column).Value2 = "NO"
+    return master, planner
+
+
+def _add_statistics_sheet(workbook):
+    sheet = workbook.Worksheets.Add(After=workbook.Worksheets.Item(int(workbook.Worksheets.Count)))
+    sheet.Name = "DAILY_STATISTICS"
+    sheet.Range("A1:C1").Merge()
+    sheet.Range("A1").Value2 = REPORT_TITLE
+    for column, header in enumerate(DailyStatisticsRestoreAdapter._headers, start=1):
+        sheet.Cells(3, column).Value2 = header
+    for row, key in enumerate(DailyStatisticsRestoreAdapter._keys, start=4):
+        sheet.Cells(row, 1).Value2 = key
+        sheet.Cells(row, 2).Value2 = f"Synthetic {key}"
+        sheet.Cells(row, 3).Value2 = 1
+    sheet.Columns("A").ColumnWidth = 24
+    sheet.Columns("B").ColumnWidth = 34
+    sheet.Columns("C").ColumnWidth = 18
+    sheet.Range("D1").Value2 = "D_OUT_OF_SCOPE_SENTINEL"
+    sheet.Range("D14").Value2 = "D14_OUT_OF_SCOPE_SENTINEL"
+    return sheet
+
+
+def _write_manifest(path: Path, preview_path: Path) -> dict[str, Any]:
+    manifest = {
+        "manifest_version": 1,
+        "preview_path": str(preview_path.resolve()),
+        "target_date": RESTORE_DATE,
+        "replacement_ids": [REPLACEMENT_ID],
+        "ledger_schema": "MODERN_A_L",
+        "master_projection": [
+            {
+                "target_row": 2,
+                "planner_row": 2,
+                "patient_id": PATIENT_ID,
+                "room": "A01",
+                "display_name": "FICTIONAL PATIENT",
+                "infectious": False,
+                "status": "ACTIVE",
+                "responsible_doctor": None,
+                "psychology_display": None,
+            }
+        ],
+        "therapist_patches": [
+            {
+                "sheet": "THERAPIST_DAILY",
+                "cell": "B2",
+                "value": "AFTER",
+                "intent": "value",
+                "source_tag": "synthetic-native-fixture",
+            }
+        ],
+    }
+    path.write_text(json.dumps(manifest, ensure_ascii=False, indent=2) + "\n", encoding="utf-8")
+    return manifest
+
+
+def _create_template(excel, output: Path) -> Path:
+    template_path = output / "FICTIONAL_RESTORE_TEMPLATE.xlsm"
+    workbook, daily, ledger = _make_workbook(excel, template_path)
+    try:
+        _add_daily_input_stub(workbook)
+        facts = _add_facts_sheet(workbook)
+        _add_master_and_planner(workbook)
+        _add_statistics_sheet(workbook)
+
+        widths = {"A": 8.0, "B": 28.0, "C": 24.0, "D": 24.0, "E": 30.0, "F": 18.0, "G": 21.0}
+        for column, width in widths.items():
+            daily.Columns(column).ColumnWidth = width
+        daily.Range("B2").Value2 = "BEFORE"
+
+        if tuple(str(ledger.Cells(1, col).Value2 or "") for col in range(1, 13)) != LEDGER_HEADERS:
+            raise RuntimeError("Synthetic ledger header fixture mismatch")
+        if tuple(str(facts.Cells(1, col).Value2 or "") for col in range(1, 11)) != FACT_HEADERS:
+            raise RuntimeError("Synthetic facts header fixture mismatch")
+
+        for column, value in enumerate(LEDGER_ROW_IMMUTABLE + (ACTIVE_STATUS, None, 17), start=1):
+            ledger.Cells(2, column).Value2 = value
+        excel.Run(f"'{workbook.Name}'!RefreshDailyChangeLedgerView")
+        ledger.Visible = 2  # xlSheetVeryHidden
+        daily.Activate()
+        workbook.Save()
+    finally:
+        workbook.Close(SaveChanges=True)
+    return template_path
+
+
+def _create_preview(excel, template_path: Path, preview_path: Path) -> None:
+    shutil.copy2(template_path, preview_path)
+    workbook = excel.Workbooks.Open(str(preview_path), UpdateLinks=0, ReadOnly=False)
+    try:
+        workbook.Worksheets("DAILY_REPLACEMENT_FACTS").Cells(2, 10).Value2 = RESTORED_STATUS
+        ledger = workbook.Worksheets("DAILY_CHANGE_LEDGER")
+        ledger.Cells(2, 10).Value2 = RESTORED_STATUS
+        ledger.Cells(2, 11).Value2 = RESTORE_TIMESTAMP
+        workbook.Worksheets("THERAPIST_DAILY").Range("B2").Value2 = "AFTER"
+        statistics = workbook.Worksheets("DAILY_STATISTICS")
+        for row in range(4, 14):
+            statistics.Cells(row, 3).Value2 = 2
+        excel.Run(f"'{workbook.Name}'!RefreshDailyChangeLedgerView")
+        workbook.Save()
+    finally:
+        workbook.Close(SaveChanges=True)
+
+
+def _open_pair(excel, target_path: Path, preview_path: Path):
+    target = excel.Workbooks.Open(str(target_path), UpdateLinks=0, ReadOnly=False)
+    preview = excel.Workbooks.Open(str(preview_path), UpdateLinks=0, ReadOnly=True)
+    if bool(target.ReadOnly) or not bool(preview.ReadOnly):
+        raise RuntimeError("Synthetic target/preview read-only state mismatch")
+    return target, preview
+
+
+def _close_pair(target, preview) -> None:
+    if preview is not None:
+        preview.Close(SaveChanges=False)
+    if target is not None:
+        target.Close(SaveChanges=False)
+
+
+def _assert_state(workbook, *, restored: bool) -> None:
+    expected_status = RESTORED_STATUS if restored else ACTIVE_STATUS
+    expected_therapist = "AFTER" if restored else "BEFORE"
+    expected_statistic = 2 if restored else 1
+
+    facts = workbook.Worksheets("DAILY_REPLACEMENT_FACTS")
+    ledger = workbook.Worksheets("DAILY_CHANGE_LEDGER")
+    daily = workbook.Worksheets("THERAPIST_DAILY")
+    master = workbook.Worksheets("MASTER_SCHEDULE")
+    statistics = workbook.Worksheets("DAILY_STATISTICS")
+
+    if str(facts.Cells(2, 10).Value2) != expected_status:
+        raise RuntimeError("Reopened DAILY_REPLACEMENT_FACTS status mismatch")
+    if str(ledger.Cells(2, 10).Value2) != expected_status:
+        raise RuntimeError("Reopened DAILY_CHANGE_LEDGER status mismatch")
+    restored_at = str(ledger.Cells(2, 11).Value2 or "")
+    if restored and not restored_at:
+        raise RuntimeError("Reopened ledger RestoredAt is blank")
+    if not restored and restored_at:
+        raise RuntimeError("Rollback did not restore blank ledger RestoredAt")
+    if str(daily.Range("B2").Value2) != expected_therapist:
+        raise RuntimeError("Reopened THERAPIST_DAILY patch mismatch")
+    if str(daily.Range("A10").Value2) != "FICTIONAL THERAPIST SCHEDULE":
+        raise RuntimeError("THERAPIST_DAILY program sentinel changed")
+    if str(daily.Range("D10").Value2) != "PROGRAM CELL MUST SURVIVE":
+        raise RuntimeError("THERAPIST_DAILY program cell changed")
+    if str(daily.Range("H10").Value2) != "OUTSIDE PANEL SENTINEL":
+        raise RuntimeError("THERAPIST_DAILY foreign cell changed")
+    if tuple(str(statistics.Cells(row, 3).Value2) for row in range(4, 14)) != tuple(
+        str(expected_statistic) for _ in range(10)
+    ):
+        raise RuntimeError("Reopened DAILY_STATISTICS A:C values mismatch")
+    if str(statistics.Range("D1").Value2) != "D_OUT_OF_SCOPE_SENTINEL":
+        raise RuntimeError("DAILY_STATISTICS D1 out-of-scope sentinel changed")
+    if str(statistics.Range("D14").Value2) != "D14_OUT_OF_SCOPE_SENTINEL":
+        raise RuntimeError("DAILY_STATISTICS D14 out-of-scope sentinel changed")
+    if str(master.Cells(2, 14).Value2) != "N_OUT_OF_SCHEMA_SENTINEL":
+        raise RuntimeError("MASTER_SCHEDULE N sentinel changed")
+    if str(master.Cells(2, 16).Formula) != "=7+11":
+        raise RuntimeError("MASTER_SCHEDULE P sentinel changed")
+    for column, formula in Win32ComMasterProjectionBackend._canonical_formula_templates(11).items():
+        if str(master.Cells(2, column).Formula) != formula:
+            raise RuntimeError(f"MASTER_SCHEDULE formula mismatch at column {column}")
+    if int(facts.Visible) != 2 or int(ledger.Visible) != 2:
+        raise RuntimeError("VeryHidden facts/ledger visibility changed")
+    names = {
+        str(daily.Shapes.Item(index).Name)
+        for index in range(1, int(daily.Shapes.Count) + 1)
+    }
+    for foreign in ("ekaLedger_Restore_999", "external_program_button", "ekaLedger_Select_foreign", "ekaLedger_Restore_998"):
+        if foreign not in names:
+            raise RuntimeError(f"Foreign THERAPIST_DAILY control {foreign} was not preserved")
+    if restored and "ekaLedger_Restore_2" in names:
+        raise RuntimeError("Restored ledger row still exposes an active Restore button")
+    if not restored and "ekaLedger_Restore_2" not in names:
+        raise RuntimeError("Rollback did not restore the active row Restore button")
+    if not bool(workbook.HasVBProject):
+        raise RuntimeError("Synthetic workbook VBA project did not persist")
+
+
+class _FailAfterCommit:
+    def __init__(self, inner, sheet_name: str):
+        self._inner = inner
+        self.sheet_name = sheet_name
+
+    def __getattr__(self, name: str):
+        return getattr(self._inner, name)
+
+    def commit_owned_state(self) -> None:
+        self._inner.commit_owned_state()
+        raise RuntimeError(f"INJECTED_FAILURE_AFTER_COMMIT:{self.sheet_name}")
+
+
+def _write_case_manifest(output: Path, case_name: str, preview_path: Path) -> Path:
+    manifest_path = output / f"{case_name}_MANIFEST.json"
+    _write_manifest(manifest_path, preview_path)
+    return manifest_path
+
+
+def diagnose(output_dir: Path) -> int:
+    if sys.platform != "win32":
+        print("SAFETY STOP: Windows + native Excel required")
+        return 2
+    try:
+        import win32com.client  # type: ignore[import-not-found]
+    except ImportError:
+        print("SAFETY STOP: pywin32 is required")
+        return 2
+
+    output = output_dir.resolve()
+    output.mkdir(parents=True, exist_ok=False)
+    excel = None
+    target = preview = reopened = template_workbook = None
+    try:
+        excel = win32com.client.DispatchEx("Excel.Application")
+        excel.Visible = False
+        excel.DisplayAlerts = False
+        excel.ScreenUpdating = False
+        excel.EnableEvents = False
+        excel.AutomationSecurity = 1  # Synthetic workbook contains only reviewed fixture code.
+
+        template_path = _create_template(excel, output)
+        template_hash = _sha256(template_path)
+        preview_template = output / "FICTIONAL_RESTORE_PREVIEW_TEMPLATE.xlsm"
+        _create_preview(excel, template_path, preview_template)
+        preview_template_hash = _sha256(preview_template)
+
+        # Success path: exercise the actual in-session Python bridge against already-open workbooks.
+        success_target = output / "SUCCESS_TARGET.xlsm"
+        success_preview = output / "SUCCESS_PREVIEW.xlsm"
+        shutil.copy2(template_path, success_target)
+        shutil.copy2(preview_template, success_preview)
+        success_manifest = _write_case_manifest(output, "SUCCESS", success_preview)
+        success_response = output / "SUCCESS_RESPONSE.json"
+        target, preview = _open_pair(excel, success_target, success_preview)
+        success = run_in_session_restore(
+            target_path=success_target,
+            preview_path=success_preview,
+            manifest_path=success_manifest,
+            excel_hwnd=int(excel.Hwnd),
+            response_path=success_response,
+        )
+        if not success.get("ok") or not success.get("commit_verified"):
+            raise RuntimeError(f"Five-adapter success path did not verify: {success!r}")
+        if tuple(success.get("committed_sheets", ())) != RESTORE_SHEET_ORDER:
+            raise RuntimeError("Success path committed sheet order mismatch")
+        _close_pair(target, preview)
+        target = preview = None
+
+        excel.AutomationSecurity = 3  # Read-only verification does not need macros.
+        reopened = excel.Workbooks.Open(str(success_target), UpdateLinks=0, ReadOnly=True)
+        _assert_state(reopened, restored=True)
+        reopened.Close(SaveChanges=False)
+        reopened = None
+        if _sha256(success_preview) != _sha256(preview_template):
+            raise RuntimeError("Success transaction modified its read-only preview workbook")
+
+        # Fault injection after each real adapter commit. Every rollback is saved and reopened.
+        for failure_sheet in RESTORE_SHEET_ORDER:
+            case_name = "ROLLBACK_" + failure_sheet
+            case_target = output / f"{case_name}_TARGET.xlsm"
+            case_preview = output / f"{case_name}_PREVIEW.xlsm"
+            shutil.copy2(template_path, case_target)
+            shutil.copy2(preview_template, case_preview)
+            case_manifest = _write_case_manifest(output, case_name, case_preview)
+            target, preview = _open_pair(excel, case_target, case_preview)
+            manifest = load_transaction_manifest(case_manifest)
+            replacement_ids, projection, therapist_plan = build_transaction_inputs(case_preview, manifest)
+            adapters = build_adapters(
+                preview,
+                target,
+                replacement_ids,
+                projection,
+                therapist_plan,
+            )
+            wrapped = {
+                name: _FailAfterCommit(adapter, name) if name == failure_sheet else adapter
+                for name, adapter in adapters.items()
+            }
+            try:
+                execute_restore_transaction(
+                    wrapped,
+                    save_workbook=lambda: target.Save(),
+                )
+            except RestoreTransactionError as exc:
+                message = str(exc).casefold()
+                if f"commit failed at {failure_sheet}".casefold() not in message or "rollback verified" not in message:
+                    raise RuntimeError(f"{case_name} did not verify rollback: {exc}") from exc
+            else:
+                raise RuntimeError(f"{case_name} unexpectedly committed without injected failure")
+
+            _close_pair(target, preview)
+            target = preview = None
+            excel.AutomationSecurity = 3
+            reopened = excel.Workbooks.Open(str(case_target), UpdateLinks=0, ReadOnly=True)
+            _assert_state(reopened, restored=False)
+            reopened.Close(SaveChanges=False)
+            reopened = None
+            if _sha256(case_preview) != _sha256(preview_template):
+                raise RuntimeError(f"{case_name} modified its read-only preview workbook")
+            excel.AutomationSecurity = 1
+            print(f"{case_name}=GREEN")
+
+        if _sha256(template_path) != template_hash:
+            raise RuntimeError("Synthetic baseline template changed during diagnostics")
+        if _sha256(preview_template) != preview_template_hash:
+            raise RuntimeError("Synthetic restored preview template changed during diagnostics")
+
+        print("DAILY_RESTORE_PRODUCTION_ADAPTERS_NATIVE=GREEN")
+        print("SUCCESS_CASE=YES")
+        print("FAILURE_POINTS_TESTED=5")
+        print("ALL_FIVE_PRODUCTION_ADAPTERS_ROLLBACK_AND_REOPEN_VERIFIED=YES")
+        print("PREVIEW_WORKBOOKS_UNCHANGED=YES")
+        print("EXISTING_WORKBOOKS_OPENED=NO")
+        print("REAL_PATIENT_DATA_USED=NO")
+        print("PRODUCTION_RESTORE_OR_APPLY_INVOKED=NO")
+        print("VBA_RESTORE_GATE_REMAINS_CLOSED=YES")
+        print(f"NATIVE_OUTPUT={output}")
+        return 0
+    finally:
+        if reopened is not None:
+            try:
+                reopened.Close(SaveChanges=False)
+            except Exception:
+                pass
+        if preview is not None:
+            try:
+                preview.Close(SaveChanges=False)
+            except Exception:
+                pass
+        if target is not None:
+            try:
+                target.Close(SaveChanges=False)
+            except Exception:
+                pass
+        if template_workbook is not None:
+            try:
+                template_workbook.Close(SaveChanges=False)
+            except Exception:
+                pass
+        if excel is not None:
+            try:
+                excel.Quit()
+            except Exception:
+                pass
+
+
+def main(argv: list[str] | None = None) -> int:
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("--output-dir", required=True, type=Path)
+    args = parser.parse_args(argv)
+    try:
+        return diagnose(args.output_dir)
+    except Exception as exc:
+        print(
+            "SAFETY STOP: production-adapter native diagnostic failed "
+            f"({type(exc).__name__}): {exc}"
+        )
+        print("PRESERVE_ALL_GENERATED_SYNTHETIC_OUTPUTS=YES")
+        return 2
+
+
+if __name__ == "__main__":
+    raise SystemExit(main())
