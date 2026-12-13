@@ -12,6 +12,7 @@ from tools.sync_daily_restore_transaction_in_session import (
     build_transaction_inputs,
     find_open_workbook,
     load_transaction_manifest,
+    validate_excel_instance,
 )
 
 
@@ -102,3 +103,11 @@ def test_find_open_workbook_only_returns_an_already_open_matching_workbook(tmp_p
 
     with pytest.raises(InSessionRestoreBridgeError, match="found 0"):
         find_open_workbook(app, tmp_path / "not-open.xlsm")
+
+
+
+def test_bridge_rejects_wrong_running_excel_instance():
+    app = SimpleNamespace(Hwnd=1234)
+    validate_excel_instance(app, 1234)
+    with pytest.raises(InSessionRestoreBridgeError, match="wrong Excel instance"):
+        validate_excel_instance(app, 5678)
