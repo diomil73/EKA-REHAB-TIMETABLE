@@ -90,6 +90,7 @@ class DailyReplacementFactsRestoreAdapter:
         self.source = None
         self.target = None
         self._rows: tuple[tuple[int, int], ...] = ()
+        self._all_ledger_rows: tuple[int, ...] = ()
 
     def preflight(self) -> None:
         if not self.replacement_ids:
@@ -169,6 +170,7 @@ class DailyReplacementFactsRestoreAdapter:
 @dataclass(frozen=True)
 class LedgerSnapshot:
     cells: tuple[tuple[int, int, object], ...]
+    display_rows: tuple[tuple[int, object], ...]
 
 
 class DailyChangeLedgerRestoreAdapter:
@@ -247,7 +249,11 @@ class DailyChangeLedgerRestoreAdapter:
                     f"Preview/target ledger row presence differs for {change_id!r}"
                 )
             for column in range(1, self.schema.display_row_column + 1):
-                if column in (self.schema.status_column, self.schema.restored_at_column):
+                if column in (
+                    self.schema.status_column,
+                    self.schema.restored_at_column,
+                    self.schema.display_row_column,
+                ):
                     continue
                 if _value(self.source, source_row, column) != _value(self.target, target_row, column):
                     raise RestoreAdapterPreflightError(
@@ -271,11 +277,17 @@ class DailyChangeLedgerRestoreAdapter:
     def snapshot_owned_state(self) -> LedgerSnapshot:
         if self.target is None or self.schema is None:
             raise RestoreAdapterPreflightError("Ledger adapter must preflight before snapshot")
-        return LedgerSnapshot(cells=tuple(
-            (target_row, column, _value(self.target, target_row, column))
-            for _, target_row in self._rows
-            for column in (self.schema.status_column, self.schema.restored_at_column)
-        ))
+        return LedgerSnapshot(
+            cells=tuple(
+                (target_row, column, _value(self.target, target_row, column))
+                for _, target_row in self._rows
+                for column in (self.schema.status_column, self.schema.restored_at_column)
+            ),
+            display_rows=tuple(
+                (row, _value(self.target, row, self.schema.display_row_column))
+                for row in self._all_ledger_rows
+            ),
+        )
 
     def commit_owned_state(self) -> None:
         if self.source is None or self.target is None or self.schema is None:
@@ -299,6 +311,10 @@ class DailyChangeLedgerRestoreAdapter:
             raise RestoreAdapterPreflightError("Ledger adapter must preflight before rollback")
         for row, column, value in snapshot.cells:
             self.target.Cells(row, column).Value2 = value
+        if self.schema is None:
+            raise RestoreAdapterPreflightError("Ledger adapter schema unavailable during rollback")
+        for row, value in snapshot.display_rows:
+            self.target.Cells(row, self.schema.display_row_column).Value2 = value
 
     def verify_restored_snapshot(self, snapshot: LedgerSnapshot) -> None:
         if self.target is None:
@@ -307,7 +323,11 @@ class DailyChangeLedgerRestoreAdapter:
             (row, column, _value(self.target, row, column))
             for row, column, _ in snapshot.cells
         )
-        if actual != snapshot.cells:
+        display_rows = tuple(
+            (row, _value(self.target, row, self.schema.display_row_column))
+            for row, _ in snapshot.display_rows
+        )
+        if actual != snapshot.cells or display_rows != snapshot.display_rows:
             raise RestoreAdapterPreflightError("Ledger rollback verification failed")
 
 
