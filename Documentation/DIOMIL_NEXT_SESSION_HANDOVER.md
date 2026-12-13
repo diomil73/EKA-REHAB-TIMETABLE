@@ -1770,3 +1770,16 @@ This protocol is an existing instruction recovered from the supplied 46-conversa
 ### PC sync checkpoint correction
 
 Two documentation-only commits followed the first PC-action entry. The current live branch tip is now `dc948b212759961f936430f2fa21bd0c67ffd038`, **24 commits ahead** of the last known local P0 checkpoint `284dc84cde76a1156b654dc37a92fa96c0054b99`. The same exact 12 incoming paths listed above remain the complete compare result. Use `dc948b212759961f936430f2fa21bd0c67ffd038` as the expected remote/final HEAD for the safe fast-forward. No code changed after the GREEN exact-head regression at `dff57b3e2f3a7340ba3f0d2e29f61155b2123687`; later commits are documentation only.
+
+
+## 2026-12-13 — native modern ledger marker test completed GREEN
+
+Operator executed `Python/tools/diagnose_therapist_daily_ledger_controls_native.py` with output `Excel/previews/DIOMIL_THERAPIST_LEDGER_MARKER_NATIVE_20261213_134506/FICTIONAL_THERAPIST_DAILY_LEDGER.xlsm`.
+
+Results: `LEDGER_SOURCE_MATCH=YES`; 550/550 lines; exact expected/actual SHA-256 `29c9f9ab65a7a291e09bc9b1c41a786d4fe2d959c6c2ad17b398fc07d4a3d941`; `LEDGER_SCHEMA_MARKER=MODERN_A_L`; `THERAPIST_DAILY_LEDGER_NATIVE=GREEN`; empty-ledger no-op, foreign controls, program cells and Save/Close/Reopen all YES; existing workbooks opened NO; Restore/Apply invoked NO; exit 0.
+
+This closes the pending native synthetic modern renderer marker proof. Do not repeat this diagnostic. It proves modern VBA module readback/marker and isolated THERAPIST_DAILY renderer invariants only; it does not identify the final approved shell, prove the legacy A:S module in that shell, or integrate the sheet into five-sheet Restore.
+
+Live branch HEAD at result checkpoint: `7ce04bb1f081e70102b5b02b2292682dd90c3471`; exact-head Actions run `49105128350` SUCCESS. The live branch advances with documentation update.
+
+**Next:** continue P1 production-specific adapter implementation. No additional isolated native test is needed before source work. Build explicit adapter contracts for all five sheets using existing writer/schema evidence; preflight and snapshot all five before mutation; preserve relevant controls/shapes, formulas, merged regions, widths, visibility, and out-of-scope sentinels; verify commit and rollback independently. Keep `vbObjectError + 2912` active. Official acceptance 8/72; privacy and operational acceptance NO.
