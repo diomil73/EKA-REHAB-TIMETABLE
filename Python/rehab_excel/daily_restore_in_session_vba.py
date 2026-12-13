@@ -243,20 +243,12 @@ Private Sub ValidateRestoreSheetSet(ByVal workbookValue As Workbook)
 End Sub
 
 Private Sub SyncRestoreSheetSet(ByVal sourceWorkbook As Workbook, ByVal targetWorkbook As Workbook)
-    Dim sheetNames As Variant
-    Dim sheetName As Variant
-    Dim sourceSheet As Worksheet
-    Dim targetSheet As Worksheet
-    Dim sourceRange As Range
-
-    sheetNames = RestoreSheetNames()
-    For Each sheetName In sheetNames
-        Set sourceSheet = sourceWorkbook.Worksheets(CStr(sheetName))
-        Set targetSheet = targetWorkbook.Worksheets(CStr(sheetName))
-        Set sourceRange = MeaningfulRestoreRange(sourceSheet)
-        sourceRange.Copy Destination:=targetSheet.Range(sourceRange.Address)
-    Next sheetName
-    Application.CutCopyMode = False
+    ' SAFETY GATE: a single A1-anchored bounding rectangle is not an
+    ' authorized ownership contract for these mixed-purpose worksheets.
+    ' Keep in-session Restore disabled until every sheet has an explicit,
+    ' independently validated owned-range synchronizer.
+    Err.Raise vbObjectError + 2912, "SyncRestoreSheetSet", _
+        "Η επαναφορά έχει ανασταλεί: δεν έχει εγκριθεί ακόμη το όριο ιδιοκτησίας των πέντε φύλλων."
 End Sub
 
 Private Function MeaningfulRestoreRange(ByVal ws As Worksheet) As Range
