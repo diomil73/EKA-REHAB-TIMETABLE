@@ -314,3 +314,48 @@ Exact code/test commit `fd84380c8ec32400d7f3b332d2a2c84a6eedcc21`, workflow run 
 - Windows complete regression: 3,765 passed.
 
 The source/test correction is CI-green. The documentation-only follow-up commits are `9ce178876dad2c6913568e8f096984be909bc4da` and `38987ef085be0d7b8f50843b876d607ccea5931f`. Current branch head at this handover update is checked separately. Do not run the next native diagnostic until the operator's local dirty worktree has been inspected and safely reconciled with the latest branch.
+
+
+## 2026-12-13 — Third native attempt stopped at a second renderer instrumentation anchor
+
+Operator's synchronized run:
+`Excel/previews/DIOMIL_RESTORE_PRODUCTION_ADAPTERS_NATIVE_20261213_161029_919`
+
+Observed:
+- `DIOMIL_GIT_SYNC=GREEN`
+- `LEDGER_SOURCE_MATCH=YES`
+- 820 expected/actual source lines.
+- Expected and actual SHA256 both `a06cdda8bdd950557b80925929d8c446f633944936b8b7322db4afbb7b52f6f7`.
+- Harness stopped with `Synthetic renderer instrumentation anchor missing: '    lastLedgerRow = wsLedger.Cells(wsLedger.Rows.Count, 1).End(xlUp).Row\n'`.
+- Exit code 2; synthetic outputs preserved.
+
+This is still a diagnostic-harness text-matching failure before the five Restore adapters run. The previous LF/CRLF normalization fixed the line-ending mismatch, but the next exact whole-line anchor was too strict about the exact whitespace/text returned by VBIDE CodeModule. It does not indicate a renderer or adapter failure. Do not delete or reuse the output folder.
+
+Harness correction:
+- Added `_replace_vba_instrumentation_anchor`: first attempts exact replacement, then falls back to a whitespace-tolerant token-based regex match.
+- On a true mismatch, the raised error now includes nearby candidate lines to make the actual CodeModule text diagnosable.
+- All instrumentation replacements use this helper, not just the ledger-extent statement.
+- Added a regression test with tabs, trailing spaces, and CRLF to exercise the fallback.
+
+Commits:
+- Whitespace-tolerant matcher: `0a7dec03076faa7a6ed77cb9a635d363de2b0886`
+- Correct regex escapes: `b21e8aea03a3c1a54df38b113be1262969ca092d`
+- Matcher regression test: `494eb29799e8cccff1ed9edac9c145e8a46dd3a2`
+
+Exact-head CI run `49120008633` is associated with HEAD `494eb29799e8cccff1ed9edac9c145e8a46dd3a2`; status must be checked before the next PC execution.
+
+### Next PC execution rules
+
+The operator's local HEAD was synchronized to `fb4f961351079e8ae9844443b53f3f94b0a979b9` before the third attempt. The known untracked historical logs, Forensic_Backups, Preview, and synthetic workbooks remain preserved. The next code/test commits only modify:
+- `Python/tools/diagnose_daily_restore_production_adapters_native.py`
+- `Tests/test_daily_restore_production_adapters_native_contract.py`
+
+Once exact-head CI is GREEN, synchronize by fast-forward only after checking:
+- branch is `work/afternoon-medical-scope-20261115`
+- local HEAD is exactly `fb4f961351079e8ae9844443b53f3f94b0a979b9`
+- no tracked modifications exist
+- untracked files do not collide with the two incoming tracked paths.
+
+Do not remove, add, or stash the untracked files. Use a new timestamped native output folder. Do not repeat the separate ledger marker/schema test; the native diagnostic runs its source check itself.
+
+Native five-adapter acceptance remains PENDING. Production Restore gate remains CLOSED.
