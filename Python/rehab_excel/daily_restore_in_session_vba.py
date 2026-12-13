@@ -84,6 +84,10 @@ _IN_SESSION_BLOCK = r'''Private Function RunAuthoritativeRestore(ByVal replaceme
         MsgBox "Το backend δεν επέστρεψε έγκυρο transaction manifest.", vbCritical, "Επαναφορά"
         GoTo FailedCleanup
     End If
+    If StrComp(JsonStringValue(responseText, "manifest_path"), manifestPath, vbTextCompare) <> 0 Then
+        MsgBox "Το transaction manifest path δεν συμφωνεί με το ζητούμενο output.", vbCritical, "Επαναφορά"
+        GoTo FailedCleanup
+    End If
 
     ApplyAuthoritativeRestorePreview previewPath, manifestPath, rollbackSeconds, previewOpenSeconds, syncSeconds, saveSeconds
 
