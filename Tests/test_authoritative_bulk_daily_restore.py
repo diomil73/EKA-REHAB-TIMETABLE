@@ -328,3 +328,12 @@ def test_bulk_ledger_write_requires_prior_schema_preflight():
 
     assert ledger.writes == []
 
+
+
+def test_master_template_formatting_copy_failure_is_not_silently_ignored():
+    source = inspect.getsource(_RestoreOutputBackend._apply_master_projection)
+    assert 'ws.Range(f"B{template_row}:C{template_row}").Copy()' in source
+    assert 'ws.Range(f"B{template_row}:C{clear_last}").PasteSpecial(Paste=-4122)' in source
+    assert 'ws.Range(f"A{template_row}:{end_col}{template_row}").Copy()' in source
+    assert 'f"A{old_last + 1}:{end_col}{clear_last}"' in source
+    assert "except Exception:\n                pass" not in source
