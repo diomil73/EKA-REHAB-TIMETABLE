@@ -428,3 +428,34 @@ Do not repeat the standalone ledger source/schema test. The native diagnostic pe
 Expected acceptance remains `DAILY_RESTORE_PRODUCTION_ADAPTERS_NATIVE=GREEN`, `FAILURE_POINTS_TESTED=5`, full Save/Close/ReadOnly-Reopen rollback verification, no existing workbooks opened, no production Restore/Apply invoked, and VBA gate still closed.
 
 **Native five-adapter acceptance remains PENDING. Production Restore gate remains CLOSED.** CI-GREEN does not constitute native Excel COM acceptance.
+
+
+## 2026-12-13 — Fourth native attempt preparation corrected; exact-head CI GREEN
+
+The prior native attempt stopped before any Restore adapter executed because synthetic instrumentation was being applied before the transaction's real adapter preflight. This was a diagnostic sequencing defect, not evidence of a production renderer failure.
+
+Corrected the native diagnostic so its preflight/instrumentation wrapper now:
+1. Confirms the exact five-adapter order and adapter identities.
+2. Runs the real preflight() on all five adapters, including production source/preview verification.
+3. Instruments only the disposable writable THERAPIST_DAILY target workbook. The read-only preview/source workbook is not modified.
+4. Temporarily bypasses only duplicate preflight calls during transaction execution, then restores every original bound preflight method in finally.
+
+The success path uses the in-session bridge with this wrapper; each of the five post-commit fault-injection paths uses the same completed-preflight/instrumentation ordering. Fault injection remains after the selected adapter's real commit_owned_state() completes. No production Restore/Apply path was added or invoked.
+
+Commits:
+- 7e61525b9e656029c38d1b99ff4a0fe87c52263f — move instrumentation after full five-adapter preflight; target-only instrumentation.
+- 74a54e6910edd3b441ed34839010872f6c297da3 — strengthen regression contract for preflight ordering, target-only instrumentation, and restoration of original preflight methods.
+
+Exact-head Actions run 49123967411 for code/test HEAD 74a54e6910edd3b441ed34839010872f6c297da3: 4/4 SUCCESS.
+- Windows complete regression: 3,767 passed, 28 warnings.
+- Ubuntu complete regression: 3,766 passed, 1 skipped, 28 warnings.
+- Windows synthetic safety: 233 passed.
+- Ubuntu synthetic safety: 233 passed.
+
+This closes source/CI validation of the corrected harness only. It does NOT prove native Excel COM acceptance. Next step is one fresh PC-native execution after safe local synchronization and worktree inspection. Preserve all earlier failed output folders; create a new timestamped folder. Do not repeat the separate ledger source test or prior independent component diagnostics.
+
+Current acceptance status:
+- Source/CI: GREEN at 74a54e6910edd3b441ed34839010872f6c297da3.
+- Native five-adapter Excel transaction: PENDING.
+- VBA Restore operational gate: CLOSED.
+- No production Restore/Apply, no existing workbook, and no real patient data used by this CI run.
