@@ -299,3 +299,246 @@ class DailyChangeLedgerRestoreAdapter:
         )
         if actual != snapshot.cells:
             raise RestoreAdapterPreflightError("Ledger rollback verification failed")
+
+
+@dataclass(frozen=True)
+class DailyStatisticsSnapshot:
+    backup_workbook: object
+    backup_sheet: object
+    target_last_row: int
+    clear_last_row: int
+    column_widths: tuple[float, float, float]
+
+
+class DailyStatisticsRestoreAdapter:
+    """Replace only the title-identified DAILY_STATISTICS A:C report."""
+
+    sheet_name = "DAILY_STATISTICS"
+    _headers = ("Δείκτης", "Περιγραφή", "Τιμή")
+    _keys = (
+        "date",
+        "scheduled",
+        "performed",
+        "replaced",
+        "patient_absent",
+        "department_postponed",
+        "patient_no_show",
+        "treatment_suspended",
+        "unresolved",
+        "finalized",
+    )
+
+    def __init__(self, source_workbook, target_workbook):
+        self.source_workbook = source_workbook
+        self.target_workbook = target_workbook
+        self.source = None
+        self.target = None
+        self._source_last_row = 0
+        self._target_last_row = 0
+
+    @staticmethod
+    def _last_report_row(sheet) -> int:
+        found = sheet.Range("A:C").Find(
+            What="*",
+            After=sheet.Range("A1"),
+            LookIn=-4123,
+            LookAt=2,
+            SearchOrder=1,
+            SearchDirection=2,
+            MatchCase=False,
+        )
+        return max(1, int(found.Row)) if found is not None else 1
+
+    @staticmethod
+    def _merged_title_is_exact(sheet) -> bool:
+        title = sheet.Range("A1:C1")
+        if not bool(title.MergeCells):
+            return False
+        address = str(title.MergeArea.Address).replace("$", "").upper()
+        return address in {"A1:C1", "A1:C1"}
+
+    @staticmethod
+    def _reject_other_merges(sheet, last_row: int) -> None:
+        for row in range(1, last_row + 1):
+            for column in range(1, 4):
+                cell = sheet.Cells(row, column)
+                if not bool(cell.MergeCells):
+                    continue
+                address = str(cell.MergeArea.Address).replace("$", "").upper()
+                if address != "A1:C1":
+                    raise RestoreAdapterPreflightError(
+                        f"Unexpected merged region in DAILY_STATISTICS owned area: {address}"
+                    )
+
+    @staticmethod
+    def _copy_range(source, destination) -> None:
+        try:
+            source.Copy(destination)
+        except Exception as exc:
+            raise RestoreAdapterPreflightError(
+                f"Excel range copy failed during statistics snapshot/restore: {exc}"
+            ) from exc
+
+    def preflight(self) -> None:
+        self.source = _worksheet(self.source_workbook, self.sheet_name)
+        self.target = _worksheet(self.target_workbook, self.sheet_name)
+        _require_unprotected(self.target, self.sheet_name)
+        for sheet, label in ((self.source, "preview"), (self.target, "target")):
+            title = str(sheet.Range("A1").Value or "").strip()
+            if title != "ΗΜΕΡΗΣΙΑ ΣΤΑΤΙΣΤΙΚΑ ΘΕΡΑΠΕΙΩΝ":
+                raise RestoreAdapterPreflightError(
+                    f"DAILY_STATISTICS {label} report title identity mismatch"
+                )
+            if not self._merged_title_is_exact(sheet):
+                raise RestoreAdapterPreflightError(
+                    f"DAILY_STATISTICS {label} title must be merged exactly across A1:C1"
+                )
+            headers = tuple(
+                str(sheet.Cells(3, column).Value2 or "").strip()
+                for column in range(1, 4)
+            )
+            if headers != self._headers:
+                raise RestoreAdapterPreflightError(
+                    f"DAILY_STATISTICS {label} A3:C3 headers mismatch"
+                )
+            keys = tuple(
+                str(sheet.Cells(row, 1).Value2 or "").strip()
+                for row in range(4, 14)
+            )
+            if keys != self._keys:
+                raise RestoreAdapterPreflightError(
+                    f"DAILY_STATISTICS {label} report key sequence mismatch"
+                )
+            if any(
+                bool(sheet.Cells(row, column).HasFormula)
+                for row in range(1, 14)
+                for column in range(1, 4)
+            ):
+                raise RestoreAdapterPreflightError(
+                    f"DAILY_STATISTICS {label} report unexpectedly contains formulas"
+                )
+        self._source_last_row = self._last_report_row(self.source)
+        self._target_last_row = self._last_report_row(self.target)
+        if self._source_last_row != 13:
+            raise RestoreAdapterPreflightError(
+                f"DAILY_STATISTICS preview report extent mismatch: {self._source_last_row}"
+            )
+        self._reject_other_merges(self.source, self._source_last_row)
+        self._reject_other_merges(self.target, self._target_last_row)
+
+    def snapshot_owned_state(self) -> DailyStatisticsSnapshot:
+        if self.target is None or self._target_last_row < 1:
+            raise RestoreAdapterPreflightError(
+                "DAILY_STATISTICS adapter must preflight before snapshot"
+            )
+        backup_workbook = None
+        try:
+            backup_workbook = self.target_workbook.Application.Workbooks.Add()
+            backup_sheet = backup_workbook.Worksheets(1)
+            self._copy_range(
+                self.target.Range(f"A1:C{self._target_last_row}"),
+                backup_sheet.Range("A1"),
+            )
+            widths = tuple(
+                float(self.target.Columns(column).ColumnWidth)
+                for column in ("A", "B", "C")
+            )
+            return DailyStatisticsSnapshot(
+                backup_workbook=backup_workbook,
+                backup_sheet=backup_sheet,
+                target_last_row=self._target_last_row,
+                clear_last_row=max(self._target_last_row, self._source_last_row),
+                column_widths=widths,
+            )
+        except Exception:
+            if backup_workbook is not None:
+                try:
+                    backup_workbook.Close(SaveChanges=False)
+                except Exception:
+                    pass
+            raise
+
+    def commit_owned_state(self) -> None:
+        if self.source is None or self.target is None:
+            raise RestoreAdapterPreflightError(
+                "DAILY_STATISTICS adapter must preflight before commit"
+            )
+        clear_last = max(self._target_last_row, self._source_last_row)
+        self.target.Range(f"A1:C{clear_last}").UnMerge()
+        self.target.Range(f"A1:C{clear_last}").Clear()
+        self._copy_range(
+            self.source.Range(f"A1:C{self._source_last_row}"),
+            self.target.Range("A1"),
+        )
+        for column in ("A", "B", "C"):
+            self.target.Columns(column).ColumnWidth = self.source.Columns(column).ColumnWidth
+
+    def verify_committed_state(self) -> None:
+        if self.source is None or self.target is None:
+            raise RestoreAdapterPreflightError(
+                "DAILY_STATISTICS adapter must preflight before verification"
+            )
+        for row in range(1, self._source_last_row + 1):
+            for column in range(1, 4):
+                source_cell = self.source.Cells(row, column)
+                target_cell = self.target.Cells(row, column)
+                if source_cell.Formula != target_cell.Formula:
+                    raise RestoreAdapterPreflightError(
+                        f"DAILY_STATISTICS commit formula/value mismatch at row {row}, column {column}"
+                    )
+        if not self._merged_title_is_exact(self.target):
+            raise RestoreAdapterPreflightError(
+                "DAILY_STATISTICS committed title merge is not A1:C1"
+            )
+        for column in ("A", "B", "C"):
+            if float(self.target.Columns(column).ColumnWidth) != float(
+                self.source.Columns(column).ColumnWidth
+            ):
+                raise RestoreAdapterPreflightError(
+                    f"DAILY_STATISTICS committed column width mismatch: {column}"
+                )
+        for row in range(self._source_last_row + 1, self._target_last_row + 1):
+            if any(self.target.Cells(row, column).Value2 not in (None, "") for column in range(1, 4)):
+                raise RestoreAdapterPreflightError(
+                    f"DAILY_STATISTICS stale report content remains at row {row}"
+                )
+
+    def restore_snapshot(self, snapshot: DailyStatisticsSnapshot) -> None:
+        if self.target is None:
+            raise RestoreAdapterPreflightError(
+                "DAILY_STATISTICS adapter must preflight before rollback"
+            )
+        self.target.Range(f"A1:C{snapshot.clear_last_row}").UnMerge()
+        self.target.Range(f"A1:C{snapshot.clear_last_row}").Clear()
+        self._copy_range(
+            snapshot.backup_sheet.Range(f"A1:C{snapshot.target_last_row}"),
+            self.target.Range("A1"),
+        )
+        for column, width in zip(("A", "B", "C"), snapshot.column_widths):
+            self.target.Columns(column).ColumnWidth = width
+
+    def verify_restored_snapshot(self, snapshot: DailyStatisticsSnapshot) -> None:
+        if self.target is None:
+            raise RestoreAdapterPreflightError(
+                "DAILY_STATISTICS adapter must preflight before rollback verification"
+            )
+        for row in range(1, snapshot.target_last_row + 1):
+            for column in range(1, 4):
+                expected = snapshot.backup_sheet.Cells(row, column).Formula
+                actual = self.target.Cells(row, column).Formula
+                if actual != expected:
+                    raise RestoreAdapterPreflightError(
+                        f"DAILY_STATISTICS rollback mismatch at row {row}, column {column}"
+                    )
+        if not self._merged_title_is_exact(self.target):
+            raise RestoreAdapterPreflightError(
+                "DAILY_STATISTICS rollback title merge is not A1:C1"
+            )
+        for column, width in zip(("A", "B", "C"), snapshot.column_widths):
+            if float(self.target.Columns(column).ColumnWidth) != width:
+                raise RestoreAdapterPreflightError(
+                    f"DAILY_STATISTICS rollback column width mismatch: {column}"
+                )
+
+    def release_snapshot(self, snapshot: DailyStatisticsSnapshot) -> None:
+        snapshot.backup_workbook.Close(SaveChanges=False)
