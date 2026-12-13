@@ -279,7 +279,7 @@ Public Sub RestoreAllDailyChanges()
     For row = 2 To lastRow
         changeType = LCase$(Trim$(CStr(ws.Cells(row, 3).Value)))
         If UCase$(Trim$(CStr(ws.Cells(row, 10).Value))) = STATUS_ACTIVE And _
-           (changeType = "patient_absence" Or changeType = "session_cancellation") Then
+           (changeType = "patient_absence" Or changeType = "session_cancellation" Or changeType = "replacement") Then
             args = args & " --change-id " & QuoteArg(Trim$(CStr(ws.Cells(row, 1).Value)))
             count = count + 1
         End If
