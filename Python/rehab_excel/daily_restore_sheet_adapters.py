@@ -1337,6 +1337,12 @@ class TherapistDailyRestoreAdapter:
     @classmethod
     def _cell_matches(cls, cell, snapshot: CellVisualSnapshot) -> bool:
         current = cls._snapshot_cell(cell)
+        # Excel's Font.Color is the resolved visual RGB/OLE color. Font.ColorIndex
+        # is only a palette/automatic alias and can normalize to a different index
+        # after restoring the same explicit Font.Color. Do not report a rollback
+        # mismatch when the actual rendered color is identical.
+        if snapshot.font_color is not None and current.font_color == snapshot.font_color:
+            current = replace(current, font_color_index=snapshot.font_color_index)
         return current == snapshot
 
     @staticmethod
