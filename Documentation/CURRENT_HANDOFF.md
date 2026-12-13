@@ -3843,3 +3843,14 @@ Exact HEAD `f7004024a6984ce179ac5939b98e4e5f5d4308da`, Actions run `49133722401`
 Native failure after 40 focused tests and all five adapter preflights/transaction was caused by a diagnostic expecting ledger column L DisplayRow to remain 17. The VBA renderer rewrites this renderer-owned field to the actual patient-panel row. Diagnostic now checks positive numeric pointer, confirms it points to the synthetic patient, and validates panel content at dynamically derived rows. No production adapter change or weakened immutable check.
 
 Exact HEAD `bf857e12e7924f2f5dd2ac0039ca50f398b7f9d2`; Actions run `49135288442`, 4/4 success: Windows regression 3,781 passed; Ubuntu 3,780 passed, 1 skipped; synthetic safety 233 per OS. Next PC: guarded sync, focused tests, native rerun in new output directory. Production Restore/Apply closed.
+
+
+## DIOMIL checkpoint — 2026-12-13 latest native Restore result
+
+Latest branch update after the previous PC test: native diagnostic and regression contract were corrected for the renderer's established reason localization. The fixture ledger reason is `temporary replacement`; production `GreekLedgerReason` correctly renders it as `Απουσία θεραπευτή`. The previous post-reopen failure was a diagnostic expected-value error, not a production adapter/VBA defect. Five adapter preflights and the success transaction had completed before the mismatch.
+
+Diagnostic commit: `846d31f6a30435ab3fadf34279e84096b992ee9c`.
+Regression test commit: `0ff54c42cfd89a911887175e18e55c4407495318`.
+Checkpoint documentation commit: see current branch HEAD.
+
+Next PC step: safe preservation-first fast-forward, focused tests, then one new native five-adapter run. Exact detailed instructions and safety constraints are in `Documentation/DIOMIL_RESTORE_FIVE_ADAPTER_NATIVE_GATE_20261213.md`. The latest code/test commits have not yet been confirmed CI-GREEN. Native acceptance remains pending; production Restore/Apply remains closed.
