@@ -305,11 +305,28 @@ def _instrument_synthetic_renderer(workbook) -> None:
     code_module.AddFromString(_restore_vba_code_module_line_endings(instrumented))
 
 
-def _instrument_adapter_renderers(adapters) -> None:
-    """Instrument only after adapter preflight has verified the production VBA source."""
+def _preflight_and_instrument_adapter_renderer(adapters):
+    """Run every production preflight before instrumenting the disposable target VBA."""
+    if tuple(adapters) != RESTORE_SHEET_ORDER:
+        raise RuntimeError("Restore adapters must match the exact five-sheet order")
+
+    for name in RESTORE_SHEET_ORDER:
+        adapter = adapters[name]
+        if adapter.sheet_name != name:
+            raise RuntimeError(f"Adapter identity mismatch for {name}")
+        adapter.preflight()
+
     therapist = adapters["THERAPIST_DAILY"]
-    _instrument_synthetic_renderer(therapist.source_workbook)
+    # Only the writable synthetic target executes the renderer. The read-only
+    # preview remains byte-for-byte untouched after its source verification.
     _instrument_synthetic_renderer(therapist.target_workbook)
+
+    original_preflights = {}
+    for name in RESTORE_SHEET_ORDER:
+        adapter = adapters[name]
+        original_preflights[name] = adapter.preflight
+        adapter.preflight = lambda: None
+    return original_preflights
 
 
 def _create_template(excel, output: Path) -> Path:
@@ -577,8 +594,12 @@ def diagnose(output_dir: Path) -> int:
         original_bridge_executor = in_session_bridge.execute_restore_transaction
 
         def instrument_after_bridge_preflight(adapters, *, save_workbook):
-            _instrument_adapter_renderers(adapters)
-            return original_bridge_executor(adapters, save_workbook=save_workbook)
+            original_preflights = _preflight_and_instrument_adapter_renderer(adapters)
+            try:
+                return original_bridge_executor(adapters, save_workbook=save_workbook)
+            finally:
+                for name, preflight in original_preflights.items():
+                    adapters[name].preflight = preflight
 
         in_session_bridge.execute_restore_transaction = instrument_after_bridge_preflight
         try:
@@ -625,7 +646,7 @@ def diagnose(output_dir: Path) -> int:
                 projection,
                 therapist_plan,
             )
-            _instrument_adapter_renderers(adapters)
+            original_preflights = _preflight_and_instrument_adapter_renderer(adapters)
             fault_adapter = _FailAfterCommit(adapters[failure_sheet], failure_sheet)
             wrapped = {
                 name: fault_adapter if name == failure_sheet else adapter
@@ -644,6 +665,9 @@ def diagnose(output_dir: Path) -> int:
                     raise RuntimeError(f"{case_name} did not verify rollback: {exc}") from exc
             else:
                 raise RuntimeError(f"{case_name} unexpectedly committed without injected failure")
+            finally:
+                for name, preflight in original_preflights.items():
+                    adapters[name].preflight = preflight
 
             _close_pair(target, preview)
             target = preview = None
