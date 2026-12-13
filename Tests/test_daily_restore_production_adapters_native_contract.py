@@ -66,14 +66,17 @@ def test_native_fixture_exercises_replacement_change_type_and_reopened_panel_con
 def test_native_fixture_instruments_renderer_only_after_verified_adapter_preflight():
     source = inspect.getsource(diagnostic)
     template = inspect.getsource(diagnostic._create_template)
+    helper = inspect.getsource(diagnostic._preflight_and_instrument_adapter_renderer)
     assert "_instrument_synthetic_renderer(" not in template
-    assert "def _instrument_adapter_renderers(adapters)" in source
-    assert "therapist.source_workbook" in source
-    assert "therapist.target_workbook" in source
-    assert "            _instrument_adapter_renderers(adapters)\n            fault_adapter" in source
+    assert "therapist.target_workbook" in helper
+    assert "therapist.source_workbook" not in helper
+    assert helper.index("adapter.preflight()") < helper.index(
+        "_instrument_synthetic_renderer(therapist.target_workbook)"
+    )
+    assert "adapter.preflight = lambda: None" in helper
     assert "original_bridge_executor = in_session_bridge.execute_restore_transaction" in source
     assert "in_session_bridge.execute_restore_transaction = instrument_after_bridge_preflight" in source
-
+    assert "for name, preflight in original_preflights.items()" in source
 
 def test_native_fixture_instruments_renderer_failures_without_modal_dialogs():
     source = inspect.getsource(diagnostic._instrument_synthetic_renderer)
