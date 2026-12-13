@@ -210,6 +210,8 @@ def test_daily_statistics_native_preflight_exposes_operation_stage():
 def test_daily_statistics_merged_title_reports_exact_com_operation():
     source = inspect.getsource(diagnostic.DailyStatisticsRestoreAdapter)
     assert "def _merged_title_is_exact(sheet, stage_callback=None, label: str = \"preview\")" in source
+    assert 'merge_area = sheet.Range("A1").MergeArea' in source
+    assert "merge_area = title.MergeArea" not in source
     for stage in (
         "title_resolve_range",
         "title_read_merge_cells",
