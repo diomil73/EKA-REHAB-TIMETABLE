@@ -686,6 +686,19 @@ class MasterScheduleRestoreAdapter:
                         f"MASTER_SCHEDULE merge crosses the owned projection boundary: {address}"
                     )
 
+    @staticmethod
+    def _validate_projection_rows(header_row: int, projection: tuple[MasterProjectionRow, ...]) -> None:
+        expected = tuple(range(header_row + 1, header_row + 1 + len(projection)))
+        actual = tuple(item.target_row for item in projection)
+        if actual != expected:
+            raise RestoreAdapterPreflightError(
+                "MASTER_SCHEDULE projection rows are not unique and contiguous"
+            )
+        if len({item.patient_id for item in projection}) != len(projection):
+            raise RestoreAdapterPreflightError(
+                "MASTER_SCHEDULE projection contains duplicate PatientID"
+            )
+
     def _verify_projection_on_sheet(self, sheet, clear_last_row: int | None = None) -> None:
         for item in self.projection:
             for column, template in self._templates.items():
@@ -713,6 +726,10 @@ class MasterScheduleRestoreAdapter:
                 if str(sheet.Cells(item.target_row, 11).Value or "") != str(item.psychology_display or ""):
                     raise RestoreAdapterPreflightError(
                         f"MASTER_SCHEDULE psychology display mismatch at row {item.target_row}"
+                    )
+                if sheet.Cells(item.target_row, 12).Value not in (None, ""):
+                    raise RestoreAdapterPreflightError(
+                        f"MASTER_SCHEDULE afternoon overlay column is not blank at row {item.target_row}"
                     )
         tail_row = max((item.target_row for item in self.projection), default=self.header_row) + 1
         verification_last_row = self.clear_last_row if clear_last_row is None else clear_last_row
@@ -753,12 +770,7 @@ class MasterScheduleRestoreAdapter:
         self.header_row = target_header
         self.total_columns = target_columns
         self._templates = dict(target_templates)
-        expected_rows = tuple(range(self.header_row + 1, self.header_row + 1 + len(self.projection)))
-        actual_rows = tuple(item.target_row for item in self.projection)
-        if actual_rows != expected_rows:
-            raise RestoreAdapterPreflightError("MASTER_SCHEDULE projection rows are not unique and contiguous")
-        if len({item.patient_id for item in self.projection}) != len(self.projection):
-            raise RestoreAdapterPreflightError("MASTER_SCHEDULE projection contains duplicate PatientID")
+        self._validate_projection_rows(self.header_row, self.projection)
         self.old_last_row = self.backend._last_value_row(self.target)
         source_last_row = self.backend._last_value_row(self.source)
         self.source_clear_last_row = max(
