@@ -498,12 +498,17 @@ def _assert_state(workbook, *, restored: bool) -> None:
                     "actual": repr(actual),
                     "actual_type": type(actual).__name__,
                     "number_format": str(cell.NumberFormat),
+                    "display_text": str(cell.Text),
                     "formula": str(cell.Formula),
                 })
         raise RuntimeError(
             "Reopened DAILY_REPLACEMENT_FACTS immutable A:I fields mismatch: "
             + json.dumps(differences, ensure_ascii=False, sort_keys=True)
         )
+    if str(facts.Cells(2, 6).NumberFormat) != "η/μ/εεεε":
+        raise RuntimeError("Reopened DAILY_REPLACEMENT_FACTS date NumberFormat mismatch")
+    if str(facts.Cells(2, 7).NumberFormat) != "ω:λλ":
+        raise RuntimeError("Reopened DAILY_REPLACEMENT_FACTS time NumberFormat mismatch")
     if str(facts.Cells(2, 10).Value2) != expected_status:
         raise RuntimeError("Reopened DAILY_REPLACEMENT_FACTS status mismatch")
     if int(facts.Visible) != 2:
