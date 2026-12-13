@@ -722,3 +722,12 @@ def test_therapist_adapter_binds_manifest_patches_to_preview_and_both_renderers(
 
 def test_therapist_panel_adapter_supports_replacement_fact_restore_controls():
     assert "replacement" in TherapistDailyRestoreAdapter._SUPPORTED_RESTORE_TYPES
+
+
+def test_restore_adapter_module_imports_path_for_therapist_preflight():
+    from pathlib import Path as StandardPath
+
+    import rehab_excel.daily_restore_sheet_adapters as restore_adapters
+
+    assert restore_adapters.Path is StandardPath
+    assert restore_adapters.Path("preview.xlsm").name == "preview.xlsm"
