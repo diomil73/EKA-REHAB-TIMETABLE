@@ -127,6 +127,7 @@ def _ledger_pair(schema, *, legacy=False, target_marker=None):
 )
 def test_ledger_adapter_maps_owned_columns_and_preserves_display_row(schema, legacy):
     source, target, status_col, restored_col, display_col = _ledger_pair(schema, legacy=legacy)
+    source.sheets["DAILY_CHANGE_LEDGER"].Cells(2, display_col).Value2 = 88
     adapter = DailyChangeLedgerRestoreAdapter(source, target, ("CID-1",))
     adapter.preflight()
     snapshot = adapter.snapshot_owned_state()
@@ -136,9 +137,12 @@ def test_ledger_adapter_maps_owned_columns_and_preserves_display_row(schema, leg
     assert sheet.Cells(2, status_col).Value2 == "RESTORED"
     assert sheet.Cells(2, restored_col).Value2 == "2026-12-13T13:00:00"
     assert sheet.Cells(2, display_col).Value2 == 77
+    # The THERAPIST_DAILY renderer may reassign DisplayRow during commit.
+    sheet.Cells(2, display_col).Value2 = 99
     adapter.restore_snapshot(snapshot)
     adapter.verify_restored_snapshot(snapshot)
     assert sheet.Cells(2, status_col).Value2 == "ACTIVE"
+    assert sheet.Cells(2, display_col).Value2 == 77
 
 
 def test_ledger_adapter_rejects_renderer_marker_mismatch_before_write():
