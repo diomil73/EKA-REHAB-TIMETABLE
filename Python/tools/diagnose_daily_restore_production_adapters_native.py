@@ -555,8 +555,26 @@ def _assert_state(workbook, *, restored: bool) -> None:
         raise RuntimeError("Reopened ledger RestoredAt is blank")
     if not restored and restored_at:
         raise RuntimeError("Rollback did not restore blank ledger RestoredAt")
-    if int(ledger.Cells(2, 12).Value2) != 17:
-        raise RuntimeError("Reopened ledger DisplayRow L was not preserved")
+    # DisplayRow (ledger column L) is renderer-owned derived state. The VBA
+    # renderer rewrites it to the actual panel row on every refresh; it is not
+    # an immutable source field and must be checked against the rendered panel.
+    display_row_value = ledger.Cells(2, 12).Value2
+    if not isinstance(display_row_value, (int, float)) or int(display_row_value) <= 0:
+        raise RuntimeError(
+            "Reopened ledger DisplayRow is not a positive numeric row: "
+            + repr(display_row_value)
+        )
+    display_row = int(display_row_value)
+    panel_start_row = display_row - 2
+    if str(daily.Cells(display_row, 2).Value2 or "") != "FICTIONAL PATIENT":
+        raise RuntimeError(
+            "Reopened ledger DisplayRow does not point to its patient panel row: "
+            + json.dumps({
+                "display_row": display_row,
+                "patient_cell": str(daily.Cells(display_row, 2).Address),
+                "patient_value": repr(daily.Cells(display_row, 2).Value2),
+            }, ensure_ascii=False, sort_keys=True)
+        )
     if int(ledger.Visible) != 2:
         raise RuntimeError("Reopened DAILY_CHANGE_LEDGER is not VeryHidden")
 
@@ -571,13 +589,21 @@ def _assert_state(workbook, *, restored: bool) -> None:
         expected_panel_status,
     )
     actual_panel = (
-        str(daily.Range("A15").Value2 or ""),
-        *(str(daily.Cells(16, column).Value2 or "") for column in range(1, 8)),
-        *(str(daily.Cells(17, column).Value2 or "") for column in range(2, 7)),
+        str(daily.Cells(panel_start_row, 1).Value2 or ""),
+        *(str(daily.Cells(panel_start_row + 1, column).Value2 or "") for column in range(1, 8)),
+        *(str(daily.Cells(display_row, column).Value2 or "") for column in range(2, 7)),
     )
     if actual_panel != expected_panel:
-        raise RuntimeError("Reopened THERAPIST_DAILY ledger panel anchor/content mismatch")
-    if daily.Range("G17").Value2 not in (None, ""):
+        raise RuntimeError(
+            "Reopened THERAPIST_DAILY ledger panel anchor/content mismatch: "
+            + json.dumps({
+                "panel_start_row": panel_start_row,
+                "display_row": display_row,
+                "expected": expected_panel,
+                "actual": actual_panel,
+            }, ensure_ascii=False, sort_keys=True)
+        )
+    if daily.Cells(display_row, 7).Value2 not in (None, ""):
         raise RuntimeError("Reopened THERAPIST_DAILY panel action cell is unexpectedly populated")
     expected_widths = (8.0, 28.0, 24.0, 24.0, 30.0, 18.0, 21.0)
     actual_widths = tuple(float(daily.Columns(column).ColumnWidth) for column in "ABCDEFG")
