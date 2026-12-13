@@ -288,3 +288,16 @@ def test_reopened_panel_uses_production_localized_temporary_replacement_reason()
     assert '"synthetic replacement reason"' not in source
     assert 'Case "", "temporary replacement", "daily_input therapist absence", "daily input therapist absence"' in diagnostic.EFFECTIVE_VBA_CODE
     assert 'GreekLedgerReason = "Απουσία θεραπευτή"' in diagnostic.EFFECTIVE_VBA_CODE
+
+
+def test_reopened_daily_statistics_accepts_excel_numeric_int_float_equivalence():
+    source = inspect.getsource(diagnostic._assert_state)
+    assert "actual_statistics = tuple(" in source
+    assert "isinstance(actual, bool)" in source
+    assert "not isinstance(actual, (int, float))" in source
+    assert "actual != expected_statistic" in source
+    assert '"actual_type": type(actual).__name__' in source
+    assert '"number_format": str(cell.NumberFormat)' in source
+    assert '"display_text": str(cell.Text)' in source
+    assert "str(statistics.Cells(row, 3).Value2)" not in source
+    assert "C4:C13 numeric values mismatch" in source
