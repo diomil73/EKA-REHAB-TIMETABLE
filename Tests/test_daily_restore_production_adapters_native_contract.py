@@ -171,4 +171,9 @@ def test_success_path_native_stage_does_not_reference_rollback_loop_variable():
     source = inspect.getsource(diagnostic.diagnose)
     assert 'native_stage = "preflight_success_adapters"' in source
     assert "nonlocal native_stage" in source
-    assert 'native_stage = f"preflight_rollback_adapters_{failure_sheet}"' in source
+    wrapper_start = source.index("def instrument_after_bridge_preflight")
+    wrapper_end = source.index('native_stage = "execute_five_adapter_success_transaction"', wrapper_start)
+    success_wrapper = source[wrapper_start:wrapper_end]
+    assert "failure_sheet" not in success_wrapper
+    assert "for failure_sheet in RESTORE_SHEET_ORDER:" in source
+    assert 'native_stage = f"open_rollback_pair_{failure_sheet}"' in source
