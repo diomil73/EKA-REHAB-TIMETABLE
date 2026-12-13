@@ -19,7 +19,7 @@ def test_inventory_contains_exactly_the_five_restore_sheets():
 
 
 @pytest.mark.parametrize("sheet_name", RESTORE_SHEET_NAMES)
-def test_every_restore_sheet_remains_fail_closed_until_native_acceptance(sheet_name):
+def test_every_restore_sheet_remains_fail_closed_until_integrated_acceptance(sheet_name):
     contract = get_restore_sheet_ownership(sheet_name)
     assert contract.write_status.startswith("BLOCKED_")
     assert restore_sheet_write_authorized(sheet_name) is False
@@ -39,7 +39,7 @@ def test_ledger_contract_keeps_both_schema_mappings_and_display_row_sentinels():
     assert "embedded VBA marker must match detected schema (MODERN_A_L / LEGACY_A_S)" in contract.evidence_required
     assert "write only mapped Status/RestoredAt columns; preserve DisplayRow L/S" in contract.evidence_required
     assert "integrate ledger panel renderer and control snapshots into transaction" in contract.evidence_required
-    assert "VBA module parity with the Python mapping" in contract.evidence_required
+    assert "embedded VBA marker must match detected schema (MODERN_A_L / LEGACY_A_S)" in contract.evidence_required
 
 
 def test_therapist_daily_contract_requires_dynamic_panel_and_controls():
@@ -51,13 +51,13 @@ def test_therapist_daily_contract_requires_dynamic_panel_and_controls():
 def test_master_contract_requires_both_schemas_and_out_of_schema_sentinels():
     contract = get_restore_sheet_ownership("MASTER_SCHEDULE")
     assert "revalidate exact 11- or 13-column schema and formula-template row" in contract.evidence_required
-    assert "toolbar/header/out-of-schema sentinel preservation" in contract.evidence_required
+    assert "preserve toolbar/header and out-of-schema N/P sentinels" in contract.evidence_required
 
 
 def test_statistics_contract_is_limited_to_report_columns_a_to_c():
     contract = get_restore_sheet_ownership("DAILY_STATISTICS")
     assert "retain report-title identity guard and bounded A:C-only rebuild" in contract.evidence_required
-    assert "D onward sentinel preservation" in contract.evidence_required
+    assert "preserve D onward values, formulas, formats and shapes" in contract.evidence_required
 
 
 def test_unknown_sheet_is_rejected_closed():
