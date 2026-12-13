@@ -1291,6 +1291,15 @@ class TherapistDailyRestoreAdapter:
             expected_status = "Επαναφέρθηκε" if status == "RESTORED" else "Ενεργή αλλαγή"
             if str(_value(self.target, panel_row, 6) or "") != expected_status:
                 raise RestoreAdapterPreflightError(f"THERAPIST_DAILY panel status mismatch at row {panel_row}")
+            if status == "ACTIVE" and change_type not in self._SUPPORTED_RESTORE_TYPES:
+                if str(_value(self.target, panel_row, 7) or "") != "Επαναφορά σύντομα":
+                    raise RestoreAdapterPreflightError(
+                        f"THERAPIST_DAILY pending-action label mismatch at row {panel_row}"
+                    )
+            if status == "RESTORED" and _value(self.target, panel_row, 7) not in (None, ""):
+                raise RestoreAdapterPreflightError(
+                    f"THERAPIST_DAILY restored row unexpectedly has an action at row {panel_row}"
+                )
 
         current_shapes = self._shape_signature(self.target)
         owned = {str(item[0]): item for item in current_shapes if self._is_owned_shape(item)}
@@ -1300,6 +1309,13 @@ class TherapistDailyRestoreAdapter:
             shape = owned[name]
             if int(shape[4]) != display_row or str(shape[2]) != action or int(shape[11]) != form_type:
                 raise RestoreAdapterPreflightError(f"THERAPIST_DAILY control contract mismatch for {name}")
+        for prior_shape in previous_snapshot.shapes:
+            if prior_shape[11] == 1 and prior_shape[12] == 1:
+                retained = owned.get(str(prior_shape[0]))
+                if retained is not None and retained[12] != 1:
+                    raise RestoreAdapterPreflightError(
+                        f"THERAPIST_DAILY selected checkbox state was not preserved: {prior_shape[0]}"
+                    )
         bulk_row = max(display_rows) + 2
         for name, action in (
             ("ekaLedger_RestoreSelected", "RestoreSelectedDailyChanges"),
