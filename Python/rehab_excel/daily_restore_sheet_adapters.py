@@ -1129,7 +1129,7 @@ class TherapistDailyRestoreAdapter:
     sheet_name = "THERAPIST_DAILY"
     _PANEL_TITLE = "Αλλαγές ημέρας"
     _PANEL_HEADERS = ("✓", "Ασθενής / Θεραπευτής", "Από", "Προς", "Αιτία", "Κατάσταση", "Ενέργεια")
-    _SUPPORTED_RESTORE_TYPES = {"patient_absence", "session_cancellation"}
+    _SUPPORTED_RESTORE_TYPES = {"patient_absence", "session_cancellation", "replacement"}
 
     def __init__(self, source_workbook, target_workbook, preview_plan, ledger_adapter):
         self.source_workbook = source_workbook
