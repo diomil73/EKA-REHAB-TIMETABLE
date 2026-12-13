@@ -1,0 +1,107 @@
+"""Pure transaction protocol for the five-sheet Restore commit.
+
+This module is an executable model only. It is not wired to Excel COM/VBA and
+cannot authorize production writes. The adapters used by tests model exact owned
+state and independently verified rollback, including injected partial failures.
+"""
+from __future__ import annotations
+
+from dataclasses import dataclass
+from typing import Callable, Mapping, Protocol
+
+
+RESTORE_SHEET_ORDER = (
+    "DAILY_REPLACEMENT_FACTS",
+    "DAILY_CHANGE_LEDGER",
+    "THERAPIST_DAILY",
+    "MASTER_SCHEDULE",
+    "DAILY_STATISTICS",
+)
+
+
+class RestoreTransactionError(RuntimeError):
+    pass
+
+
+class RestoreSheetAdapter(Protocol):
+    sheet_name: str
+
+    def preflight(self) -> None: ...
+    def snapshot_owned_state(self) -> object: ...
+    def commit_owned_state(self) -> None: ...
+    def verify_committed_state(self) -> None: ...
+    def restore_snapshot(self, snapshot: object) -> None: ...
+    def verify_restored_snapshot(self, snapshot: object) -> None: ...
+
+
+@dataclass(frozen=True)
+class RestoreTransactionReceipt:
+    committed_sheets: tuple[str, ...]
+    rollback_verified: bool
+    failed_sheet: str | None
+
+
+def execute_restore_transaction(
+    adapters: Mapping[str, RestoreSheetAdapter],
+) -> RestoreTransactionReceipt:
+    """Preflight/snapshot all sheets, commit in fixed order, verify, or rollback.
+
+    All preflight and snapshots complete before the first write. Any commit or
+    post-commit verification failure triggers reverse-order restoration of every
+    captured sheet, including the sheet whose commit may have partially failed.
+    A rollback is not accepted unless every restored snapshot verifies.
+    """
+    if tuple(adapters.keys()) != RESTORE_SHEET_ORDER:
+        raise RestoreTransactionError("Restore adapters must match the exact five-sheet order")
+
+    # Phase 1: complete preflight. No mutation is permitted in this phase.
+    for name in RESTORE_SHEET_ORDER:
+        adapter = adapters[name]
+        if adapter.sheet_name != name:
+            raise RestoreTransactionError(f"Adapter identity mismatch for {name}")
+        adapter.preflight()
+
+    # Phase 2: capture every target before the first commit.
+    snapshots: dict[str, object] = {}
+    for name in RESTORE_SHEET_ORDER:
+        snapshots[name] = adapters[name].snapshot_owned_state()
+
+    committed: list[str] = []
+    failed_sheet: str | None = None
+    try:
+        # Phase 3: commit only adapter-defined owned state.
+        for name in RESTORE_SHEET_ORDER:
+            failed_sheet = name
+            adapters[name].commit_owned_state()
+            committed.append(name)
+
+        # Phase 4: verify all five projections after all writes.
+        for name in RESTORE_SHEET_ORDER:
+            failed_sheet = name
+            adapters[name].verify_committed_state()
+
+        return RestoreTransactionReceipt(tuple(committed), False, None)
+    except Exception as commit_error:
+        rollback_errors: list[str] = []
+        # Include every snapshot, not only completed commits: the failing
+        # adapter may have performed a partial write before raising.
+        for name in reversed(RESTORE_SHEET_ORDER):
+            try:
+                adapters[name].restore_snapshot(snapshots[name])
+            except Exception as exc:  # continue attempting the remaining sheets
+                rollback_errors.append(f"{name}: restore failed: {exc}")
+
+        for name in RESTORE_SHEET_ORDER:
+            try:
+                adapters[name].verify_restored_snapshot(snapshots[name])
+            except Exception as exc:
+                rollback_errors.append(f"{name}: verification failed: {exc}")
+
+        if rollback_errors:
+            raise RestoreTransactionError(
+                f"Commit failed at {failed_sheet}; rollback UNVERIFIED: "
+                + "; ".join(rollback_errors)
+            ) from commit_error
+        raise RestoreTransactionError(
+            f"Commit failed at {failed_sheet}; rollback verified"
+        ) from commit_error
