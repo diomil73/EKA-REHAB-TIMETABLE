@@ -69,6 +69,8 @@ def build_transaction_inputs(
     replacement_ids = tuple(str(value).strip() for value in manifest["replacement_ids"])
     if not replacement_ids or any(not value for value in replacement_ids):
         raise InSessionRestoreBridgeError("Manifest contains an empty replacement-id set")
+    if len(replacement_ids) != len(set(replacement_ids)):
+        raise InSessionRestoreBridgeError("Manifest contains duplicate replacement ids")
 
     try:
         projection = tuple(
