@@ -205,6 +205,117 @@ class Win32ComMasterProjectionBackend:
         except Exception:
             pass
 
+    def apply_to_workbook(
+        self,
+        workbook,
+        projection: tuple[MasterProjectionRow, ...],
+    ) -> None:
+        """Apply the exact MASTER projection to an already-open workbook.
+
+        The caller owns workbook lifetime, snapshots, transaction commit and rollback.
+        """
+        try:
+            ws = workbook.Worksheets("MASTER_SCHEDULE")
+        except Exception as exc:
+            raise MasterProjectionWriteError(
+                "Workbook has no MASTER_SCHEDULE sheet"
+            ) from exc
+
+        template_row, templates = self._template_formulas(ws)
+        total_cols, _status_col = self._schema(ws)
+        planner = workbook.Worksheets("PATIENT_PLANNER") if total_cols == 13 else None
+        psychology_columns = (
+            {
+                key: _header_column(planner, header)
+                for key, header in _PSYCHOLOGY_HEADERS.items()
+            }
+            if planner is not None
+            else {}
+        )
+        old_last = self._last_value_row(ws)
+        new_last = max(
+            template_row - 1,
+            max((item.target_row for item in projection), default=template_row - 1),
+        )
+        clear_last = max(old_last, new_last)
+
+        for row in range(template_row, clear_last + 1):
+            try:
+                if row > old_last:
+                    end_col = "M" if total_cols == 13 else "K"
+                    ws.Range(f"A{template_row}:{end_col}{template_row}").Copy()
+                    ws.Range(f"A{row}:{end_col}{row}").PasteSpecial(Paste=-4122)
+                else:
+                    # Preserve the established visual shell on existing MASTER
+                    # rows. Only B:C need a clean baseline because infectious
+                    # highlighting is reapplied after the projection is rebuilt.
+                    ws.Range(f"B{template_row}:C{template_row}").Copy()
+                    ws.Range(f"B{row}:C{row}").PasteSpecial(Paste=-4122)
+            except Exception:
+                pass
+            end_col = "M" if total_cols == 13 else "K"
+            ws.Range(f"A{row}:{end_col}{row}").ClearContents()
+
+        for item in projection:
+            row = item.target_row
+            for col, template in templates.items():
+                ws.Cells(row, col).Formula = remap_master_formula(
+                    template,
+                    item.planner_row,
+                )
+
+            self._render_patient_identity(ws.Cells(row, 3), item)
+
+            if planner is not None:
+                patient_id_col = _header_column(planner, "PatientID") or 1
+                planner_patient_id = _patient_id_text(
+                    planner.Cells(item.planner_row, patient_id_col).Value
+                )
+                if planner_patient_id != item.patient_id:
+                    raise MasterProjectionWriteError(
+                        f"PATIENT_PLANNER row {item.planner_row} does not match "
+                        f"PatientID {item.patient_id!r}"
+                    )
+                raw_time = (
+                    planner.Cells(item.planner_row, psychology_columns["time"]).Value
+                    if psychology_columns.get("time") else None
+                )
+                raw_days = (
+                    planner.Cells(item.planner_row, psychology_columns["days"]).Value
+                    if psychology_columns.get("days") else None
+                )
+                raw_provider = (
+                    planner.Cells(item.planner_row, psychology_columns["provider"]).Value
+                    if psychology_columns.get("provider") else None
+                )
+                actual_psychology = _build_psychology_display(
+                    raw_time, raw_days, raw_provider
+                )
+                if item.psychology_display is None or actual_psychology != item.psychology_display:
+                    raise MasterProjectionWriteError(
+                        f"PATIENT_PLANNER psychology source changed for PatientID {item.patient_id!r}"
+                    )
+                psychology_cell = ws.Cells(row, 11)
+                psychology_cell.NumberFormat = "@"  # Explicit multiline text, not locale-specific General
+                psychology_cell.Value = item.psychology_display
+                psychology_cell.WrapText = True
+                psychology_cell.HorizontalAlignment = -4108
+                psychology_cell.VerticalAlignment = -4108
+
+            identity_range = ws.Range(f"B{row}:C{row}")
+            if item.infectious:
+                self._apply_infectious_style(identity_range)
+            else:
+                self._apply_noninfectious_identity_style(identity_range)
+
+        # Always restore the neutral header after body projection.
+        self._apply_identity_header_style(ws, template_row - 1)
+
+        workbook.Application.CutCopyMode = False
+        # Verification checks the written formulas and identities directly;
+        # recalculating the entire workbook here adds substantial latency but
+        # does not strengthen the preview safety guarantees.
+
     def apply(
         self,
         workbook_path: Path,
@@ -236,107 +347,7 @@ class Win32ComMasterProjectionBackend:
                 UpdateLinks=0,
                 ReadOnly=False,
             )
-            try:
-                ws = workbook.Worksheets("MASTER_SCHEDULE")
-            except Exception as exc:
-                raise MasterProjectionWriteError(
-                    "Workbook has no MASTER_SCHEDULE sheet"
-                ) from exc
-
-            template_row, templates = self._template_formulas(ws)
-            total_cols, _status_col = self._schema(ws)
-            planner = workbook.Worksheets("PATIENT_PLANNER") if total_cols == 13 else None
-            psychology_columns = (
-                {
-                    key: _header_column(planner, header)
-                    for key, header in _PSYCHOLOGY_HEADERS.items()
-                }
-                if planner is not None
-                else {}
-            )
-            old_last = self._last_value_row(ws)
-            new_last = max(
-                template_row - 1,
-                max((item.target_row for item in projection), default=template_row - 1),
-            )
-            clear_last = max(old_last, new_last)
-
-            for row in range(template_row, clear_last + 1):
-                try:
-                    if row > old_last:
-                        end_col = "M" if total_cols == 13 else "K"
-                        ws.Range(f"A{template_row}:{end_col}{template_row}").Copy()
-                        ws.Range(f"A{row}:{end_col}{row}").PasteSpecial(Paste=-4122)
-                    else:
-                        # Preserve the established visual shell on existing MASTER
-                        # rows. Only B:C need a clean baseline because infectious
-                        # highlighting is reapplied after the projection is rebuilt.
-                        ws.Range(f"B{template_row}:C{template_row}").Copy()
-                        ws.Range(f"B{row}:C{row}").PasteSpecial(Paste=-4122)
-                except Exception:
-                    pass
-                end_col = "M" if total_cols == 13 else "K"
-                ws.Range(f"A{row}:{end_col}{row}").ClearContents()
-
-            for item in projection:
-                row = item.target_row
-                for col, template in templates.items():
-                    ws.Cells(row, col).Formula = remap_master_formula(
-                        template,
-                        item.planner_row,
-                    )
-
-                self._render_patient_identity(ws.Cells(row, 3), item)
-
-                if planner is not None:
-                    patient_id_col = _header_column(planner, "PatientID") or 1
-                    planner_patient_id = _patient_id_text(
-                        planner.Cells(item.planner_row, patient_id_col).Value
-                    )
-                    if planner_patient_id != item.patient_id:
-                        raise MasterProjectionWriteError(
-                            f"PATIENT_PLANNER row {item.planner_row} does not match "
-                            f"PatientID {item.patient_id!r}"
-                        )
-                    raw_time = (
-                        planner.Cells(item.planner_row, psychology_columns["time"]).Value
-                        if psychology_columns.get("time") else None
-                    )
-                    raw_days = (
-                        planner.Cells(item.planner_row, psychology_columns["days"]).Value
-                        if psychology_columns.get("days") else None
-                    )
-                    raw_provider = (
-                        planner.Cells(item.planner_row, psychology_columns["provider"]).Value
-                        if psychology_columns.get("provider") else None
-                    )
-                    actual_psychology = _build_psychology_display(
-                        raw_time, raw_days, raw_provider
-                    )
-                    if item.psychology_display is None or actual_psychology != item.psychology_display:
-                        raise MasterProjectionWriteError(
-                            f"PATIENT_PLANNER psychology source changed for PatientID {item.patient_id!r}"
-                        )
-                    psychology_cell = ws.Cells(row, 11)
-                    psychology_cell.NumberFormat = "@"  # Explicit multiline text, not locale-specific General
-                    psychology_cell.Value = item.psychology_display
-                    psychology_cell.WrapText = True
-                    psychology_cell.HorizontalAlignment = -4108
-                    psychology_cell.VerticalAlignment = -4108
-
-                identity_range = ws.Range(f"B{row}:C{row}")
-                if item.infectious:
-                    self._apply_infectious_style(identity_range)
-                else:
-                    self._apply_noninfectious_identity_style(identity_range)
-
-            # Always restore the neutral header after body projection.
-            self._apply_identity_header_style(ws, template_row - 1)
-
-            workbook.Application.CutCopyMode = False
-            # Verification checks the written formulas and identities directly;
-            # recalculating the entire workbook here adds substantial latency but
-            # does not strengthen the preview safety guarantees.
+            self.apply_to_workbook(workbook, projection)
             workbook.Save()
         except MasterProjectionWriteError:
             raise
