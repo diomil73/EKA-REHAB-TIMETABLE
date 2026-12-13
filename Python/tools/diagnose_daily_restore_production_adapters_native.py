@@ -661,7 +661,8 @@ def diagnose(output_dir: Path) -> int:
         original_bridge_executor = in_session_bridge.execute_restore_transaction
 
         def instrument_after_bridge_preflight(adapters, *, save_workbook):
-            native_stage = f"preflight_rollback_adapters_{failure_sheet}"
+            nonlocal native_stage
+            native_stage = "preflight_success_adapters"
             print(f"NATIVE_STAGE={native_stage}", flush=True)
             original_preflights = _preflight_and_instrument_adapter_renderer(adapters)
             try:
