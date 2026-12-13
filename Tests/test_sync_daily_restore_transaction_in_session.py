@@ -1,6 +1,7 @@
 from __future__ import annotations
 
 import json
+import inspect
 from pathlib import Path
 from types import SimpleNamespace
 
@@ -156,3 +157,13 @@ def test_build_adapters_wires_exact_five_sheets_and_shares_ledger_adapter():
     assert isinstance(adapters["MASTER_SCHEDULE"], MasterScheduleRestoreAdapter)
     assert isinstance(adapters["DAILY_STATISTICS"], DailyStatisticsRestoreAdapter)
     assert adapters["THERAPIST_DAILY"].ledger_adapter is adapters["DAILY_CHANGE_LEDGER"]
+
+
+def test_native_diagnostic_can_bind_its_own_isolated_excel_instance():
+    from tools.sync_daily_restore_transaction_in_session import run_in_session_restore
+
+    source = inspect.getsource(run_in_session_restore)
+    assert "application=None" in source
+    assert "if application is None:" in source
+    assert 'win32com.client.GetActiveObject("Excel.Application")' in source
+    assert "validate_excel_instance(application, excel_hwnd)" in source
