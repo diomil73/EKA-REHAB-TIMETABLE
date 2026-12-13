@@ -464,46 +464,47 @@ class DailyStatisticsRestoreAdapter:
         self._reject_other_merges(self.target, self._target_last_row)
         self._shape_signature = TherapistDailyRestoreAdapter._shape_signature(self.target)
         for sheet_label, sheet in (("preview", self.source), ("target", self.target)):
-            for row in range(1, (self._source_last_row if sheet_label == "preview" else self._target_last_row) + 1):
+            last_row = self._source_last_row if sheet_label == "preview" else self._target_last_row
+            for row in range(1, last_row + 1):
                 for column in range(1, 4):
                     cell = sheet.Cells(row, column)
-                try:
-                    if cell.Comment is not None:
-                        raise RestoreAdapterPreflightError(
-                            f"DAILY_STATISTICS {sheet_label} cell {row},{column} has a comment"
-                        )
-                except RestoreAdapterPreflightError:
-                    raise
-                except Exception:
-                    pass
-                try:
-                    if int(cell.Hyperlinks.Count) > 0:
-                        raise RestoreAdapterPreflightError(
-                            f"DAILY_STATISTICS {sheet_label} cell {row},{column} has a hyperlink"
-                        )
-                except RestoreAdapterPreflightError:
-                    raise
-                except Exception:
-                    pass
-                try:
-                    validation_type = cell.Validation.Type
-                    if validation_type not in (None, 0):
-                        raise RestoreAdapterPreflightError(
-                            f"DAILY_STATISTICS {sheet_label} cell {row},{column} has data validation"
-                        )
-                except RestoreAdapterPreflightError:
-                    raise
-                except Exception:
-                    pass
-                try:
-                    if int(cell.FormatConditions.Count) > 0:
-                        raise RestoreAdapterPreflightError(
-                            f"DAILY_STATISTICS {sheet_label} cell {row},{column} has conditional formatting"
-                        )
-                except RestoreAdapterPreflightError:
-                    raise
-                except Exception:
-                    pass
+                    try:
+                        if cell.Comment is not None:
+                            raise RestoreAdapterPreflightError(
+                                f"DAILY_STATISTICS {sheet_label} cell {row},{column} has a comment"
+                            )
+                    except RestoreAdapterPreflightError:
+                        raise
+                    except Exception:
+                        pass
+                    try:
+                        if int(cell.Hyperlinks.Count) > 0:
+                            raise RestoreAdapterPreflightError(
+                                f"DAILY_STATISTICS {sheet_label} cell {row},{column} has a hyperlink"
+                            )
+                    except RestoreAdapterPreflightError:
+                        raise
+                    except Exception:
+                        pass
+                    try:
+                        validation_type = cell.Validation.Type
+                        if validation_type not in (None, 0):
+                            raise RestoreAdapterPreflightError(
+                                f"DAILY_STATISTICS {sheet_label} cell {row},{column} has data validation"
+                            )
+                    except RestoreAdapterPreflightError:
+                        raise
+                    except Exception:
+                        pass
+                    try:
+                        if int(cell.FormatConditions.Count) > 0:
+                            raise RestoreAdapterPreflightError(
+                                f"DAILY_STATISTICS {sheet_label} cell {row},{column} has conditional formatting"
+                            )
+                    except RestoreAdapterPreflightError:
+                        raise
+                    except Exception:
+                        pass
         for index in range(1, int(self.target.ListObjects.Count) + 1):
             table = self.target.ListObjects.Item(index)
             first_row = int(table.Range.Row)
