@@ -3768,3 +3768,10 @@ Remote branch HEAD is ca1784e3038123b29fa79702a27daa57e717395f. Next PC step: sa
 Candidate cause for the THERAPIST_DAILY owned-control mismatch: Excel may return workbook-qualified macro actions, but the production adapter compared raw OnAction against unqualified procedure names. Added normalization for ownership and expected row/bulk action comparisons in commit `68cdb3a280b0ba3e3f38ae958a4bd22f141d3854`; retained raw OnAction in snapshots and strict control identity/type/row checks. Added unit tests in `f43e73f12cdf0db68bf07bcc9f23332ceca9582e`.
 
 Exact-head Actions run 49125823268 is 4/4 SUCCESS: Ubuntu 3,769 passed, 1 skipped; Windows 3,770 passed; synthetic safety 233 passed on each platform. Native Excel confirmation remains pending. Next PC step: guarded sync, focused tests, one fresh native diagnostic. Preserve old outputs and keep production Restore/Apply closed until native acceptance.
+
+
+### Native COM error follow-up
+
+Latest native run passed 30 focused tests and verified ledger source integrity (820 lines, SHA256 a06cdda8bdd950557b80925929d8c446f633944936b8b7322db4afbb7b52f6f7), then stopped with a generic Excel COM error (-2146827284). Preserve output `DIOMIL_RESTORE_PRODUCTION_ADAPTERS_NATIVE_20261213_171117_900`.
+
+Added exact native stage and COM exception diagnostics (commit a23a77762aa4db1cc0f84d42da2fe0299abe848e), with contract test (commit a5a8102b728a99697b76fce28fb3d376693a3595). Next PC run: guarded sync, focused tests, one native diagnostic. Native acceptance pending; production Restore/Apply remains closed.
