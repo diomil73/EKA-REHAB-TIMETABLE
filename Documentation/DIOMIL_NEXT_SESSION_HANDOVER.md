@@ -1680,3 +1680,20 @@ This closes only the synthetic native coordinator COM fault-injection probe. The
 **Next:** P1 production-specific adapter design/implementation, grounded in the existing five sheet writers and native ownership evidence. Require all-five preflight, owned-cell plus relevant object snapshots, exact per-sheet writes, post-write verification, and independently verified rollback. Add production-adapter synthetic fault injection and native Save/Close/ReadOnly-Reopen proof before considering any bridge integration. No repeated isolated probes.
 
 At the time of the native probe, live branch HEAD was `284dc84cde76a1156b654dc37a92fa96c0054b99`. Exact-head GitHub Actions run `49101403884` completed 4/4 SUCCESS. The live branch subsequently advances with this documentation update. Official acceptance remains 8/72; privacy and operational acceptance remain NO.
+
+
+## 2026-12-13 — P1 in-session Restore ledger preflight hardened
+
+Closed the known optional-ledger gap for the in-session Excel/VBA bridge while preserving standalone preview compatibility.
+
+- `_RestoreOutputBackend(require_ledger=True)` now fails closed if `DAILY_CHANGE_LEDGER` is missing.
+- This preflight runs before `_apply_master_projection` and all business writes.
+- Missing-ledger tolerance remains only for standalone preview mode.
+- CLI sets `require_ledger=True` exactly when `--response` is used by the VBA bridge.
+- Focused tests cover required vs optional behavior and CLI wiring.
+
+Commits: `9b4812b1cd62af0b8f2c9ef08dc889662852dd52`, `4315e4709184e4ff5e42b67edbde8ce80a0eca3f`.
+
+Exact-head GitHub Actions run `49103977128`: 4/4 SUCCESS. Windows 3,711 passed / 25 warnings; Ubuntu 3,710 passed / 1 skipped / 24 warnings; both synthetic safety jobs SUCCESS.
+
+This does not complete P1 production adapters and does not authorize removal of `vbObjectError + 2912`. Next: implement and prove production-specific adapters for all five sheets with complete preflight, owned-cell and non-cell snapshots, commit verification, and independently verified rollback. Keep the approved shell and embedded ledger/VBA identity unresolved until positively established. Official acceptance 8/72; privacy and operational acceptance NO.
