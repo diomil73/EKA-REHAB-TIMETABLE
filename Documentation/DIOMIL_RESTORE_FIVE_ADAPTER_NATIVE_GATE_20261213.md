@@ -549,3 +549,74 @@ Added fail-only forensic output in commit `ccde08c258f57e3420996ecf1bf6addf5e7b8
 No production adapter logic or VBA renderer was changed. No existing workbook or real patient data was used. Previous output folder `DIOMIL_RESTORE_PRODUCTION_ADAPTERS_NATIVE_20261213_170038_882` is preserved.
 
 Next PC step: safe dynamic fast-forward to current branch, run the focused contract test `Tests/test_daily_restore_production_adapters_native_contract.py`, then one new native diagnostic. Preserve the full output. If it fails at the same check, capture the new JSON forensic line; do not bypass or relax the control ownership assertion. Native acceptance remains PENDING; production Restore gate CLOSED.
+
+
+## Next PC execution after THERAPIST_DAILY controls mismatch
+
+The last native run is preserved. The next run must use the forensic diagnostic added in `a5ab40c9a92431cd693908b05255e319db24b908`. It must NOT relax or bypass the owned-control preflight.
+
+Run this single PowerShell block. It dynamically fetches the current remote head, preserves all untracked files, refuses tracked modifications/divergence/collisions, runs the focused contract pytest first, and only then runs one fresh native diagnostic. The outer `& { try/catch }` ensures any failure returns before later commands execute.
+
+```powershell
+& {
+    $ErrorActionPreference = 'Stop'
+    try {
+        Set-Location "$HOME\Documents\GitHub\EKA-REHAB-TIMETABLE"
+        $branch = 'work/afternoon-medical-scope-20261115'
+        if ((git branch --show-current).Trim() -ne $branch) {
+            throw 'SAFETY STOP: unexpected branch.'
+        }
+
+        Write-Host "LOCAL_HEAD=$((git rev-parse HEAD).Trim())"
+        git status --short --untracked-files=all
+        if (@(git status --porcelain --untracked-files=no).Count -gt 0) {
+            throw 'SAFETY STOP: tracked changes exist; preserve and inspect them.'
+        }
+        $untracked = @(git ls-files --others --exclude-standard)
+
+        git fetch origin $branch
+        if ($LASTEXITCODE -ne 0) { throw 'SAFETY STOP: fetch failed.' }
+        $remote = "origin/$branch"
+        git merge-base --is-ancestor HEAD $remote
+        if ($LASTEXITCODE -ne 0) { throw 'SAFETY STOP: local branch diverged; no reset/stash attempted.' }
+
+        $incoming = @(git diff --name-only HEAD $remote)
+        $collisions = @($incoming | Where-Object { $untracked -contains $_ })
+        if ($collisions.Count -gt 0) {
+            $collisions | ForEach-Object { Write-Host "UNTRACKED_COLLISION=$_"}
+            throw 'SAFETY STOP: incoming path collides with untracked file.'
+        }
+
+        git merge --ff-only $remote
+        if ($LASTEXITCODE -ne 0) { throw 'SAFETY STOP: fast-forward failed.' }
+        if ((git rev-parse HEAD).Trim() -ne (git rev-parse $remote).Trim()) {
+            throw 'SAFETY STOP: local HEAD differs from fetched remote.'
+        }
+        Write-Host 'DIOMIL_GIT_SYNC=GREEN'
+        Write-Host "SYNCED_HEAD=$((git rev-parse HEAD).Trim())"
+
+        $env:PYTHONPATH = "$PWD\Python"
+        python -m pytest -q Tests/test_daily_restore_production_adapters_native_contract.py
+        $contractExit = $LASTEXITCODE
+        Write-Host "NATIVE_DIAGNOSTIC_CONTRACT_TEST_EXIT_CODE=$contractExit"
+        if ($contractExit -ne 0) { throw 'SAFETY STOP: contract tests failed; native diagnostic not run.' }
+
+        $source = 'Python\tools\diagnose_daily_restore_production_adapters_native.py'
+        $output = Join-Path "$PWD\Excel\previews" ("DIOMIL_RESTORE_PRODUCTION_ADAPTERS_NATIVE_" + (Get-Date -Format 'yyyyMMdd_HHmmss_fff'))
+        python $source --output-dir $output
+        $nativeExit = $LASTEXITCODE
+        Write-Host "DAILY_RESTORE_PRODUCTION_ADAPTERS_NATIVE_EXIT_CODE=$nativeExit"
+        Write-Host "OUTPUT=$output"
+        if ($nativeExit -ne 0) {
+            throw 'SAFETY STOP: preserve complete output. If THERAPIST_DAILY controls mismatch recurs, send THERAPIST_DAILY_PREFLIGHT_DIAGNOSTIC JSON line.'
+        }
+    }
+    catch {
+        Write-Host $_.Exception.Message -ForegroundColor Red
+        Write-Host 'STOPPED. No reset, clean, stash, or deletion performed. Preserve all files.'
+        return
+    }
+}
+```
+
+If the same preflight failure recurs, the required evidence is the complete `THERAPIST_DAILY_PREFLIGHT_DIAGNOSTIC=` JSON line. It reports the exact expected/actual owned control names, ledger row metadata, and all shape signatures. Do not rerun repeatedly and do not manually edit the synthetic workbook or relax the adapter check.
