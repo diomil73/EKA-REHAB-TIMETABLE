@@ -1935,3 +1935,26 @@ The whitespace-tolerant renderer instrumentation matcher is CI-GREEN at code/tes
 Native Excel COM execution is still required. The exact next action and current safety conditions are in `Documentation/DIOMIL_RESTORE_FIVE_ADAPTER_NATIVE_GATE_20261213.md`. Local HEAD after prior sync was `fb4f961351079e8ae9844443b53f3f94b0a979b9`; preserve all known untracked history/backups/previews. Incoming code/test changes are limited to the native diagnostic Python script and its contract test. Verify exact local HEAD, no tracked modifications, and no untracked collisions before fast-forwarding. Then execute one fresh native run in a new timestamped folder. Do not clean/reset/stash or bulk-add untracked files.
 
 Native five-adapter acceptance remains PENDING; production Restore gate remains CLOSED.
+
+
+## 2026-12-13 — VBIDE case-insensitive anchor matching CI-GREEN; next action is PC native execution
+
+The third native attempt had stopped before adapter execution because VBIDE returned VBA keyword casing such as `Rows.count` and `.row`, while the diagnostic expected `Rows.Count` and `.Row`. The whitespace-tolerant matcher was therefore extended with `re.IGNORECASE`; candidate-line diagnostics also compare case-insensitively. Its regression fixture now includes the lower-case variants.
+
+Commits:
+- Matcher correction: `10400c5cf4263eb98968ca983b8698fb3d412cc1`.
+- Regression test: `cd5cb7b69567374b08147abe980129ee5558a18a`.
+
+Exact-head workflow run `49122266727` for HEAD `cd5cb7b69567374b08147abe980129ee5558a18a`: all 4 jobs SUCCESS:
+- Ubuntu synthetic safety: 233 passed.
+- Windows synthetic safety: 233 passed.
+- Windows complete regression: 3,766 passed.
+- Ubuntu complete regression: 3,765 passed, 1 skipped.
+
+The current branch is `work/afternoon-medical-scope-20261115`. Compared with the last known local HEAD `fb4f961351079e8ae9844443b53f3f94b0a979b9`, remote branch is ahead by 9 commits, with no divergence. Changes are confined to the two continuity documents, the native diagnostic Python script, and its contract test. The PC's current worktree state has NOT been re-observed; do not assume it is clean.
+
+Next PC action: inspect and preserve the local worktree before any pull. Verify branch, full HEAD, status, tracked diff, and untracked files. Do not reset, clean, stash, checkout, or bulk-add. The untracked historical logs, Forensic_Backups, Preview, and synthetic workbooks must remain preserved. Confirm there are no untracked collisions with the two incoming code/test paths. Only if the branch and exact expected base match, tracked worktree is clean, and no collisions exist, fast-forward to the remote branch.
+
+Then run exactly one fresh native diagnostic using the corrected branch source and a NEW timestamped output folder. Do not reuse prior synthetic outputs and do not repeat the separate ledger marker/schema test. Preserve the complete output if it fails.
+
+Native five-adapter acceptance remains PENDING. Production Restore gate remains CLOSED. CI-GREEN is not native Excel COM acceptance.
