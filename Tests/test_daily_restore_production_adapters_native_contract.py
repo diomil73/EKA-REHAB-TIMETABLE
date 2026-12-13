@@ -286,3 +286,5 @@ def test_reopened_panel_uses_production_localized_temporary_replacement_reason()
     assert '"temporary replacement"' in fixture.split("LEDGER_ROW_IMMUTABLE =", 1)[1].split(")", 1)[0]
     assert '"Απουσία θεραπευτή"' in source
     assert '"synthetic replacement reason"' not in source
+    assert 'Case "", "temporary replacement", "daily_input therapist absence", "daily input therapist absence"' in diagnostic.EFFECTIVE_VBA_CODE
+    assert 'GreekLedgerReason = "Απουσία θεραπευτή"' in diagnostic.EFFECTIVE_VBA_CODE
