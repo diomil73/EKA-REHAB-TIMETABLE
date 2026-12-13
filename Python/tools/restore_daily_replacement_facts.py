@@ -171,12 +171,14 @@ class _RestoreOutputBackend(Win32ComExcelBackend):
         statistics,
         replacement_ids: tuple[str, ...],
         master_projection,
+        require_ledger: bool = False,
     ) -> None:
         super().__init__()
         self.target_date = target_date
         self.statistics = statistics
         self.replacement_ids = replacement_ids
         self.master_projection = tuple(master_projection)
+        self.require_ledger = bool(require_ledger)
         self.ledger_schema: DailyChangeLedgerSchema | None = None
 
     def _apply_master_projection(self, workbook) -> None:
@@ -343,9 +345,13 @@ class _RestoreOutputBackend(Win32ComExcelBackend):
 
         try:
             ledger = workbook.Worksheets(LEDGER_SHEET)
-        except Exception:
-            # Some source workbooks legitimately have no optional change ledger.
+        except Exception as exc:
             self.ledger_schema = None
+            if self.require_ledger:
+                raise AuthoritativeDailyRestoreError(
+                    "In-session Restore requires DAILY_CHANGE_LEDGER; sheet lookup failed"
+                ) from exc
+            # Standalone preview sources may legitimately omit the optional ledger.
             return
         last_header_column = int(ledger.Cells(1, ledger.Columns.Count).End(-4159).Column)
         actual_headers = tuple(
@@ -359,7 +365,11 @@ class _RestoreOutputBackend(Win32ComExcelBackend):
             return
         try:
             ledger = workbook.Worksheets(LEDGER_SHEET)
-        except Exception:
+        except Exception as exc:
+            if self.require_ledger:
+                raise AuthoritativeDailyRestoreError(
+                    "In-session Restore requires DAILY_CHANGE_LEDGER; sheet lookup failed"
+                ) from exc
             return
 
         if self.ledger_schema is None:
@@ -457,6 +467,7 @@ def restore_replacements_and_recompute(
     replacement_ids: tuple[str, ...] = (),
     restore_all: bool = False,
     overwrite: bool = False,
+    require_ledger: bool = False,
 ) -> tuple[int, int, int, bool]:
     """Restore a validated fact set, then rebuild effective daily truth once."""
 
@@ -547,6 +558,7 @@ def restore_replacements_and_recompute(
                 statistics=statistics,
                 replacement_ids=tuple(restored_ids),
                 master_projection=master_projection,
+                require_ledger=require_ledger,
             ),
             overwrite=overwrite,
         )
@@ -604,6 +616,7 @@ def main() -> int:
             replacement_ids=tuple(args.replacement_id),
             restore_all=args.all_active,
             overwrite=args.overwrite,
+            require_ledger=args.response is not None,
         )
     except (
         ApplicationContractError,
