@@ -2059,3 +2059,8 @@ Exact HEAD `47d878a0950ec00b9a8f0880da78966abd71cb0e`, workflow `49129671690`: 4
 At PC HEAD `caed36dcb91d233d58146043289ffa7227345b53`, native diagnostic failed in DAILY_STATISTICS at `preview_title_resolve_merge_area`. Excel `Range.MergeArea` must be requested on a single-cell range. Commit `2baf64a10098572ae768a6f65659515eff5b11b2` changes access to `sheet.Range("A1").MergeArea`, preserving exact acceptance address `A1:C1`; regression contract added in `9c5cfe64c1f27f4d647903ef11ac529016b6b4f3`.
 
 Exact-head Actions run `49130727512`: 4/4 success. Windows full suite 3,775 passed; Ubuntu 3,774 passed, 1 skipped; synthetic safety 233 passed on both OSes. Next PC run: guarded sync to exact head, focused tests, one native diagnostic. Preserve previous outputs. Production Restore/Apply remains closed.
+
+
+## Reopen immutable facts mismatch — detailed diagnostics CI green
+
+PC native run at `e50d425fda1449965052161d23915d8ad857ce6f` passed all five adapter preflights but failed after reopen on immutable `DAILY_REPLACEMENT_FACTS` A:I comparison. Added exact cell/value/type/format/formula diagnostics and a contract test. Exact HEAD `f73f69942bea44a7ba5c28b3d4439bf1561fb433`, Actions run `49131537907`: 4/4 success. Windows regression 3,776 passed; Ubuntu 3,775 passed, 1 skipped; synthetic safety 233 passed on both OSes. Next PC: guarded sync to exact head, focused tests, one native diagnostic. Prior output preserved. Production Restore/Apply closed.
