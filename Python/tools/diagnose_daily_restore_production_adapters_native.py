@@ -314,9 +314,15 @@ def _preflight_and_instrument_adapter_renderer(adapters):
         adapter = adapters[name]
         if adapter.sheet_name != name:
             raise RuntimeError(f"Adapter identity mismatch for {name}")
+        print(f"NATIVE_PREFLIGHT_ADAPTER={name}", flush=True)
         try:
             adapter.preflight()
         except Exception as exc:
+            print(f"NATIVE_PREFLIGHT_FAILURE_ADAPTER={name}", flush=True)
+            print(f"NATIVE_PREFLIGHT_FAILURE_TYPE={type(exc).__name__}", flush=True)
+            print(f"NATIVE_PREFLIGHT_FAILURE_REPR={exc!r}", flush=True)
+            print(f"NATIVE_PREFLIGHT_FAILURE_ARGS={getattr(exc, 'args', None)!r}", flush=True)
+            print(f"NATIVE_PREFLIGHT_FAILURE_EXCEPINFO={getattr(exc, 'excepinfo', None)!r}", flush=True)
             if name == "THERAPIST_DAILY":
                 try:
                     ledger_adapter = adapter.ledger_adapter
