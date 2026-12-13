@@ -3780,3 +3780,8 @@ Added exact native stage and COM exception diagnostics (commit a23a77762aa4db1cc
 ### 2026-12-13 — Success wrapper NameError correction
 
 Native run at d64270eb3b9c0a12dd3c87ad14a0fd1da65e4926 passed 31 focused tests and progressed through fixture/preview creation and success workbook opening. It failed in diagnostic instrumentation because success wrapper referenced rollback-loop variable `failure_sheet`. Fixed in 6347cd47bccfdbb9fc25bb11d8c643c282fc974c and covered by test in 4dcc4a4b687f43fb7cb78b1abaf2d238373f6960. No production transaction/VBA change. Next PC action: safe sync, focused tests, one native run. Native acceptance pending; production Restore/Apply closed.
+
+
+### Exact-head CI result, 2026-12-13
+
+Commit `3cd088da2edc17dd160d1c789ef5c25796e16828` corrected the over-specific assertion in the diagnostic instrumentation contract test. Exact-head workflow run `49126750459`: 4/4 jobs SUCCESS. Windows full regression 3,772 passed; Ubuntu 3,771 passed, 1 skipped; Windows and Ubuntu synthetic safety 233 passed each. Native rerun can proceed after guarded PC sync and focused tests. Native acceptance pending; production Restore/Apply remains closed.
