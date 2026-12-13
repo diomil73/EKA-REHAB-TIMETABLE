@@ -143,3 +143,45 @@ Corrective commit:
   - Windows complete regression: 3,760 passed.
 
 Important: the NameError is fixed in source and CI. The Permission denied renderer dialog is NOT yet explained or accepted. Do not treat the first native run as a Restore test pass. Before rerunning the full integrated native diagnostic, inspect the saved synthetic workbook `FICTIONAL_RESTORE_TEMPLATE.xlsm` from the preserved output folder (if available) to diagnose the renderer state. No production workbook or real patient data was used. Restore gate remains closed.
+
+
+## Uploaded synthetic template inspection and renderer diagnosis
+
+Operator uploaded `FICTIONAL_RESTORE_TEMPLATE.xlsm` from the first native run.
+- Size: 63,742 bytes.
+- SHA256: `0720ffdf63d3542c8243798be27a387f5ae88287cfe6784ba07a50371c8d111d`.
+- It is a valid macro-enabled XLSM with the six expected synthetic sheets and an embedded VBA project.
+- All six sheets are unprotected.
+- `DAILY_REPLACEMENT_FACTS` and `DAILY_CHANGE_LEDGER` are VeryHidden.
+- The active replacement fixture and expected fictional patient/therapist values are present.
+- The therapist ledger panel is fully rendered at rows 21–25; the owned row checkbox/button and both bulk buttons exist, and foreign controls remain. Their rendered captions and locations prove the first call to `RefreshDailyChangeLedgerView` completed successfully in `_create_template`.
+
+Therefore, the displayed `Permission denied` is not demonstrated to originate from the first template render. The next renderer call is in `_create_preview`, when the copied template is refreshed after changing the facts/ledger status to RESTORED. The prior run's `FICTIONAL_RESTORE_PREVIEW_TEMPLATE.xlsm` is the most useful already-generated artifact to inspect if it is still available in the preserved output folder.
+
+### Additional fixture defect found and corrected
+
+The uploaded template contains an unintended missing external workbook link:
+- `xl/externalLinks/externalLink1.xml` has `refreshError="1"`.
+- Its relationship target is `PATIENT_PLANNER` with `TargetMode="External"` and relationship type `xlPathMissing`.
+- `MASTER_SCHEDULE` formulas were serialized as external references such as `=[1]PATIENT_PLANNER!D2`, not local-sheet formulas.
+
+Root cause in the synthetic fixture builder: `_add_master_and_planner` assigned MASTER_SCHEDULE formula templates before creating the local `PATIENT_PLANNER` sheet. Excel consequently interpreted the missing sheet name as an external workbook reference. The fixture builder has been corrected to create/populate the local planner sheet before assigning the master formulas. This is separate from the renderer's Permission denied and removes a misleading external-link condition from subsequent native runs.
+
+### Diagnostic-only renderer instrumentation added
+
+The native fixture now instruments only its disposable embedded VBA copy of `RefreshDailyChangeLedgerView`. It records the active renderer stage and original VBA error number/description, then raises a COM-visible error instead of showing an uninformative modal dialog. It does not alter the production VBA source or the Restore fail-closed gate.
+
+Stages include worksheet resolution, ledger extent, owned-control deletion, prior-panel clearing, schedule Find, panel/header write, ledger-row/row-control rendering, each bulk control creation, and column-width formatting.
+
+Source commits:
+- Path import fix: `5cc4394f2b1b8f877543599e83cba3bce283a1fe`.
+- Synthetic renderer instrumentation + local planner formula-order fix: `c3660abac1ce5c5750a09509d0d751c63d6a1b98`.
+- Instrumentation test assertion correction: `84001cc3c85cb0c4ff11282a713e9442b18d7735`.
+
+The exact-head CI run for `84001cc3...` is `49117114332`. At handover update time:
+- Ubuntu synthetic safety: 233 passed.
+- Windows synthetic safety: 233 passed.
+- Ubuntu full regression: 3,761 passed, 1 skipped.
+- Windows full regression: still running; do not mark the run fully green until it completes.
+
+Native integrated acceptance remains PENDING. No production workbook or patient data has been opened. VBA Restore gate remains closed.
