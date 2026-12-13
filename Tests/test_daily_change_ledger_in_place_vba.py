@@ -467,11 +467,23 @@ def test_ledger_refresh_deletes_only_recognized_owned_controls():
     ownership = VBA_CODE.split(
         "Private Function IsOwnedDailyChangeLedgerShape", 1
     )[1].split("End Function", 1)[0]
-    assert 'CStr(shp.OnAction) = "RestoreDailyChangeRow"' in ownership
-    assert 'CStr(shp.OnAction) = "RestoreSelectedDailyChanges"' in ownership
-    assert 'CStr(shp.OnAction) = "RestoreAllDailyChanges"' in ownership
+    assert 'DailyLedgerActionMatches(shp, "RestoreDailyChangeRow")' in ownership
+    assert 'DailyLedgerActionMatches(shp, "RestoreSelectedDailyChanges")' in ownership
+    assert 'DailyLedgerActionMatches(shp, "RestoreAllDailyChanges")' in ownership
     assert "IsNumeric(Mid$(suffix, 9))" in ownership
     assert "IsNumeric(Mid$(suffix, 8))" in ownership
+
+
+def test_ledger_control_ownership_accepts_excel_current_workbook_action_qualifier():
+    matcher = VBA_CODE.split(
+        "Private Function DailyLedgerActionMatches", 1
+    )[1].split("End Function", 1)[0]
+    assert 'InStrRev(actionText, "!")' in matcher
+    assert 'qualifier <> "[0]"' in matcher
+    assert "ThisWorkbook.Name" in matcher
+    assert "actionText = Mid$(actionText, separator + 1)" in matcher
+    assert "StrComp(actionText, expectedAction, vbTextCompare) = 0" in matcher
+    assert "ForeignActionMustSurvive" not in matcher
 
 
 def test_modern_ledger_renderer_exposes_exact_schema_identity():
