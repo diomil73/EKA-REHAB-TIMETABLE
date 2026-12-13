@@ -731,3 +731,34 @@ def test_restore_adapter_module_imports_path_for_therapist_preflight():
 
     assert restore_adapters.Path is StandardPath
     assert restore_adapters.Path("preview.xlsm").name == "preview.xlsm"
+
+
+def test_therapist_owned_ledger_controls_accept_workbook_qualified_excel_actions():
+    qualified = "'FICTIONAL_RESTORE_TEMPLATE.xlsm'!RestoreDailyChangeRow"
+    row_restore = (
+        "ekaLedger_Restore_2", 8, qualified, "$G$23", 23,
+        10.0, 20.0, 30.0, 15.0, 2, 1, 0, None, "Επαναφορά",
+    )
+    bulk_restore = (
+        "ekaLedger_RestoreSelected", 8,
+        "'FICTIONAL_RESTORE_TEMPLATE.xlsm'!RestoreSelectedDailyChanges",
+        "$G$25", 25, 10.0, 20.0, 30.0, 15.0, 2, 1, 0, None, "Επιλεγμένα",
+    )
+    checkbox = (
+        "ekaLedger_Select_2", 8, "", "$A$23", 23,
+        10.0, 20.0, 15.0, 15.0, 2, 1, 1, 1, "",
+    )
+
+    assert TherapistDailyRestoreAdapter._is_owned_shape(row_restore)
+    assert TherapistDailyRestoreAdapter._is_owned_shape(bulk_restore)
+    assert TherapistDailyRestoreAdapter._is_owned_shape(checkbox)
+    assert not TherapistDailyRestoreAdapter._is_owned_shape(
+        row_restore[:2] + ("'FICTIONAL_RESTORE_TEMPLATE.xlsm'!ForeignMacro",) + row_restore[3:]
+    )
+
+
+def test_therapist_control_contract_normalizes_workbook_qualified_action_names():
+    assert TherapistDailyRestoreAdapter._macro_action_name(
+        "'FICTIONAL_RESTORE_TEMPLATE.xlsm'!RestoreDailyChangeRow"
+    ) == "RestoreDailyChangeRow"
+    assert TherapistDailyRestoreAdapter._macro_action_name("RestoreDailyChangeRow") == "RestoreDailyChangeRow"
