@@ -1626,3 +1626,28 @@ Next PC native probes, no repetition:
 2. `Python/tools/diagnose_daily_statistics_owned_range_native.py` — A:C report clear only, D:XFD data/formula/format and shape preservation, foreign title refusal, Save/Close/ReadOnly-Reopen.
 
 D01.1 remains IN_PROGRESS / NOT PASSED; acceptance remains 8/72; privacy and operational acceptance NO. Keep the explicit fail-closed in-session Restore guard. No real Restore/Apply or clinical writes.
+
+
+## 2026-12-13 — all five sheet-specific native ownership probes GREEN
+
+Operator completed the remaining two native Windows Excel COM probes:
+- DAILY_REPLACEMENT_FACTS: GREEN; exact A:J headers validated; only selected J/Status changed; VeryHidden state preserved; malformed, duplicate-ID, and missing-ID cases rejected; Save/Close/ReadOnly-Reopen YES; existing workbooks NO; macros NO; full Restore/Apply NO; exit 0. Output: `Excel/previews/DIOMIL_FACTS_OWNERSHIP_20261213_123437`.
+- DAILY_STATISTICS: GREEN; A:C bounded report clear/rebuild; D:XFD data/formula/format and shape sentinels preserved; foreign title refused without mutation; Save/Close/Reopen YES; existing workbooks NO; Restore/Apply NO; exit 0.
+
+Together with the immediately preceding native results:
+- MASTER_SCHEDULE: 11- and 13-column schemas GREEN; out-of-schema N/P sentinels preserved.
+- THERAPIST_DAILY: ledger source identity exact (546 lines and SHA256), empty-ledger no-op, foreign controls and program cells preserved, Save/Close/Reopen GREEN.
+- DAILY_CHANGE_LEDGER: modern A:L and legacy A:S dispatch GREEN; malformed schema rejected; owned columns only; Save/Close/ReadOnly-Reopen GREEN.
+
+This closes the five isolated sheet-specific native ownership probes. It does NOT prove the integrated five-sheet in-session Restore transaction, all-sheet preflight/commit ordering, target object/protection parity across the full transaction, rollback after partial commit, or operational acceptance. The broad SyncRestoreSheetSet copy remains fail-closed (vbObjectError + 2912). Do not remove the guard yet.
+
+Next engineering gate: design and implement a transaction coordinator that:
+1. preflights all five source/target sheets and exact ownership/schema contracts before first write;
+2. captures owned-cell and relevant non-cell object snapshots for all five targets;
+3. commits only each sheet's explicitly accepted owned regions (never A1 bounding rectangles);
+4. verifies all five target projections;
+5. on any failure, restores snapshots and independently verifies rollback after Save/Close/ReadOnly-Reopen;
+6. preserves ledger row identity and dual-schema dispatch;
+7. refuses operation if any sheet has not been explicitly accepted or any shape/control/protection contract is unresolved.
+
+Start with source-level contract tests and a synthetic fault-injection model of the five-sheet coordinator. Then build a disposable native Excel COM fixture that fails deliberately at each commit stage to prove full rollback. No real Restore/Apply or clinical writes. D01.1 remains IN_PROGRESS / NOT PASSED; acceptance remains 8/72; privacy and operational acceptance NO.
