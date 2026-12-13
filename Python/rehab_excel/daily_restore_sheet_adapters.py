@@ -90,7 +90,6 @@ class DailyReplacementFactsRestoreAdapter:
         self.source = None
         self.target = None
         self._rows: tuple[tuple[int, int], ...] = ()
-        self._all_ledger_rows: tuple[int, ...] = ()
 
     def preflight(self) -> None:
         if not self.replacement_ids:
@@ -194,6 +193,7 @@ class DailyChangeLedgerRestoreAdapter:
         self.target = None
         self.schema: DailyChangeLedgerSchema | None = None
         self._rows: tuple[tuple[int, int], ...] = ()
+        self._all_ledger_rows: tuple[int, ...] = ()
 
     @staticmethod
     def _read_marker(workbook) -> str:
