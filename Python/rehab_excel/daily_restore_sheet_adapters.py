@@ -1183,7 +1183,7 @@ class TherapistDailyRestoreAdapter:
             cell.Font.Italic = snapshot.font_italic
         if snapshot.font_color is not None:
             cell.Font.Color = snapshot.font_color
-        if snapshot.font_color_index is not None:
+        elif snapshot.font_color_index is not None:
             cell.Font.ColorIndex = snapshot.font_color_index
         cell.Interior.Pattern = snapshot.interior_pattern
         if snapshot.interior_color is not None:
