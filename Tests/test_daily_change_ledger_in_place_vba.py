@@ -82,8 +82,15 @@ def test_restore_payload_is_fail_closed_with_rollback_and_semantic_source_scope(
     assert 'RestoreOneSheetFromRollback rollbackPath, "MASTER_SCHEDULE"' in VBA_CODE
 
 
-def test_therapist_absence_restore_is_visible_but_not_falsely_enabled():
-    assert 'changeType = "patient_absence" Or changeType = "session_cancellation"' in VBA_CODE
+def test_supported_replacement_restore_types_have_row_and_bulk_actions():
+    assert (
+        'changeType = "patient_absence" Or changeType = "session_cancellation" '
+        'Or changeType = "replacement"'
+    ) in VBA_CODE
+    restore_all = VBA_CODE.split("Public Sub RestoreAllDailyChanges()", 1)[1].split(
+        "Private Function RunDailyChangeRestore", 1
+    )[0]
+    assert 'changeType = "replacement"' in restore_all
     assert '"Επαναφορά σύντομα"' in VBA_CODE
 
 
