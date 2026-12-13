@@ -39,6 +39,24 @@ class RestoreTransactionReceipt:
     committed_sheets: tuple[str, ...]
     rollback_verified: bool
     failed_sheet: str | None
+    snapshot_cleanup_errors: tuple[str, ...] = ()
+
+
+def _release_snapshots(
+    adapters: Mapping[str, RestoreSheetAdapter],
+    snapshots: Mapping[str, object],
+    order: tuple[str, ...],
+) -> tuple[str, ...]:
+    errors: list[str] = []
+    for name in reversed(order):
+        release = getattr(adapters[name], "release_snapshot", None)
+        if not callable(release):
+            continue
+        try:
+            release(snapshots[name])
+        except Exception as exc:
+            errors.append(f"{name}: snapshot release failed: {exc}")
+    return tuple(errors)
 
 
 def execute_restore_transaction(
@@ -63,8 +81,12 @@ def execute_restore_transaction(
 
     # Phase 2: capture every target before the first commit.
     snapshots: dict[str, object] = {}
-    for name in RESTORE_SHEET_ORDER:
-        snapshots[name] = adapters[name].snapshot_owned_state()
+    try:
+        for name in RESTORE_SHEET_ORDER:
+            snapshots[name] = adapters[name].snapshot_owned_state()
+    except Exception:
+        _release_snapshots(adapters, snapshots, RESTORE_SHEET_ORDER)
+        raise
 
     committed: list[str] = []
     failed_sheet: str | None = None
@@ -80,7 +102,13 @@ def execute_restore_transaction(
             failed_sheet = name
             adapters[name].verify_committed_state()
 
-        return RestoreTransactionReceipt(tuple(committed), False, None)
+        cleanup_errors = _release_snapshots(adapters, snapshots, RESTORE_SHEET_ORDER)
+        return RestoreTransactionReceipt(
+            tuple(committed),
+            False,
+            None,
+            cleanup_errors,
+        )
     except Exception as commit_error:
         rollback_errors: list[str] = []
         # Include every snapshot, not only completed commits: the failing
@@ -97,9 +125,11 @@ def execute_restore_transaction(
             except Exception as exc:
                 rollback_errors.append(f"{name}: verification failed: {exc}")
 
+        cleanup_errors = _release_snapshots(adapters, snapshots, RESTORE_SHEET_ORDER)
+        rollback_errors.extend(cleanup_errors)
         if rollback_errors:
             raise RestoreTransactionError(
-                f"Commit failed at {failed_sheet}; rollback UNVERIFIED: "
+                f"Commit failed at {failed_sheet}; rollback UNVERIFIED or cleanup failed: "
                 + "; ".join(rollback_errors)
             ) from commit_error
         raise RestoreTransactionError(
