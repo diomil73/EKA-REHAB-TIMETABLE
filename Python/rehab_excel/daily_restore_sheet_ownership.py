@@ -1,9 +1,9 @@
 """Fail-closed ownership inventory for the five-sheet in-session Restore commit.
 
-This module is deliberately descriptive. It does not write workbooks and does not
-authorize the VBA bridge to synchronize any sheet. A sheet becomes writable only
-after its exact schema, owned cells, ancillary objects, and trailing-region policy
-have independent native Excel evidence.
+The five production-specific adapters and their coordinator wiring now exist.
+This inventory remains descriptive and does not authorize workbook writes:
+integrated native Excel commit/rollback acceptance is still required before
+any sheet can be marked NATIVE_ACCEPTED.
 """
 from __future__ import annotations
 
@@ -19,67 +19,75 @@ class RestoreSheetOwnership:
     notes: str
 
 
+_BLOCKED = "BLOCKED_PENDING_NATIVE_FIVE_ADAPTER_ACCEPTANCE"
+
 RESTORE_SHEET_OWNERSHIP: tuple[RestoreSheetOwnership, ...] = (
     RestoreSheetOwnership(
         sheet_name="DAILY_REPLACEMENT_FACTS",
         schema_status="NATIVE_GREEN_A_J",
-        write_status="BLOCKED_PENDING_INTEGRATED_ADAPTER",
+        write_status=_BLOCKED,
         evidence_required=(
-            "integrated adapter must revalidate exact A:J headers and immutable row identity",
+            "adapter validates exact A:J headers and immutable A:I row identity",
             "write only J/Status for selected unique ReplacementId rows",
             "snapshot and verify status cells plus VeryHidden visibility",
-            "preserve headers, historical fields, formulas/styles/comments/hyperlinks and trailing rows",
+            "native integrated commit/rollback and Save/Close/ReadOnly-Reopen proof",
         ),
-        notes="Isolated native A:J ownership probe is GREEN; integrated five-sheet transaction adapter is not implemented.",
+        notes="Production-specific adapter is implemented and wired; isolated A:J native proof is GREEN; five-adapter native transaction acceptance remains pending.",
     ),
     RestoreSheetOwnership(
         sheet_name="DAILY_CHANGE_LEDGER",
-        schema_status="NATIVE_GREEN_DUAL_SCHEMA_A_L_OR_A_S",
-        write_status="BLOCKED_PENDING_INSTALLED_RENDERER_AND_INTEGRATED_ADAPTER",
+        schema_status="NATIVE_GREEN_DUAL_SCHEMA_A_L_OR_A_S; TRANSFORMED_BRIDGE_PENDING",
+        write_status=_BLOCKED,
         evidence_required=(
             "exact modern A:L or legacy A:S header dispatch",
             "embedded VBA marker must match detected schema (MODERN_A_L / LEGACY_A_S)",
             "write only mapped Status/RestoredAt columns; preserve DisplayRow L/S",
-            "integrate ledger panel renderer and control snapshots into transaction",
+            "modern A:L in-session bridge module must match exact transformed source in preview and target",
+            "native integrated ledger/panel commit and rollback proof",
         ),
-        notes="Isolated native dual-schema ownership probe is GREEN; final-shell renderer identity and integrated transaction remain unproven.",
+        notes="Dual-schema adapter and modern A:L bridge transformer are implemented; prior native marker proof covered the base renderer only, so transformed-module native readback remains pending. In-session transaction currently requires MODERN_A_L.",
     ),
     RestoreSheetOwnership(
         sheet_name="THERAPIST_DAILY",
-        schema_status="NATIVE_GREEN_MIXED_PURPOSE_LAYOUT",
-        write_status="BLOCKED_PENDING_INTEGRATED_PANEL_AND_CONTROL_ADAPTER",
+        schema_status="NATIVE_GREEN_MIXED_PURPOSE_LAYOUT; TRANSFORMED_BRIDGE_PENDING",
+        write_status=_BLOCKED,
         evidence_required=(
             "consume only the patient-centric preview's validated cell patch set",
+            "verify patch values and presentation against the open preview workbook",
             "resolve and snapshot the daily-change panel anchor and dynamic extent",
             "snapshot/restore shapes, FormControls and exact OnAction values",
             "preserve formulas, merged cells, program schedule and foreign objects",
-            "verify panel and controls after both commit and rollback",
+            "verify panel, controls and patched cells after commit and rollback",
+            "native integrated Save/Close/ReadOnly-Reopen proof",
         ),
-        notes="Isolated native renderer/control ownership probe is GREEN; preview-to-live integration and transactional control rollback remain unproven.",
+        notes="Adapter implementation now binds patches to the preview and verifies exact module source in both workbooks; isolated renderer/control native proof is GREEN for the base module; transformed bridge and five-sheet transaction acceptance remain pending.",
     ),
     RestoreSheetOwnership(
         sheet_name="MASTER_SCHEDULE",
         schema_status="NATIVE_GREEN_11_OR_13_COLUMN_SCHEMAS",
-        write_status="BLOCKED_PENDING_INTEGRATED_ADAPTER",
+        write_status=_BLOCKED,
         evidence_required=(
             "revalidate exact 11- or 13-column schema and formula-template row",
+            "validate PATIENT_PLANNER PatientID identity for every projected row",
             "commit only the dynamic generated projection region",
             "preserve toolbar/header and out-of-schema N/P sentinels",
-            "snapshot and verify tables, names, validation, protection and drawings",
+            "snapshot and verify tables, names, protection and drawings",
+            "native integrated commit/rollback and reopen proof",
         ),
-        notes="Isolated native 11/13-column ownership probe is GREEN; integrated five-sheet commit and rollback remain unproven.",
+        notes="Production-specific adapter is implemented and checks planner identity for both supported schemas; isolated 11/13-column ownership probes are GREEN; integrated native acceptance remains pending.",
     ),
     RestoreSheetOwnership(
         sheet_name="DAILY_STATISTICS",
         schema_status="NATIVE_GREEN_REPORT_A_C",
-        write_status="BLOCKED_PENDING_INTEGRATED_ADAPTER",
+        write_status=_BLOCKED,
         evidence_required=(
             "retain report-title identity guard and bounded A:C-only rebuild",
             "snapshot/restore A:C contents, formatting and merged title region",
             "preserve D onward values, formulas, formats and shapes",
             "verify column widths and report extent after commit and rollback",
+            "native integrated Save/Close/ReadOnly-Reopen proof",
         ),
-        notes="Isolated native A:C ownership probe is GREEN; integrated five-sheet transaction adapter is not implemented.",
+        notes="Production-specific A:C adapter is implemented and wired; isolated report ownership probe is GREEN; integrated native transaction acceptance remains pending.",
     ),
 )
 
@@ -95,5 +103,5 @@ def get_restore_sheet_ownership(sheet_name: str) -> RestoreSheetOwnership:
 
 
 def restore_sheet_write_authorized(sheet_name: str) -> bool:
-    """No sheet is writable until a separate native acceptance changes its status."""
+    """No sheet is writable until independent integrated native acceptance."""
     return get_restore_sheet_ownership(sheet_name).write_status == "NATIVE_ACCEPTED"
