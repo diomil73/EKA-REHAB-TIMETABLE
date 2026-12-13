@@ -958,3 +958,450 @@ class MasterScheduleRestoreAdapter:
 
     def release_snapshot(self, snapshot: MasterScheduleSnapshot) -> None:
         snapshot.backup_workbook.Close(SaveChanges=False)
+
+from rehab_excel.daily_change_ledger_in_place_vba import (
+    MODULE_NAME as MODERN_LEDGER_MODULE_NAME,
+    VBA_CODE as MODERN_LEDGER_VBA_CODE,
+)
+from rehab_excel.native_excel import Win32ComExcelBackend
+
+
+@dataclass(frozen=True)
+class CellVisualSnapshot:
+    formula: object
+    has_formula: bool
+    value: object
+    wrap_text: object
+    font_size: object
+    font_strikethrough: object
+    font_italic: object
+    font_color: object
+    interior_pattern: object
+    interior_color: object
+    borders: tuple[tuple[int, object, object, object], ...]
+    character_fonts: tuple[tuple[object, object, object], ...]
+
+
+@dataclass(frozen=True)
+class TherapistPanelSnapshot:
+    panel_start: int | None
+    panel_end: int | None
+    panel_cells: tuple[tuple[int, int, CellVisualSnapshot], ...]
+    column_widths: tuple[tuple[str, float], ...]
+    shapes: tuple[tuple[object, ...], ...]
+
+
+@dataclass(frozen=True)
+class TherapistDailySnapshot:
+    patch_cells: tuple[tuple[str, CellVisualSnapshot], ...]
+    panel: TherapistPanelSnapshot
+
+
+class TherapistDailyRestoreAdapter:
+    """Apply validated patient-centric cells and refresh the modern ledger panel in-session."""
+
+    sheet_name = "THERAPIST_DAILY"
+    _PANEL_TITLE = "Αλλαγές ημέρας"
+    _PANEL_HEADERS = ("✓", "Ασθενής / Θεραπευτής", "Από", "Προς", "Αιτία", "Κατάσταση", "Ενέργεια")
+    _SUPPORTED_RESTORE_TYPES = {"patient_absence", "session_cancellation"}
+
+    def __init__(self, source_workbook, target_workbook, preview_plan, ledger_adapter):
+        self.source_workbook = source_workbook
+        self.target_workbook = target_workbook
+        self.preview_plan = preview_plan
+        self.ledger_adapter = ledger_adapter
+        self.write_plan = getattr(preview_plan, "write_plan", preview_plan)
+        self.patches = tuple(getattr(self.write_plan, "patches", ()))
+        self.source = None
+        self.target = None
+        self.backend = Win32ComExcelBackend()
+
+    @staticmethod
+    def _canonical_vba(source: str) -> str:
+        source = source.replace("\r\n", "\n").replace("\r", "\n")
+        normalized = []
+        for line in source.split("\n"):
+            output = []
+            index = 0
+            in_string = False
+            while index < len(line):
+                char = line[index]
+                if in_string:
+                    output.append(char)
+                    if char == '"':
+                        if index + 1 < len(line) and line[index + 1] == '"':
+                            output.append('"')
+                            index += 2
+                            continue
+                        in_string = False
+                    index += 1
+                    continue
+                if char == "'":
+                    output.append(line[index:])
+                    break
+                if char == '"':
+                    in_string = True
+                    output.append(char)
+                else:
+                    output.append(char.casefold())
+                index += 1
+            normalized.append("".join(output))
+        return "\n".join(normalized).rstrip("\n")
+
+    @classmethod
+    def _verify_embedded_renderer(cls, workbook) -> None:
+        try:
+            component = workbook.VBProject.VBComponents(MODERN_LEDGER_MODULE_NAME)
+            code_module = component.CodeModule
+            actual = str(code_module.Lines(1, int(code_module.CountOfLines)))
+        except Exception as exc:
+            raise RestoreAdapterPreflightError(
+                "Cannot read embedded modern ledger VBA renderer; transactional panel refresh is blocked"
+            ) from exc
+        if cls._canonical_vba(actual) != cls._canonical_vba(MODERN_LEDGER_VBA_CODE):
+            raise RestoreAdapterPreflightError(
+                "Embedded modern ledger VBA renderer does not match the verified source"
+            )
+
+    @staticmethod
+    def _characters(cell, start: int, length: int):
+        return Win32ComExcelBackend._characters(cell, start, length)
+
+    @classmethod
+    def _snapshot_cell(cls, cell) -> CellVisualSnapshot:
+        value = cell.Value2
+        char_fonts = []
+        if isinstance(value, str) and value:
+            for index in range(1, len(value) + 1):
+                font = cls._characters(cell, index, 1).Font
+                char_fonts.append((
+                    font.Strikethrough,
+                    font.Italic,
+                    font.Color,
+                ))
+        borders = []
+        for edge in (7, 8, 9, 10):
+            border = cell.Borders(edge)
+            borders.append((edge, border.LineStyle, border.Weight, border.Color))
+        return CellVisualSnapshot(
+            formula=cell.Formula,
+            has_formula=bool(cell.HasFormula),
+            value=value,
+            wrap_text=cell.WrapText,
+            font_size=cell.Font.Size,
+            font_strikethrough=cell.Font.Strikethrough,
+            font_italic=cell.Font.Italic,
+            font_color=cell.Font.Color,
+            interior_pattern=cell.Interior.Pattern,
+            interior_color=cell.Interior.Color,
+            borders=tuple(borders),
+            character_fonts=tuple(char_fonts),
+        )
+
+    @classmethod
+    def _restore_cell(cls, cell, snapshot: CellVisualSnapshot) -> None:
+        if snapshot.has_formula:
+            cell.Formula = snapshot.formula
+        else:
+            cell.Value2 = snapshot.value
+        cell.WrapText = snapshot.wrap_text
+        cell.Font.Size = snapshot.font_size
+        cell.Font.Strikethrough = snapshot.font_strikethrough
+        cell.Font.Italic = snapshot.font_italic
+        cell.Font.Color = snapshot.font_color
+        cell.Interior.Pattern = snapshot.interior_pattern
+        cell.Interior.Color = snapshot.interior_color
+        for edge, line_style, weight, color in snapshot.borders:
+            border = cell.Borders(edge)
+            border.LineStyle = line_style
+            border.Weight = weight
+            border.Color = color
+        if isinstance(snapshot.value, str) and snapshot.value:
+            for index, (strike, italic, color) in enumerate(snapshot.character_fonts, start=1):
+                font = cls._characters(cell, index, 1).Font
+                font.Strikethrough = strike
+                font.Italic = italic
+                font.Color = color
+
+    @classmethod
+    def _cell_matches(cls, cell, snapshot: CellVisualSnapshot) -> bool:
+        current = cls._snapshot_cell(cell)
+        return current == snapshot
+
+    @staticmethod
+    def _shape_signature(sheet) -> tuple[tuple[object, ...], ...]:
+        items = []
+        for index in range(1, int(sheet.Shapes.Count) + 1):
+            shape = sheet.Shapes.Item(index)
+            try:
+                form_type = int(shape.FormControlType)
+            except Exception:
+                form_type = None
+            try:
+                control_value = int(shape.ControlFormat.Value) if form_type is not None else None
+            except Exception:
+                control_value = None
+            try:
+                text = str(shape.TextFrame.Characters().Text or "")
+            except Exception:
+                text = ""
+            items.append((
+                str(shape.Name),
+                int(shape.Type),
+                str(shape.OnAction or ""),
+                str(shape.TopLeftCell.Address),
+                int(shape.TopLeftCell.Row),
+                float(shape.Left),
+                float(shape.Top),
+                float(shape.Width),
+                float(shape.Height),
+                int(shape.Placement),
+                int(shape.Visible),
+                form_type,
+                control_value,
+                text,
+            ))
+        return tuple(sorted(items, key=lambda item: str(item[0])))
+
+    @staticmethod
+    def _is_owned_shape(signature: tuple[object, ...]) -> bool:
+        name, shape_type, action, _address, _row, *_rest, form_type, _control, _text = signature
+        prefix = "ekaLedger_"
+        if not str(name).startswith(prefix) or int(shape_type) != 8:
+            return False
+        suffix = str(name)[len(prefix):]
+        if suffix == "RestoreSelected":
+            return form_type == 0 and action == "RestoreSelectedDailyChanges"
+        if suffix == "RestoreAll":
+            return form_type == 0 and action == "RestoreAllDailyChanges"
+        if suffix.startswith("Restore_"):
+            return form_type == 0 and action == "RestoreDailyChangeRow" and suffix[8:].isdigit()
+        if suffix.startswith("Select_"):
+            return form_type == 1 and suffix[7:].isdigit()
+        return False
+
+    def _ledger_rows(self) -> tuple[int, ...]:
+        sheet = self.ledger_adapter.target
+        return tuple(
+            row
+            for row in range(2, _last_used_row(sheet) + 1)
+            if str(_value(sheet, row, 1) or "").strip()
+        )
+
+    def _panel_bounds(self) -> tuple[int | None, int | None]:
+        rows = self._ledger_rows()
+        if not rows:
+            return None, None
+        display_column = self.ledger_adapter.schema.display_row_column
+        display_rows = []
+        for row in rows:
+            value = _value(self.ledger_adapter.target, row, display_column)
+            if not isinstance(value, (int, float)) or int(value) <= 0:
+                raise RestoreAdapterPreflightError(
+                    f"Ledger DisplayRow is missing or invalid at row {row}"
+                )
+            display_rows.append(int(value))
+        start = min(display_rows) - 2
+        end = max(display_rows) + 2
+        if start < 1 or str(_value(self.target, start, 1) or "").strip() != self._PANEL_TITLE:
+            raise RestoreAdapterPreflightError(
+                "Existing THERAPIST_DAILY ledger panel anchor does not match ledger DisplayRow"
+            )
+        return start, end
+
+    def _snapshot_panel(self) -> TherapistPanelSnapshot:
+        start, end = self._panel_bounds()
+        cells = ()
+        if start is not None and end is not None:
+            cells = tuple(
+                (row, column, self._snapshot_cell(self.target.Cells(row, column)))
+                for row in range(start, end + 1)
+                for column in range(1, 8)
+            )
+        widths = tuple(
+            (column, float(self.target.Columns(column).ColumnWidth))
+            for column in ("A", "B", "C", "D", "E", "F", "G")
+        )
+        return TherapistPanelSnapshot(
+            panel_start=start,
+            panel_end=end,
+            panel_cells=cells,
+            column_widths=widths,
+            shapes=self._shape_signature(self.target),
+        )
+
+    def _verify_panel_header(self, start: int) -> None:
+        if str(_value(self.target, start, 1) or "") != self._PANEL_TITLE:
+            raise RestoreAdapterPreflightError("THERAPIST_DAILY ledger panel title missing after refresh")
+        actual = tuple(
+            str(_value(self.target, start + 1, column) or "")
+            for column in range(1, 8)
+        )
+        if actual != self._PANEL_HEADERS:
+            raise RestoreAdapterPreflightError("THERAPIST_DAILY ledger panel headers mismatch after refresh")
+
+    def _verify_panel_rows_and_controls(self, previous_snapshot: TherapistPanelSnapshot) -> None:
+        rows = self._ledger_rows()
+        if not rows:
+            if self._shape_signature(self.target) != previous_snapshot.shapes:
+                raise RestoreAdapterPreflightError("Empty-ledger refresh changed THERAPIST_DAILY shapes")
+            return
+        display_column = self.ledger_adapter.schema.display_row_column
+        display_rows = tuple(int(_value(self.ledger_adapter.target, row, display_column)) for row in rows)
+        expected_display_rows = tuple(range(min(display_rows), min(display_rows) + len(rows)))
+        if display_rows != expected_display_rows:
+            raise RestoreAdapterPreflightError("THERAPIST_DAILY ledger DisplayRow sequence is not contiguous")
+        start = min(display_rows) - 2
+        self._verify_panel_header(start)
+
+        expected_owned_names = {"ekaLedger_RestoreSelected", "ekaLedger_RestoreAll"}
+        expected_row_actions: dict[str, tuple[int, str, int]] = {}
+        for ledger_row, display_row in zip(rows, display_rows):
+            status = str(_value(self.ledger_adapter.target, ledger_row, self.ledger_adapter.schema.status_column) or "").strip().upper()
+            change_type = str(_value(self.ledger_adapter.target, ledger_row, 3) or "").strip().lower()
+            if status == "ACTIVE" and change_type in self._SUPPORTED_RESTORE_TYPES:
+                select_name = f"ekaLedger_Select_{ledger_row}"
+                restore_name = f"ekaLedger_Restore_{ledger_row}"
+                expected_owned_names.update((select_name, restore_name))
+                expected_row_actions[restore_name] = (display_row, "RestoreDailyChangeRow", 0)
+                expected_row_actions[select_name] = (display_row, "", 1)
+
+            patient = _value(self.ledger_adapter.target, ledger_row, 5)
+            from_text = _value(self.ledger_adapter.target, ledger_row, 6)
+            to_text = _value(self.ledger_adapter.target, ledger_row, 7)
+            panel_row = display_row
+            if _value(self.target, panel_row, 2) != patient:
+                raise RestoreAdapterPreflightError(f"THERAPIST_DAILY panel patient mismatch at row {panel_row}")
+            if _value(self.target, panel_row, 3) != from_text or _value(self.target, panel_row, 4) != to_text:
+                raise RestoreAdapterPreflightError(f"THERAPIST_DAILY panel assignment mismatch at row {panel_row}")
+            expected_status = "Επαναφέρθηκε" if status == "RESTORED" else "Ενεργή αλλαγή"
+            if str(_value(self.target, panel_row, 6) or "") != expected_status:
+                raise RestoreAdapterPreflightError(f"THERAPIST_DAILY panel status mismatch at row {panel_row}")
+
+        current_shapes = self._shape_signature(self.target)
+        owned = {str(item[0]): item for item in current_shapes if self._is_owned_shape(item)}
+        if set(owned) != expected_owned_names:
+            raise RestoreAdapterPreflightError("THERAPIST_DAILY owned ledger controls do not match active ledger rows")
+        for name, (display_row, action, form_type) in expected_row_actions.items():
+            shape = owned[name]
+            if int(shape[4]) != display_row or str(shape[2]) != action or int(shape[11]) != form_type:
+                raise RestoreAdapterPreflightError(f"THERAPIST_DAILY control contract mismatch for {name}")
+        bulk_row = max(display_rows) + 2
+        for name, action in (
+            ("ekaLedger_RestoreSelected", "RestoreSelectedDailyChanges"),
+            ("ekaLedger_RestoreAll", "RestoreAllDailyChanges"),
+        ):
+            shape = owned[name]
+            if int(shape[4]) != bulk_row or str(shape[2]) != action:
+                raise RestoreAdapterPreflightError(f"THERAPIST_DAILY bulk control mismatch for {name}")
+
+        previous_foreign = tuple(item for item in previous_snapshot.shapes if not self._is_owned_shape(item))
+        current_foreign = tuple(item for item in current_shapes if not self._is_owned_shape(item))
+        if current_foreign != previous_foreign:
+            raise RestoreAdapterPreflightError("THERAPIST_DAILY foreign controls/shapes changed during ledger refresh")
+
+    def preflight(self) -> None:
+        self.source = _worksheet(self.source_workbook, self.sheet_name)
+        self.target = _worksheet(self.target_workbook, self.sheet_name)
+        _require_unprotected(self.target, self.sheet_name)
+        if self.ledger_adapter.schema is None or self.ledger_adapter.schema.name != "MODERN_A_L":
+            raise RestoreAdapterPreflightError(
+                "Transactional THERAPIST_DAILY panel refresh currently requires the verified MODERN_A_L renderer"
+            )
+        if any(patch.sheet != self.sheet_name for patch in self.patches):
+            raise RestoreAdapterPreflightError("THERAPIST_DAILY adapter received a patch for another sheet")
+        keys = [patch.normalized_key() for patch in self.patches]
+        if len(keys) != len(set(keys)):
+            raise RestoreAdapterPreflightError("THERAPIST_DAILY preview contains duplicate cell patches")
+        for patch in self.patches:
+            cell = self.target.Range(patch.cell)
+            if bool(cell.MergeCells):
+                raise RestoreAdapterPreflightError(
+                    f"THERAPIST_DAILY preview patch targets merged cell {patch.cell}"
+                )
+            if patch.intent not in (WriteIntent.VALUE, WriteIntent.CLEAR, WriteIntent.PRESENTATION):
+                raise RestoreAdapterPreflightError(
+                    f"Unsupported THERAPIST_DAILY patch intent {patch.intent!r}"
+                )
+        self._verify_embedded_renderer(self.target_workbook)
+        self._panel_bounds()
+
+    def snapshot_owned_state(self) -> TherapistDailySnapshot:
+        if self.target is None:
+            raise RestoreAdapterPreflightError("THERAPIST_DAILY adapter must preflight before snapshot")
+        patch_cells = tuple(
+            (patch.cell, self._snapshot_cell(self.target.Range(patch.cell)))
+            for patch in self.patches
+        )
+        return TherapistDailySnapshot(
+            patch_cells=patch_cells,
+            panel=self._snapshot_panel(),
+        )
+
+    def commit_owned_state(self) -> None:
+        if self.target is None:
+            raise RestoreAdapterPreflightError("THERAPIST_DAILY adapter must preflight before commit")
+        for patch in self.patches:
+            self.backend._apply_patch(self.target_workbook, patch)
+        if self._ledger_rows():
+            try:
+                self.target_workbook.Application.Run(
+                    f"'{self.target_workbook.Name}'!RefreshDailyChangeLedgerView"
+                )
+            except Exception as exc:
+                raise RestoreAdapterPreflightError(
+                    f"THERAPIST_DAILY ledger panel refresh failed: {exc}"
+                ) from exc
+
+    def verify_committed_state(self) -> None:
+        for patch in self.patches:
+            cell = self.target.Range(patch.cell)
+            if patch.intent == WriteIntent.VALUE and cell.Value2 != patch.value:
+                raise RestoreAdapterPreflightError(
+                    f"THERAPIST_DAILY patch value verification failed at {patch.cell}"
+                )
+            if patch.intent == WriteIntent.CLEAR and cell.Value2 not in (None, ""):
+                raise RestoreAdapterPreflightError(
+                    f"THERAPIST_DAILY clear verification failed at {patch.cell}"
+                )
+        snapshot = TherapistPanelSnapshot(
+            panel_start=None,
+            panel_end=None,
+            panel_cells=(),
+            column_widths=(),
+            shapes=self._shape_signature(self.target),
+        )
+        self._verify_panel_rows_and_controls(snapshot)
+
+    def restore_snapshot(self, snapshot: TherapistDailySnapshot) -> None:
+        if self.target is None:
+            raise RestoreAdapterPreflightError("THERAPIST_DAILY adapter must preflight before rollback")
+        for address, cell_snapshot in snapshot.patch_cells:
+            self._restore_cell(self.target.Range(address), cell_snapshot)
+
+    def finalize_rollback(self, snapshot: TherapistDailySnapshot) -> None:
+        if self._ledger_rows():
+            try:
+                self.target_workbook.Application.Run(
+                    f"'{self.target_workbook.Name}'!RefreshDailyChangeLedgerView"
+                )
+            except Exception as exc:
+                raise RestoreAdapterPreflightError(
+                    f"THERAPIST_DAILY ledger panel rollback refresh failed: {exc}"
+                ) from exc
+
+    def verify_restored_snapshot(self, snapshot: TherapistDailySnapshot) -> None:
+        for address, cell_snapshot in snapshot.patch_cells:
+            if not self._cell_matches(self.target.Range(address), cell_snapshot):
+                raise RestoreAdapterPreflightError(
+                    f"THERAPIST_DAILY patch rollback verification failed at {address}"
+                )
+        current_panel = self._snapshot_panel()
+        if current_panel.panel_start != snapshot.panel.panel_start or current_panel.panel_end != snapshot.panel.panel_end:
+            raise RestoreAdapterPreflightError("THERAPIST_DAILY panel anchor/extent rollback mismatch")
+        if current_panel.panel_cells != snapshot.panel.panel_cells:
+            raise RestoreAdapterPreflightError("THERAPIST_DAILY panel cells rollback mismatch")
+        if current_panel.column_widths != snapshot.panel.column_widths:
+            raise RestoreAdapterPreflightError("THERAPIST_DAILY panel column widths rollback mismatch")
+        if current_panel.shapes != snapshot.panel.shapes:
+            raise RestoreAdapterPreflightError("THERAPIST_DAILY controls/shapes rollback mismatch")
