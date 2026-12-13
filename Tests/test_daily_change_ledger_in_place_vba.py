@@ -463,3 +463,8 @@ def test_ledger_refresh_deletes_only_recognized_owned_controls():
     assert 'CStr(shp.OnAction) = "RestoreAllDailyChanges"' in ownership
     assert "IsNumeric(Mid$(suffix, 9))" in ownership
     assert "IsNumeric(Mid$(suffix, 8))" in ownership
+
+
+def test_modern_ledger_renderer_exposes_exact_schema_identity():
+    assert 'Public Function DailyChangeLedgerSchemaVersion() As String' in VBA_CODE
+    assert 'DailyChangeLedgerSchemaVersion = "MODERN_A_L"' in VBA_CODE
