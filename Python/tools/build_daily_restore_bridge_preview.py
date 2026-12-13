@@ -16,12 +16,15 @@ if str(PYTHON_ROOT) not in sys.path:
     sys.path.insert(0, str(PYTHON_ROOT))
 
 from rehab_core.base_schedule import materialize_sessions_for_date  # noqa: E402
-from rehab_excel.daily_change_ledger_vba import (  # noqa: E402
+from rehab_excel.daily_change_ledger_in_place_vba import (  # noqa: E402
+    HEADERS as LEDGER_HEADERS,
     LEDGER_SHEET,
     MODULE_NAME,
     VBA_CODE,
 )
-from rehab_excel.daily_restore_in_session_vba import build_in_session_ledger_vba  # noqa: E402
+from rehab_excel.daily_restore_in_session_vba import (  # noqa: E402
+    build_in_session_modern_ledger_vba,
+)
 from rehab_excel.daily_replacement_facts import (  # noqa: E402
     ACTIVE_STATUS,
     read_daily_replacement_fact_rows,
@@ -117,14 +120,16 @@ def _authoritative_ledger_rows(path: Path):
             (
                 fact.replacement_id,
                 datetime.combine(fact.replacement_date, datetime.min.time()),
+                "replacement",
                 fact.patient_id,
                 patient_name,
-                fact.original_therapist_id,
-                session.start_time.strftime("%H:%M"),
-                fact.replacement_therapist_id,
-                fact.replacement_time.strftime("%H:%M"),
+                f"{fact.original_therapist_id} {session.start_time.strftime('%H:%M')}",
+                f"{fact.replacement_therapist_id} {fact.replacement_time.strftime('%H:%M')}",
                 fact.reason or "temporary replacement",
+                None,
                 fact.status,
+                None,
+                None,
             )
         )
 
@@ -150,30 +155,62 @@ def _sync_ledger_from_authoritative_facts(workbook, rows) -> None:
             f"Source copy has no {LEDGER_SHEET} sheet"
         ) from exc
 
+    actual_headers = tuple(
+        str(ledger.Cells(1, column).Value or "").strip()
+        for column in range(1, len(LEDGER_HEADERS) + 1)
+    )
+    if actual_headers != LEDGER_HEADERS:
+        raise DailyRestoreBridgePreviewError(
+            f"{LEDGER_SHEET} does not match the modern A:L schema"
+        )
+    last_header_column = int(
+        ledger.Cells(1, ledger.Columns.Count).End(-4159).Column
+    )  # xlToLeft
+    if last_header_column != len(LEDGER_HEADERS):
+        raise DailyRestoreBridgePreviewError(
+            f"{LEDGER_SHEET} has unexpected columns beyond modern A:L"
+        )
+
     last_row = int(ledger.Cells(ledger.Rows.Count, 1).End(-4162).Row)  # xlUp
-    preserved: dict[str, tuple[object, ...]] = {}
+    preserved: dict[str, tuple[object, object, object]] = {}
     if last_row >= 2:
         for row_index in range(2, last_row + 1):
             replacement_id = str(ledger.Cells(row_index, 1).Value or "").strip()
             if not replacement_id:
                 continue
-            preserved[replacement_id] = tuple(
-                ledger.Cells(row_index, col).Value for col in range(10, 19)
+            if replacement_id in preserved:
+                raise DailyRestoreBridgePreviewError(
+                    f"Duplicate existing modern ledger ChangeID {replacement_id!r}"
+                )
+            preserved[replacement_id] = (
+                ledger.Cells(row_index, 3).Value,   # ChangeType
+                ledger.Cells(row_index, 9).Value,   # SourceRow
+                ledger.Cells(row_index, 11).Value,  # RestoredAt
             )
-        ledger.Range(ledger.Cells(2, 1), ledger.Cells(last_row, 19)).ClearContents()
+        ledger.Range(ledger.Cells(2, 1), ledger.Cells(last_row, 12)).ClearContents()
 
-    for row_index, row in enumerate(rows, start=2):
+    seen: set[str] = set()
+    for row_index, source_row in enumerate(rows, start=2):
+        row = list(source_row)
         replacement_id = str(row[0])
-        for col, value in enumerate(row[:9], start=1):
-            ledger.Cells(row_index, col).Value = value
-        ledger.Cells(row_index, 12).Value = row[9]
+        if replacement_id in seen:
+            raise DailyRestoreBridgePreviewError(
+                f"Duplicate authoritative replacement fact {replacement_id!r}"
+            )
+        seen.add(replacement_id)
 
         old = preserved.get(replacement_id)
         if old is not None:
-            for offset, value in enumerate(old, start=10):
-                if offset == 12:
-                    continue
-                ledger.Cells(row_index, offset).Value = value
+            if old[0] not in (None, ""):
+                row[2] = old[0]
+            if old[1] not in (None, ""):
+                row[8] = old[1]
+            if row[9] == "RESTORED":
+                row[10] = old[2]
+        row[11] = None  # DisplayRow is rebuilt by RefreshDailyChangeLedgerView.
+
+        for column, value in enumerate(row, start=1):
+            ledger.Cells(row_index, column).Value = value
 
 
 def build_daily_restore_bridge_preview(
@@ -184,7 +221,7 @@ def build_daily_restore_bridge_preview(
 ) -> tuple[Path, int]:
     """Clone a trusted daily workbook and install a fact-synchronized ledger bridge.
 
-    DAILY_REPLACEMENT_FACTS is authoritative. DAILY_CHANGE_LEDGER is rebuilt as
+    DAILY_REPLACEMENT_FACTS is authoritative. modern A:L DAILY_CHANGE_LEDGER is rebuilt as
     its date-scoped UI projection before the current VBA bridge module is installed.
     This is essential for rerun workbooks where older ACTIVE/RESTORED facts predate
     the most recent ledger-render cycle.
@@ -229,7 +266,7 @@ def build_daily_restore_bridge_preview(
     active_count = 0
     try:
         fact_rows, active_count = _authoritative_ledger_rows(output)
-        effective_vba = build_in_session_ledger_vba(VBA_CODE)
+        effective_vba = build_in_session_modern_ledger_vba(VBA_CODE)
 
         excel = win32com.client.DispatchEx("Excel.Application")
         excel.Visible = False
@@ -284,7 +321,7 @@ def _build_parser() -> argparse.ArgumentParser:
         description=(
             "Create a separate native Excel smoke-test copy of an authoritative daily "
             "workbook, synchronize DAILY_CHANGE_LEDGER from durable replacement facts, "
-            "and refresh modDailyChangeLedger to the current in-session restore bridge."
+            "and refresh the modern A:L modDailyChangeLedger with the current in-session restore bridge."
         )
     )
     parser.add_argument("--source", type=Path, required=True)
