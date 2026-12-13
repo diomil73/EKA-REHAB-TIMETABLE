@@ -1908,3 +1908,19 @@ The VBIDE line-ending correction is now CI-GREEN at code/test commit `fd84380c8e
 - Windows regression 3,765 passed.
 
 The detailed incident record is updated in `Documentation/DIOMIL_RESTORE_FIVE_ADAPTER_NATIVE_GATE_20261213.md`. The only next user action is to report local branch/HEAD and dirty-worktree details using the inspection commands in that file. Do not run another pull or native test until local changes are understood and preserved. Native five-adapter acceptance remains PENDING; Restore gate remains CLOSED.
+
+
+## 2026-12-13 — Third native attempt: VBIDE instrumentation anchor whitespace mismatch
+
+The user synchronized local Git successfully (`DIOMIL_GIT_SYNC=GREEN`) and ran the corrected native diagnostic in `Excel\previews\DIOMIL_RESTORE_PRODUCTION_ADAPTERS_NATIVE_20261213_161029_919`. Source verification was GREEN: 820/820 lines, SHA256 `a06cdda8bdd950557b80925929d8c446f633944936b8b7322db4afbb7b52f6f7`. The diagnostic then stopped at the exact `lastLedgerRow = wsLedger.Cells(...)` instrumentation anchor, exit 2. This is a second diagnostic-harness text-match issue, not a production renderer/adapter failure. Preserve that output folder.
+
+Added whitespace-tolerant `_replace_vba_instrumentation_anchor` with candidate-line diagnostics and routed all synthetic renderer replacements through it. Added regression test using tabs, trailing spaces, and CRLF.
+- `0a7dec03076faa7a6ed77cb9a635d363de2b0886` matcher.
+- `b21e8aea03a3c1a54df38b113be1262969ca092d` regex escape correction.
+- `494eb29799e8cccff1ed9edac9c145e8a46dd3a2` regression test.
+
+Exact-head CI run `49120008633` must be confirmed green before next PC run. Technical evidence and safe sync instructions are in `Documentation/DIOMIL_RESTORE_FIVE_ADAPTER_NATIVE_GATE_20261213.md`.
+
+Local repo was synchronized to HEAD `fb4f961351079e8ae9844443b53f3f94b0a979b9` before the third attempt. Known untracked historical logs, Forensic_Backups, Preview, and synthetic workbooks remain preserved. The next code/test commits only modify the diagnostic Python script and its contract test. After CI green, fast-forward only after verifying branch and exact local HEAD, no tracked modifications, and no untracked collisions with those two paths. Never clean/reset/stash or bulk-add the untracked files.
+
+Native five-adapter acceptance remains PENDING. Production Restore gate remains CLOSED.
