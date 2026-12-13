@@ -473,6 +473,15 @@ def _close_pair(target, preview) -> None:
         target.Close(SaveChanges=False)
 
 
+def _matches_excel_numeric_value(actual: Any, expected: int | float) -> bool:
+    """Compare Excel COM numeric values without int/float string-format drift."""
+    return (
+        not isinstance(actual, bool)
+        and isinstance(actual, (int, float))
+        and actual == expected
+    )
+
+
 def _assert_state(workbook, *, restored: bool) -> None:
     expected_status = RESTORED_STATUS if restored else ACTIVE_STATUS
     expected_therapist = "AFTER" if restored else "BEFORE"
@@ -631,9 +640,7 @@ def _assert_state(workbook, *, restored: bool) -> None:
     )
     for row, actual in enumerate(actual_statistics, start=4):
         if (
-            isinstance(actual, bool)
-            or not isinstance(actual, (int, float))
-            or actual != expected_statistic
+            not _matches_excel_numeric_value(actual, expected_statistic)
         ):
             cell = statistics.Cells(row, 3)
             difference = {
