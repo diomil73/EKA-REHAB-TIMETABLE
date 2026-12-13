@@ -584,6 +584,7 @@ class MasterScheduleRestoreAdapter:
         self.total_columns = 0
         self.old_last_row = 0
         self.clear_last_row = 0
+        self.source_clear_last_row = 0
         self._templates: dict[int, str] = {}
         self._sentinels: tuple[tuple[int, int, object], ...] = ()
         self._shape_signature = ()
@@ -685,7 +686,7 @@ class MasterScheduleRestoreAdapter:
                         f"MASTER_SCHEDULE merge crosses the owned projection boundary: {address}"
                     )
 
-    def _verify_projection_on_sheet(self, sheet) -> None:
+    def _verify_projection_on_sheet(self, sheet, clear_last_row: int | None = None) -> None:
         for item in self.projection:
             for column, template in self._templates.items():
                 if column == 3 and item.responsible_doctor:
@@ -714,7 +715,8 @@ class MasterScheduleRestoreAdapter:
                         f"MASTER_SCHEDULE psychology display mismatch at row {item.target_row}"
                     )
         tail_row = max((item.target_row for item in self.projection), default=self.header_row) + 1
-        if tail_row <= self.clear_last_row:
+        verification_last_row = self.clear_last_row if clear_last_row is None else clear_last_row
+        if tail_row <= verification_last_row:
             for column in range(1, self.total_columns + 1):
                 if sheet.Cells(tail_row, column).Value not in (None, ""):
                     raise RestoreAdapterPreflightError(
@@ -736,6 +738,16 @@ class MasterScheduleRestoreAdapter:
             raise RestoreAdapterPreflightError(f"MASTER_SCHEDULE schema/template preflight failed: {exc}") from exc
         if source_columns != target_columns or source_header != target_header:
             raise RestoreAdapterPreflightError("MASTER_SCHEDULE preview/target schema or header row differs")
+        source_headers = tuple(
+            _value(self.source, source_header, column)
+            for column in range(1, source_columns + 1)
+        )
+        target_headers = tuple(
+            _value(self.target, target_header, column)
+            for column in range(1, target_columns + 1)
+        )
+        if source_headers != target_headers:
+            raise RestoreAdapterPreflightError("MASTER_SCHEDULE preview/target headers differ")
         if source_template_row != target_template_row or source_templates != target_templates:
             raise RestoreAdapterPreflightError("MASTER_SCHEDULE preview/target formula templates differ")
         self.header_row = target_header
@@ -748,6 +760,11 @@ class MasterScheduleRestoreAdapter:
         if len({item.patient_id for item in self.projection}) != len(self.projection):
             raise RestoreAdapterPreflightError("MASTER_SCHEDULE projection contains duplicate PatientID")
         self.old_last_row = self.backend._last_value_row(self.target)
+        source_last_row = self.backend._last_value_row(self.source)
+        self.source_clear_last_row = max(
+            source_last_row,
+            max((item.target_row for item in self.projection), default=self.header_row),
+        )
         self.clear_last_row = max(
             self.old_last_row,
             max((item.target_row for item in self.projection), default=self.header_row),
@@ -799,7 +816,7 @@ class MasterScheduleRestoreAdapter:
                     raise RestoreAdapterPreflightError(
                         f"PATIENT_PLANNER psychology source mismatch for {item.patient_id!r}"
                     )
-        self._verify_projection_on_sheet(self.source)
+        self._verify_projection_on_sheet(self.source, self.source_clear_last_row)
 
     def snapshot_owned_state(self) -> MasterScheduleSnapshot:
         if self.target is None or self.clear_last_row < self.header_row:
