@@ -238,3 +238,10 @@ def test_synthetic_facts_fixture_uses_excel_native_date_and_time_serials():
     assert "sheet.Cells(2, 7).NumberFormat = \"ω:λλ\"" in source
     assert "RESTORE_DATE_EXCEL_SERIAL," in source
     assert "RESTORE_TIME_EXCEL_SERIAL," in source
+
+
+def test_reopened_facts_preserves_excel_date_and_time_number_formats():
+    source = inspect.getsource(diagnostic._assert_state)
+    assert 'facts.Cells(2, 6).NumberFormat) != "η/μ/εεεε"' in source
+    assert 'facts.Cells(2, 7).NumberFormat) != "ω:λλ"' in source
+    assert '"display_text": str(cell.Text)' in source
