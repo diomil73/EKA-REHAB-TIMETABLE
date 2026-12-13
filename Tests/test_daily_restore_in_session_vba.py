@@ -227,10 +227,11 @@ def test_modern_a_l_renderer_keeps_schema_marker_and_uses_five_sheet_bridge():
     assert "--change-id" not in transformed
     assert "RunDailyChangeRestore" not in transformed
     assert "ApplyDailyChangeRestorePayload" not in transformed
-    assert "RestoreOneSheetFromRollback" not in transformed
+    assert "RestoreOneSheetFromRollback rollbackPath, LEDGER_SHEET" in transformed
+    assert "RestoreDailyChangeTransaction" not in transformed
     assert "DailyInputJournalApplyEnabled()" in transformed
     assert "Public Sub RestoreDailyChangeLedgerFromRollback" in transformed
-    assert "vbObjectError + 2921" in transformed
+    assert "vbObjectError + 2841" in transformed
 
 
 def test_modern_a_l_transformer_fails_closed_when_restore_markers_are_missing():
