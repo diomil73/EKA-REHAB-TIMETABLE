@@ -468,3 +468,11 @@ def test_ledger_refresh_deletes_only_recognized_owned_controls():
 def test_modern_ledger_renderer_exposes_exact_schema_identity():
     assert 'Public Function DailyChangeLedgerSchemaVersion() As String' in VBA_CODE
     assert 'DailyChangeLedgerSchemaVersion = "MODERN_A_L"' in VBA_CODE
+
+
+def test_active_panel_rows_reset_muted_restored_font_style():
+    active = VBA_CODE.split('Else\n            wsDaily.Cells(displayRow, 6).Value = "Ενεργή αλλαγή"', 1)[1].split(
+        'If changeType = "patient_absence"', 1
+    )[0]
+    assert 'Font.ColorIndex = xlAutomatic' in active
+    assert 'Font.Italic = False' in active
