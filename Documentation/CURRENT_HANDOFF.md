@@ -3790,3 +3790,8 @@ Commit `3cd088da2edc17dd160d1c789ef5c25796e16828` corrected the over-specific as
 ### 2026-12-13 — Per-adapter preflight tracing
 
 Latest native output: `DIOMIL_RESTORE_PRODUCTION_ADAPTERS_NATIVE_20261213_172836_329`. 32 focused tests passed, ledger exact match, fixture and preview creation and workbook opening succeeded; COM error -2146827284 occurred inside success adapter preflight. Added exact per-adapter tracing in c6e2af1b462b69d714c6262feda3733240ed0e0f and contract coverage in 171b97a41f48864b2636c93642896d97d7940498. Await exact-head CI before next PC run. Preserve prior outputs; production Restore/Apply remains closed.
+
+
+### 2026-12-13 — Per-adapter preflight CI completed
+
+Workflow run 49128038702: 4/4 success. Windows full suite 3,773 passed; Ubuntu full suite 3,772 passed, 1 skipped; Windows and Ubuntu synthetic safety 233 passed each. Native Excel test remains pending. Next: guarded PC sync, focused tests, one native run to identify the failing adapter. Production Restore/Apply stays closed.
