@@ -105,11 +105,11 @@ def _replace_vba_instrumentation_anchor(
     tokens = old_text.strip().split()
     if not tokens:
         raise ValueError("Empty VBA instrumentation anchor")
-    pattern = r"(?m)^[ \\t]*" + r"\\s+".join(re.escape(token) for token in tokens)
-    pattern += r"[ \\t]*(?=\\n|$)"
+    pattern = r"(?m)^[ \t]*" + r"\s+".join(re.escape(token) for token in tokens)
+    pattern += r"[ \t]*(?=\n|$)"
     updated, count = re.subn(
         pattern,
-        lambda _match: new_text.rstrip("\\n"),
+        lambda _match: new_text.rstrip("\n"),
         procedure,
         count=1,
     )
