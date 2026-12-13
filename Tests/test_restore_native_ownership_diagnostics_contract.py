@@ -43,10 +43,12 @@ def test_therapist_native_fixture_checks_empty_noop_and_owned_control_refresh():
     assert "RESTORE_OR_APPLY_INVOKED=NO" in source
 
 
-def test_therapist_native_fixture_installs_only_the_production_ledger_module():
+def test_therapist_native_fixture_installs_transformed_modern_restore_module():
     source = _source(THERAPIST)
     assert "from rehab_excel.daily_change_ledger_in_place_vba import" in source
-    assert "component.CodeModule.AddFromString(VBA_CODE)" in source
+    assert "build_in_session_modern_ledger_vba(VBA_CODE)" in source
+    assert "component.CodeModule.AddFromString(EFFECTIVE_VBA_CODE)" in source
+    assert "_compare_vba_source(EFFECTIVE_VBA_CODE, actual)" in source
     assert "AutomationSecurity = 1" in source
     assert "win32com.client.DispatchEx" in source
 
