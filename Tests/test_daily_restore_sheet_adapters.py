@@ -165,3 +165,241 @@ def test_ledger_adapter_rejects_preview_target_row_presence_mismatch():
     with pytest.raises(RestoreAdapterPreflightError, match="row presence differs"):
         adapter.preflight()
     assert target.sheets["DAILY_CHANGE_LEDGER"].Cells(2, 10).Value2 == "ACTIVE"
+
+
+class FakeStatsMergeArea:
+    Address = "$A$1:$C$1"
+
+
+class FakeStatsCell:
+    def __init__(self, sheet, row, column):
+        self.sheet, self.row, self.column = sheet, row, column
+
+    @property
+    def Value2(self):
+        return self.sheet.data.get((self.row, self.column))
+
+    @Value2.setter
+    def Value2(self, value):
+        self.sheet.data[(self.row, self.column)] = value
+
+    @property
+    def Value(self):
+        return self.Value2
+
+    @Value.setter
+    def Value(self, value):
+        self.Value2 = value
+
+    @property
+    def Formula(self):
+        return self.Value2
+
+    @Formula.setter
+    def Formula(self, value):
+        self.Value2 = value
+
+    @property
+    def HasFormula(self):
+        return isinstance(self.Value2, str) and self.Value2.startswith("=")
+
+    @property
+    def MergeCells(self):
+        return self.sheet.title_merged and self.row == 1 and self.column in (1, 2, 3)
+
+    @property
+    def MergeArea(self):
+        return FakeStatsMergeArea()
+
+
+class FakeStatsColumn:
+    def __init__(self, sheet, key):
+        self.sheet, self.key = sheet, key
+
+    @property
+    def ColumnWidth(self):
+        return self.sheet.widths[self.key]
+
+    @ColumnWidth.setter
+    def ColumnWidth(self, value):
+        self.sheet.widths[self.key] = float(value)
+
+
+class FakeStatsRange:
+    def __init__(self, sheet, address):
+        self.sheet, self.address = sheet, address
+
+    def _bounds(self):
+        import re
+        match = re.fullmatch(r"([A-Z]+)(\d+)(?::([A-Z]+)(\d+))?", self.address.upper())
+        if match:
+            def col_number(value):
+                total = 0
+                for char in value:
+                    total = total * 26 + ord(char) - 64
+                return total
+            r1, c1 = int(match.group(2)), col_number(match.group(1))
+            r2 = int(match.group(4) or r1)
+            c2 = col_number(match.group(3) or match.group(1))
+            return r1, c1, r2, c2
+        if self.address.upper() == "A:C":
+            return 1, 1, max(self.sheet.max_row, 13), 3
+        raise AssertionError(f"Unsupported fake stats range: {self.address}")
+
+    @property
+    def Value(self):
+        return self.sheet.Cells(1, 1).Value2
+
+    @property
+    def MergeCells(self):
+        return self.sheet.title_merged
+
+    @property
+    def MergeArea(self):
+        return FakeStatsMergeArea()
+
+    def Find(self, **kwargs):
+        rows = [
+            row for (row, column), value in self.sheet.data.items()
+            if 1 <= column <= 3 and value not in (None, "")
+        ]
+        return SimpleNamespace(Row=max(rows)) if rows else None
+
+    def UnMerge(self):
+        self.sheet.title_merged = False
+
+    def Clear(self):
+        r1, c1, r2, c2 = self._bounds()
+        for key in list(self.sheet.data):
+            row, column = key
+            if r1 <= row <= r2 and c1 <= column <= c2:
+                self.sheet.data.pop(key, None)
+        if c1 <= 1 and c2 >= 3 and r1 <= 1 <= r2:
+            self.sheet.title_merged = False
+
+    def Copy(self, destination):
+        r1, c1, r2, c2 = self._bounds()
+        for row in range(r1, r2 + 1):
+            for column in range(c1, c2 + 1):
+                destination.sheet.Cells(row, column).Value2 = self.sheet.Cells(row, column).Value2
+        if r1 == 1 and c1 == 1 and c2 >= 3 and self.sheet.title_merged:
+            destination.sheet.title_merged = True
+
+
+class FakeStatsSheet:
+    def __init__(self, rows, *, widths=None, merged=True):
+        self.Name = "DAILY_STATISTICS"
+        self.data = {}
+        self.title_merged = merged
+        self.widths = dict(widths or {"A": 24.0, "B": 34.0, "C": 18.0})
+        for row, values in enumerate(rows, start=1):
+            for column, value in enumerate(values, start=1):
+                self.data[(row, column)] = value
+        self.ProtectContents = False
+
+    @property
+    def max_row(self):
+        return max((row for row, _column in self.data), default=1)
+
+    def Cells(self, row, column):
+        return FakeStatsCell(self, row, column)
+
+    def Range(self, address):
+        return FakeStatsRange(self, address)
+
+    def Columns(self, column):
+        return FakeStatsColumn(self, column)
+
+
+class FakeStatsWorkbookCollection:
+    def Add(self):
+        sheet = FakeStatsSheet([])
+        workbook = FakeStatsWorkbook([sheet], self.app)
+        self.app.created.append(workbook)
+        return workbook
+
+
+class FakeStatsApplication:
+    def __init__(self):
+        self.created = []
+        self.Workbooks = FakeStatsWorkbookCollection()
+        self.Workbooks.app = self
+
+
+class FakeStatsWorkbook:
+    def __init__(self, sheets, app):
+        self.sheets = {sheet.Name: sheet for sheet in sheets}
+        self.Application = app
+
+    def Worksheets(self, name_or_index):
+        if isinstance(name_or_index, int):
+            return list(self.sheets.values())[name_or_index - 1]
+        return self.sheets[name_or_index]
+
+    def Close(self, SaveChanges=False):
+        self.closed = True
+
+
+def _stats_rows():
+    return [
+        ["ΗΜΕΡΗΣΙΑ ΣΤΑΤΙΣΤΙΚΑ ΘΕΡΑΠΕΙΩΝ", None, None],
+        [None, None, None],
+        ["Δείκτης", "Περιγραφή", "Τιμή"],
+        ["date", "Ημερομηνία", "13/12/2026"],
+        ["scheduled", "Προγραμματισμένες συνεδρίες", 10],
+        ["performed", "Πραγματοποιήθηκαν", 9],
+        ["replaced", "Με ανακατανομή", 1],
+        ["patient_absent", "Απουσία ασθενούς", 0],
+        ["department_postponed", "Αναβολή τμήματος", 0],
+        ["patient_no_show", "Δεν προσήλθε", 0],
+        ["treatment_suspended", "Αναστολή θεραπείας", 0],
+        ["unresolved", "Ορφανοί χωρίς τελική απόφαση", 0],
+        ["finalized", "Ημέρα οριστικοποιημένη", "ΝΑΙ"],
+    ]
+
+
+def test_daily_statistics_adapter_commits_a_c_only_and_can_restore_snapshot():
+    from rehab_excel.daily_restore_sheet_adapters import DailyStatisticsRestoreAdapter
+
+    app = FakeStatsApplication()
+    source_sheet = FakeStatsSheet(_stats_rows())
+    target_rows = _stats_rows()
+    target_rows[4][2] = 7
+    target_rows.append(["STALE", "OLD", "ROW"])
+    target_sheet = FakeStatsSheet(target_rows, widths={"A": 30.0, "B": 40.0, "C": 20.0})
+    source = FakeStatsWorkbook([source_sheet], app)
+    target = FakeStatsWorkbook([target_sheet], app)
+
+    adapter = DailyStatisticsRestoreAdapter(source, target)
+    adapter.preflight()
+    snapshot = adapter.snapshot_owned_state()
+    adapter.commit_owned_state()
+    adapter.verify_committed_state()
+    assert target_sheet.Cells(5, 3).Value2 == 9
+    assert target_sheet.Cells(14, 1).Value2 is None
+    assert target_sheet.widths == source_sheet.widths
+
+    adapter.restore_snapshot(snapshot)
+    adapter.verify_restored_snapshot(snapshot)
+    assert target_sheet.Cells(5, 3).Value2 == 7
+    assert target_sheet.Cells(14, 1).Value2 == "STALE"
+    assert target_sheet.widths == {"A": 30.0, "B": 40.0, "C": 20.0}
+    adapter.release_snapshot(snapshot)
+    assert app.created[0].closed is True
+
+
+def test_daily_statistics_adapter_rejects_wrong_report_identity_before_snapshot():
+    from rehab_excel.daily_restore_sheet_adapters import (
+        DailyStatisticsRestoreAdapter,
+        RestoreAdapterPreflightError,
+    )
+
+    app = FakeStatsApplication()
+    source = FakeStatsWorkbook([FakeStatsSheet(_stats_rows())], app)
+    wrong = _stats_rows()
+    wrong[0][0] = "OTHER REPORT"
+    target = FakeStatsWorkbook([FakeStatsSheet(wrong)], app)
+    adapter = DailyStatisticsRestoreAdapter(source, target)
+    with pytest.raises(RestoreAdapterPreflightError, match="title identity mismatch"):
+        adapter.preflight()
+    assert not app.created
