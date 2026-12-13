@@ -11,6 +11,7 @@ import argparse
 from datetime import date
 import hashlib
 import json
+import re
 from pathlib import Path
 import shutil
 import sys
@@ -92,6 +93,38 @@ def _normalize_vba_code_module_text(source: str) -> str:
 def _restore_vba_code_module_line_endings(source: str) -> str:
     """Use Windows CRLF when sending instrumented source back to VBIDE."""
     return _normalize_vba_code_module_text(source).replace("\n", "\r\n")
+
+
+def _replace_vba_instrumentation_anchor(
+    procedure: str, old_text: str, new_text: str
+) -> str:
+    """Replace one VBA anchor, tolerating VBIDE whitespace/indentation changes."""
+    if old_text in procedure:
+        return procedure.replace(old_text, new_text, 1)
+
+    tokens = old_text.strip().split()
+    if not tokens:
+        raise ValueError("Empty VBA instrumentation anchor")
+    pattern = r"(?m)^[ \\t]*" + r"\\s+".join(re.escape(token) for token in tokens)
+    pattern += r"[ \\t]*(?=\\n|$)"
+    updated, count = re.subn(
+        pattern,
+        lambda _match: new_text.rstrip("\\n"),
+        procedure,
+        count=1,
+    )
+    if count != 1:
+        first_token = tokens[0]
+        candidates = [
+            line.strip()
+            for line in procedure.splitlines()
+            if first_token in line
+        ][:8]
+        raise RuntimeError(
+            "Synthetic renderer anchor could not be matched after whitespace "
+            f"normalization: {old_text[:100]!r}; candidates={candidates!r}"
+        )
+    return updated
 
 
 def _macro_action_name(value: Any) -> str:
@@ -262,9 +295,9 @@ def _instrument_synthetic_renderer(workbook) -> None:
          "End Sub"),
     )
     for old_text, new_text in replacements:
-        if old_text not in procedure:
-            raise RuntimeError(f"Synthetic renderer instrumentation anchor missing: {old_text[:80]!r}")
-        procedure = procedure.replace(old_text, new_text, 1)
+        procedure = _replace_vba_instrumentation_anchor(
+            procedure, old_text, new_text
+        )
     instrumented = source[:start] + procedure + source[end:]
     code_module.DeleteLines(1, int(code_module.CountOfLines))
     code_module.AddFromString(_restore_vba_code_module_line_endings(instrumented))
