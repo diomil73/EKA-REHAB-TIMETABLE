@@ -230,6 +230,8 @@ def test_modern_a_l_renderer_keeps_schema_marker_and_uses_five_sheet_bridge():
     assert "RestoreOneSheetFromRollback rollbackPath, LEDGER_SHEET" in transformed
     assert "RestoreDailyChangeTransaction" not in transformed
     assert "DailyInputJournalApplyEnabled()" in transformed
+    assert "DailyRestoreNativeAccepted = False" in transformed
+    assert "vbObjectError + 2912" in transformed
     assert "Public Sub RestoreDailyChangeLedgerFromRollback" in transformed
     assert "vbObjectError + 2841" in transformed
 
