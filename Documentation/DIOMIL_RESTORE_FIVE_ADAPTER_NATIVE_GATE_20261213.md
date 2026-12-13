@@ -711,3 +711,12 @@ This confirms the new DAILY_STATISTICS preflight operation-stage instrumentation
 Exact HEAD `47d878a0950ec00b9a8f0880da78966abd71cb0e`, Actions run `49129671690`, completed 4/4 SUCCESS. Windows full regression: 3,775 passed, 30 warnings. Ubuntu full regression: 3,774 passed, 1 skipped, 28 warnings. Windows synthetic safety: 233 passed. Ubuntu synthetic safety: 233 passed.
 
 This confirms the static `_merged_title_is_exact` API is preserved while optional callback tracing exposes the four individual COM operations during DAILY_STATISTICS title-merge validation. Next PC step: guarded fast-forward to this exact head, focused tests (`Tests/test_daily_restore_production_adapters_native_contract.py` and `Tests/test_daily_restore_sheet_adapters.py`), then one native diagnostic. Capture `NATIVE_PREFLIGHT_FAILURE_OPERATION` if it stops. Preserve previous native output `DIOMIL_RESTORE_PRODUCTION_ADAPTERS_NATIVE_20261213_174129_313`. Native acceptance pending; production Restore/Apply remains closed.
+
+
+## 2026-12-13 — DAILY_STATISTICS MergeArea fix CI GREEN; native rerun required
+
+Latest native result at PC HEAD `caed36dcb91d233d58146043289ffa7227345b53`: 35 focused tests passed; exact ledger integrity (820 lines, SHA256 a06cdda8bdd950557b80925929d8c446f633944936b8b7322db4afbb7b52f6f7); first four adapters passed. DAILY_STATISTICS failed at `preview_title_resolve_merge_area` because code requested `MergeArea` from the multi-cell range `A1:C1`.
+
+Corrected in commit `2baf64a10098572ae768a6f65659515eff5b11b2`: resolve `MergeArea` from single-cell `A1`, while still checking the returned address equals exactly `A1:C1`. Added regression contract in `9c5cfe64c1f27f4d647903ef11ac529016b6b4f3` asserting the single-cell access and forbidding the old multi-cell access. Exact-head Actions run `49130727512` is 4/4 SUCCESS: Windows full regression 3,775 passed; Ubuntu full regression 3,774 passed, 1 skipped; Windows synthetic safety 233 passed; Ubuntu synthetic safety 233 passed.
+
+Next required PC action: guarded fast-forward to `9c5cfe64c1f27f4d647903ef11ac529016b6b4f3`, run focused tests (`Tests/test_daily_restore_production_adapters_native_contract.py` and `Tests/test_daily_restore_sheet_adapters.py`), then one native diagnostic. This is the first native rerun after correcting the precise failing COM operation. Preserve all prior outputs, including `DIOMIL_RESTORE_PRODUCTION_ADAPTERS_NATIVE_20261213_175403_632`. Production Restore/Apply remains closed.
