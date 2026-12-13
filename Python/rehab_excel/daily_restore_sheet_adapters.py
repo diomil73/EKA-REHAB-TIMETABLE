@@ -237,6 +237,11 @@ class DailyChangeLedgerRestoreAdapter:
 
         source_rows = _selected_rows(self.source, self.replacement_ids)
         target_rows = _selected_rows(self.target, self.replacement_ids)
+        self._all_ledger_rows = tuple(
+            row
+            for row in range(2, _last_used_row(self.target) + 1)
+            if str(_value(self.target, row, 1) or "").strip()
+        )
         pairs: list[tuple[int, int]] = []
         for change_id in self.replacement_ids:
             source_row = source_rows.get(change_id)
