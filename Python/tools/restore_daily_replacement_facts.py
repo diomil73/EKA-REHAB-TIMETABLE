@@ -79,6 +79,7 @@ from tools.restore_daily_replacement_fact import (  # noqa: E402
     _has_vba,
     _read_daily_input_date,
     _sha256,
+    LEGACY_DAILY_CHANGE_LEDGER_HEADERS,
     classify_daily_change_ledger_headers,
     DailyChangeLedgerSchema,
 )
