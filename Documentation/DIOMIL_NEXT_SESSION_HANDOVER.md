@@ -1751,3 +1751,17 @@ Tests/test_restore_native_ownership_diagnostics_contract.py
 After the documentation update commit that follows this entry, sync only if local branch is exactly the recorded old HEAD, tracked worktree is clean, remote HEAD equals the documented new HEAD, and incoming file list matches exactly. Preserve the full untracked inventory and stop on any mismatch.
 
 Then run the already-existing updated `Python/tools/diagnose_therapist_daily_ledger_controls_native.py` once with a fresh `Excel/previews/DIOMIL_THERAPIST_LEDGER_MARKER_NATIVE_<timestamp>` output directory. New expected line: `LEDGER_SCHEMA_MARKER=MODERN_A_L`; the aggregate must remain `THERAPIST_DAILY_LEDGER_NATIVE=GREEN`, exit 0. This test creates only a fictional XLSM, injects the production VBA module, and checks Save/Close/ReadOnly-Reopen; no existing workbook, no real patient data, no production Restore/Apply.
+
+
+## Collaboration protocol — confirmed in conversations 045 and 046
+
+The operator's standing instruction is **continue automatically**:
+- Move from each completed task to the next without waiting for “OK”; “OK” is not an approval gate.
+- Stop only for an explicit user stop, a genuine user decision/clarification, an operator-PC/native test, or a real safety stop.
+- Continue all source review, GitHub work, code changes, CI inspection and documentation updates within the active work turn; do not claim background work continues after a response has ended.
+- Do not repeat successful tests without a source change or a concrete new reason.
+- Prefer a quick human visual/manual check when it is faster and sufficient for simple recognizable content; retain automated tests for integrity, safety, identity and behavior.
+- Do not ask the operator to perform work that can be completed directly through the connected GitHub tools.
+- Keep the handover current so a new chat can resume without reconstructing the plan. A refreshed raw conversation ZIP is needed only when the new chat must include the complete transcript through the intervening conversation; the GitHub handover/history reconciliation carries the technical checkpoint.
+
+This protocol is an existing instruction recovered from the supplied 46-conversation export, not a new preference request.
