@@ -267,3 +267,32 @@ GitHub Actions exact-head run `49103977128` on `4315e4709184e4ff5e42b67edbde8ce8
 This is source + CI evidence only. It does not prove production adapter integration, actual installed VBA module parity, or operational Restore. No Excel workbook was opened and no macros or production Restore/Apply were invoked by this change.
 
 Next P1 work remains the production-specific five-sheet adapter design and integration. Preserve `vbObjectError + 2912`; no generic A1 copy, no real Restore/Apply, no increase to official acceptance 8/72.
+
+
+## 2026-12-13 — P1 ledger VBA renderer/schema parity gate
+
+A second source-level gap was found while advancing P1: the Python Restore backend could classify either modern A:L or legacy A:S ledger headers, but it did not prove that the embedded `modDailyChangeLedger` renderer matched that detected schema. The same macro name exists in both variants, while their column layouts differ.
+
+Implemented a fail-closed identity handshake:
+- Modern `daily_change_ledger_in_place_vba.VBA_CODE` now exposes `DailyChangeLedgerSchemaVersion()` returning `MODERN_A_L`.
+- Legacy `daily_change_ledger_vba.VBA_CODE` exposes the same public function returning `LEGACY_A_S`.
+- In required in-session bridge mode, `_RestoreOutputBackend` invokes that function after exact header classification and before `_apply_master_projection` or any business write.
+- Missing/unreadable marker or schema mismatch aborts the staged Restore.
+- Standalone preview mode remains unchanged.
+- The existing THERAPIST_DAILY native diagnostic was enhanced to read and assert the modern marker in its fresh fictional XLSM; no duplicate diagnostic was created.
+
+Commits:
+- `98d8ca7bfebbe5a18de65028b33acaa916a8350b` — modern renderer marker.
+- `f21e006b7de8596f0748a569ecbbf3c7ab2e0975` — legacy renderer marker.
+- `c66fa0eee1f7e05a966a6322abccf0a8cd8b9633` — backend schema/renderer handshake.
+- `1a3dcbd20daf931af05fe9eb6dce0a2b8829e75f`, `a00832d46afae6518cf91bae225896738bcc5763`, `3b850b2f104f7f52f177175420bab30530dee9cc` — focused tests.
+- `35b62908cec989317892ac5edef5da8b852725e0`, `0077fdfcf58a7cf96ff1e5bd62acf36818568f07` — native diagnostic and its contract test.
+
+Exact-head GitHub Actions run `49104331692` for `0077fdfcf58a7cf96ff1e5bd62acf36818568f07`: **4/4 SUCCESS**.
+- Windows full regression: **3,715 passed / 29 warnings**.
+- Ubuntu full regression: **3,714 passed / 1 skipped / 26 warnings**.
+- Windows and Ubuntu synthetic safety jobs: SUCCESS.
+
+This remains source + CI evidence. The updated THERAPIST_DAILY native diagnostic still needs one operator-PC run because it now proves that Excel can execute/read the version marker in the injected production VBA module. It uses a fresh fictional XLSM, never opens an existing workbook, and never invokes Restore/Apply. The marker does not identify the user's final shell until that shell is separately inspected or built from the corresponding installer. Do not remove `vbObjectError + 2912`.
+
+Official acceptance remains 8/72; privacy and operational acceptance remain NO.
