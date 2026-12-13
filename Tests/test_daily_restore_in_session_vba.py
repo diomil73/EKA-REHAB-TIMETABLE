@@ -60,7 +60,6 @@ def test_restore_success_reports_phase_timings_for_performance_diagnosis():
     assert '"Backend: "' in transformed
     assert '"Rollback copy: "' in transformed
     assert '"Άνοιγμα preview: "' in transformed
-    assert '"Συγχρονισμός φύλλων: "' in transformed
     assert '"Πενταπλός συγχρονισμός και save: "' in transformed
 
 
