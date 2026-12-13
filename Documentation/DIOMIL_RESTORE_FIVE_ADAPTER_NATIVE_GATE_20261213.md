@@ -868,3 +868,14 @@ Commits:
 - Regression test: `cbe9c52d85dda910751241b7787d3844b776f062`.
 
 CI must be GREEN on Windows and Ubuntu before the next PC native run. Keep every prior synthetic output. Native five-adapter acceptance remains pending; production Restore/Apply remains closed.
+
+
+### Final CI confirmation — synthetic rollback macro-security correction
+
+GitHub Actions run `49139429851` completed successfully on all four jobs:
+- Windows full regression: 3,785 passed.
+- Ubuntu full regression: 3,784 passed, 1 skipped.
+- Windows synthetic safety: 233 passed.
+- Ubuntu synthetic safety: 233 passed.
+
+The AutomationSecurity transition correction and its ordering regression are therefore green on Windows and Ubuntu. Next PC action: fast-forward to the latest branch HEAD, rerun the focused native-contract/adapter tests, then run the native five-adapter diagnostic once in a new timestamped output folder. Preserve every previous synthetic output. Native rollback acceptance remains pending; production Restore/Apply remains closed.
