@@ -296,3 +296,31 @@ Exact-head GitHub Actions run `49104331692` for `0077fdfcf58a7cf96ff1e5bd62acf36
 This remains source + CI evidence. The updated THERAPIST_DAILY native diagnostic still needs one operator-PC run because it now proves that Excel can execute/read the version marker in the injected production VBA module. It uses a fresh fictional XLSM, never opens an existing workbook, and never invokes Restore/Apply. The marker does not identify the user's final shell until that shell is separately inspected or built from the corresponding installer. Do not remove `vbObjectError + 2912`.
 
 Official acceptance remains 8/72; privacy and operational acceptance remain NO.
+
+
+## 2026-12-13 — full 46-conversation export cross-check and ownership inventory refresh
+
+The operator supplied a refreshed `Diomil-ChatGPT-Markdown-export (6).zip` containing 46 conversations through 2026-12-13. The full export confirms the P1 Restore sequence and, importantly, the earlier private V5 candidate work in conversation 045.
+
+Historical V5 facts confirmed from conversation 045:
+- `DIOMIL_H10_V5_LEDGER_CANDIDATE_20261212.xlsm` was built from the previously-created `DIOMIL_H10_CLEAN_SHELL_V5.xlsm`.
+- Candidate SHA-256: `fa1318c6be93669bbcb3c7e16a21ff0598483bb6b8d2840f7a6a0e0e2e87569a`.
+- Build output: `V5_LEDGER_CANDIDATE=CREATED`, `V5_SOURCE_UNCHANGED=YES`, `ONLY_LEDGER_VBA_SOURCE_REPLACED=YES`, `OTHER_VBA_SOURCE_READBACK_UNCHANGED=YES`, `NATIVE_SAVE_REOPEN=PASS`, `MACROS_EXECUTED=NO`, `APPLY_RESTORE_INVOKED=NO`.
+- The independent candidate verification later returned `CANDIDATE_CLEAN_SHELL_PREFLIGHT=GREEN` but `V5_LEDGER_CANDIDATE_VERIFY=SAFETY_STOP` with `ApplicationContractError`. This was not operational acceptance.
+- A private XML review later identified 21 unknown element/attribute pairs. The exact namespace audit matched all 21 to `MSXLSX_15`, but the exact-pair audit still classified 20 as phone-like unknown pairs and 1 as identifier-like unknown pair requiring private review. Privacy acceptance remained NO; operational acceptance remained NO; opaque VBA/UserForms review remained required.
+- The candidate is a useful private artifact, not proof of the final approved `--shell`. The real shell identity remains unresolved. Do not re-run the old candidate build, candidate preflight, or XML audits already recorded GREEN/complete; do not treat the candidate as cleared.
+
+The descriptive ownership inventory `daily_restore_sheet_ownership.py` was corrected to reflect the actual evidence state: all five isolated native ownership probes are now recorded `NATIVE_GREEN`, while every sheet remains explicitly `BLOCKED_` for integrated production adapter/transaction acceptance. This avoids the stale and misleading label “pending native ownership” without authorizing any writes.
+
+Commits:
+- `f30e3883f7b484942e0b086fbfa96483a501bd56` — ownership inventory refresh.
+- `5b5f7c2a46988d6ee6ffcc28174911bbbc86ceb5`, `a87665f7b9280d40d41cb0ec42ddfb7213add9c9`, `dff57b3e2f3a7340ba3f0d2e29f61155b2123687` — focused test alignment and corrections.
+
+Exact-head CI run `49104696039` at `dff57b3e2f3a7340ba3f0d2e29f61155b2123687`: **4/4 SUCCESS**.
+- Windows full regression: **3,716 passed / 29 warnings**.
+- Ubuntu full regression: **3,715 passed / 1 skipped / 29 warnings**.
+- Windows and Ubuntu synthetic safety jobs: SUCCESS.
+
+The first run after inventory changes exposed six stale assertions; they were corrected, and the final exact-head run above passed. Do not repeat that regression absent a new source change.
+
+The updated modern ledger schema-marker native diagnostic remains pending one operator-PC run. It is the existing THERAPIST_DAILY controls diagnostic, extended only to assert `LEDGER_SCHEMA_MARKER=MODERN_A_L`; it is not a new duplicate test. Keep `vbObjectError + 2912` active. Production-specific five-sheet adapters remain unimplemented; actual approved shell provenance remains unresolved. Official acceptance 8/72; privacy and operational acceptance NO.
