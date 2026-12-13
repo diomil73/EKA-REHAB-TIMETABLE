@@ -923,3 +923,16 @@ Commits:
 - `4b54c41c0c45c00e5b3f61dbe54efa48bd38604f` — regression test.
 
 The GitHub workflow-run lookup currently returns no run records for these commits, so CI status is not yet confirmed. Do not start another native run until CI is confirmed green. Next native action should be targeted: rerun the focused test set and a native diagnostic that reaches the first rollback case; inspect whether the three Interior.Pattern values now remain `-4142`. Do not repeat the entire broad test matrix unnecessarily. Preserve all prior outputs. Production Restore/Apply remains closed.
+
+
+### CI confirmation — Interior.Pattern rollback correction
+
+GitHub Actions run `49169462543` completed all four jobs successfully for the regression-test commit:
+- Windows full regression: 3,787 passed.
+- Ubuntu full regression: 3,786 passed, 1 skipped.
+- Ubuntu synthetic safety: 233 passed.
+- Windows synthetic safety: 233 passed.
+
+The current branch source was re-read and confirms the corrected order in `_restore_cell`: assign `Interior.Color`, then `Interior.PatternColor`, then `Interior.Pattern` last. The regression test for this exact COM write order is present.
+
+Next PC step: fast-forward to the current branch HEAD, run the focused adapter tests, then run the native five-adapter diagnostic once in a new timestamped output folder. The immediate acceptance question is whether the rollback checks now preserve `Interior.Pattern=-4142` at the three previously mismatching cells. If the first rollback passes, allow the diagnostic to continue through the remaining rollback adapters. Preserve all prior outputs. Production Restore/Apply remains closed.
