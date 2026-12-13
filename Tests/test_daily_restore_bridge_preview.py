@@ -58,6 +58,9 @@ def test_ledger_sync_projects_modern_a_l_fact_fields_and_preserves_audit_by_id()
     assert 'row[8] = old[1]' in source
     assert 'row[10] = old[2]' in source
     assert "row[11] = None" in source
+    assert 'row[9] == ACTIVE_STATUS' in source
+    assert '"replacement"' in source
+    assert "no supported Restore ledger action" in source
     assert "ledger.Cells(row_index, column).Value = value" in source
 
 
