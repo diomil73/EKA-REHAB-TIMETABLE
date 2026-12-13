@@ -664,3 +664,16 @@ Root cause was introduced by our recent stage-instrumentation edit: the success-
 This was a diagnostic instrumentation bug, not a production adapter or Excel COM failure. No production VBA, adapter transaction behavior, or Restore gate changed. Previous output preserved: `DIOMIL_RESTORE_PRODUCTION_ADAPTERS_NATIVE_20261213_171319_272`.
 
 Next PC action: safe dynamic fast-forward, focused contract + adapter tests, then one fresh native run. Expected next evidence is whether success preflight/transaction advances beyond the instrumentation wrapper. Preserve all prior output. Native acceptance remains pending; production Restore/Apply remains closed.
+
+
+## 2026-12-13 — Corrected assertion; exact-head CI fully GREEN
+
+The prior local run at `3b7c25e090801c96540970fa353087a7e288b261` stopped before native execution because a newly added test asserted for a rollback-stage string that no longer exists after the success-wrapper instrumentation fix. The test was corrected in commit `3cd088da2edc17dd160d1c789ef5c25796e16828`: it now checks that `failure_sheet` is absent from the success wrapper and that the actual rollback loop and rollback pair stage remain present.
+
+Exact-head GitHub Actions run `49126750459` completed 4/4 SUCCESS:
+- Windows complete regression: 3,772 passed.
+- Ubuntu complete regression: 3,771 passed, 1 skipped.
+- Windows synthetic safety: 233 passed.
+- Ubuntu synthetic safety: 233 passed.
+
+Remote branch HEAD independently verified as `3cd088da2edc17dd160d1c789ef5c25796e16828`. Next PC step: safe fast-forward, focused tests (`Tests/test_daily_restore_production_adapters_native_contract.py` and `Tests/test_daily_restore_sheet_adapters.py`), then one fresh native five-adapter diagnostic. Preserve all earlier output folders. Native Excel acceptance remains pending; production Restore/Apply stays closed.
