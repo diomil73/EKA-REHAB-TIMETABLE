@@ -701,3 +701,18 @@ def test_master_planner_identity_is_checked_for_eleven_column_schema_too():
         MasterScheduleRestoreAdapter._validate_planner_identity(
             source, mismatched_target, projection
         )
+
+
+def test_therapist_adapter_binds_manifest_patches_to_preview_and_both_renderers():
+    import inspect
+
+    preflight = inspect.getsource(TherapistDailyRestoreAdapter.preflight)
+    verify = inspect.getsource(TherapistDailyRestoreAdapter.verify_committed_state)
+
+    assert "source_cell.Value2 != patch.value" in preflight
+    assert "source_cell.Value2 not in (None, \"\")" in preflight
+    assert "source_cell.Value2 != cell.Value2" in preflight
+    assert "self._verify_embedded_renderer(self.source_workbook)" in preflight
+    assert "self._verify_embedded_renderer(self.target_workbook)" in preflight
+    assert "self._expected_patch_cells" in verify
+    assert "self._cell_matches(self.target.Range(address), expected_snapshot)" in verify
