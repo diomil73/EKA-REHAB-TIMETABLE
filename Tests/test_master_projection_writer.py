@@ -264,7 +264,7 @@ def test_master_writer_supports_expanded_psychology_afternoon_schema(tmp_path, m
 
 
 def test_master_refresh_preserves_existing_visual_shell_formats():
-    source = inspect.getsource(Win32ComMasterProjectionBackend.apply)
+    source = inspect.getsource(Win32ComMasterProjectionBackend.apply_to_workbook)
     assert "if row > old_last:" in source
     assert 'ws.Range(f"A{template_row}:{end_col}{template_row}").Copy()' in source
     assert 'ws.Range(f"B{template_row}:C{template_row}").Copy()' in source
@@ -272,7 +272,7 @@ def test_master_refresh_preserves_existing_visual_shell_formats():
 
 
 def test_master_refresh_does_not_force_full_workbook_recalculation():
-    source = inspect.getsource(Win32ComMasterProjectionBackend.apply)
+    source = inspect.getsource(Win32ComMasterProjectionBackend.apply_to_workbook)
     assert "CalculateFull" not in source
 
 
@@ -428,7 +428,7 @@ def test_master_last_value_row_ignores_columns_outside_detected_schema(monkeypat
 
 
 def test_master_projection_writer_clears_only_detected_schema_columns():
-    source = inspect.getsource(Win32ComMasterProjectionBackend.apply)
+    source = inspect.getsource(Win32ComMasterProjectionBackend.apply_to_workbook)
     assert 'end_col = "M" if total_cols == 13 else "K"' in source
     assert 'ws.Range(f"A{row}:{end_col}{row}").ClearContents()' in source
     assert 'ws.Range(f"A{row}:P{row}").ClearContents()' not in source
