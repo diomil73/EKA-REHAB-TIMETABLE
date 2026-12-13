@@ -362,34 +362,56 @@ Private Function RestoreSheetNames() As Variant
         "DAILY_STATISTICS")
 End Function
 
-Private Function ResolveAuthoritativeRestoreScript() As String
+Private Function ResolveProjectPythonScript(ByVal relativeScript As String) As String
     Dim candidate As String
+    Dim repoRoot As String
+    Dim shell As Object
+    Dim fileSystem As Object
 
-    candidate = ThisWorkbook.Path & "\Python\tools\restore_daily_replacement_facts.py"
+    On Error GoTo ResolveError
+    Set fileSystem = CreateObject("Scripting.FileSystemObject")
+
+    repoRoot = Trim$(Environ$("DIOMIL_REPO_ROOT"))
+    If Len(repoRoot) > 0 Then
+        candidate = fileSystem.BuildPath(repoRoot, relativeScript)
+        If Dir$(candidate) <> "" Then
+            ResolveProjectPythonScript = fileSystem.GetAbsolutePathName(candidate)
+            Exit Function
+        End If
+    End If
+
+    candidate = ThisWorkbook.Path & "\" & relativeScript
     If Dir$(candidate) <> "" Then
-        ResolveAuthoritativeRestoreScript = candidate
+        ResolveProjectPythonScript = fileSystem.GetAbsolutePathName(candidate)
         Exit Function
     End If
 
-    candidate = ThisWorkbook.Path & "\..\..\Python\tools\restore_daily_replacement_facts.py"
+    candidate = ThisWorkbook.Path & "\..\.." & "\" & relativeScript
     If Dir$(candidate) <> "" Then
-        ResolveAuthoritativeRestoreScript = CreateObject("Scripting.FileSystemObject").GetAbsolutePathName(candidate)
+        ResolveProjectPythonScript = fileSystem.GetAbsolutePathName(candidate)
+        Exit Function
     End If
+
+    Set shell = CreateObject("WScript.Shell")
+    repoRoot = shell.SpecialFolders("MyDocuments") & "\GitHub\EKA-REHAB-TIMETABLE"
+    candidate = fileSystem.BuildPath(repoRoot, relativeScript)
+    If Dir$(candidate) <> "" Then
+        ResolveProjectPythonScript = fileSystem.GetAbsolutePathName(candidate)
+        Exit Function
+    End If
+
+ResolveError:
+    ResolveProjectPythonScript = ""
+End Function
+
+Private Function ResolveAuthoritativeRestoreScript() As String
+    ResolveAuthoritativeRestoreScript = ResolveProjectPythonScript( _
+        "Python\tools\restore_daily_replacement_facts.py")
 End Function
 
 Private Function ResolveInSessionRestoreBridgeScript() As String
-    Dim candidate As String
-
-    candidate = ThisWorkbook.Path & "\Python\tools\sync_daily_restore_transaction_in_session.py"
-    If Dir$(candidate) <> "" Then
-        ResolveInSessionRestoreBridgeScript = candidate
-        Exit Function
-    End If
-
-    candidate = ThisWorkbook.Path & "\..\..\Python\tools\sync_daily_restore_transaction_in_session.py"
-    If Dir$(candidate) <> "" Then
-        ResolveInSessionRestoreBridgeScript = CreateObject("Scripting.FileSystemObject").GetAbsolutePathName(candidate)
-    End If
+    ResolveInSessionRestoreBridgeScript = ResolveProjectPythonScript( _
+        "Python\tools\sync_daily_restore_transaction_in_session.py")
 End Function
 
 Private Function GreekLedgerReason(ByVal rawReason As String) As String
