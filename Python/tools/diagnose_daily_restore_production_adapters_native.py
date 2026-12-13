@@ -314,7 +314,67 @@ def _preflight_and_instrument_adapter_renderer(adapters):
         adapter = adapters[name]
         if adapter.sheet_name != name:
             raise RuntimeError(f"Adapter identity mismatch for {name}")
-        adapter.preflight()
+        try:
+            adapter.preflight()
+        except Exception as exc:
+            if name == "THERAPIST_DAILY":
+                try:
+                    ledger_adapter = adapter.ledger_adapter
+                    ledger_sheet = ledger_adapter.target
+                    ledger_rows = []
+                    expected_owned_names = {"ekaLedger_RestoreSelected", "ekaLedger_RestoreAll"}
+                    for ledger_row in adapter._ledger_rows():
+                        change_id = str(ledger_sheet.Cells(ledger_row, 1).Value2 or "")
+                        change_type = str(ledger_sheet.Cells(ledger_row, 3).Value2 or "").strip().lower()
+                        status = str(ledger_sheet.Cells(ledger_row, 10).Value2 or "").strip().upper()
+                        display_row = ledger_sheet.Cells(ledger_row, ledger_adapter.schema.display_row_column).Value2
+                        ledger_rows.append({
+                            "row": ledger_row,
+                            "change_id": change_id,
+                            "change_type": change_type,
+                            "status": status,
+                            "display_row": display_row,
+                        })
+                        if status == "ACTIVE" and change_type in adapter._SUPPORTED_RESTORE_TYPES:
+                            expected_owned_names.update((
+                                f"ekaLedger_Select_{ledger_row}",
+                                f"ekaLedger_Restore_{ledger_row}",
+                            ))
+                    shape_signatures = adapter._shape_signature(adapter.target)
+                    actual_owned_names = sorted(
+                        str(item[0]) for item in shape_signatures
+                        if adapter._is_owned_shape(item)
+                    )
+                    shapes = [
+                        {
+                            "name": str(item[0]),
+                            "shape_type": item[1],
+                            "on_action": str(item[2]),
+                            "address": str(item[3]),
+                            "row": item[4],
+                            "form_control_type": item[11],
+                            "control_value": item[12],
+                            "text": str(item[13]),
+                        }
+                        for item in shape_signatures
+                    ]
+                    diagnostic = {
+                        "failure": str(exc),
+                        "expected_owned_names": sorted(expected_owned_names),
+                        "actual_owned_names": actual_owned_names,
+                        "ledger_rows": ledger_rows,
+                        "shapes": shapes,
+                    }
+                    print(
+                        "THERAPIST_DAILY_PREFLIGHT_DIAGNOSTIC="
+                        + json.dumps(diagnostic, ensure_ascii=False, default=str, sort_keys=True)
+                    )
+                except Exception as diagnostic_exc:
+                    print(
+                        "THERAPIST_DAILY_PREFLIGHT_DIAGNOSTIC_FAILED="
+                        + repr(diagnostic_exc)
+                    )
+            raise
 
     therapist = adapters["THERAPIST_DAILY"]
     # Only the writable synthetic target executes the renderer. The read-only
