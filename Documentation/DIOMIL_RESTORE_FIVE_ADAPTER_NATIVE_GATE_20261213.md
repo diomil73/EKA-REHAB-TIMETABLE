@@ -765,3 +765,27 @@ The PC native run at `2754b9a0dba37bd58777653b5799774d3bacf78b` passed 40 focuse
 Exact code HEAD `bf857e12e7924f2f5dd2ac0039ca50f398b7f9d2`, Actions run `49135288442`: all 4 jobs SUCCESS. Windows full regression: 3,781 passed, 30 warnings. Ubuntu full regression: 3,780 passed, 1 skipped, 27 warnings. Synthetic safety: 233 passed on Windows and 233 passed on Ubuntu.
 
 Next PC action: guarded fast-forward to current branch HEAD, run focused tests (`Tests/test_daily_restore_production_adapters_native_contract.py` and `Tests/test_daily_restore_sheet_adapters.py`), then rerun the native diagnostic into a NEW output directory. Preserve previous output `DIOMIL_RESTORE_PRODUCTION_ADAPTERS_NATIVE_20261213_183512_853`. No production Restore/Apply; wait for native result.
+
+
+## 2026-12-13 — Native reopen panel reason expectation corrected
+
+PC run synchronized to `d1940906580aa58c4422b4c2635bebb8cc262739`; focused tests passed 41/41. Native run passed:
+- synthetic template and read-only preview creation;
+- opening the success workbook pair;
+- all five production adapter preflights;
+- the five-adapter success transaction;
+- Save and read-only reopen.
+
+It then stopped during the reopened THERAPIST_DAILY panel assertion. The actual displayed reason was `Απουσία θεραπευτή`, while the diagnostic expected `synthetic replacement reason`. Source review confirmed this is the correct production renderer behavior: `GreekLedgerReason` maps `temporary replacement` to `Απουσία θεραπευτή`. The synthetic fixture's immutable ledger reason is `temporary replacement`; therefore the diagnostic expectation was wrong. No production adapter or VBA behavior needs changing, and no assertion should be weakened.
+
+Diagnostic-only correction: expected reopened panel reason is now `Απουσία θεραπευτή`. Added a regression contract test proving that the synthetic fixture retains `temporary replacement` and the reopen assertion expects the renderer's localized label.
+
+Commits:
+- Diagnostic correction: `846d31f6a30435ab3fadf34279e84096b992ee9c`.
+- Regression contract: `0ff54c42cfd89a911887175e18e55c4407495318`.
+
+The two updated files were read back from GitHub at exact HEAD `0ff54c42cfd89a911887175e18e55c4407495318`. CI status/workflow runs for this new HEAD have not yet been observed; do not describe the new change as CI-GREEN.
+
+Next PC action: inspect and preserve the local worktree, then fast-forward only if branch is `work/afternoon-medical-scope-20261115`, tracked worktree is clean, local HEAD is an ancestor of the fetched remote, and no incoming tracked path collides with any untracked file. Preserve all untracked files and all previous synthetic outputs. Run the focused native-contract and adapter tests, then one native diagnostic in a NEW timestamped output folder. Do not rerun the standalone ledger test. Do not reset, clean, stash, bulk-add, open existing workbooks, or invoke production Restore/Apply.
+
+Native five-adapter acceptance remains PENDING. Production Restore/Apply gate remains CLOSED.
