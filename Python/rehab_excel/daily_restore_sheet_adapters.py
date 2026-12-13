@@ -248,7 +248,7 @@ class DailyChangeLedgerRestoreAdapter:
             source_status = str(_value(self.source, source_row, self.schema.status_column) or "").strip().upper()
             target_status = str(_value(self.target, target_row, self.schema.status_column) or "ACTIVE").strip().upper()
             source_restored_at = _value(self.source, source_row, self.schema.restored_at_column)
-            if source_status != STATUS_RESTORED or target_status != "ACTIVE" or source_restored_at in (None, ""):
+            if source_status != RESTORED_STATUS or target_status != "ACTIVE" or source_restored_at in (None, ""):
                 raise RestoreAdapterPreflightError(
                     f"Unexpected ledger state for {change_id!r}: preview status/time or target ACTIVE state invalid"
                 )
