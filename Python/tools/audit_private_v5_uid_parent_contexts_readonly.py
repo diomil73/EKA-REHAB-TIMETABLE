@@ -23,7 +23,6 @@ if str(ROOT / "Python") not in sys.path:
     sys.path.insert(0, str(ROOT / "Python"))
 
 from tools.review_private_v5_unknown_xml_pairs_local import load_report, SafetyStop
-from tools.classify_private_v5_worksheet_xml_exact_pairs_readonly import exact_role
 from tools.classify_private_v5_worksheet_xml_attribute_roles_readonly import _DETECTORS
 
 EXPECTED_SHA256 = "fa1318c6be93669bbcb3c7e16a21ff0598483bb6b8d2840f7a6a0e0e2e87569a"
@@ -223,9 +222,6 @@ def audit_workbook(workbook: Path, private_root: Path) -> dict[str, object]:
                 root = ET.fromstring(raw)
                 worksheet_count += 1
                 for element in root.iter():
-                    if exact_role(element.tag, "") != "UNKNOWN_ELEMENT_ATTRIBUTE_PAIR_REVIEW":
-                        # exact_role expects a pair; attribute checks below are authoritative.
-                        pass
                     for attribute_name, value in element.attrib.items():
                         parent_local = _split_qname(element.tag)[1].casefold()
                         attribute_local = _split_qname(attribute_name)[1].casefold()
