@@ -25,6 +25,11 @@ _IN_SESSION_BLOCK = r'''Private Function RunAuthoritativeRestore(ByVal replaceme
     Dim syncSeconds As Double
     Dim saveSeconds As Double
 
+    If Not DailyRestoreNativeAccepted() Then
+        MsgBox "Η επαναφορά παραμένει απενεργοποιημένη μέχρι την ολοκλήρωση της native αποδοχής.", vbExclamation, "Επαναφορά"
+        Exit Function
+    End If
+
     On Error GoTo RestoreError
 
     If ThisWorkbook.ReadOnly Then
@@ -412,6 +417,11 @@ End Function
 Private Function ResolveInSessionRestoreBridgeScript() As String
     ResolveInSessionRestoreBridgeScript = ResolveProjectPythonScript( _
         "Python\tools\sync_daily_restore_transaction_in_session.py")
+End Function
+
+Private Function DailyRestoreNativeAccepted() As Boolean
+    ' Fail closed until the complete five-adapter transaction passes native Excel acceptance.
+    DailyRestoreNativeAccepted = False
 End Function
 
 Private Function GreekLedgerReason(ByVal rawReason As String) As String
