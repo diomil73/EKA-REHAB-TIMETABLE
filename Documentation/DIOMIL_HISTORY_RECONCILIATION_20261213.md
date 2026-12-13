@@ -358,3 +358,22 @@ Live branch HEAD at the time of recording: `7ce04bb1f081e70102b5b02b2292682dd90c
 **Next P1 engineering work:** begin production-adapter design from existing native evidence and source writers, not another isolated probe. The five adapter contracts must cover (1) replacement facts selected J/Status rows and VeryHidden state, (2) exact dual-schema ledger mapped Status/RestoredAt plus renderer marker and DisplayRow preservation, (3) THERAPIST_DAILY validated preview CellPatch set plus ledger panel and exact control snapshots, (4) MASTER_SCHEDULE exact 11/13-column generated projection plus formula/toolbar/out-of-schema object preservation, and (5) DAILY_STATISTICS report-title-guarded A:C rebuild with merged-title/width/format preservation and D+ preservation. All five must preflight and snapshot before any mutation; rollback must restore and verify both owned cells and relevant non-cell state. Keep `vbObjectError + 2912` active until production adapters and native transaction acceptance pass.
 
 Official acceptance remains 8/72; privacy and operational acceptance remain NO.
+
+
+## 2026-12-13 — P1 adapter tranche 1: replacement facts + dual-schema ledger
+
+Added the first production-specific in-session Restore adapter implementations in `Python/rehab_excel/daily_restore_sheet_adapters.py`:
+
+- `DailyReplacementFactsRestoreAdapter`: exact A:J header validation in source and target; selected ReplacementId uniqueness/presence; immutable A:I identity/content equality; target must be unprotected; source status must be RESTORED and target ACTIVE; formula cells rejected; snapshots only selected J/Status values plus sheet visibility; commit writes only selected J cells and sets VeryHidden; commit and rollback state verified.
+- `DailyChangeLedgerRestoreAdapter`: exact modern A:L or legacy A:S classification in both workbooks; embedded VBA marker checked in both preview and target against the classified schema; selected ChangeID uniqueness; source/target row-presence parity; immutable fields through DisplayRow compared; only mapped Status/RestoredAt cells snapshotted/written/verified; DisplayRow and all other columns preserved. An ID absent from both ledgers remains allowed to match the existing authoritative backend behavior; asymmetric absence fails closed.
+- Both adapters reject protected targets and formula-bearing owned cells. They implement the transaction adapter protocol but are **not yet wired into** the in-session five-sheet coordinator/VBA bridge.
+
+Added `Tests/test_daily_restore_sheet_adapters.py` covering facts-only J updates, immutable identity mismatch, modern and legacy ledger mappings, DisplayRow preservation, marker mismatch, malformed schema, rollback, and asymmetric row-presence rejection.
+
+Development caught and corrected three test/source defects before final acceptance: import of the wrong status constant, missing Excel `Range.End` behavior in the test double, and an undefined ledger status constant. The final exact-head regression is GREEN; do not repeat it absent code change.
+
+Commits in this tranche: `00e96e68e16f2c179c9e64ae6a7806a3681ac766`, `bf0481b17b4a674303dcfa159ea00512dc8d7bf5`, `8f26f061d9281aefcbb5229ce693ccf75d94e2b8`, `eb994cfd1fd2a3d73d7b151b63ede45974d18c4b`, `1c0599c6172cd188c4603808e1b983d0414b9ce4`, `636549b96d3b22d91a281e99b2af41fa6676fa31`, `954a1685e478b7d3cf360696302ff346344b57e8`, `2895fc134410c1d663099cc45f0746e1f9673789`.
+
+Exact-head Actions run `49105926983` on `2895fc134410c1d663099cc45f0746e1f9673789`: **4/4 SUCCESS**. Windows regression: **3,723 passed / 29 warnings**. Ubuntu regression: **3,722 passed / 1 skipped / 27 warnings**. Windows and Ubuntu synthetic safety jobs SUCCESS.
+
+Scope remains limited to the two isolated adapter classes and their mocked COM contract tests. No production workbook, actual Restore/Apply, or native Excel integration was run. The three remaining adapters (THERAPIST_DAILY, MASTER_SCHEDULE, DAILY_STATISTICS) and integration with the coordinator are still required. Keep `vbObjectError + 2912` active. Official acceptance remains 8/72; privacy and operational acceptance NO.
