@@ -61,6 +61,8 @@ def _release_snapshots(
 
 def execute_restore_transaction(
     adapters: Mapping[str, RestoreSheetAdapter],
+    *,
+    save_workbook: Callable[[], None] | None = None,
 ) -> RestoreTransactionReceipt:
     """Preflight/snapshot all sheets, commit in fixed order, verify, or rollback.
 
@@ -97,6 +99,11 @@ def execute_restore_transaction(
             adapters[name].commit_owned_state()
             committed.append(name)
 
+        # Persist the five-sheet commit before accepting post-write verification.
+        if save_workbook is not None:
+            failed_sheet = "WORKBOOK_SAVE"
+            save_workbook()
+
         # Phase 4: verify all five projections after all writes.
         for name in RESTORE_SHEET_ORDER:
             failed_sheet = name
@@ -130,6 +137,12 @@ def execute_restore_transaction(
                 finalize(snapshots[name])
             except Exception as exc:
                 rollback_errors.append(f"{name}: rollback finalization failed: {exc}")
+
+        if save_workbook is not None:
+            try:
+                save_workbook()
+            except Exception as exc:
+                rollback_errors.append(f"WORKBOOK_SAVE: rollback save failed: {exc}")
 
         for name in RESTORE_SHEET_ORDER:
             try:
