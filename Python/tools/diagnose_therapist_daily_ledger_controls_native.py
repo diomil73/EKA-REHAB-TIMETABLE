@@ -223,6 +223,14 @@ def diagnose(output_dir: Path) -> int:
         excel.AutomationSecurity = 1
 
         workbook, daily, ledger = _make_workbook(excel, workbook_path)
+        schema_marker = str(
+            excel.Run(f"'{workbook.Name}'!DailyChangeLedgerSchemaVersion")
+        ).strip()
+        print(f"LEDGER_SCHEMA_MARKER={schema_marker}")
+        if schema_marker != "MODERN_A_L":
+            raise RuntimeError(
+                f"Synthetic ledger VBA schema marker mismatch: {schema_marker!r}"
+            )
         initial_shapes = _shape_names(daily)
         initial_panel = str(daily.Range("A15").Value2)
         initial_program = {
