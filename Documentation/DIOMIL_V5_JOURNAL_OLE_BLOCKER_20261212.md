@@ -600,3 +600,21 @@ First difference line 24 was \`ws.Rows.Count\` vs \`ws.rows.count\`; context als
 This proves whole-source case-insensitive textual equality, NOT full VBA semantic equivalence, because string literals inside double quotes can have case-sensitive runtime meaning. Do not waive strict identity gate or claim full acceptance based on casefold alone.
 
 New focused aggregate-only literal sensitivity diagnostic added in \`Python/tools/diagnose_h10_v5_ledger_module_readonly.py\` with tests in \`Tests/test_h10_v5_ledger_module_readonly.py\`. Reports \`MODULE_CHANGED_LINES\`, \`MODULE_QUOTED_LITERAL_CHANGED_LINES\`, and \`MODULE_QUOTED_LITERALS_EXACT\`, without printing any literal bodies beyond the already-existing first-difference context. Original strict SHA/source check stays unchanged. Source/test commit \`1f0d33bfd4e174b32d4c27cba7d0034339a7a6c7\`, CI not yet verified at entry creation. No workbook edits, no VBA replacements, no journal Apply or Restore; D01.1 IN_PROGRESS and 8/72 accepted; privacy/operational acceptance NO.
+
+
+### 2026-12-13 — XML UID parent-context follow-up prepared (do not repeat earlier audits)
+
+Source basis: uploaded conversation archive 046-2026-12-12-Συνέχεια ελέγχου XML.md records the native read-only ECMA/MS-XLSX result:
+- 21/21 matches are the Microsoft MSXLSX_15 revision namespace's uid attribute.
+- All 21 are lexically valid ST_Guid.
+- 7 are on the specifically recognized Microsoft CT_DataValidation element.
+- 14 are on other parent contexts; exact parent element contexts have not yet been classified.
+- All 21 remain NOT_CLEARED; workbook hash unchanged, no Save, no macros. ECMA-only schema validation found no declaration/wildcard for all 21, as expected for this Microsoft extension namespace. Do not rerun ECMA/XSD or MS-XLSX namespace matching.
+
+The four-group human local review was already completed in the earlier conversation: all four groups were marked UNKNOWN_REQUIRES_REVIEW, 21 fields, decisions saved locally. Do not ask the operator to repeat that review or paste any private XML names.
+
+Added one distinct, read-only local utility: Python/tools/audit_private_v5_uid_parent_contexts_readonly.py, with synthetic tests Tests/test_audit_private_v5_uid_parent_contexts_readonly.py. It reads only the hash-pinned candidate's 25 worksheet XML parts, no Excel/COM, no cells as business data, no VBA, and prints only fixed aggregate buckets for parent element namespace and role. It emits no XML local names, namespace URIs, part paths, or attribute values. It verifies exact expected totals 21/7/14, GUID lexical validity, and source hash unchanged. It does not clear findings or grant privacy/operational acceptance.
+
+Code commit f40525efade75c50d99a61581b0d303f5504b4f9; test commit 1d6b1ece9ca9c4508e1cfb56cdbb04988e7f812b. GitHub Actions run 49090136588: Ubuntu full regression 3,665 passed / 1 skipped / 29 warnings; both synthetic safety jobs SUCCESS; Windows full regression was still running at checkpoint.
+
+Next PC step after Windows job also succeeds: pull latest branch tip, verify local worktree safety while preserving all untracked files, then run only the new audit_private_v5_uid_parent_contexts_readonly.py against %USERPROFILE%\\Documents\\DIOMIL_PRIVATE. Do not rerun prior ECMA audit, UID audit, interactive 4-group review, VBA casefold comparison, navigation audit, OLE no-edit control, or journal builder. Return only aggregate output. Interpret namespace/role buckets against official MS-XLSX definitions before making any clearance decision. Journal/OLE integration remains separately blocked; acceptance 8/72; privacy and operational acceptance NO.
