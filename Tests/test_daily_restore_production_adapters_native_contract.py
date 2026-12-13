@@ -185,3 +185,22 @@ def test_native_preflight_reports_exact_adapter_and_com_exception():
     assert "NATIVE_PREFLIGHT_FAILURE_ADAPTER=" in source
     assert "NATIVE_PREFLIGHT_FAILURE_REPR=" in source
     assert "NATIVE_PREFLIGHT_FAILURE_EXCEPINFO=" in source
+
+
+def test_daily_statistics_native_preflight_exposes_operation_stage():
+    adapters = inspect.getsource(daily_restore_sheet_adapters.DailyStatisticsRestoreAdapter)
+    assert 'self._preflight_stage = "not_started"' in adapters
+    for stage in (
+        "resolve_preview_worksheet",
+        "resolve_target_worksheet",
+        "check_target_protection",
+        "preview_find_report_extent",
+        "target_find_report_extent",
+        "preview_reject_other_merges",
+        "target_reject_other_merges",
+        "target_shape_signature",
+        "target_listobjects_count",
+    ):
+        assert stage in adapters
+    diagnostic_source = inspect.getsource(diagnostic._preflight_and_instrument_adapter_renderer)
+    assert "NATIVE_PREFLIGHT_FAILURE_OPERATION=" in diagnostic_source
