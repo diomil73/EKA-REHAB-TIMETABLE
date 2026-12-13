@@ -756,3 +756,12 @@ PC native run at `e6072b8fa21d6906d908dc216e44b660ed9e4e52`: focused tests 39 pa
 Corrected synthetic fixture only: `LEDGER_ROW_IMMUTABLE` now expects `RESTORE_DATE_EXCEL_SERIAL`; B2 receives Greek date NumberFormat; ledger column B width is set to 14.0; post-reopen assertions check format and width. Added regression contract test. No production adapter behavior changed; no integrity assertion weakened. Exact HEAD `f7004024a6984ce179ac5939b98e4e5f5d4308da`, Actions run `49133722401`: 4/4 success. Windows full regression 3,780 passed; Ubuntu 3,779 passed, 1 skipped; Windows synthetic safety 233 passed; Ubuntu synthetic safety 233 passed.
 
 Next PC action: guarded fast-forward to the latest branch HEAD (including this checkpoint documentation), run focused tests (`Tests/test_daily_restore_production_adapters_native_contract.py` and `Tests/test_daily_restore_sheet_adapters.py`), then one native diagnostic into a NEW output directory. Preserve prior native output `DIOMIL_RESTORE_PRODUCTION_ADAPTERS_NATIVE_20261213_182130_373`. Production Restore/Apply remains closed.
+
+
+## 2026-12-13 — Renderer-owned DisplayRow correction: all CI GREEN
+
+The PC native run at `2754b9a0dba37bd58777653b5799774d3bacf78b` passed 40 focused tests, all five adapter preflights, and the five-adapter transaction through read-only reopen. It then failed because the diagnostic expected `DAILY_CHANGE_LEDGER!L2` DisplayRow to remain literal 17. Source review of `RefreshDailyChangeLedgerView` confirms column L is renderer-owned derived state: VBA rewrites it to the actual rendered patient row. The assertion was corrected to require a positive numeric DisplayRow, verify that it points to the synthetic patient row, and validate the ledger panel at its dynamically derived rows. No production adapter changed and no immutable assertion was weakened.
+
+Exact code HEAD `bf857e12e7924f2f5dd2ac0039ca50f398b7f9d2`, Actions run `49135288442`: all 4 jobs SUCCESS. Windows full regression: 3,781 passed, 30 warnings. Ubuntu full regression: 3,780 passed, 1 skipped, 27 warnings. Synthetic safety: 233 passed on Windows and 233 passed on Ubuntu.
+
+Next PC action: guarded fast-forward to current branch HEAD, run focused tests (`Tests/test_daily_restore_production_adapters_native_contract.py` and `Tests/test_daily_restore_sheet_adapters.py`), then rerun the native diagnostic into a NEW output directory. Preserve previous output `DIOMIL_RESTORE_PRODUCTION_ADAPTERS_NATIVE_20261213_183512_853`. No production Restore/Apply; wait for native result.
