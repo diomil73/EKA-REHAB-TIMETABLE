@@ -738,3 +738,12 @@ The prior native run at PC HEAD `0acc2264f4f6c7eca7f4c4e839217075d6e500c3` passe
 Updated only the native synthetic fixture to use the Excel-native serials and Greek NumberFormats. Added post-reopen assertions for F2/G2 NumberFormat and included display text in any cell mismatch diagnostics. No production adapter behavior was changed. Exact HEAD `0115ddd240a6ea3690f55238d82aee8a7c73257d`, Actions run `49132616499`: 4/4 success. Windows full regression 3,778 passed; Ubuntu full regression 3,777 passed, 1 skipped; Windows synthetic safety 233 passed; Ubuntu synthetic safety 233 passed.
 
 Next PC action: guarded fast-forward to this exact HEAD, focused tests (`Tests/test_daily_restore_production_adapters_native_contract.py` and `Tests/test_daily_restore_sheet_adapters.py`), then one native diagnostic. Preserve previous native output `DIOMIL_RESTORE_PRODUCTION_ADAPTERS_NATIVE_20261213_180613_524`. Expected outcome: all five adapters pass preflight, commit, save, reopen, immutable A:I serial-value and NumberFormat verification, and restored/rollback checks. Production Restore/Apply remains closed.
+
+
+## 2026-12-13 — Ledger reopen mismatch captured for precise diagnosis
+
+PC rerun at HEAD `5119f3c2894978ce1adc99ac4151d8af48c674b5`: sync GREEN; focused tests 38 passed. Native run `DIOMIL_RESTORE_PRODUCTION_ADAPTERS_NATIVE_20261213_181537_524` passed ledger source fingerprint (820 lines, SHA-256 exact), synthetic template/preview creation, five adapter preflights and transaction execution, then failed after read-only reopen at `Reopened DAILY_CHANGE_LEDGER immutable A:I fields mismatch`. Preserve this output unchanged. Do not infer the differing column and do not weaken the assertion.
+
+Added exact per-cell diagnostics for A:I in `_assert_state`: address, header, expected/actual repr and types, NumberFormat, Text and Formula. Added contract test. Exact diagnostic-code HEAD `3e514aee437c3023869d50b21540790943de17a7`, Actions run `49133114483`: 4/4 success. Windows regression 3,779 passed; Ubuntu 3,778 passed, 1 skipped; synthetic safety 233 passed on each OS.
+
+Next PC action: guarded fast-forward to `3e514aee437c3023869d50b21540790943de17a7`, focused tests, rerun native diagnostic to a NEW output directory. Capture the detailed A:I difference payload. Only then identify whether the renderer, adapter transaction, or Excel serialization is responsible. No production Restore/Apply; preserve all previous outputs.
