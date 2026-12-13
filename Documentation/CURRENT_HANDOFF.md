@@ -3925,3 +3925,12 @@ PC run passed 45 focused tests, all five success-path preflights, five-adapter c
 The three checks share TherapistDailyRestoreAdapter._cell_matches. Snapshot stores both Font.Color and Font.ColorIndex; restore writes resolved Font.Color, and Excel may normalize the redundant palette index. Narrow comparator correction now ignores palette-index drift only when resolved Font.Color remains equal; changed RGB remains a failure. Regression test added. Code commits: `9fef86a0dcc819f4e665265741a37ac465ff7038`, `411dd7796ceb7874c3df5b0d648e49787c34d68d`, import correction `0a15e9bfb0d6f0c0cdbee7f096cf67eed7ef8827`.
 
 CI run 49168969804 is in progress. Wait for all four jobs before another PC native run. If it still fails, add field-level mismatch diagnostics before further behavioral changes. Preserve all outputs. Production Restore/Apply remains closed.
+
+
+## Confirmed rollback issue — Excel Interior.Pattern
+
+Read-only inspection of preserved output pair `DIOMIL_RESTORE_PRODUCTION_ADAPTERS_NATIVE_20261213_235113_762` confirmed the three reported cells (THERAPIST_DAILY!B2, MASTER_SCHEDULE!A1, DAILY_STATISTICS!A1) match in value/formula, number format, alignment, protection, font, and colors. The sole difference: baseline `Interior.Pattern=-4142` (xlNone/no fill), rollback `Interior.Pattern=1` (xlSolid).
+
+Cause: shared _restore_cell assigned Interior.Pattern before Interior.Color and PatternColor; Excel changed no-fill to solid during subsequent color writes. Corrected order: colors first, Pattern last. Regression test asserts COM write order. Commits: `ebce57f129345b201bc0a8535a30e3019af6a735` code; `4b54c41c0c45c00e5b3f61dbe54efa48bd38604f` test.
+
+Workflow lookup currently returned no runs for these commits, so CI is not confirmed yet. Do not run native acceptance until CI green. Then use focused tests and targeted native rollback verification, avoiding an unnecessary broad rerun. Preserve outputs; production Restore/Apply remains closed.
