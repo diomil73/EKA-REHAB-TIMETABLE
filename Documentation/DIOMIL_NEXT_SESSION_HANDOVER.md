@@ -2052,3 +2052,10 @@ Exact HEAD `b2bd4ae0b5ca7665ac0020561f229f3e3ba4369c`, Actions run `49128679881`
 ## Title-merge granular diagnostic — exact-head CI green
 
 Exact HEAD `47d878a0950ec00b9a8f0880da78966abd71cb0e`, workflow `49129671690`: 4/4 success. Windows full regression 3,775 passed; Ubuntu 3,774 passed, 1 skipped; synthetic safety 233 passed on both platforms. Static `_merged_title_is_exact` calling compatibility retained; optional stage callback added. Next PC: safe sync, focused tests, one native diagnostic. Prior native output preserved. Production Restore/Apply closed.
+
+
+## DAILY_STATISTICS MergeArea COM correction — exact-head CI green
+
+At PC HEAD `caed36dcb91d233d58146043289ffa7227345b53`, native diagnostic failed in DAILY_STATISTICS at `preview_title_resolve_merge_area`. Excel `Range.MergeArea` must be requested on a single-cell range. Commit `2baf64a10098572ae768a6f65659515eff5b11b2` changes access to `sheet.Range("A1").MergeArea`, preserving exact acceptance address `A1:C1`; regression contract added in `9c5cfe64c1f27f4d647903ef11ac529016b6b4f3`.
+
+Exact-head Actions run `49130727512`: 4/4 success. Windows full suite 3,775 passed; Ubuntu 3,774 passed, 1 skipped; synthetic safety 233 passed on both OSes. Next PC run: guarded sync to exact head, focused tests, one native diagnostic. Preserve previous outputs. Production Restore/Apply remains closed.
