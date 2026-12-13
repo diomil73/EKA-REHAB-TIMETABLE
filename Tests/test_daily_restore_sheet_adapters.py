@@ -156,3 +156,12 @@ def test_ledger_adapter_rejects_mixed_schema_before_write():
     with pytest.raises(RestoreAdapterPreflightError):
         adapter.preflight()
     assert target.sheets["DAILY_CHANGE_LEDGER"].Cells(2, 10).Value2 == "ACTIVE"
+
+
+def test_ledger_adapter_rejects_preview_target_row_presence_mismatch():
+    source, target, *_ = _ledger_pair(MODERN_LEDGER_HEADERS)
+    del source.sheets["DAILY_CHANGE_LEDGER"].data[(2, 1)]
+    adapter = DailyChangeLedgerRestoreAdapter(source, target, ("CID-1",))
+    with pytest.raises(RestoreAdapterPreflightError, match="row presence differs"):
+        adapter.preflight()
+    assert target.sheets["DAILY_CHANGE_LEDGER"].Cells(2, 10).Value2 == "ACTIVE"
