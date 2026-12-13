@@ -188,7 +188,7 @@ def test_native_preflight_reports_exact_adapter_and_com_exception():
 
 
 def test_daily_statistics_native_preflight_exposes_operation_stage():
-    adapters = inspect.getsource(daily_restore_sheet_adapters.DailyStatisticsRestoreAdapter)
+    adapters = inspect.getsource(diagnostic.DailyStatisticsRestoreAdapter)
     assert 'self._preflight_stage = "not_started"' in adapters
     for stage in (
         "resolve_preview_worksheet",
