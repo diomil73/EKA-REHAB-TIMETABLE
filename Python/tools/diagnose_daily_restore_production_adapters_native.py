@@ -585,7 +585,7 @@ def _assert_state(workbook, *, restored: bool) -> None:
         "FICTIONAL PATIENT",
         "THERAPIST-OLD 08:00",
         "THERAPIST-NEW 09:00",
-        "synthetic replacement reason",
+        "Απουσία θεραπευτή",
         expected_panel_status,
     )
     actual_panel = (
