@@ -221,6 +221,8 @@ def test_modern_a_l_renderer_keeps_schema_marker_and_uses_five_sheet_bridge():
     assert "Private Sub SyncRestoreSheetSet" in transformed
     assert 'Call RunAuthoritativeRestore(" --replacement-id " & QuoteArg(changeId), False)' in transformed
     assert 'Call RunAuthoritativeRestore(args, False)' in transformed
+    assert 'args = args & " --replacement-id " & QuoteArg(changeId)' in transformed
+    assert 'args = args & " --replacement-id " & QuoteArg(Trim$(CStr(ws.Cells(row, 1).Value)))' in transformed
     assert "--change-id" not in transformed
     assert "RunDailyChangeRestore" not in transformed
     assert "ApplyDailyChangeRestorePayload" not in transformed
