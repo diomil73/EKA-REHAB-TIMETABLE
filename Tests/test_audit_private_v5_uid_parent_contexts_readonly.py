@@ -47,7 +47,8 @@ def test_reconciles_only_the_four_reviewed_detector_groups():
     assert result["namespace_counts"]["MSXLSX_04"] == 7
     assert result["namespace_counts"]["SPREADSHEETML_MAIN"] == 14
     assert result["role_counts"]["DATA_VALIDATION"] == 7
-    assert result["role_counts"]["SPREADSHEETML_ELEMENT"] == 14
+    assert result["role_counts"]["SPREADSHEETML_ELEMENT"] == 10
+    assert result["role_counts"]["EXTENSION_CONTAINER"] == 4
 
 
 def test_rejects_fields_outside_the_four_reviewed_groups():
