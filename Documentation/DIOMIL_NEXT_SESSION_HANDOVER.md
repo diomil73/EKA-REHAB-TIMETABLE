@@ -2030,3 +2030,10 @@ Fixed this instrumentation-only scope bug in commit `6347cd47bccfdbb9fc25bb11d8c
 Commit `3cd088da2edc17dd160d1c789ef5c25796e16828` corrects the regression assertion: success wrapper must not reference rollback-loop `failure_sheet`, while the rollback loop and its actual stage remain present. Exact-head Actions run `49126750459` is 4/4 SUCCESS: Windows full suite 3,772 passed; Ubuntu 3,771 passed, 1 skipped; synthetic safety 233 passed on both platforms. Remote HEAD verified.
 
 Next PC action: guarded sync, focused native-contract + sheet-adapter tests, then one native diagnostic. Preserve all prior outputs. Native acceptance still pending; production Restore/Apply closed.
+
+
+## Latest native run — failure isolated to success adapter preflight
+
+At current PC head `415194ec6be2e3cf77d1e406c3974ce999bdbfa4`, 32 focused tests passed and ledger integrity matched (820 lines, SHA256 a06cdda8bdd950557b80925929d8c446f633944936b8b7322db4afbb7b52f6f7). Synthetic templates and workbook pair opened. COM HRESULT -2146827284 occurred during success adapter preflight. Output preserved at `Excel/previews/DIOMIL_RESTORE_PRODUCTION_ADAPTERS_NATIVE_20261213_172836_329`.
+
+Added per-adapter preflight tracing and exception details in commit c6e2af1b462b69d714c6262feda3733240ed0e0f, plus contract test in 171b97a41f48864b2636c93642896d97d7940498. The next native run will identify the exact adapter name before failure. No production checks bypassed or changed. Await CI before next PC test. Native acceptance pending; production Restore/Apply closed.
