@@ -403,9 +403,11 @@ class DailyStatisticsRestoreAdapter:
             stage_callback(f"{label}_title_read_merge_cells")
         if not bool(title.MergeCells):
             return False
+        # Excel's Range.MergeArea is defined for a single-cell range.
+        # Resolve the merged area from the top-left cell, not the multi-cell A1:C1 range.
         if stage_callback is not None:
             stage_callback(f"{label}_title_resolve_merge_area")
-        merge_area = title.MergeArea
+        merge_area = sheet.Range("A1").MergeArea
         if stage_callback is not None:
             stage_callback(f"{label}_title_read_merge_address")
         address = str(merge_area.Address).replace("$", "").upper()
