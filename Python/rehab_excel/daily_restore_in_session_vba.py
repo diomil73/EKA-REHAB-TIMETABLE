@@ -494,11 +494,6 @@ _JSON_STRING_VALUE_BLOCK = r'''Private Function JsonStringValue(ByVal jsonText A
     Next index
     JsonStringValue = value
 End Function
-
-Public Sub RestoreDailyChangeLedgerFromRollback(ByVal rollbackPath As String)
-    Err.Raise vbObjectError + 2921, "RestoreDailyChangeLedgerFromRollback", _
-              "Η χειροκίνητη επαναφορά με αντιγραφή φύλλου είναι απενεργοποιημένη. Χρησιμοποιήστε την επαληθευμένη συναλλαγή πέντε φύλλων."
-End Sub
 '''
 
 
@@ -529,7 +524,34 @@ def build_in_session_modern_ledger_vba(base_code: str) -> str:
     if base_code.count(all_call) != 1:
         raise ValueError("Modern RestoreAll ChangeID argument marker was not found exactly once")
 
-    transformed = base_code[:start] + _IN_SESSION_BLOCK + "\n" + _JSON_STRING_VALUE_BLOCK + "\n" + base_code[end:]
+    rollback_start = base_code.find(
+        "Public Sub RestoreDailyChangeLedgerFromRollback(ByVal rollbackPath As String)"
+    )
+    rollback_helper_start = base_code.find(
+        "Private Sub RestoreOneSheetFromRollback(ByVal rollbackPath As String, ByVal sheetName As String)"
+    )
+    if rollback_start < 0 or rollback_helper_start < 0:
+        raise ValueError("Modern DAILY_INPUT ledger rollback helper markers were not found")
+    rollback_end = base_code.find("End Sub", rollback_start)
+    rollback_helper_end = base_code.find("End Sub", rollback_helper_start)
+    if rollback_end < 0 or rollback_helper_end < 0:
+        raise ValueError("Modern DAILY_INPUT ledger rollback helper endings were not found")
+    ledger_rollback_helpers = (
+        base_code[rollback_start:rollback_end + len("End Sub")]
+        + "\\n\\n"
+        + base_code[rollback_helper_start:rollback_helper_end + len("End Sub")]
+    )
+
+    transformed = (
+        base_code[:start]
+        + _IN_SESSION_BLOCK
+        + "\\n"
+        + _JSON_STRING_VALUE_BLOCK
+        + "\\n"
+        + ledger_rollback_helpers
+        + "\\n"
+        + base_code[end:]
+    )
     transformed = transformed.replace(
         single_call,
         'Call RunAuthoritativeRestore(" --replacement-id " & QuoteArg(changeId), False)',
@@ -553,8 +575,7 @@ def build_in_session_modern_ledger_vba(base_code: str) -> str:
     forbidden = (
         "RunDailyChangeRestore",
         "ApplyDailyChangeRestorePayload",
-        "RestoreOneSheetFromRollback",
-        "ThisWorkbook.Worksheets(sheetName).Cells.Clear",
+        "RestoreDailyChangeTransaction",
         "--change-id",
     )
     leftovers = [marker for marker in forbidden if marker in transformed]
@@ -564,4 +585,6 @@ def build_in_session_modern_ledger_vba(base_code: str) -> str:
         raise ValueError("Modern A:L schema marker was not preserved")
     if "DailyInputJournalApplyEnabled()" not in transformed:
         raise ValueError("Daily Input journal write gate was unexpectedly removed")
+    if "RestoreOneSheetFromRollback rollbackPath, LEDGER_SHEET" not in transformed:
+        raise ValueError("DAILY_INPUT ledger rollback helper was not preserved")
     return transformed
