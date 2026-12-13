@@ -19,6 +19,20 @@ class FakeCell:
         self.sheet, self.row, self.col = sheet, row, col
 
     @property
+    def Column(self):
+        return self.col
+
+    def End(self, direction):
+        if direction != -4159 or self.row != 1:
+            raise AssertionError("Unexpected fake Range.End direction")
+        last = max(
+            (col for (row, col), value in self.sheet.data.items()
+             if row == 1 and value not in (None, "")),
+            default=1,
+        )
+        return FakeCell(self.sheet, 1, last)
+
+    @property
     def Value2(self):
         return self.sheet.data.get((self.row, self.col))
 
