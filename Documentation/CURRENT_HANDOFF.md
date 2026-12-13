@@ -3747,3 +3747,10 @@ A new harness sequencing defect was corrected: production adapter preflight must
 Exact-head CI run 49123967411 for code/test head 74a54e6910edd3b441ed34839010872f6c297da3 is 4/4 SUCCESS: Windows full suite 3,767 passed; Ubuntu full suite 3,766 passed, 1 skipped; both platform synthetic safety suites 233 passed. Each full suite reported 28 warnings.
 
 This does not constitute native Excel COM acceptance. Native five-adapter test remains pending; production Restore/Apply remains prohibited and the VBA Restore gate remains closed. Next PC step: use the guarded instructions in DIOMIL_RESTORE_FIVE_ADAPTER_NATIVE_GATE_20261213.md. Inspect all local state and untracked files, preserve everything, fast-forward only if safe, and execute one fresh timestamped native diagnostic. Do not repeat previous isolated checks.
+
+
+### 2026-12-13 — THERAPIST_DAILY native preflight failure
+
+Latest PC run: Git sync GREEN; ledger source match YES, 820 lines, SHA256 a06cdda8bdd950557b80925929d8c446f633944936b8b7322db4afbb7b52f6f7. Native preflight stopped with `THERAPIST_DAILY owned ledger controls do not match active ledger rows`, before transaction execution. No basis yet to blame production adapter logic.
+
+Added forensic failure output and contract coverage in commits ccde08c258f57e3420996ecf1bf6addf5e7b8f9a and a5ab40c9a92431cd693908b05255e319db24b908. The next failure output will report expected/actual owned control names, ledger row statuses/types/DisplayRows, and full control shape signatures. Keep the preflight strict; do not bypass it. Prior output folder remains preserved. Next PC step: safe sync, run focused contract tests, then one fresh native diagnostic. Native acceptance pending; production Restore gate closed.
