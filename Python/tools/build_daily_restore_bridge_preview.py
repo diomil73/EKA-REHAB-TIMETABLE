@@ -27,6 +27,7 @@ from rehab_excel.daily_restore_in_session_vba import (  # noqa: E402
 )
 from rehab_excel.daily_replacement_facts import (  # noqa: E402
     ACTIVE_STATUS,
+    RESTORED_STATUS,
     read_daily_replacement_fact_rows,
 )
 from rehab_excel.outpatient_schedule_source import read_unified_base_schedule  # noqa: E402
@@ -205,7 +206,7 @@ def _sync_ledger_from_authoritative_facts(workbook, rows) -> None:
                 row[2] = old[0]
             if old[1] not in (None, ""):
                 row[8] = old[1]
-            if row[9] == "RESTORED":
+            if row[9] == RESTORED_STATUS:
                 row[10] = old[2]
         row[11] = None  # DisplayRow is rebuilt by RefreshDailyChangeLedgerView.
 
