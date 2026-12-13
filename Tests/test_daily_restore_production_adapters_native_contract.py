@@ -61,3 +61,31 @@ def test_native_fixture_exercises_replacement_change_type_and_reopened_panel_con
     assert "ForeignActionMustSurvive" in source
     assert "RestoreDailyChangeRow" in source
     assert "Reopened DAILY_STATISTICS report key sequence mismatch" in source
+
+
+def test_native_fixture_instruments_renderer_failures_without_modal_dialogs():
+    source = inspect.getsource(diagnostic._instrument_synthetic_renderer)
+    for stage in (
+        "resolve worksheets",
+        "read ledger extent",
+        "delete owned controls",
+        "clear previous panel",
+        "find last therapist schedule cell",
+        "write panel heading and headers",
+        "write ledger rows and row controls",
+        "create bulk Restore Selected control",
+        "create bulk Restore All control",
+        "set panel column widths",
+    ):
+        assert stage in source
+    assert "DIOMIL_RENDER_STAGE=" in source
+    assert "ORIGINAL_VBA_ERROR=" in source
+    assert "Err.Raise vbObjectError + 2999" in source
+    assert "MsgBox" not in source
+
+
+def test_native_fixture_creates_local_planner_before_master_formula_templates():
+    source = inspect.getsource(diagnostic._add_master_and_planner)
+    assert source.index('planner.Name = "PATIENT_PLANNER"') < source.index(
+        "Win32ComMasterProjectionBackend._canonical_formula_templates(11)"
+    )
