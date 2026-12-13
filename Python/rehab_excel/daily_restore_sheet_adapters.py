@@ -907,10 +907,27 @@ class MasterScheduleRestoreAdapter:
             for column in (14, 16):
                 sentinels.append((row, column, self.target.Cells(row, column).Formula))
         self._sentinels = tuple(sentinels)
+        source_planner = _worksheet(self.source_workbook, "PATIENT_PLANNER")
+        target_planner = _worksheet(self.target_workbook, "PATIENT_PLANNER")
+        source_patient_id_column = _header_column(source_planner, "PatientID")
+        target_patient_id_column = _header_column(target_planner, "PatientID")
+        if source_patient_id_column is None or target_patient_id_column is None:
+            raise RestoreAdapterPreflightError("PATIENT_PLANNER PatientID header is missing")
+        if source_patient_id_column != target_patient_id_column:
+            raise RestoreAdapterPreflightError("PATIENT_PLANNER PatientID column differs between preview and target")
+        for item in self.projection:
+            source_id = _patient_id_text(
+                source_planner.Cells(item.planner_row, source_patient_id_column).Value
+            )
+            target_id = _patient_id_text(
+                target_planner.Cells(item.planner_row, target_patient_id_column).Value
+            )
+            if source_id != item.patient_id or target_id != item.patient_id:
+                raise RestoreAdapterPreflightError(
+                    f"PATIENT_PLANNER row identity mismatch for {item.patient_id!r}"
+                )
+
         if self.total_columns == 13:
-            source_planner = _worksheet(self.source_workbook, "PATIENT_PLANNER")
-            target_planner = _worksheet(self.target_workbook, "PATIENT_PLANNER")
-            patient_id_column = _header_column(target_planner, "PatientID") or 1
             psychology_columns = {
                 key: _header_column(target_planner, header)
                 for key, header in _PSYCHOLOGY_HEADERS.items()
@@ -918,12 +935,6 @@ class MasterScheduleRestoreAdapter:
             if any(value is None for value in psychology_columns.values()):
                 raise RestoreAdapterPreflightError("PATIENT_PLANNER psychology headers are incomplete")
             for item in self.projection:
-                source_id = _patient_id_text(source_planner.Cells(item.planner_row, patient_id_column).Value)
-                target_id = _patient_id_text(target_planner.Cells(item.planner_row, patient_id_column).Value)
-                if source_id != item.patient_id or target_id != item.patient_id:
-                    raise RestoreAdapterPreflightError(
-                        f"PATIENT_PLANNER row identity mismatch for {item.patient_id!r}"
-                    )
                 def display(planner):
                     return _build_psychology_display(
                         planner.Cells(item.planner_row, psychology_columns["time"]).Value,
@@ -1115,6 +1126,7 @@ class TherapistDailyRestoreAdapter:
         self.backend = Win32ComExcelBackend()
         self._panel_snapshot_before_commit: TherapistPanelSnapshot | None = None
         self._transaction_snapshot: TherapistDailySnapshot | None = None
+        self._expected_patch_cells: tuple[tuple[str, CellVisualSnapshot], ...] = ()
 
     @staticmethod
     def _canonical_vba(source: str) -> str:
@@ -1532,11 +1544,29 @@ class TherapistDailyRestoreAdapter:
         keys = [patch.normalized_key() for patch in self.patches]
         if len(keys) != len(set(keys)):
             raise RestoreAdapterPreflightError("THERAPIST_DAILY preview contains duplicate cell patches")
+        expected_patch_cells = []
         for patch in self.patches:
             cell = self.target.Range(patch.cell)
-            if bool(cell.MergeCells):
+            source_cell = self.source.Range(patch.cell)
+            if bool(cell.MergeCells) or bool(source_cell.MergeCells):
                 raise RestoreAdapterPreflightError(
                     f"THERAPIST_DAILY preview patch targets merged cell {patch.cell}"
+                )
+            if bool(cell.HasFormula) or bool(source_cell.HasFormula):
+                raise RestoreAdapterPreflightError(
+                    f"THERAPIST_DAILY preview patch targets formula cell {patch.cell}"
+                )
+            if patch.intent == WriteIntent.VALUE and source_cell.Value2 != patch.value:
+                raise RestoreAdapterPreflightError(
+                    f"THERAPIST_DAILY preview value does not match manifest patch at {patch.cell}"
+                )
+            if patch.intent == WriteIntent.CLEAR and source_cell.Value2 not in (None, ""):
+                raise RestoreAdapterPreflightError(
+                    f"THERAPIST_DAILY preview clear does not match manifest patch at {patch.cell}"
+                )
+            if patch.intent == WriteIntent.PRESENTATION and source_cell.Value2 != cell.Value2:
+                raise RestoreAdapterPreflightError(
+                    f"THERAPIST_DAILY presentation patch unexpectedly changes value at {patch.cell}"
                 )
             panel_start, panel_end = self._panel_bounds()
             if (
@@ -1552,6 +1582,9 @@ class TherapistDailyRestoreAdapter:
                 raise RestoreAdapterPreflightError(
                     f"Unsupported THERAPIST_DAILY patch intent {patch.intent!r}"
                 )
+            expected_patch_cells.append((patch.cell, self._snapshot_cell(source_cell)))
+        self._expected_patch_cells = tuple(expected_patch_cells)
+        self._verify_embedded_renderer(self.source_workbook)
         self._verify_embedded_renderer(self.target_workbook)
         initial_panel = self._snapshot_panel()
         expected_widths = {"A": 8.0, "B": 28.0, "C": 24.0, "D": 24.0, "E": 30.0, "F": 18.0, "G": 21.0}
@@ -1610,15 +1643,12 @@ class TherapistDailyRestoreAdapter:
             self._restore_checkbox_selections(self._panel_snapshot_before_commit)
 
     def verify_committed_state(self) -> None:
-        for patch in self.patches:
-            cell = self.target.Range(patch.cell)
-            if patch.intent == WriteIntent.VALUE and cell.Value2 != patch.value:
+        if not self._expected_patch_cells and self.patches:
+            raise RestoreAdapterPreflightError("THERAPIST_DAILY expected preview patch snapshots are unavailable")
+        for address, expected_snapshot in self._expected_patch_cells:
+            if not self._cell_matches(self.target.Range(address), expected_snapshot):
                 raise RestoreAdapterPreflightError(
-                    f"THERAPIST_DAILY patch value verification failed at {patch.cell}"
-                )
-            if patch.intent == WriteIntent.CLEAR and cell.Value2 not in (None, ""):
-                raise RestoreAdapterPreflightError(
-                    f"THERAPIST_DAILY clear verification failed at {patch.cell}"
+                    f"THERAPIST_DAILY committed cell differs from verified preview at {address}"
                 )
         if self._panel_snapshot_before_commit is None:
             raise RestoreAdapterPreflightError("THERAPIST_DAILY panel snapshot is unavailable")
