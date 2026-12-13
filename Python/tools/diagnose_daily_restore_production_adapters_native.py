@@ -115,9 +115,6 @@ def _add_master_and_planner(workbook):
     )
     for column, header in enumerate(headers, start=1):
         master.Cells(1, column).Value2 = header
-    formulas = Win32ComMasterProjectionBackend._canonical_formula_templates(11)
-    for column, formula in formulas.items():
-        master.Cells(2, column).Formula = formula
     master.Cells(2, 14).Value2 = "N_OUT_OF_SCHEMA_SENTINEL"
     master.Cells(2, 16).Formula = "=7+11"
 
@@ -143,6 +140,12 @@ def _add_master_and_planner(workbook):
     planner.Cells(2, 6).Value2 = "08:00"
     for column in (9, 12, 14, 16, 18, 20):
         planner.Cells(2, column).Value2 = "NO"
+
+    # Create the local source sheet before assigning formulas, otherwise Excel
+    # interprets PATIENT_PLANNER as an external workbook reference.
+    formulas = Win32ComMasterProjectionBackend._canonical_formula_templates(11)
+    for column, formula in formulas.items():
+        master.Cells(2, column).Formula = formula
     return master, planner
 
 
@@ -199,10 +202,62 @@ def _write_manifest(path: Path, preview_path: Path) -> dict[str, Any]:
     return manifest
 
 
+def _instrument_synthetic_renderer(workbook) -> None:
+    """Add diagnostic-only stage reporting to the synthetic VBA renderer."""
+    component = workbook.VBProject.VBComponents.Item("modDailyChangeLedger")
+    code_module = component.CodeModule
+    source = str(code_module.Lines(1, int(code_module.CountOfLines)))
+    start = source.index("Public Sub RefreshDailyChangeLedgerView()")
+    end = source.index("End Sub", start) + len("End Sub")
+    procedure = source[start:end]
+    replacements = (
+        (
+            "    Dim statusText As String, changeType As String\n",
+            "    Dim statusText As String, changeType As String\n"
+            "    Dim renderStage As String, renderErrorNumber As Long, renderErrorDescription As String\n",
+        ),
+        ("    On Error GoTo RenderError\n", "    On Error GoTo RenderError\n    renderStage = \"resolve worksheets\"\n"),
+        ("    lastLedgerRow = wsLedger.Cells(wsLedger.Rows.Count, 1).End(xlUp).Row\n",
+         "    renderStage = \"read ledger extent\"\n    lastLedgerRow = wsLedger.Cells(wsLedger.Rows.Count, 1).End(xlUp).Row\n"),
+        ("    For shapeIndex = wsDaily.Shapes.Count To 1 Step -1\n",
+         "    renderStage = \"delete owned controls\"\n    For shapeIndex = wsDaily.Shapes.Count To 1 Step -1\n"),
+        ("    If previousStartRow > 0 Then\n",
+         "    renderStage = \"clear previous panel\"\n    If previousStartRow > 0 Then\n"),
+        ("    Set lastDataCell = wsDaily.Cells.Find(What:=\"*\", After:=wsDaily.Cells(1, 1), _\n",
+         "    renderStage = \"find last therapist schedule cell\"\n    Set lastDataCell = wsDaily.Cells.Find(What:=\"*\", After:=wsDaily.Cells(1, 1), _\n"),
+        ("    wsDaily.Cells(startRow, 1).Value = \"Αλλαγές ημέρας\"\n",
+         "    renderStage = \"write panel heading and headers\"\n    wsDaily.Cells(startRow, 1).Value = \"Αλλαγές ημέρας\"\n"),
+        ("    displayRow = startRow + 2\n",
+         "    renderStage = \"write ledger rows and row controls\"\n    displayRow = startRow + 2\n"),
+        ("    Set btn = wsDaily.Shapes.AddFormControl(0, wsDaily.Cells(displayRow + 1, 2).Left, wsDaily.Cells(displayRow + 1, 2).Top, 170, 26)\n",
+         "    renderStage = \"create bulk Restore Selected control\"\n    Set btn = wsDaily.Shapes.AddFormControl(0, wsDaily.Cells(displayRow + 1, 2).Left, wsDaily.Cells(displayRow + 1, 2).Top, 170, 26)\n"),
+        ("    Set btn = wsDaily.Shapes.AddFormControl(0, wsDaily.Cells(displayRow + 1, 5).Left, wsDaily.Cells(displayRow + 1, 5).Top, 145, 26)\n",
+         "    renderStage = \"create bulk Restore All control\"\n    Set btn = wsDaily.Shapes.AddFormControl(0, wsDaily.Cells(displayRow + 1, 5).Left, wsDaily.Cells(displayRow + 1, 5).Top, 145, 26)\n"),
+        ("    wsDaily.Columns(\"A\").ColumnWidth = 8\n",
+         "    renderStage = \"set panel column widths\"\n    wsDaily.Columns(\"A\").ColumnWidth = 8\n"),
+        ("RenderError:\n    MsgBox \"Δεν ήταν δυνατή η εμφάνιση της λίστας αλλαγών: \" & Err.Description, vbExclamation, \"Αλλαγές ημέρας\"\nEnd Sub",
+         "RenderError:\n"
+         "    renderErrorNumber = Err.Number\n"
+         "    renderErrorDescription = Err.Description\n"
+         "    Err.Clear\n"
+         "    Err.Raise vbObjectError + 2999, \"RefreshDailyChangeLedgerView\", _\n"
+         "        \"DIOMIL_RENDER_STAGE=\" & renderStage & \"; ORIGINAL_VBA_ERROR=\" & CStr(renderErrorNumber) & \"; \" & renderErrorDescription\n"
+         "End Sub"),
+    )
+    for old_text, new_text in replacements:
+        if old_text not in procedure:
+            raise RuntimeError(f"Synthetic renderer instrumentation anchor missing: {old_text[:80]!r}")
+        procedure = procedure.replace(old_text, new_text, 1)
+    instrumented = source[:start] + procedure + source[end:]
+    code_module.DeleteLines(1, int(code_module.CountOfLines))
+    code_module.AddFromString(instrumented)
+
+
 def _create_template(excel, output: Path) -> Path:
     template_path = output / "FICTIONAL_RESTORE_TEMPLATE.xlsm"
     workbook, daily, ledger = _make_workbook(excel, template_path)
     try:
+        _instrument_synthetic_renderer(workbook)
         _add_daily_input_stub(workbook)
         facts = _add_facts_sheet(workbook)
         _add_master_and_planner(workbook)
