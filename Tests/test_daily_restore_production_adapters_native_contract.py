@@ -177,3 +177,11 @@ def test_success_path_native_stage_does_not_reference_rollback_loop_variable():
     assert "failure_sheet" not in success_wrapper
     assert "for failure_sheet in RESTORE_SHEET_ORDER:" in source
     assert 'native_stage = f"open_rollback_pair_{failure_sheet}"' in source
+
+
+def test_native_preflight_reports_exact_adapter_and_com_exception():
+    source = inspect.getsource(diagnostic._preflight_and_instrument_adapter_renderer)
+    assert "NATIVE_PREFLIGHT_ADAPTER=" in source
+    assert "NATIVE_PREFLIGHT_FAILURE_ADAPTER=" in source
+    assert "NATIVE_PREFLIGHT_FAILURE_REPR=" in source
+    assert "NATIVE_PREFLIGHT_FAILURE_EXCEPINFO=" in source
