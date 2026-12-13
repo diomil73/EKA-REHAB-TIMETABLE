@@ -518,11 +518,14 @@ def build_in_session_modern_ledger_vba(base_code: str) -> str:
 
     single_call = 'RunDailyChangeRestore " --change-id " & QuoteArg(changeId)'
     selected_call = "RunDailyChangeRestore args"
+    selected_id_call = 'args = args & " --change-id " & QuoteArg(changeId)'
     all_call = 'args = args & " --change-id " & QuoteArg(Trim$(CStr(wsLedger.Cells(row, 1).Value)))'
     if base_code.count(single_call) != 1:
         raise ValueError("Modern single-row Restore button marker was not found exactly once")
     if base_code.count(selected_call) != 2:
         raise ValueError("Modern selected/all Restore button markers were not found exactly twice")
+    if base_code.count(selected_id_call) != 1:
+        raise ValueError("Modern selected Restore ChangeID argument marker was not found exactly once")
     if base_code.count(all_call) != 1:
         raise ValueError("Modern RestoreAll ChangeID argument marker was not found exactly once")
 
@@ -532,7 +535,16 @@ def build_in_session_modern_ledger_vba(base_code: str) -> str:
         'Call RunAuthoritativeRestore(" --replacement-id " & QuoteArg(changeId), False)',
         1,
     )
-    transformed = transformed.replace(all_call, all_call.replace("--change-id", "--replacement-id"), 1)
+    transformed = transformed.replace(
+        selected_id_call,
+        selected_id_call.replace("--change-id", "--replacement-id"),
+        1,
+    )
+    transformed = transformed.replace(
+        all_call,
+        all_call.replace("--change-id", "--replacement-id"),
+        1,
+    )
     transformed = transformed.replace(
         selected_call,
         "Call RunAuthoritativeRestore(args, False)",
