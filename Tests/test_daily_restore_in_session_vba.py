@@ -1,7 +1,11 @@
 import pytest
 
 from rehab_excel.daily_change_ledger_vba import VBA_CODE
-from rehab_excel.daily_restore_in_session_vba import build_in_session_ledger_vba
+from rehab_excel.daily_restore_in_session_vba import (
+    build_in_session_ledger_vba,
+    build_in_session_modern_ledger_vba,
+)
+from rehab_excel.daily_change_ledger_in_place_vba import VBA_CODE as MODERN_LEDGER_VBA_CODE
 
 
 def test_transformer_replaces_close_reopen_bridge_with_in_session_apply():
@@ -207,3 +211,25 @@ def test_restore_scripts_resolve_when_private_demo_is_outside_repository():
     assert 'ResolveProjectPythonScript("Python\\tools\\restore_daily_replacement_facts.py")' in transformed
     assert 'ResolveProjectPythonScript("Python\\tools\\sync_daily_restore_transaction_in_session.py")' in transformed
     assert 'fileSystem.GetAbsolutePathName(candidate)' in transformed
+
+
+def test_modern_a_l_renderer_keeps_schema_marker_and_uses_five_sheet_bridge():
+    transformed = build_in_session_modern_ledger_vba(MODERN_LEDGER_VBA_CODE)
+
+    assert 'DailyChangeLedgerSchemaVersion = "MODERN_A_L"' in transformed
+    assert "Private Function RunAuthoritativeRestore" in transformed
+    assert "Private Sub SyncRestoreSheetSet" in transformed
+    assert 'Call RunAuthoritativeRestore(" --replacement-id " & QuoteArg(changeId), False)' in transformed
+    assert 'Call RunAuthoritativeRestore(args, False)' in transformed
+    assert "--change-id" not in transformed
+    assert "RunDailyChangeRestore" not in transformed
+    assert "ApplyDailyChangeRestorePayload" not in transformed
+    assert "RestoreOneSheetFromRollback" not in transformed
+    assert "DailyInputJournalApplyEnabled()" in transformed
+    assert "Public Sub RestoreDailyChangeLedgerFromRollback" in transformed
+    assert "Manual sheet rollback is disabled" not in transformed  # Greek safety message is localized.
+
+
+def test_modern_a_l_transformer_fails_closed_when_restore_markers_are_missing():
+    with pytest.raises(ValueError, match="Modern A:L Restore executor markers"):
+        build_in_session_modern_ledger_vba("Option Explicit")
