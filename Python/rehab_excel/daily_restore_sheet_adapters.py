@@ -798,6 +798,31 @@ class MasterScheduleRestoreAdapter:
                 "MASTER_SCHEDULE projection contains duplicate PatientID"
             )
 
+    @staticmethod
+    def _validate_planner_identity(source_workbook, target_workbook, projection):
+        source_planner = _worksheet(source_workbook, "PATIENT_PLANNER")
+        target_planner = _worksheet(target_workbook, "PATIENT_PLANNER")
+        source_patient_id_column = _header_column(source_planner, "PatientID")
+        target_patient_id_column = _header_column(target_planner, "PatientID")
+        if source_patient_id_column is None or target_patient_id_column is None:
+            raise RestoreAdapterPreflightError("PATIENT_PLANNER PatientID header is missing")
+        if source_patient_id_column != target_patient_id_column:
+            raise RestoreAdapterPreflightError(
+                "PATIENT_PLANNER PatientID column differs between preview and target"
+            )
+        for item in projection:
+            source_id = _patient_id_text(
+                source_planner.Cells(item.planner_row, source_patient_id_column).Value
+            )
+            target_id = _patient_id_text(
+                target_planner.Cells(item.planner_row, target_patient_id_column).Value
+            )
+            if source_id != item.patient_id or target_id != item.patient_id:
+                raise RestoreAdapterPreflightError(
+                    f"PATIENT_PLANNER row identity mismatch for {item.patient_id!r}"
+                )
+        return source_planner, target_planner
+
     def _verify_projection_on_sheet(self, sheet, clear_last_row: int | None = None) -> None:
         for item in self.projection:
             for column, template in self._templates.items():
@@ -907,26 +932,11 @@ class MasterScheduleRestoreAdapter:
             for column in (14, 16):
                 sentinels.append((row, column, self.target.Cells(row, column).Formula))
         self._sentinels = tuple(sentinels)
-        source_planner = _worksheet(self.source_workbook, "PATIENT_PLANNER")
-        target_planner = _worksheet(self.target_workbook, "PATIENT_PLANNER")
-        source_patient_id_column = _header_column(source_planner, "PatientID")
-        target_patient_id_column = _header_column(target_planner, "PatientID")
-        if source_patient_id_column is None or target_patient_id_column is None:
-            raise RestoreAdapterPreflightError("PATIENT_PLANNER PatientID header is missing")
-        if source_patient_id_column != target_patient_id_column:
-            raise RestoreAdapterPreflightError("PATIENT_PLANNER PatientID column differs between preview and target")
-        for item in self.projection:
-            source_id = _patient_id_text(
-                source_planner.Cells(item.planner_row, source_patient_id_column).Value
-            )
-            target_id = _patient_id_text(
-                target_planner.Cells(item.planner_row, target_patient_id_column).Value
-            )
-            if source_id != item.patient_id or target_id != item.patient_id:
-                raise RestoreAdapterPreflightError(
-                    f"PATIENT_PLANNER row identity mismatch for {item.patient_id!r}"
-                )
-
+        source_planner, target_planner = self._validate_planner_identity(
+            self.source_workbook,
+            self.target_workbook,
+            self.projection,
+        )
         if self.total_columns == 13:
             psychology_columns = {
                 key: _header_column(target_planner, header)
