@@ -629,6 +629,7 @@ def diagnose(output_dir: Path) -> int:
     output.mkdir(parents=True, exist_ok=False)
     excel = None
     target = preview = reopened = template_workbook = None
+    native_stage = "dispatch_excel"
     try:
         excel = win32com.client.DispatchEx("Excel.Application")
         excel.Visible = False
@@ -637,8 +638,12 @@ def diagnose(output_dir: Path) -> int:
         excel.EnableEvents = False
         excel.AutomationSecurity = 1  # Synthetic workbook contains only reviewed fixture code.
 
+        native_stage = "create_synthetic_template"
+        print(f"NATIVE_STAGE={native_stage}", flush=True)
         template_path = _create_template(excel, output)
         template_hash = _sha256(template_path)
+        native_stage = "create_readonly_preview_template"
+        print(f"NATIVE_STAGE={native_stage}", flush=True)
         preview_template = output / "FICTIONAL_RESTORE_PREVIEW_TEMPLATE.xlsm"
         _create_preview(excel, template_path, preview_template)
         preview_template_hash = _sha256(preview_template)
@@ -650,10 +655,14 @@ def diagnose(output_dir: Path) -> int:
         shutil.copy2(preview_template, success_preview)
         success_manifest = _write_case_manifest(output, "SUCCESS", success_preview)
         success_response = output / "SUCCESS_RESPONSE.json"
+        native_stage = "open_success_workbook_pair"
+        print(f"NATIVE_STAGE={native_stage}", flush=True)
         target, preview = _open_pair(excel, success_target, success_preview)
         original_bridge_executor = in_session_bridge.execute_restore_transaction
 
         def instrument_after_bridge_preflight(adapters, *, save_workbook):
+            native_stage = f"preflight_rollback_adapters_{failure_sheet}"
+            print(f"NATIVE_STAGE={native_stage}", flush=True)
             original_preflights = _preflight_and_instrument_adapter_renderer(adapters)
             try:
                 return original_bridge_executor(adapters, save_workbook=save_workbook)
@@ -661,6 +670,8 @@ def diagnose(output_dir: Path) -> int:
                 for name, preflight in original_preflights.items():
                     adapters[name].preflight = preflight
 
+        native_stage = "execute_five_adapter_success_transaction"
+        print(f"NATIVE_STAGE={native_stage}", flush=True)
         in_session_bridge.execute_restore_transaction = instrument_after_bridge_preflight
         try:
             success = run_in_session_restore(
@@ -681,6 +692,8 @@ def diagnose(output_dir: Path) -> int:
         target = preview = None
 
         excel.AutomationSecurity = 3  # Read-only verification does not need macros.
+        native_stage = "reopen_success_workbook_readonly"
+        print(f"NATIVE_STAGE={native_stage}", flush=True)
         reopened = excel.Workbooks.Open(str(success_target), UpdateLinks=0, ReadOnly=True)
         _assert_state(reopened, restored=True)
         reopened.Close(SaveChanges=False)
@@ -696,6 +709,8 @@ def diagnose(output_dir: Path) -> int:
             shutil.copy2(template_path, case_target)
             shutil.copy2(preview_template, case_preview)
             case_manifest = _write_case_manifest(output, case_name, case_preview)
+            native_stage = f"open_rollback_pair_{failure_sheet}"
+            print(f"NATIVE_STAGE={native_stage}", flush=True)
             target, preview = _open_pair(excel, case_target, case_preview)
             manifest = load_transaction_manifest(case_manifest)
             replacement_ids, projection, therapist_plan = build_transaction_inputs(case_preview, manifest)
@@ -713,6 +728,8 @@ def diagnose(output_dir: Path) -> int:
                 for name, adapter in adapters.items()
             }
             try:
+                native_stage = f"execute_rollback_{failure_sheet}"
+                print(f"NATIVE_STAGE={native_stage}", flush=True)
                 execute_restore_transaction(
                     wrapped,
                     save_workbook=lambda: target.Save(),
@@ -732,6 +749,8 @@ def diagnose(output_dir: Path) -> int:
             _close_pair(target, preview)
             target = preview = None
             excel.AutomationSecurity = 3
+            native_stage = f"reopen_rollback_{failure_sheet}_readonly"
+            print(f"NATIVE_STAGE={native_stage}", flush=True)
             reopened = excel.Workbooks.Open(str(case_target), UpdateLinks=0, ReadOnly=True)
             _assert_state(reopened, restored=False)
             reopened.Close(SaveChanges=False)
@@ -758,6 +777,15 @@ def diagnose(output_dir: Path) -> int:
         print("VBA_RESTORE_GATE_REMAINS_CLOSED=YES")
         print(f"NATIVE_OUTPUT={output}")
         return 0
+    except Exception as exc:
+        print(f"NATIVE_FAILURE_STAGE={native_stage}", flush=True)
+        print(f"NATIVE_FAILURE_EXCEPTION_TYPE={type(exc).__name__}", flush=True)
+        print(f"NATIVE_FAILURE_EXCEPTION_REPR={exc!r}", flush=True)
+        if hasattr(exc, "args"):
+            print(f"NATIVE_FAILURE_EXCEPTION_ARGS={exc.args!r}", flush=True)
+        if hasattr(exc, "excepinfo"):
+            print(f"NATIVE_FAILURE_COM_EXCEPINFO={getattr(exc, 'excepinfo', None)!r}", flush=True)
+        raise
     finally:
         if reopened is not None:
             try:
