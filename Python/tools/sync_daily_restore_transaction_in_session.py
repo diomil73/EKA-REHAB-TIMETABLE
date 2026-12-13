@@ -168,21 +168,23 @@ def run_in_session_restore(
     manifest_path: str | Path,
     excel_hwnd: int,
     response_path: str | Path | None = None,
+    application=None,
 ) -> dict[str, Any]:
     manifest = load_transaction_manifest(manifest_path)
     replacement_ids, projection, therapist_plan = build_transaction_inputs(preview_path, manifest)
 
-    try:
-        import win32com.client  # type: ignore[import-not-found]
-    except ImportError as exc:
-        raise InSessionRestoreBridgeError("pywin32 is required for in-session Restore") from exc
+    if application is None:
+        try:
+            import win32com.client  # type: ignore[import-not-found]
+        except ImportError as exc:
+            raise InSessionRestoreBridgeError("pywin32 is required for in-session Restore") from exc
 
-    try:
-        application = win32com.client.GetActiveObject("Excel.Application")
-    except Exception as exc:
-        raise InSessionRestoreBridgeError(
-            "Could not attach to the already-running Excel application; no workbook was opened"
-        ) from exc
+        try:
+            application = win32com.client.GetActiveObject("Excel.Application")
+        except Exception as exc:
+            raise InSessionRestoreBridgeError(
+                "Could not attach to the already-running Excel application; no workbook was opened"
+            ) from exc
 
     validate_excel_instance(application, excel_hwnd)
     target_workbook = find_open_workbook(application, target_path)
