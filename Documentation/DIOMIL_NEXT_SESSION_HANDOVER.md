@@ -1958,3 +1958,20 @@ Next PC action: inspect and preserve the local worktree before any pull. Verify 
 Then run exactly one fresh native diagnostic using the corrected branch source and a NEW timestamped output folder. Do not reuse prior synthetic outputs and do not repeat the separate ledger marker/schema test. Preserve the complete output if it fails.
 
 Native five-adapter acceptance remains PENDING. Production Restore gate remains CLOSED. CI-GREEN is not native Excel COM acceptance.
+
+
+## 2026-12-13 — Latest five-adapter native diagnostic harness correction; CI GREEN
+
+The previous native run stopped in setup because diagnostic instrumentation ran before the actual five-adapter production preflight. Corrected this sequencing in commits 7e61525b9e656029c38d1b99ff4a0fe87c52263f and 74a54e6910edd3b441ed34839010872f6c297da3.
+
+The diagnostic now completes all five real adapter preflights first, instruments only the synthetic writable target workbook (not the read-only preview), temporarily suppresses only redundant preflight calls during the transaction, and restores the original methods in finally. This is test-harness-only instrumentation.
+
+Exact-head GitHub Actions run 49123967411 for 74a54e6910edd3b441ed34839010872f6c297da3 completed 4/4 SUCCESS:
+- Windows full regression: 3,767 passed, 28 warnings.
+- Ubuntu full regression: 3,766 passed, 1 skipped, 28 warnings.
+- Windows synthetic safety: 233 passed.
+- Ubuntu synthetic safety: 233 passed.
+
+Next PC-only action: inspect local branch, full HEAD, tracked diff, and all untracked files. Preserve all untracked historical logs, Forensic_Backups, Preview, and synthetic workbooks. Do not reset, clean, stash, checkout, bulk-add, or assume a clean worktree. Only fast-forward if the expected branch/base, tracked cleanliness, and no collisions with the two changed source/test paths are confirmed. Then run one fresh native diagnostic in a new timestamped output folder. Do not repeat the ledger source test or previous isolated tests.
+
+Native five-adapter acceptance remains PENDING. VBA Restore operational gate remains CLOSED. CI-GREEN is not native Excel COM acceptance.
