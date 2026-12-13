@@ -57,6 +57,8 @@ from tools.sync_daily_restore_transaction_in_session import (  # noqa: E402
 REPLACEMENT_ID = "RID-SYNTH-RESTORE-001"
 PATIENT_ID = "P-SYNTH-001"
 RESTORE_DATE = "2026-12-13"
+RESTORE_DATE_EXCEL_SERIAL = 46369.0
+RESTORE_TIME_EXCEL_SERIAL = 0.375
 RESTORE_TIMESTAMP = "2026-12-13T14:00:00"
 FACT_ROW = (
     REPLACEMENT_ID,
@@ -64,8 +66,8 @@ FACT_ROW = (
     PATIENT_ID,
     "THERAPIST-OLD",
     "THERAPIST-NEW",
-    RESTORE_DATE,
-    "09:00",
+    RESTORE_DATE_EXCEL_SERIAL,
+    RESTORE_TIME_EXCEL_SERIAL,
     "temporary replacement",
     "PHYSIO",
 )
@@ -152,6 +154,10 @@ def _add_facts_sheet(workbook):
         sheet.Cells(1, column).Value2 = header
     for column, value in enumerate(FACT_ROW + (ACTIVE_STATUS,), start=1):
         sheet.Cells(2, column).Value2 = value
+    # Match the real Excel storage contract: dates and times are numeric
+    # Value2 serials; NumberFormat controls their displayed Greek text.
+    sheet.Cells(2, 6).NumberFormat = "η/μ/εεεε"
+    sheet.Cells(2, 7).NumberFormat = "ω:λλ"
     sheet.Visible = 2  # xlSheetVeryHidden
     return sheet
 
