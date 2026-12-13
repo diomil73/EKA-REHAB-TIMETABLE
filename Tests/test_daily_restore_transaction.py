@@ -18,6 +18,7 @@ class FakeSheet:
     fail_preflight: bool = False
     fail_snapshot: bool = False
     fail_release: bool = False
+    fail_finalize: bool = False
     fail_commit: bool = False
     fail_verify: bool = False
     fail_rollback: bool = False
@@ -59,6 +60,11 @@ class FakeSheet:
         self.value = snapshot
         if self.fail_rollback:
             raise RuntimeError("rollback failed")
+
+    def finalize_rollback(self, snapshot):
+        self._event("finalize_rollback")
+        if self.fail_finalize:
+            raise RuntimeError("finalize failed")
 
     def verify_restored_snapshot(self, snapshot):
         self._event("verify_rollback")
@@ -168,3 +174,17 @@ def test_success_reports_snapshot_release_failure_without_claiming_rollback():
     assert receipt.snapshot_cleanup_errors == (
         "MASTER_SCHEDULE: snapshot release failed: release failed",
     )
+
+
+
+def test_dependent_projection_finalizes_after_all_sheet_rollbacks_before_verification():
+    adapters, events = _adapters(
+        THERAPIST_DAILY={"fail_commit": True}
+    )
+    with pytest.raises(RestoreTransactionError, match="rollback verified"):
+        execute_restore_transaction(adapters)
+    last_restore = max(i for i, event in enumerate(events) if event.endswith(":rollback"))
+    finalize = events.index("THERAPIST_DAILY:finalize_rollback")
+    first_verify = min(i for i, event in enumerate(events) if event.endswith(":verify_rollback"))
+    assert finalize > last_restore
+    assert finalize < first_verify
