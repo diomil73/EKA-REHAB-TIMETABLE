@@ -305,3 +305,14 @@ def test_reopened_daily_statistics_accepts_excel_numeric_int_float_equivalence()
     assert '"display_text": str(cell.Text)' in source
     assert "str(statistics.Cells(row, 3).Value2)" not in source
     assert "C4:C13 numeric values mismatch" in source
+
+
+def test_reopened_bulk_restore_controls_follow_renderer_display_row():
+    source = inspect.getsource(diagnostic._assert_state)
+    adapter_source = inspect.getsource(diagnostic.TherapistDailyRestoreAdapter)
+    assert "expected_bulk_control_row = display_row + 2" in source
+    assert "actual_bulk_control_row != expected_bulk_control_row" in source
+    assert '"display_row": display_row' in source
+    assert '"address": str(daily.Shapes.Item(shape_name).TopLeftCell.Address)' in source
+    assert "TopLeftCell.Row) != 19" not in source
+    assert "bulk_row = max(display_rows) + 2" in adapter_source
