@@ -126,3 +126,8 @@ def test_preview_removes_only_obsolete_refresh_form_button_surgically():
     assert 'caption == "ανανέωση".casefold()' in source
     assert 'macro == "refreshall"' in source
     assert "button.Delete()" in source
+
+
+def test_legacy_ledger_renderer_exposes_exact_schema_identity():
+    assert 'Public Function DailyChangeLedgerSchemaVersion() As String' in VBA_CODE
+    assert 'DailyChangeLedgerSchemaVersion = "LEGACY_A_S"' in VBA_CODE
