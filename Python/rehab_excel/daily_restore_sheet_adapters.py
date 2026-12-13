@@ -1291,15 +1291,48 @@ class TherapistDailyRestoreAdapter:
             expected_status = "Επαναφέρθηκε" if status == "RESTORED" else "Ενεργή αλλαγή"
             if str(_value(self.target, panel_row, 6) or "") != expected_status:
                 raise RestoreAdapterPreflightError(f"THERAPIST_DAILY panel status mismatch at row {panel_row}")
-            if status == "ACTIVE" and change_type not in self._SUPPORTED_RESTORE_TYPES:
-                if str(_value(self.target, panel_row, 7) or "") != "Επαναφορά σύντομα":
-                    raise RestoreAdapterPreflightError(
-                        f"THERAPIST_DAILY pending-action label mismatch at row {panel_row}"
-                    )
-            if status == "RESTORED" and _value(self.target, panel_row, 7) not in (None, ""):
+            if _value(self.target, panel_row, 1) not in (None, ""):
                 raise RestoreAdapterPreflightError(
-                    f"THERAPIST_DAILY restored row unexpectedly has an action at row {panel_row}"
+                    f"THERAPIST_DAILY panel row has unexpected cell content in checkbox column at row {panel_row}"
                 )
+            expected_action_label = (
+                "Επαναφορά σύντομα"
+                if status == "ACTIVE" and change_type not in self._SUPPORTED_RESTORE_TYPES
+                else None
+            )
+            if _value(self.target, panel_row, 7) not in (expected_action_label, None, ""):
+                raise RestoreAdapterPreflightError(
+                    f"THERAPIST_DAILY panel action cell mismatch at row {panel_row}"
+                )
+            if expected_action_label is not None and str(_value(self.target, panel_row, 7)) != expected_action_label:
+                raise RestoreAdapterPreflightError(
+                    f"THERAPIST_DAILY pending-action label mismatch at row {panel_row}"
+                )
+
+        # The renderer clears the previous A:G panel block and appends the new
+        # block after the last non-panel value. Refuse a non-terminal panel or
+        # unrelated values inside its clear extent: rollback must rebuild the
+        # exact same anchor without erasing any foreign content.
+        for row in (start, start + 1, max(display_rows) + 1, max(display_rows) + 2):
+            allowed = {1} if row == start else ({1, 2, 3, 4, 5, 6, 7} if row == start + 1 else set())
+            for column in range(1, 8):
+                if column not in allowed and _value(self.target, row, column) not in (None, ""):
+                    raise RestoreAdapterPreflightError(
+                        f"THERAPIST_DAILY ledger panel clear extent contains foreign data at {row},{column}"
+                    )
+        last_data = self.target.Cells.Find(
+            What="*",
+            After=self.target.Cells(1, 1),
+            LookIn=-4123,
+            LookAt=2,
+            SearchOrder=1,
+            SearchDirection=2,
+            MatchCase=False,
+        )
+        if last_data is not None and int(last_data.Row) > max(display_rows) + 2:
+            raise RestoreAdapterPreflightError(
+                "THERAPIST_DAILY ledger panel is not terminal; refresh would move it and rollback could not restore its anchor"
+            )
 
         current_shapes = self._shape_signature(self.target)
         owned = {str(item[0]): item for item in current_shapes if self._is_owned_shape(item)}
