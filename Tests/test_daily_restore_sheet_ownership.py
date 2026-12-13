@@ -63,3 +63,10 @@ def test_statistics_contract_is_limited_to_report_columns_a_to_c():
 def test_unknown_sheet_is_rejected_closed():
     with pytest.raises(KeyError, match="Unknown Restore sheet"):
         get_restore_sheet_ownership("PATIENTS")
+
+
+def test_all_isolated_native_probes_are_recorded_green_without_authorizing_integrated_writes():
+    for contract in RESTORE_SHEET_OWNERSHIP:
+        assert contract.schema_status.startswith("NATIVE_GREEN")
+        assert contract.write_status.startswith("BLOCKED_")
+        assert "integrated" in contract.notes.casefold() or contract.sheet_name == "DAILY_CHANGE_LEDGER"
