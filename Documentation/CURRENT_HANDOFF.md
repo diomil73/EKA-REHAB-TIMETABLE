@@ -3785,3 +3785,8 @@ Native run at d64270eb3b9c0a12dd3c87ad14a0fd1da65e4926 passed 31 focused tests a
 ### Exact-head CI result, 2026-12-13
 
 Commit `3cd088da2edc17dd160d1c789ef5c25796e16828` corrected the over-specific assertion in the diagnostic instrumentation contract test. Exact-head workflow run `49126750459`: 4/4 jobs SUCCESS. Windows full regression 3,772 passed; Ubuntu 3,771 passed, 1 skipped; Windows and Ubuntu synthetic safety 233 passed each. Native rerun can proceed after guarded PC sync and focused tests. Native acceptance pending; production Restore/Apply remains closed.
+
+
+### 2026-12-13 — Per-adapter preflight tracing
+
+Latest native output: `DIOMIL_RESTORE_PRODUCTION_ADAPTERS_NATIVE_20261213_172836_329`. 32 focused tests passed, ledger exact match, fixture and preview creation and workbook opening succeeded; COM error -2146827284 occurred inside success adapter preflight. Added exact per-adapter tracing in c6e2af1b462b69d714c6262feda3733240ed0e0f and contract coverage in 171b97a41f48864b2636c93642896d97d7940498. Await exact-head CI before next PC run. Preserve prior outputs; production Restore/Apply remains closed.
