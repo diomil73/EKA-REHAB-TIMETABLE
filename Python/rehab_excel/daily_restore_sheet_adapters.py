@@ -986,15 +986,29 @@ class CellVisualSnapshot:
     formula: object
     has_formula: bool
     value: object
+    number_format: object
     wrap_text: object
+    horizontal_alignment: object
+    vertical_alignment: object
+    orientation: object
+    shrink_to_fit: object
+    indent_level: object
+    reading_order: object
+    locked: object
+    formula_hidden: object
+    font_name: object
     font_size: object
+    font_bold: object
+    font_underline: object
     font_strikethrough: object
     font_italic: object
     font_color: object
+    font_color_index: object
     interior_pattern: object
     interior_color: object
+    interior_pattern_color: object
     borders: tuple[tuple[int, object, object, object], ...]
-    character_fonts: tuple[tuple[object, object, object], ...]
+    character_fonts: tuple[tuple[object, object, object, object], ...]
 
 
 @dataclass(frozen=True)
@@ -1095,6 +1109,7 @@ class TherapistDailyRestoreAdapter:
                     font.Strikethrough,
                     font.Italic,
                     font.Color,
+                    font.Bold,
                 ))
         borders = []
         for edge in (7, 8, 9, 10):
@@ -1104,13 +1119,27 @@ class TherapistDailyRestoreAdapter:
             formula=cell.Formula,
             has_formula=bool(cell.HasFormula),
             value=value,
+            number_format=cell.NumberFormat,
             wrap_text=cell.WrapText,
+            horizontal_alignment=cell.HorizontalAlignment,
+            vertical_alignment=cell.VerticalAlignment,
+            orientation=cell.Orientation,
+            shrink_to_fit=cell.ShrinkToFit,
+            indent_level=cell.IndentLevel,
+            reading_order=cell.ReadingOrder,
+            locked=cell.Locked,
+            formula_hidden=cell.FormulaHidden,
+            font_name=cell.Font.Name,
             font_size=cell.Font.Size,
+            font_bold=cell.Font.Bold,
+            font_underline=cell.Font.Underline,
             font_strikethrough=cell.Font.Strikethrough,
             font_italic=cell.Font.Italic,
             font_color=cell.Font.Color,
+            font_color_index=cell.Font.ColorIndex,
             interior_pattern=cell.Interior.Pattern,
             interior_color=cell.Interior.Color,
+            interior_pattern_color=cell.Interior.PatternColor,
             borders=tuple(borders),
             character_fonts=tuple(char_fonts),
         )
@@ -1121,24 +1150,51 @@ class TherapistDailyRestoreAdapter:
             cell.Formula = snapshot.formula
         else:
             cell.Value2 = snapshot.value
+        cell.NumberFormat = snapshot.number_format
         cell.WrapText = snapshot.wrap_text
-        cell.Font.Size = snapshot.font_size
-        cell.Font.Strikethrough = snapshot.font_strikethrough
-        cell.Font.Italic = snapshot.font_italic
-        cell.Font.Color = snapshot.font_color
+        cell.HorizontalAlignment = snapshot.horizontal_alignment
+        cell.VerticalAlignment = snapshot.vertical_alignment
+        cell.Orientation = snapshot.orientation
+        cell.ShrinkToFit = snapshot.shrink_to_fit
+        cell.IndentLevel = snapshot.indent_level
+        cell.ReadingOrder = snapshot.reading_order
+        cell.Locked = snapshot.locked
+        cell.FormulaHidden = snapshot.formula_hidden
+        if snapshot.font_name is not None:
+            cell.Font.Name = snapshot.font_name
+        if snapshot.font_size is not None:
+            cell.Font.Size = snapshot.font_size
+        if snapshot.font_bold is not None:
+            cell.Font.Bold = snapshot.font_bold
+        if snapshot.font_underline is not None:
+            cell.Font.Underline = snapshot.font_underline
+        if snapshot.font_strikethrough is not None:
+            cell.Font.Strikethrough = snapshot.font_strikethrough
+        if snapshot.font_italic is not None:
+            cell.Font.Italic = snapshot.font_italic
+        if snapshot.font_color is not None:
+            cell.Font.Color = snapshot.font_color
+        if snapshot.font_color_index is not None:
+            cell.Font.ColorIndex = snapshot.font_color_index
         cell.Interior.Pattern = snapshot.interior_pattern
-        cell.Interior.Color = snapshot.interior_color
+        if snapshot.interior_color is not None:
+            cell.Interior.Color = snapshot.interior_color
+        if snapshot.interior_pattern_color is not None:
+            cell.Interior.PatternColor = snapshot.interior_pattern_color
         for edge, line_style, weight, color in snapshot.borders:
             border = cell.Borders(edge)
             border.LineStyle = line_style
             border.Weight = weight
             border.Color = color
         if isinstance(snapshot.value, str) and snapshot.value:
-            for index, (strike, italic, color) in enumerate(snapshot.character_fonts, start=1):
+            for index, (strike, italic, color, bold) in enumerate(snapshot.character_fonts, start=1):
                 font = cls._characters(cell, index, 1).Font
                 font.Strikethrough = strike
                 font.Italic = italic
-                font.Color = color
+                if color is not None:
+                    font.Color = color
+                if bold is not None:
+                    font.Bold = bold
 
     @classmethod
     def _cell_matches(cls, cell, snapshot: CellVisualSnapshot) -> bool:
