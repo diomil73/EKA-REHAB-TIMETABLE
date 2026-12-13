@@ -1794,3 +1794,20 @@ Added mocked adapter tests. Final exact-head CI run `49105926983` on `2895fc1344
 **Important boundary:** these two adapter classes are not yet integrated with `execute_restore_transaction` or the VBA `SyncRestoreSheetSet`. No production Restore/Apply or native Excel integration was run. Keep `vbObjectError + 2912` active.
 
 **Next work:** implement the remaining THERAPIST_DAILY, MASTER_SCHEDULE and DAILY_STATISTICS adapters from existing native/source evidence; then assemble all five in the transaction coordinator, add full synthetic five-adapter fault injection, and only then prepare one native Excel COM integration diagnostic. Do not repeat the successful facts/ledger isolated probes or the just-completed mocked regression absent source change. Official acceptance 8/72; privacy and operational acceptance NO.
+
+
+## 2026-12-13 — Five-adapter Restore native acceptance gate prepared
+
+The next exact PC task is now prepared and documented in `Documentation/DIOMIL_RESTORE_FIVE_ADAPTER_NATIVE_GATE_20261213.md`. Read that file before running anything; it contains the safety boundary, exact PowerShell command, expected output markers, and stop conditions.
+
+Source checkpoint tested by exact-head GitHub Actions: `5b67cfacd60818acc432a8891e3042a3e41cf77e`, run `49115157685`, all 4 jobs SUCCESS:
+- Windows complete regression: 3,759 passed / 30 warnings.
+- Ubuntu complete regression: 3,758 passed / 1 skipped / 28 warnings.
+- Windows synthetic safety: 233 passed.
+- Ubuntu synthetic safety: 233 passed.
+
+The new disposable native diagnostic `Python/tools/diagnose_daily_restore_production_adapters_native.py` now tests one successful five-adapter commit and five post-commit failure injections, with Save/Close/ReadOnly-Reopen verification. Its fixture specifically uses `ChangeType=replacement`. Reopen assertions now cover facts A:I/J and visibility; ledger A:I/J/K/L and visibility; therapist panel content/anchor, schedule sentinels, widths, foreign controls and OnAction; master formula templates and N/P sentinels; and statistics report identity, keys, values, widths and D-column sentinels. The diagnostic binds the isolated Excel instance explicitly, avoiding an ambiguous active-instance lookup.
+
+**Native Excel result is still PENDING.** No production workbook, patient data, Restore or Apply was used. The VBA guard `DailyRestoreNativeAccepted = False` / `vbObjectError + 2912` remains closed. The only next operator action is the documented synthetic native test on Windows Excel. If it fails, preserve the complete output and generated synthetic files; do not rerun or delete them before diagnosis.
+
+Acceptance remains 8/72; D01.1 IN_PROGRESS / NOT PASSED; privacy and operational acceptance NO.
