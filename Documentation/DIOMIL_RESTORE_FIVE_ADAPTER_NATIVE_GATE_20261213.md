@@ -693,3 +693,14 @@ Next step after CI green: guarded dynamic fast-forward, focused tests, one nativ
 Actions run `49128038702` completed 4/4 SUCCESS for the per-adapter native preflight diagnostic and its contract test. Windows complete regression: 3,773 passed, 30 warnings. Ubuntu complete regression: 3,772 passed, 1 skipped, 28 warnings. Windows synthetic safety: 233 passed. Ubuntu synthetic safety: 233 passed. The Windows job was the last to finish; it is now confirmed green.
 
 This validates the diagnostic/test changes only. Native Excel confirmation is still pending. Next PC run: guarded fast-forward to current branch head, focused tests (`Tests/test_daily_restore_production_adapters_native_contract.py` and `Tests/test_daily_restore_sheet_adapters.py`), then one native diagnostic. Capture the first `NATIVE_PREFLIGHT_ADAPTER` and the matching failure fields. Preserve previous output `DIOMIL_RESTORE_PRODUCTION_ADAPTERS_NATIVE_20261213_172836_329`. Production Restore/Apply remains closed.
+
+
+## 2026-12-13 — Per-operation DAILY_STATISTICS tracing CI GREEN
+
+Workflow run `49128679881` completed 4/4 SUCCESS for exact HEAD `b2bd4ae0b5ca7665ac0020561f229f3e3ba4369c`.
+- Windows complete regression: 3,774 passed, 28 warnings.
+- Ubuntu complete regression: 3,773 passed, 1 skipped, 30 warnings.
+- Windows synthetic safety: 233 passed.
+- Ubuntu synthetic safety: 233 passed.
+
+This confirms the new DAILY_STATISTICS preflight operation-stage instrumentation and its tests only. Latest native result before this instrumentation identified `DAILY_STATISTICS` as the failing adapter after the first four adapters passed; native output preserved at `Excel/previews/DIOMIL_RESTORE_PRODUCTION_ADAPTERS_NATIVE_20261213_173330_254`. The next native run must use the exact green HEAD above, pass focused tests, then capture `NATIVE_PREFLIGHT_FAILURE_OPERATION` to identify the failing COM operation within DAILY_STATISTICS. Preserve all prior outputs. Do not change production behavior or bypass preflight; production Restore/Apply remains closed.
