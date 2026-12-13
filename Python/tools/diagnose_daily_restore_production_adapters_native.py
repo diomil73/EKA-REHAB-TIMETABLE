@@ -45,6 +45,7 @@ from tools.diagnose_therapist_daily_ledger_controls_native import (  # noqa: E40
     EFFECTIVE_VBA_CODE,
     _make_workbook,
 )
+from tools import sync_daily_restore_transaction_in_session as in_session_bridge  # noqa: E402
 from tools.sync_daily_restore_transaction_in_session import (  # noqa: E402
     build_adapters,
     build_transaction_inputs,
@@ -304,11 +305,17 @@ def _instrument_synthetic_renderer(workbook) -> None:
     code_module.AddFromString(_restore_vba_code_module_line_endings(instrumented))
 
 
+def _instrument_adapter_renderers(adapters) -> None:
+    """Instrument only after adapter preflight has verified the production VBA source."""
+    therapist = adapters["THERAPIST_DAILY"]
+    _instrument_synthetic_renderer(therapist.source_workbook)
+    _instrument_synthetic_renderer(therapist.target_workbook)
+
+
 def _create_template(excel, output: Path) -> Path:
     template_path = output / "FICTIONAL_RESTORE_TEMPLATE.xlsm"
     workbook, daily, ledger = _make_workbook(excel, template_path)
     try:
-        _instrument_synthetic_renderer(workbook)
         _add_daily_input_stub(workbook)
         facts = _add_facts_sheet(workbook)
         _add_master_and_planner(workbook)
@@ -567,14 +574,24 @@ def diagnose(output_dir: Path) -> int:
         success_manifest = _write_case_manifest(output, "SUCCESS", success_preview)
         success_response = output / "SUCCESS_RESPONSE.json"
         target, preview = _open_pair(excel, success_target, success_preview)
-        success = run_in_session_restore(
-            target_path=success_target,
-            preview_path=success_preview,
-            manifest_path=success_manifest,
-            excel_hwnd=int(excel.Hwnd),
-            response_path=success_response,
-            application=excel,
-        )
+        original_bridge_executor = in_session_bridge.execute_restore_transaction
+
+        def instrument_after_bridge_preflight(adapters, *, save_workbook):
+            _instrument_adapter_renderers(adapters)
+            return original_bridge_executor(adapters, save_workbook=save_workbook)
+
+        in_session_bridge.execute_restore_transaction = instrument_after_bridge_preflight
+        try:
+            success = run_in_session_restore(
+                target_path=success_target,
+                preview_path=success_preview,
+                manifest_path=success_manifest,
+                excel_hwnd=int(excel.Hwnd),
+                response_path=success_response,
+                application=excel,
+            )
+        finally:
+            in_session_bridge.execute_restore_transaction = original_bridge_executor
         if not success.get("ok") or not success.get("commit_verified"):
             raise RuntimeError(f"Five-adapter success path did not verify: {success!r}")
         if tuple(success.get("committed_sheets", ())) != RESTORE_SHEET_ORDER:
@@ -608,6 +625,7 @@ def diagnose(output_dir: Path) -> int:
                 projection,
                 therapist_plan,
             )
+            _instrument_adapter_renderers(adapters)
             fault_adapter = _FailAfterCommit(adapters[failure_sheet], failure_sheet)
             wrapped = {
                 name: fault_adapter if name == failure_sheet else adapter
