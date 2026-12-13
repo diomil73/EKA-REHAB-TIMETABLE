@@ -186,17 +186,29 @@ def run_in_session_restore(
         projection,
         therapist_plan,
     )
-    receipt = execute_restore_transaction(
-        adapters,
-        save_workbook=lambda: target_workbook.Save(),
-    )
+    try:
+        receipt = execute_restore_transaction(
+            adapters,
+            save_workbook=lambda: target_workbook.Save(),
+        )
+    except Exception as exc:
+        try:
+            setattr(exc, "transaction_started", True)
+        except Exception:
+            pass
+        raise
     if receipt.snapshot_cleanup_errors:
-        raise InSessionRestoreBridgeError(
+        error = InSessionRestoreBridgeError(
             "Five-sheet commit verified, but temporary snapshot cleanup failed: "
             + "; ".join(receipt.snapshot_cleanup_errors)
         )
+        error.transaction_started = True
+        error.commit_verified = True
+        raise error
     return {
         "ok": True,
+        "transaction_started": True,
+        "commit_verified": True,
         "committed_sheets": list(receipt.committed_sheets),
         "rollback_verified": receipt.rollback_verified,
         "failed_sheet": receipt.failed_sheet,
@@ -236,6 +248,8 @@ def main() -> int:
         result = {
             "ok": False,
             "error": str(exc),
+            "transaction_started": bool(getattr(exc, "transaction_started", False)),
+            "commit_verified": bool(getattr(exc, "commit_verified", False)),
             "rollback_verified": rollback_verified,
             "rollback_unverified": rollback_unverified,
         }
@@ -246,7 +260,7 @@ def main() -> int:
     _write_response(args.response, result)
     print("DAILY_RESTORE_FIVE_ADAPTER_TRANSACTION=GREEN")
     print("COMMITTED_SHEETS=" + ",".join(result["committed_sheets"]))
-    print("ROLLBACK_VERIFIED=NO")
+    print("ROLLBACK_PERFORMED=NO")
     print("TARGET_WORKBOOK_OPENED_BY_BRIDGE=NO")
     print("PREVIEW_WORKBOOK_OPENED_BY_BRIDGE=NO")
     return 0
