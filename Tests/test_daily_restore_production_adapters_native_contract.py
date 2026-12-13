@@ -278,3 +278,11 @@ def test_reopened_ledger_display_row_is_verified_as_renderer_owned_panel_pointer
     assert "daily.Cells(display_row, column).Value2" in source
     assert "daily.Cells(display_row, 7).Value2" in source
     assert "ledger.Cells(2, 12).Value2) != 17" not in source
+
+
+def test_reopened_panel_uses_production_localized_temporary_replacement_reason():
+    source = inspect.getsource(diagnostic._assert_state)
+    fixture = inspect.getsource(diagnostic)
+    assert '"temporary replacement"' in fixture.split("LEDGER_ROW_IMMUTABLE =", 1)[1].split(")", 1)[0]
+    assert '"Απουσία θεραπευτή"' in source
+    assert '"synthetic replacement reason"' not in source
