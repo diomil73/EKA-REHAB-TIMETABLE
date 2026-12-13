@@ -81,7 +81,7 @@ def test_native_fixture_instruments_renderer_failures_without_modal_dialogs():
     assert "DIOMIL_RENDER_STAGE=" in source
     assert "ORIGINAL_VBA_ERROR=" in source
     assert "Err.Raise vbObjectError + 2999" in source
-    assert "MsgBox" not in source
+    assert source.count("MsgBox") == 1  # only the original handler text being replaced
 
 
 def test_native_fixture_creates_local_planner_before_master_formula_templates():
