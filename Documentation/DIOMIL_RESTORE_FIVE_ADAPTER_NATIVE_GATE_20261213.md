@@ -904,3 +904,22 @@ Commits:
 - Missing stdlib `dataclasses.replace` import correction: `0a15e9bfb0d6f0c0cdbee7f096cf67eed7ef8827`.
 
 CI for the import-corrected HEAD is running. Do not start another native run until all four CI jobs pass. If the next native run still fails at a cell snapshot, add field-level mismatch diagnostics before changing further restore behavior. Preserve all prior outputs. Production Restore/Apply remains closed.
+
+
+## Confirmed rollback mismatch — Excel Interior.Pattern
+
+Read-only inspection of the preserved native output pair `DIOMIL_RESTORE_PRODUCTION_ADAPTERS_NATIVE_20261213_235113_762` compared baseline and rolled-back cells directly in Excel.
+
+For all three previously reported cells (THERAPIST_DAILY!B2, MASTER_SCHEDULE!A1, DAILY_STATISTICS!A1), values, formulas, number formats, alignment, protection, font attributes, font colors, and interior colors matched. The sole observed difference was `Interior.Pattern`:
+- Baseline: `-4142` (`xlNone`, no fill).
+- Rollback: `1` (`xlSolid`).
+
+Confirmed cause in shared `TherapistDailyRestoreAdapter._restore_cell`: it set `Interior.Pattern` first, then assigned `Interior.Color` and `Interior.PatternColor`. Excel normalizes the no-fill pattern to solid after the subsequent color writes.
+
+Correction committed: assign Interior.Color and Interior.PatternColor first, then set Interior.Pattern last. Added a regression test that asserts this exact COM property-write order and preserves `xlNone`.
+
+Commits:
+- `ebce57f129345b201bc0a8535a30e3019af6a735` — code.
+- `4b54c41c0c45c00e5b3f61dbe54efa48bd38604f` — regression test.
+
+The GitHub workflow-run lookup currently returns no run records for these commits, so CI status is not yet confirmed. Do not start another native run until CI is confirmed green. Next native action should be targeted: rerun the focused test set and a native diagnostic that reaches the first rollback case; inspect whether the three Interior.Pattern values now remain `-4142`. Do not repeat the entire broad test matrix unnecessarily. Preserve all prior outputs. Production Restore/Apply remains closed.
