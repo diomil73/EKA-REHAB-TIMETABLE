@@ -219,3 +219,12 @@ def test_daily_statistics_merged_title_reports_exact_com_operation():
         "title_read_merge_address",
     ):
         assert stage in source
+
+
+def test_reopened_facts_immutable_mismatch_reports_exact_cells_and_types():
+    source = inspect.getsource(diagnostic._assert_state)
+    assert "actual_facts_immutable" in source
+    assert '"column": column' in source
+    assert '"expected_type": type(expected).__name__' in source
+    assert '"actual_type": type(actual).__name__' in source
+    assert '"number_format": str(cell.NumberFormat)' in source
