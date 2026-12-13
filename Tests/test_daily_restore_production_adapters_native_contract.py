@@ -165,3 +165,10 @@ def test_native_diagnostic_reports_exact_excel_com_failure_stage_and_details():
     assert "NATIVE_FAILURE_EXCEPTION_ARGS=" in source
     assert "NATIVE_FAILURE_COM_EXCEPINFO=" in source
     assert "NATIVE_STAGE=" in source
+
+
+def test_success_path_native_stage_does_not_reference_rollback_loop_variable():
+    source = inspect.getsource(diagnostic.diagnose)
+    assert 'native_stage = "preflight_success_adapters"' in source
+    assert "nonlocal native_stage" in source
+    assert 'native_stage = f"preflight_rollback_adapters_{failure_sheet}"' in source
