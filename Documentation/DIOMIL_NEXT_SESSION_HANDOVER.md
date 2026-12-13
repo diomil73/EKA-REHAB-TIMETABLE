@@ -1850,3 +1850,27 @@ The exact-code-head CI run `49117114332` completed SUCCESS with all four jobs gr
 The source code tested is `84001cc3c85cb0c4ff11282a713e9442b18d7735`. Later documentation-only commits record the results without changing the tested source.
 
 The previous output folder remains `Excel/previews/DIOMIL_RESTORE_PRODUCTION_ADAPTERS_NATIVE_20261213_153016`. If `FICTIONAL_RESTORE_PREVIEW_TEMPLATE.xlsm` still exists there, inspect it as it is the post-second-render artifact. Otherwise, after the exact-head CI is GREEN, rerun the documented integrated native test once with the instrumented diagnostic to obtain the precise renderer failure stage. Do not rerun the old diagnostic or repeat the standalone ledger schema test. Restore gate remains CLOSED.
+
+
+## 2026-12-13 — Renderer Permission denied diagnosed from both generated XLSM files
+
+The operator uploaded `FICTIONAL_RESTORE_TEMPLATE.xlsm` and `FICTIONAL_RESTORE_PREVIEW_TEMPLATE.xlsm`. Direct ZIP/XML/VML inspection established that the preview retained old `ekaLedger_Restore_2`, `ekaLedger_RestoreSelected`, and `ekaLedger_RestoreAll` buttons, removed `ekaLedger_Select_2`, and added an unnamed `Button 12` in the old Restore Selected position. VML showed the existing owned buttons' `FmlaMacro` values serialized with Excel's current-workbook prefix, e.g. `[0]!RestoreSelectedDailyChanges`.
+
+The VBA ownership predicate compared `Shape.OnAction` with the bare macro name. It failed to recognize those workbook-qualified owned buttons; then the renderer created a new Form Control and failed to assign its already-occupied expected name. This is the evidence-backed cause of the second-refresh failure that surfaced as `Permission denied`. The old attempt did not capture the numeric VBA error, but the corrected synthetic instrumentation records the exact renderer stage and original error number/description if it recurs.
+
+Fixed in source:
+- Added `DailyLedgerActionMatches`, accepting bare action, Excel's `[0]!` current-workbook qualifier, and explicit current-workbook name; rejecting other workbook qualifiers.
+- Applied it to row Restore, Restore Selected, and Restore All ownership checks.
+- Added regression test.
+- Native readback now normalizes qualified actions and rejects stale restored-row controls and any unnamed default `Button <n>`.
+- Current native diagnostic creates `PATIENT_PLANNER` before assigning `MASTER_SCHEDULE` formulas; the earlier uploaded output predates this fixture-order correction.
+
+Current tested HEAD before documentation-only updates: `158c8bd54be93f2b25e81c2801a314cff862c1f0`; exact-head CI run `49117770545`, all 4 jobs SUCCESS:
+- Ubuntu synthetic safety 233 passed.
+- Windows synthetic safety 233 passed.
+- Ubuntu regression 3,763 passed, 1 skipped.
+- Windows regression 3,764 passed.
+
+The full evidence, exact next PowerShell command, safety boundaries, and expected output are in `Documentation/DIOMIL_RESTORE_FIVE_ADAPTER_NATIVE_GATE_20261213.md`. Next task is one fresh native Excel run from the corrected source in a NEW timestamped output folder. Do not reuse the preserved first-run fixtures. Require clean worktree and exact branch before `git pull --ff-only`.
+
+**Native five-adapter acceptance remains PENDING.** Restore gate remains CLOSED. If the new run fails, preserve the complete output and synthetic files; the instrumented error should include `DIOMIL_RENDER_STAGE` and `ORIGINAL_VBA_ERROR`. Do not repeat the already-green source-marker/ledger-schema probes.
