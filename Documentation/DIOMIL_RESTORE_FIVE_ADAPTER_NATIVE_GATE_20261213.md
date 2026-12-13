@@ -840,3 +840,14 @@ Commits:
 - Regression test: `9420e6513fc8cd408df621d403f5fb487d487874`.
 
 CI must pass before the next PC native run. All prior synthetic output folders remain preserved. The next native run should use a new timestamped output folder. Production Restore/Apply remains closed.
+
+
+### CI confirmation after bulk Restore row and test import corrections
+
+The import-corrected test commit `fb264fdd2f3a60e0b5170041e45436165bc5225d` completed GitHub Actions run `49138799862` successfully on both operating systems:
+- Ubuntu full regression: 3,783 passed, 1 skipped.
+- Windows full regression: 3,784 passed.
+- Ubuntu synthetic safety: 233 passed.
+- Windows synthetic safety: 233 passed.
+
+All four jobs completed successfully. This confirms the test import correction and the dynamic bulk-control row contract pass CI. Native five-adapter acceptance is still pending the next PC run. Preserve all prior synthetic output folders; use a new timestamped folder. Production Restore/Apply remains closed.
