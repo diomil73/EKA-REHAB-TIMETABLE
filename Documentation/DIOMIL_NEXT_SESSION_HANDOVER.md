@@ -1874,3 +1874,28 @@ Current tested HEAD before documentation-only updates: `158c8bd54be93f2b25e81c28
 The full evidence, exact next PowerShell command, safety boundaries, and expected output are in `Documentation/DIOMIL_RESTORE_FIVE_ADAPTER_NATIVE_GATE_20261213.md`. Next task is one fresh native Excel run from the corrected source in a NEW timestamped output folder. Do not reuse the preserved first-run fixtures. Require clean worktree and exact branch before `git pull --ff-only`.
 
 **Native five-adapter acceptance remains PENDING.** Restore gate remains CLOSED. If the new run fails, preserve the complete output and synthetic files; the instrumented error should include `DIOMIL_RENDER_STAGE` and `ORIGINAL_VBA_ERROR`. Do not repeat the already-green source-marker/ledger-schema probes.
+
+
+## 2026-12-13 — Second native attempt: diagnostic-only line-ending mismatch
+
+The operator ran the native diagnostic in `Excel\previews\DIOMIL_RESTORE_PRODUCTION_ADAPTERS_NATIVE_20261213_155503`. Ledger source validation was GREEN: 820 expected/actual lines and identical expected/actual SHA256 `a06cdda8bdd950557b80925929d8c446f633944936b8b7322db4afbb7b52f6f7`. It then stopped because the synthetic instrumentation could not find a VBA declaration anchor ending in LF. VBIDE COM can return CRLF, so this is a harness source-text normalization defect, not an Excel renderer or Restore adapter failure. Exit 2; output folder must be preserved.
+
+Fixed the diagnostic harness to normalize CRLF/CR/LF to LF before anchor matching and restore CRLF before CodeModule.AddFromString. Added mixed-line-ending round-trip regression test.
+- `fc0e25acaf553aca29b915498fa7abf26b1bc7e0` normalize helper and use.
+- `79d0a06c6630ae8fe86f6945b4859a6c9fe69726` correct literal escape sequences.
+- `fd84380c8ec32400d7f3b332d2a2c84a6eedcc21` contract test.
+
+Important: the operator's worktree check reported dirty, but the interactive session continued with `git pull --ff-only`, which successfully fast-forwarded local HEAD from `bbfe3a2a` to `edd7f0a8`. Current local modifications/untracked files are unknown. Do not instruct reset/clean/stash or another pull until the operator reports:
+```powershell
+git branch --show-current
+git rev-parse --short HEAD
+git status --short
+git diff --stat
+git diff --name-only
+git ls-files --others --exclude-standard
+```
+Preserve and inspect all local changes before reconciling with latest remote. Do not rerun native until exact-head CI is green and local worktree is understood. Preserve the failed output folder; next native run must use a new timestamped folder.
+
+Full incident record and next-step safety guidance: `Documentation/DIOMIL_RESTORE_FIVE_ADAPTER_NATIVE_GATE_20261213.md`.
+
+**Five-adapter native acceptance remains PENDING. Restore operational gate remains CLOSED.**
