@@ -476,3 +476,11 @@ def test_active_panel_rows_reset_muted_restored_font_style():
     )[0]
     assert 'Font.ColorIndex = xlAutomatic' in active
     assert 'Font.Italic = False' in active
+
+
+def test_clearing_old_panel_resets_owned_formatting_before_rebuild():
+    clear_block = VBA_CODE.split('If CStr(wsDaily.Cells(previousStartRow, 1).Value) = "Αλλαγές ημέρας" Then', 1)[1].split(
+        "End If", 1
+    )[0]
+    assert ".Font.ColorIndex = xlAutomatic" in clear_block
+    assert ".Interior.Pattern = xlNone" in clear_block
