@@ -3854,3 +3854,6 @@ Regression test commit: `0ff54c42cfd89a911887175e18e55c4407495318`.
 Checkpoint documentation commit: see current branch HEAD.
 
 Next PC step: safe preservation-first fast-forward, focused tests, then one new native five-adapter run. Exact detailed instructions and safety constraints are in `Documentation/DIOMIL_RESTORE_FIVE_ADAPTER_NATIVE_GATE_20261213.md`. The latest code/test commits have not yet been confirmed CI-GREEN. Native acceptance remains pending; production Restore/Apply remains closed.
+
+
+Follow-up test hardening: commit `312fbeaee8b2b10614d0bf625165a1a5125d40a0` now also asserts the effective in-session VBA source contains the exact `temporary replacement` to `Απουσία θεραπευτή` mapping. CI confirmation for this follow-up commit is pending.
