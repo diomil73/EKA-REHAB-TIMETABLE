@@ -2042,3 +2042,8 @@ Added per-adapter preflight tracing and exception details in commit c6e2af1b462b
 ## Per-adapter diagnostic CI result
 
 Actions run `49128038702` completed 4/4 SUCCESS: Windows full regression 3,773 passed; Ubuntu 3,772 passed, 1 skipped; synthetic safety 233 passed on Windows and Ubuntu. Native Excel confirmation remains pending. Next PC action: safe sync, focused native-contract and sheet-adapter tests, one native diagnostic to identify the exact adapter preflight that fails. Keep prior outputs; production Restore/Apply closed.
+
+
+## DAILY_STATISTICS operation tracing — exact-head CI green
+
+Exact HEAD `b2bd4ae0b5ca7665ac0020561f229f3e3ba4369c`, Actions run `49128679881`: 4/4 success. Windows full suite 3,774 passed; Ubuntu 3,773 passed, 1 skipped; synthetic safety 233 passed on both platforms. Prior native run identified DAILY_STATISTICS as the failing adapter. New instrumentation exposes the exact operation within its preflight. Next: guarded PC fast-forward, focused tests, one native diagnostic; preserve previous outputs. Production Restore/Apply remains closed.
