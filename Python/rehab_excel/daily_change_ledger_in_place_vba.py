@@ -743,12 +743,17 @@ def ensure_daily_change_ledger_sheet(workbook) -> None:
 def install_daily_change_ledger(vbproject, workbook) -> None:
     # Resolve and validate the exact VBA patch BEFORE changing a worksheet
     # or replacing a module. Missing/changed markers are a safety stop.
+    from rehab_excel.daily_restore_in_session_vba import (
+        build_in_session_modern_ledger_vba,
+    )
+
     daily = vbproject.VBComponents("modDailyInputAction")
     current = str(daily.CodeModule.Lines(1, int(daily.CodeModule.CountOfLines)))
     patched_daily = patch_daily_input_for_ledger(current)
+    effective_vba = build_in_session_modern_ledger_vba(VBA_CODE)
     ensure_daily_change_ledger_sheet(workbook)
     _remove_component_if_present(vbproject, MODULE_NAME)
     module = vbproject.VBComponents.Add(1)
     module.Name = MODULE_NAME
-    module.CodeModule.AddFromString(VBA_CODE)
+    module.CodeModule.AddFromString(effective_vba)
     _replace_all(daily, patched_daily)
