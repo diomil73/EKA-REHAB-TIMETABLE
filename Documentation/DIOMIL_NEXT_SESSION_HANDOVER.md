@@ -2016,3 +2016,10 @@ This is CI/source confirmation, not native Excel COM acceptance. Next PC step: s
 PC run at synced HEAD `ab0dcea45317252708259ef28b7180c68a53bedc`: focused tests 30 passed; ledger exact match 820 lines and SHA256 a06cdda8bdd950557b80925929d8c446f633944936b8b7322db4afbb7b52f6f7. Native Excel then raised generic `com_error` HRESULT `-2146827284`. Output preserved at `Excel/previews/DIOMIL_RESTORE_PRODUCTION_ADAPTERS_NATIVE_20261213_171117_900`.
 
 Added stage-level COM diagnostics in commit `a23a77762aa4db1cc0f84d42da2fe0299abe848e` and test coverage in `a5a8102b728a99697b76fce28fb3d376693a3595`. The next run prints the exact last native stage and exception COM details. No production behavior changed. Next PC step: safe sync, focused tests, one native run. Native acceptance remains pending and production Restore/Apply closed.
+
+
+## Latest native run — diagnostic closure bug fixed
+
+At local synced HEAD `d64270eb3b9c0a12dd3c87ad14a0fd1da65e4926`, focused tests passed 31/31. Native diagnostic passed synthetic template creation, read-only preview creation, and opening the success workbook pair, then hit a `NameError` because the success wrapper referenced `failure_sheet`, which exists only in the subsequent rollback loop.
+
+Fixed this instrumentation-only scope bug in commit `6347cd47bccfdbb9fc25bb11d8c643c282fc974c`; added a contract test in `4dcc4a4b687f43fb7cb78b1abaf2d238373f6960`. No production code/VBA changed. Previous output is preserved. Next PC step: guarded sync, focused tests, one fresh native run. Native acceptance remains pending and production Restore gate closed.
