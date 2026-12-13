@@ -463,3 +463,93 @@ def build_in_session_ledger_vba(base_code: str) -> str:
     if leftovers:
         raise ValueError(f"Obsolete close/reopen bridge markers remain: {leftovers!r}")
     return transformed
+
+_MODERN_RESTORE_START = "Private Function RunDailyChangeRestore(ByVal changeArgs As String) As Boolean"
+_MODERN_PAYLOAD_START = "Private Function PayloadValue(ByVal raw As String) As String"
+
+_JSON_STRING_VALUE_BLOCK = r'''Private Function JsonStringValue(ByVal jsonText As String, ByVal key As String) As String
+    Dim marker As String, startPos As Long, index As Long, ch As String, escaped As Boolean, value As String
+    marker = Chr$(34) & key & Chr$(34) & ":"
+    startPos = InStr(1, jsonText, marker, vbTextCompare)
+    If startPos = 0 Then Exit Function
+    startPos = InStr(startPos + Len(marker), jsonText, Chr$(34))
+    If startPos = 0 Then Exit Function
+    For index = startPos + 1 To Len(jsonText)
+        ch = Mid$(jsonText, index, 1)
+        If escaped Then
+            Select Case ch
+                Case "n": value = value & vbLf
+                Case "r": value = value & vbCr
+                Case "t": value = value & vbTab
+                Case Else: value = value & ch
+            End Select
+            escaped = False
+        ElseIf ch = "\" Then
+            escaped = True
+        ElseIf ch = Chr$(34) Then
+            Exit For
+        Else
+            value = value & ch
+        End If
+    Next index
+    JsonStringValue = value
+End Function
+
+Public Sub RestoreDailyChangeLedgerFromRollback(ByVal rollbackPath As String)
+    Err.Raise vbObjectError + 2921, "RestoreDailyChangeLedgerFromRollback", _
+              "Η χειροκίνητη επαναφορά με αντιγραφή φύλλου είναι απενεργοποιημένη. Χρησιμοποιήστε την επαληθευμένη συναλλαγή πέντε φύλλων."
+End Sub
+'''
+
+
+def build_in_session_modern_ledger_vba(base_code: str) -> str:
+    """Install the five-sheet in-session Restore bridge into the modern A:L module.
+
+    Keep the modern ledger renderer and its public button names. Replace only the
+    old payload/copy-back Restore executor; selected ChangeIDs are routed to the
+    authoritative ReplacementId backend and the unsafe sheet-copy recovery helper
+    is replaced by a fail-closed stub.
+    """
+
+    start = base_code.find(_MODERN_RESTORE_START)
+    end = base_code.find(_MODERN_PAYLOAD_START)
+    if start < 0 or end < 0 or end <= start:
+        raise ValueError("Modern A:L Restore executor markers were not found")
+
+    single_call = 'RunDailyChangeRestore " --change-id " & QuoteArg(changeId)'
+    selected_call = "RunDailyChangeRestore args"
+    all_call = 'args = args & " --change-id " & QuoteArg(Trim$(CStr(wsLedger.Cells(row, 1).Value)))'
+    if base_code.count(single_call) != 1:
+        raise ValueError("Modern single-row Restore button marker was not found exactly once")
+    if base_code.count(selected_call) != 2:
+        raise ValueError("Modern selected/all Restore button markers were not found exactly twice")
+    if base_code.count(all_call) != 1:
+        raise ValueError("Modern RestoreAll ChangeID argument marker was not found exactly once")
+
+    transformed = base_code[:start] + _IN_SESSION_BLOCK + "\n" + _JSON_STRING_VALUE_BLOCK + "\n" + base_code[end:]
+    transformed = transformed.replace(
+        single_call,
+        'Call RunAuthoritativeRestore(" --replacement-id " & QuoteArg(changeId), False)',
+        1,
+    )
+    transformed = transformed.replace(all_call, all_call.replace("--change-id", "--replacement-id"), 1)
+    transformed = transformed.replace(
+        selected_call,
+        "Call RunAuthoritativeRestore(args, False)",
+    )
+
+    forbidden = (
+        "RunDailyChangeRestore",
+        "ApplyDailyChangeRestorePayload",
+        "RestoreOneSheetFromRollback",
+        "ThisWorkbook.Worksheets(sheetName).Cells.Clear",
+        "--change-id",
+    )
+    leftovers = [marker for marker in forbidden if marker in transformed]
+    if leftovers:
+        raise ValueError(f"Obsolete modern Restore executor markers remain: {leftovers!r}")
+    if 'DailyChangeLedgerSchemaVersion = "MODERN_A_L"' not in transformed:
+        raise ValueError("Modern A:L schema marker was not preserved")
+    if "DailyInputJournalApplyEnabled()" not in transformed:
+        raise ValueError("Daily Input journal write gate was unexpectedly removed")
+    return transformed
