@@ -474,8 +474,30 @@ def _assert_state(workbook, *, restored: bool) -> None:
     master = workbook.Worksheets("MASTER_SCHEDULE")
     statistics = workbook.Worksheets("DAILY_STATISTICS")
 
-    if tuple(facts.Cells(2, column).Value2 for column in range(1, 10)) != FACT_ROW:
-        raise RuntimeError("Reopened DAILY_REPLACEMENT_FACTS immutable A:I fields mismatch")
+    actual_facts_immutable = tuple(
+        facts.Cells(2, column).Value2 for column in range(1, 10)
+    )
+    if actual_facts_immutable != FACT_ROW:
+        differences = []
+        for column, (expected, actual) in enumerate(
+            zip(FACT_ROW, actual_facts_immutable), start=1
+        ):
+            if expected != actual:
+                cell = facts.Cells(2, column)
+                differences.append({
+                    "column": column,
+                    "address": str(cell.Address),
+                    "expected": repr(expected),
+                    "expected_type": type(expected).__name__,
+                    "actual": repr(actual),
+                    "actual_type": type(actual).__name__,
+                    "number_format": str(cell.NumberFormat),
+                    "formula": str(cell.Formula),
+                })
+        raise RuntimeError(
+            "Reopened DAILY_REPLACEMENT_FACTS immutable A:I fields mismatch: "
+            + json.dumps(differences, ensure_ascii=False, sort_keys=True)
+        )
     if str(facts.Cells(2, 10).Value2) != expected_status:
         raise RuntimeError("Reopened DAILY_REPLACEMENT_FACTS status mismatch")
     if int(facts.Visible) != 2:
