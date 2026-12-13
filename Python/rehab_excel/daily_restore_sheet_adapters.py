@@ -1311,11 +1311,14 @@ class TherapistDailyRestoreAdapter:
             cell.Font.Color = snapshot.font_color
         elif snapshot.font_color_index is not None:
             cell.Font.ColorIndex = snapshot.font_color_index
-        cell.Interior.Pattern = snapshot.interior_pattern
+        # Excel may implicitly switch Interior.Pattern from xlNone to xlSolid
+        # when Color/PatternColor is assigned afterwards. Restore both colors
+        # first and the pattern last so an original no-fill state remains no-fill.
         if snapshot.interior_color is not None:
             cell.Interior.Color = snapshot.interior_color
         if snapshot.interior_pattern_color is not None:
             cell.Interior.PatternColor = snapshot.interior_pattern_color
+        cell.Interior.Pattern = snapshot.interior_pattern
         for edge, line_style, weight, color in snapshot.borders:
             border = cell.Borders(edge)
             if line_style is not None:
