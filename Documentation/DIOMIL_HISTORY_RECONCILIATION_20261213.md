@@ -241,3 +241,29 @@ Scope boundary remains strict: the diagnostic uses generic fictional A2:B3 owned
 The branch HEAD immediately before this documentation update was verified from the live GitHub branch ref as `284dc84cde76a1156b654dc37a92fa96c0054b99`. Exact-head GitHub Actions run `49101403884` completed **4/4 SUCCESS** (Windows and Ubuntu full regression, plus both synthetic safety jobs). This CI result is separate from the operator's native Excel COM result.
 
 The earlier header reference to `8a07526324689bc86a9c3d40065c4a34253165da` is a historical checkpoint, not the live branch tip at the time of this native execution. Official acceptance remains **8/72**; privacy acceptance and operational acceptance remain **NO**.
+
+
+## 2026-12-13 — P1 fail-closed ledger requirement for in-session Restore
+
+A source-level blocker identified in the prior ownership review has been closed without changing the standalone preview contract.
+
+In `Python/tools/restore_daily_replacement_facts.py`:
+- `_RestoreOutputBackend` now accepts `require_ledger` (default `False`).
+- When `require_ledger=True`, `_validate_ledger_schema` rejects a missing `DAILY_CHANGE_LEDGER` before `_apply_master_projection` or any other business write.
+- The row writer also refuses a missing ledger in required mode.
+- Standalone preview behavior remains backward-compatible and may omit the optional ledger.
+- `restore_replacements_and_recompute` exposes the explicit flag.
+- CLI `main` enables it only when `--response` is supplied, which is the Excel/VBA in-session bridge contract. This matches the VBA preflight, which requires all five sheets.
+
+Commits:
+- `9b4812b1cd62af0b8f2c9ef08dc889662852dd52` — implementation.
+- `4315e4709184e4ff5e42b67edbde8ce80a0eca3f` — focused tests.
+
+GitHub Actions exact-head run `49103977128` on `4315e4709184e4ff5e42b67edbde8ce80a0eca3f`: **4/4 SUCCESS**.
+- Windows full regression: **3,711 passed / 25 warnings**.
+- Ubuntu full regression: **3,710 passed / 1 skipped / 24 warnings**.
+- Windows and Ubuntu synthetic safety jobs: SUCCESS.
+
+This is source + CI evidence only. It does not prove production adapter integration, actual installed VBA module parity, or operational Restore. No Excel workbook was opened and no macros or production Restore/Apply were invoked by this change.
+
+Next P1 work remains the production-specific five-sheet adapter design and integration. Preserve `vbObjectError + 2912`; no generic A1 copy, no real Restore/Apply, no increase to official acceptance 8/72.
