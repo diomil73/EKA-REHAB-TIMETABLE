@@ -964,7 +964,7 @@ from rehab_excel.daily_change_ledger_in_place_vba import (
     VBA_CODE as MODERN_LEDGER_VBA_CODE,
 )
 from rehab_excel.native_excel import Win32ComExcelBackend
-from rehab_excel.writeback import WriteIntent
+from rehab_excel.writeback import WriteIntent, validate_write_plan
 
 
 @dataclass(frozen=True)
@@ -1017,6 +1017,7 @@ class TherapistDailyRestoreAdapter:
         self.target = None
         self.backend = Win32ComExcelBackend()
         self._panel_snapshot_before_commit: TherapistPanelSnapshot | None = None
+        self._transaction_snapshot: TherapistDailySnapshot | None = None
 
     @staticmethod
     def _canonical_vba(source: str) -> str:
@@ -1310,6 +1311,16 @@ class TherapistDailyRestoreAdapter:
             raise RestoreAdapterPreflightError(
                 "Transactional THERAPIST_DAILY panel refresh currently requires the verified MODERN_A_L renderer"
             )
+        if self.ledger_adapter.target_workbook is not self.target_workbook:
+            raise RestoreAdapterPreflightError("THERAPIST_DAILY and ledger adapters target different workbooks")
+        try:
+            validate_write_plan(self.write_plan)
+        except Exception as exc:
+            raise RestoreAdapterPreflightError(f"THERAPIST_DAILY preview write plan is not valid: {exc}") from exc
+        source_path = Path(self.write_plan.workbook_path).resolve()
+        target_path = Path(str(self.source_workbook.FullName)).resolve()
+        if source_path != target_path:
+            raise RestoreAdapterPreflightError("THERAPIST_DAILY write plan does not belong to the supplied preview workbook")
         if any(patch.sheet != self.sheet_name for patch in self.patches):
             raise RestoreAdapterPreflightError("THERAPIST_DAILY adapter received a patch for another sheet")
         keys = [patch.normalized_key() for patch in self.patches]
@@ -1321,12 +1332,27 @@ class TherapistDailyRestoreAdapter:
                 raise RestoreAdapterPreflightError(
                     f"THERAPIST_DAILY preview patch targets merged cell {patch.cell}"
                 )
+            panel_start, panel_end = self._panel_bounds()
+            if (
+                panel_start is not None
+                and panel_end is not None
+                and panel_start <= int(cell.Row) <= panel_end
+                and 1 <= int(cell.Column) <= 7
+            ):
+                raise RestoreAdapterPreflightError(
+                    f"THERAPIST_DAILY preview patch overlaps ledger panel cell {patch.cell}"
+                )
             if patch.intent not in (WriteIntent.VALUE, WriteIntent.CLEAR, WriteIntent.PRESENTATION):
                 raise RestoreAdapterPreflightError(
                     f"Unsupported THERAPIST_DAILY patch intent {patch.intent!r}"
                 )
         self._verify_embedded_renderer(self.target_workbook)
         initial_panel = self._snapshot_panel()
+        expected_widths = {"A": 8.0, "B": 28.0, "C": 24.0, "D": 24.0, "E": 30.0, "F": 18.0, "G": 21.0}
+        if dict(initial_panel.column_widths) != expected_widths:
+            raise RestoreAdapterPreflightError(
+                "THERAPIST_DAILY panel column widths differ from the verified renderer contract"
+            )
         self._verify_panel_rows_and_controls(initial_panel)
 
     def snapshot_owned_state(self) -> TherapistDailySnapshot:
@@ -1338,10 +1364,26 @@ class TherapistDailyRestoreAdapter:
         )
         panel = self._snapshot_panel()
         self._panel_snapshot_before_commit = panel
-        return TherapistDailySnapshot(
+        snapshot = TherapistDailySnapshot(
             patch_cells=patch_cells,
             panel=panel,
         )
+        self._transaction_snapshot = snapshot
+        return snapshot
+
+    def _restore_checkbox_selections(self, panel_snapshot: TherapistPanelSnapshot) -> None:
+        for shape_signature in panel_snapshot.shapes:
+            name = str(shape_signature[0])
+            form_type = shape_signature[11]
+            control_value = shape_signature[12]
+            if form_type != 1 or control_value != 1:
+                continue
+            try:
+                shape = self.target.Shapes.Item(name)
+                shape.ControlFormat.Value = 1
+            except Exception:
+                # A row restored by this transaction no longer has a checkbox.
+                continue
 
     def commit_owned_state(self) -> None:
         if self.target is None:
@@ -1357,6 +1399,9 @@ class TherapistDailyRestoreAdapter:
                 raise RestoreAdapterPreflightError(
                     f"THERAPIST_DAILY ledger panel refresh failed: {exc}"
                 ) from exc
+            if self._panel_snapshot_before_commit is None:
+                raise RestoreAdapterPreflightError("THERAPIST_DAILY pre-commit panel snapshot is unavailable")
+            self._restore_checkbox_selections(self._panel_snapshot_before_commit)
 
     def verify_committed_state(self) -> None:
         for patch in self.patches:
@@ -1389,6 +1434,7 @@ class TherapistDailyRestoreAdapter:
                 raise RestoreAdapterPreflightError(
                     f"THERAPIST_DAILY ledger panel rollback refresh failed: {exc}"
                 ) from exc
+            self._restore_checkbox_selections(snapshot.panel)
 
     def verify_restored_snapshot(self, snapshot: TherapistDailySnapshot) -> None:
         for address, cell_snapshot in snapshot.patch_cells:
