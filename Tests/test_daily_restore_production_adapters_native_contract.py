@@ -114,12 +114,12 @@ def test_native_fixture_normalizes_vbide_line_endings_before_anchor_matching():
     assert "_restore_vba_code_module_line_endings(instrumented)" in source
 
 
-def test_native_renderer_anchor_matcher_tolerates_vbide_whitespace_variants():
+def test_native_renderer_anchor_matcher_tolerates_vbide_case_and_whitespace_variants():
     old = (
         "    lastLedgerRow = wsLedger.Cells(wsLedger.Rows.Count, 1).End(xlUp).Row\n"
     )
     actual = (
-        "\tlastLedgerRow\t=\twsLedger.Cells(wsLedger.Rows.Count, 1).End(xlUp).Row   \r\n"
+        "\tlastLedgerRow\t=\twsLedger.Cells(wsLedger.Rows.count, 1).End(xlUp).row   \r\n"
     )
     normalized = diagnostic._normalize_vba_code_module_text(actual)
     updated = diagnostic._replace_vba_instrumentation_anchor(
