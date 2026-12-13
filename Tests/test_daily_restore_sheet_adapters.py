@@ -175,9 +175,54 @@ class FakeStatsMergeArea:
     Address = "$A$1:$C$1"
 
 
+class FakeStatsFont:
+    def __init__(self):
+        self.Name = "Calibri"
+        self.Size = 11
+        self.Bold = False
+        self.Underline = 0
+        self.Strikethrough = False
+        self.Italic = False
+        self.Color = 0
+        self.ColorIndex = 1
+
+
+class FakeStatsInterior:
+    def __init__(self):
+        self.Pattern = -4142
+        self.Color = 0
+        self.PatternColor = 0
+
+
+class FakeStatsBorder:
+    def __init__(self):
+        self.LineStyle = 0
+        self.Weight = 0
+        self.Color = 0
+
+
 class FakeStatsCell:
     def __init__(self, sheet, row, column):
         self.sheet, self.row, self.column = sheet, row, column
+        self.style = sheet.styles.setdefault(
+            (row, column),
+            {
+                "NumberFormat": "General",
+                "WrapText": False,
+                "HorizontalAlignment": -4108,
+                "VerticalAlignment": -4108,
+                "Orientation": 0,
+                "ShrinkToFit": False,
+                "IndentLevel": 0,
+                "ReadingOrder": 0,
+                "Locked": True,
+                "FormulaHidden": False,
+                "Font": FakeStatsFont(),
+                "Interior": FakeStatsInterior(),
+            },
+        )
+        self.Font = self.style["Font"]
+        self.Interior = self.style["Interior"]
 
     @property
     def Value2(self):
@@ -186,6 +231,7 @@ class FakeStatsCell:
     @Value2.setter
     def Value2(self, value):
         self.sheet.data[(self.row, self.column)] = value
+        self.sheet.formulas.pop((self.row, self.column), None)
 
     @property
     def Value(self):
@@ -197,15 +243,103 @@ class FakeStatsCell:
 
     @property
     def Formula(self):
-        return self.Value2
+        return self.sheet.formulas.get((self.row, self.column), self.Value2)
 
     @Formula.setter
     def Formula(self, value):
-        self.Value2 = value
+        self.sheet.formulas[(self.row, self.column)] = value
+        self.sheet.data[(self.row, self.column)] = value
 
     @property
     def HasFormula(self):
-        return isinstance(self.Value2, str) and self.Value2.startswith("=")
+        return (self.row, self.column) in self.sheet.formulas
+
+    @property
+    def NumberFormat(self):
+        return self.style["NumberFormat"]
+
+    @NumberFormat.setter
+    def NumberFormat(self, value):
+        self.style["NumberFormat"] = value
+
+    @property
+    def WrapText(self):
+        return self.style["WrapText"]
+
+    @WrapText.setter
+    def WrapText(self, value):
+        self.style["WrapText"] = value
+
+    @property
+    def HorizontalAlignment(self):
+        return self.style["HorizontalAlignment"]
+
+    @HorizontalAlignment.setter
+    def HorizontalAlignment(self, value):
+        self.style["HorizontalAlignment"] = value
+
+    @property
+    def VerticalAlignment(self):
+        return self.style["VerticalAlignment"]
+
+    @VerticalAlignment.setter
+    def VerticalAlignment(self, value):
+        self.style["VerticalAlignment"] = value
+
+    @property
+    def Orientation(self):
+        return self.style["Orientation"]
+
+    @Orientation.setter
+    def Orientation(self, value):
+        self.style["Orientation"] = value
+
+    @property
+    def ShrinkToFit(self):
+        return self.style["ShrinkToFit"]
+
+    @ShrinkToFit.setter
+    def ShrinkToFit(self, value):
+        self.style["ShrinkToFit"] = value
+
+    @property
+    def IndentLevel(self):
+        return self.style["IndentLevel"]
+
+    @IndentLevel.setter
+    def IndentLevel(self, value):
+        self.style["IndentLevel"] = value
+
+    @property
+    def ReadingOrder(self):
+        return self.style["ReadingOrder"]
+
+    @ReadingOrder.setter
+    def ReadingOrder(self, value):
+        self.style["ReadingOrder"] = value
+
+    @property
+    def Locked(self):
+        return self.style["Locked"]
+
+    @Locked.setter
+    def Locked(self, value):
+        self.style["Locked"] = value
+
+    @property
+    def FormulaHidden(self):
+        return self.style["FormulaHidden"]
+
+    @FormulaHidden.setter
+    def FormulaHidden(self, value):
+        self.style["FormulaHidden"] = value
+
+    def Borders(self, edge):
+        return self.sheet.borders.setdefault((self.row, self.column, edge), FakeStatsBorder())
+
+    def Characters(self, start, length):
+        font = self.sheet.char_fonts.setdefault((self.row, self.column, start), FakeStatsFont())
+        return SimpleNamespace(Font=font)
 
     @property
     def MergeCells(self):
@@ -280,6 +414,21 @@ class FakeStatsRange:
                 self.sheet.data.pop(key, None)
         if c1 <= 1 and c2 >= 3 and r1 <= 1 <= r2:
             self.sheet.title_merged = False
+        for key in list(self.sheet.styles):
+            row, column = key
+            if r1 <= row <= r2 and c1 <= column <= c2:
+                self.sheet.styles.pop(key, None)
+        for key in list(self.sheet.borders):
+            row, column, _edge = key
+            if r1 <= row <= r2 and c1 <= column <= c2:
+                self.sheet.borders.pop(key, None)
+        for key in list(self.sheet.char_fonts):
+            row, column, _start = key
+            if r1 <= row <= r2 and c1 <= column <= c2:
+                self.sheet.char_fonts.pop(key, None)
+
+    def Merge(self):
+        self.sheet.title_merged = True
 
     def Copy(self, destination):
         r1, c1, r2, c2 = self._bounds()
@@ -294,6 +443,10 @@ class FakeStatsSheet:
     def __init__(self, rows, *, widths=None, merged=True):
         self.Name = "DAILY_STATISTICS"
         self.data = {}
+        self.formulas = {}
+        self.styles = {}
+        self.borders = {}
+        self.char_fonts = {}
         self.title_merged = merged
         self.widths = dict(widths or {"A": 24.0, "B": 34.0, "C": 18.0})
         for row, values in enumerate(rows, start=1):
@@ -391,7 +544,7 @@ def test_daily_statistics_adapter_commits_a_c_only_and_can_restore_snapshot():
     assert target_sheet.Cells(14, 1).Value2 == "STALE"
     assert target_sheet.widths == {"A": 30.0, "B": 40.0, "C": 20.0}
     adapter.release_snapshot(snapshot)
-    assert app.created[0].closed is True
+    assert app.created == []
 
 
 def test_daily_statistics_adapter_rejects_wrong_report_identity_before_snapshot():
