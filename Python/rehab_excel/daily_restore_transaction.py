@@ -119,6 +119,18 @@ def execute_restore_transaction(
             except Exception as exc:  # continue attempting the remaining sheets
                 rollback_errors.append(f"{name}: restore failed: {exc}")
 
+        # Some projections are derived from another sheet (for example the
+        # THERAPIST_DAILY ledger panel is rendered from DAILY_CHANGE_LEDGER).
+        # Rebuild these only after every sheet's owned cells have been restored.
+        for name in RESTORE_SHEET_ORDER:
+            finalize = getattr(adapters[name], "finalize_rollback", None)
+            if not callable(finalize):
+                continue
+            try:
+                finalize(snapshots[name])
+            except Exception as exc:
+                rollback_errors.append(f"{name}: rollback finalization failed: {exc}")
+
         for name in RESTORE_SHEET_ORDER:
             try:
                 adapters[name].verify_restored_snapshot(snapshots[name])
