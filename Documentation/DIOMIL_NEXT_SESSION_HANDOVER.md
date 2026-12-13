@@ -2037,3 +2037,8 @@ Next PC action: guarded sync, focused native-contract + sheet-adapter tests, the
 At current PC head `415194ec6be2e3cf77d1e406c3974ce999bdbfa4`, 32 focused tests passed and ledger integrity matched (820 lines, SHA256 a06cdda8bdd950557b80925929d8c446f633944936b8b7322db4afbb7b52f6f7). Synthetic templates and workbook pair opened. COM HRESULT -2146827284 occurred during success adapter preflight. Output preserved at `Excel/previews/DIOMIL_RESTORE_PRODUCTION_ADAPTERS_NATIVE_20261213_172836_329`.
 
 Added per-adapter preflight tracing and exception details in commit c6e2af1b462b69d714c6262feda3733240ed0e0f, plus contract test in 171b97a41f48864b2636c93642896d97d7940498. The next native run will identify the exact adapter name before failure. No production checks bypassed or changed. Await CI before next PC test. Native acceptance pending; production Restore/Apply closed.
+
+
+## Per-adapter diagnostic CI result
+
+Actions run `49128038702` completed 4/4 SUCCESS: Windows full regression 3,773 passed; Ubuntu 3,772 passed, 1 skipped; synthetic safety 233 passed on Windows and Ubuntu. Native Excel confirmation remains pending. Next PC action: safe sync, focused native-contract and sheet-adapter tests, one native diagnostic to identify the exact adapter preflight that fails. Keep prior outputs; production Restore/Apply closed.
