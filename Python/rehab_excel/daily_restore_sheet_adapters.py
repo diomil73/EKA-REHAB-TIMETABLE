@@ -379,6 +379,7 @@ class DailyStatisticsRestoreAdapter:
         self._source_last_row = 0
         self._target_last_row = 0
         self._shape_signature = ()
+        self._preflight_stage = "not_started"
 
     @staticmethod
     def _last_report_row(sheet) -> int:
@@ -424,19 +425,25 @@ class DailyStatisticsRestoreAdapter:
             ) from exc
 
     def preflight(self) -> None:
+        self._preflight_stage = "resolve_preview_worksheet"
         self.source = _worksheet(self.source_workbook, self.sheet_name)
+        self._preflight_stage = "resolve_target_worksheet"
         self.target = _worksheet(self.target_workbook, self.sheet_name)
+        self._preflight_stage = "check_target_protection"
         _require_unprotected(self.target, self.sheet_name)
-        for sheet, label in ((self.source, "preview"), (self.target, "target")):
+        for sheet, label in (("preview", self.source), ("target", self.target)):
+            self._preflight_stage = f"{label}_read_title"
             title = str(sheet.Range("A1").Value or "").strip()
             if title != "ΗΜΕΡΗΣΙΑ ΣΤΑΤΙΣΤΙΚΑ ΘΕΡΑΠΕΙΩΝ":
                 raise RestoreAdapterPreflightError(
                     f"DAILY_STATISTICS {label} report title identity mismatch"
                 )
+            self._preflight_stage = f"{label}_validate_title_merge"
             if not self._merged_title_is_exact(sheet):
                 raise RestoreAdapterPreflightError(
                     f"DAILY_STATISTICS {label} title must be merged exactly across A1:C1"
                 )
+            self._preflight_stage = f"{label}_read_headers"
             headers = tuple(
                 str(sheet.Cells(3, column).Value2 or "").strip()
                 for column in range(1, 4)
@@ -445,6 +452,7 @@ class DailyStatisticsRestoreAdapter:
                 raise RestoreAdapterPreflightError(
                     f"DAILY_STATISTICS {label} A3:C3 headers mismatch"
                 )
+            self._preflight_stage = f"{label}_read_key_sequence"
             keys = tuple(
                 str(sheet.Cells(row, 1).Value2 or "").strip()
                 for row in range(4, 14)
@@ -453,6 +461,7 @@ class DailyStatisticsRestoreAdapter:
                 raise RestoreAdapterPreflightError(
                     f"DAILY_STATISTICS {label} report key sequence mismatch"
                 )
+            self._preflight_stage = f"{label}_check_formulas"
             if any(
                 bool(sheet.Cells(row, column).HasFormula)
                 for row in range(1, 14)
@@ -461,19 +470,25 @@ class DailyStatisticsRestoreAdapter:
                 raise RestoreAdapterPreflightError(
                     f"DAILY_STATISTICS {label} report unexpectedly contains formulas"
                 )
+        self._preflight_stage = "preview_find_report_extent"
         self._source_last_row = self._last_report_row(self.source)
+        self._preflight_stage = "target_find_report_extent"
         self._target_last_row = self._last_report_row(self.target)
         if self._source_last_row != 13:
             raise RestoreAdapterPreflightError(
                 f"DAILY_STATISTICS preview report extent mismatch: {self._source_last_row}"
             )
+        self._preflight_stage = "preview_reject_other_merges"
         self._reject_other_merges(self.source, self._source_last_row)
+        self._preflight_stage = "target_reject_other_merges"
         self._reject_other_merges(self.target, self._target_last_row)
+        self._preflight_stage = "target_shape_signature"
         self._shape_signature = TherapistDailyRestoreAdapter._shape_signature(self.target)
         for sheet_label, sheet in (("preview", self.source), ("target", self.target)):
             last_row = self._source_last_row if sheet_label == "preview" else self._target_last_row
             for row in range(1, last_row + 1):
                 for column in range(1, 4):
+                    self._preflight_stage = f"{sheet_label}_cell_{row}_{column}_metadata"
                     cell = sheet.Cells(row, column)
                     try:
                         if cell.Comment is not None:
@@ -512,7 +527,9 @@ class DailyStatisticsRestoreAdapter:
                         raise
                     except Exception:
                         pass
+        self._preflight_stage = "target_listobjects_count"
         for index in range(1, int(self.target.ListObjects.Count) + 1):
+            self._preflight_stage = f"target_listobject_{index}_signature"
             table = self.target.ListObjects.Item(index)
             first_row = int(table.Range.Row)
             first_column = int(table.Range.Column)
