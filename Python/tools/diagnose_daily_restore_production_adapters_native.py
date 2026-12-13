@@ -98,7 +98,7 @@ def _restore_vba_code_module_line_endings(source: str) -> str:
 def _replace_vba_instrumentation_anchor(
     procedure: str, old_text: str, new_text: str
 ) -> str:
-    """Replace one VBA anchor, tolerating VBIDE whitespace/indentation changes."""
+    """Replace one VBA anchor, tolerating VBIDE case and whitespace/indentation changes."""
     if old_text in procedure:
         return procedure.replace(old_text, new_text, 1)
 
@@ -112,13 +112,14 @@ def _replace_vba_instrumentation_anchor(
         lambda _match: new_text.rstrip("\n"),
         procedure,
         count=1,
+        flags=re.IGNORECASE,
     )
     if count != 1:
         first_token = tokens[0]
         candidates = [
             line.strip()
             for line in procedure.splitlines()
-            if first_token in line
+            if first_token.casefold() in line.casefold()
         ][:8]
         raise RuntimeError(
             "Synthetic renderer anchor could not be matched after whitespace "
