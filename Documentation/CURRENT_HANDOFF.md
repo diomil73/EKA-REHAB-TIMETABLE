@@ -3775,3 +3775,8 @@ Exact-head Actions run 49125823268 is 4/4 SUCCESS: Ubuntu 3,769 passed, 1 skippe
 Latest native run passed 30 focused tests and verified ledger source integrity (820 lines, SHA256 a06cdda8bdd950557b80925929d8c446f633944936b8b7322db4afbb7b52f6f7), then stopped with a generic Excel COM error (-2146827284). Preserve output `DIOMIL_RESTORE_PRODUCTION_ADAPTERS_NATIVE_20261213_171117_900`.
 
 Added exact native stage and COM exception diagnostics (commit a23a77762aa4db1cc0f84d42da2fe0299abe848e), with contract test (commit a5a8102b728a99697b76fce28fb3d376693a3595). Next PC run: guarded sync, focused tests, one native diagnostic. Native acceptance pending; production Restore/Apply remains closed.
+
+
+### 2026-12-13 — Success wrapper NameError correction
+
+Native run at d64270eb3b9c0a12dd3c87ad14a0fd1da65e4926 passed 31 focused tests and progressed through fixture/preview creation and success workbook opening. It failed in diagnostic instrumentation because success wrapper referenced rollback-loop variable `failure_sheet`. Fixed in 6347cd47bccfdbb9fc25bb11d8c643c282fc974c and covered by test in 4dcc4a4b687f43fb7cb78b1abaf2d238373f6960. No production transaction/VBA change. Next PC action: safe sync, focused tests, one native run. Native acceptance pending; production Restore/Apply closed.
