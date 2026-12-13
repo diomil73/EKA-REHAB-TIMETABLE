@@ -692,8 +692,19 @@ def _assert_state(workbook, *, restored: bool) -> None:
     ):
         if shape_name not in names or _macro_action_name(daily.Shapes.Item(shape_name).OnAction) != expected_action:
             raise RuntimeError(f"Reopened THERAPIST_DAILY bulk Restore control mismatch: {shape_name}")
-        if int(daily.Shapes.Item(shape_name).TopLeftCell.Row) != 19:
-            raise RuntimeError(f"Reopened THERAPIST_DAILY bulk Restore control row mismatch: {shape_name}")
+        expected_bulk_control_row = display_row + 2
+        actual_bulk_control_row = int(daily.Shapes.Item(shape_name).TopLeftCell.Row)
+        if actual_bulk_control_row != expected_bulk_control_row:
+            raise RuntimeError(
+                "Reopened THERAPIST_DAILY bulk Restore control row mismatch: "
+                + json.dumps({
+                    "shape": shape_name,
+                    "expected_row": expected_bulk_control_row,
+                    "actual_row": actual_bulk_control_row,
+                    "display_row": display_row,
+                    "address": str(daily.Shapes.Item(shape_name).TopLeftCell.Address),
+                }, ensure_ascii=False, sort_keys=True)
+            )
     if restored and "ekaLedger_Restore_2" in names:
         raise RuntimeError("Restored ledger row still exposes an active Restore button")
     if restored and "ekaLedger_Select_2" in names:
