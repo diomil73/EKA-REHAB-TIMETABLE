@@ -459,3 +459,82 @@ Current acceptance status:
 - Native five-adapter Excel transaction: PENDING.
 - VBA Restore operational gate: CLOSED.
 - No production Restore/Apply, no existing workbook, and no real patient data used by this CI run.
+
+
+## Safe PC synchronization and next native run — updated after CI closeout
+
+The latest remote branch head after the three continuity-document commits is `b54737cdd8e0aaf72a5b20d002f703ba1b155a55`. The tested code/test head remains `74a54e6910edd3b441ed34839010872f6c297da3`; later commits in this sequence update documentation only.
+
+Use the following as ONE pasted PowerShell script block. It reports the local state, fetches the remote branch, refuses tracked modifications or divergence, checks every incoming tracked path against existing untracked files, preserves all untracked artifacts, fast-forwards only when safe, and runs exactly one fresh native diagnostic. The outer script block catches failures and returns before later steps can execute.
+
+```powershell
+& {
+    $ErrorActionPreference = 'Stop'
+    try {
+        Set-Location "$HOME\Documents\GitHub\EKA-REHAB-TIMETABLE"
+        $expectedBranch = 'work/afternoon-medical-scope-20261115'
+        $actualBranch = (git branch --show-current).Trim()
+        $localHead = (git rev-parse HEAD).Trim()
+
+        Write-Host "LOCAL_BRANCH=$actualBranch"
+        Write-Host "LOCAL_HEAD=$localHead"
+        Write-Host '=== TRACKED STATUS ==='
+        git status --short --untracked-files=no
+        Write-Host '=== TRACKED DIFF ==='
+        git diff --stat
+        Write-Host '=== UNTRACKED FILES (PRESERVE ALL) ==='
+        $untracked = @(git ls-files --others --exclude-standard)
+        $untracked | ForEach-Object { Write-Host $_ }
+
+        if ($actualBranch -ne $expectedBranch) {
+            throw "SAFETY STOP: expected branch $expectedBranch; found $actualBranch"
+        }
+        $trackedChanges = @(git status --porcelain --untracked-files=no)
+        if ($trackedChanges.Count -gt 0) {
+            throw 'SAFETY STOP: tracked modifications exist. Preserve and inspect them; nothing was pulled or run.'
+        }
+
+        git fetch origin $expectedBranch
+        if ($LASTEXITCODE -ne 0) { throw 'SAFETY STOP: git fetch failed.' }
+
+        $remoteRef = "origin/$expectedBranch"
+        git merge-base --is-ancestor HEAD $remoteRef
+        if ($LASTEXITCODE -ne 0) {
+            throw 'SAFETY STOP: local HEAD is not an ancestor of remote. No merge/reset/stash attempted.'
+        }
+
+        $incoming = @(git diff --name-only HEAD $remoteRef)
+        $collisions = @($incoming | Where-Object { $untracked -contains $_ })
+        if ($collisions.Count -gt 0) {
+            $collisions | ForEach-Object { Write-Host "UNTRACKED_COLLISION=$_"}
+            throw 'SAFETY STOP: an incoming tracked path collides with an untracked local file. All files preserved.'
+        }
+
+        git merge --ff-only $remoteRef
+        if ($LASTEXITCODE -ne 0) { throw 'SAFETY STOP: fast-forward failed.' }
+
+        $syncedHead = (git rev-parse HEAD).Trim()
+        $remoteHead = (git rev-parse $remoteRef).Trim()
+        if ($syncedHead -ne $remoteHead) { throw 'SAFETY STOP: local HEAD does not equal fetched remote HEAD.' }
+        Write-Host 'DIOMIL_GIT_SYNC=GREEN'
+        Write-Host "SYNCED_HEAD=$syncedHead"
+
+        $source = 'Python\tools\diagnose_daily_restore_production_adapters_native.py'
+        $output = Join-Path "$PWD\Excel\previews" ("DIOMIL_RESTORE_PRODUCTION_ADAPTERS_NATIVE_" + (Get-Date -Format 'yyyyMMdd_HHmmss_fff'))
+        python $source --output-dir $output
+        $nativeExit = $LASTEXITCODE
+        Write-Host "DAILY_RESTORE_PRODUCTION_ADAPTERS_NATIVE_EXIT_CODE=$nativeExit"
+        Write-Host "OUTPUT=$output"
+        if ($nativeExit -ne 0) {
+            throw 'SAFETY STOP: native diagnostic failed. Preserve the entire new output folder and full console output; do not rerun.'
+        }
+    }
+    catch {
+        Write-Host $_.Exception.Message
+        Write-Host 'STOPPED. No cleanup/reset/stash was performed. Preserve all local and generated files.'
+        return
+    }
+}
+```
+
+This command does not delete, overwrite, stage, stash, or reset any untracked file. If it stops on a tracked change, branch mismatch, divergence, or collision, send the complete output before any further action. A native GREEN result is still limited to the five synthetic adapters and rollback scope; it does not open the production Restore gate.
