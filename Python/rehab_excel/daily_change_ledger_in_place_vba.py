@@ -28,6 +28,10 @@ Private Const SHAPE_PREFIX As String = "ekaLedger_"
 Private Const STATUS_ACTIVE As String = "ACTIVE"
 Private Const STATUS_RESTORED As String = "RESTORED"
 
+Public Function DailyChangeLedgerSchemaVersion() As String
+    DailyChangeLedgerSchemaVersion = "MODERN_A_L"
+End Function
+
 Public Sub ValidateDailyChangePayload(ByVal parts As Variant)
     If UBound(parts) <> 9 Then Err.Raise vbObjectError + 2801, , "Invalid CHANGE payload"
     If PayloadValue(parts(0)) <> "CHANGE" Then Err.Raise vbObjectError + 2802, , "Invalid CHANGE row kind"
