@@ -3822,3 +3822,10 @@ All five adapters passed preflight in the latest native run. Reopen check then f
 Prior native mismatch at facts F2/G2 was because synthetic fixture expected date/time strings, but Excel correctly reopened numeric Value2 serials `46369.0` and `0.375`. Established rule reaffirmed: Value2 numeric serials; NumberFormat controls display; Text is display-only; IsDate is unreliable for numeric time serials. Updated synthetic fixture only; added reopen NumberFormat assertions and Text in mismatch diagnostics. No production adapter behavior changed.
 
 Exact HEAD `0115ddd240a6ea3690f55238d82aee8a7c73257d`, Actions run `49132616499`: 4/4 green (Windows 3,778 passed; Ubuntu 3,777 passed, 1 skipped; synthetic safety 233 each OS). Next PC action: guarded sync, focused tests, native rerun. Production Restore/Apply closed.
+
+
+### Ledger A:I mismatch after reopen — 2026-12-13
+
+Native rerun at `5119f3c2894978ce1adc99ac4151d8af48c674b5`: 38 focused tests passed; five adapter preflights and transaction completed; read-only reopen failed immutable `DAILY_CHANGE_LEDGER` A:I comparison. Preserve output `DIOMIL_RESTORE_PRODUCTION_ADAPTERS_NATIVE_20261213_181537_524`. Exact differing field not yet identified.
+
+Diagnostic now reports exact cell/header, expected/actual values and types, NumberFormat, Text and Formula. Contract test added. Exact HEAD `3e514aee437c3023869d50b21540790943de17a7`, CI 4/4 green (Windows 3,779; Ubuntu 3,778 + 1 skipped; synthetic safety 233 each). Next: sync on PC, focused tests, rerun native diagnostic and inspect detailed mismatch. Production Restore/Apply remains closed.
