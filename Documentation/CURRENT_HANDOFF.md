@@ -3956,3 +3956,12 @@ Read-only inspection of preserved output `DIOMIL_RESTORE_PATTERN_FIX_NATIVE_2026
 Cause: shared _restore_cell assigned Border.LineStyle before Weight and Color; Excel changed no-line borders to continuous after later writes. Corrected order to Weight, Color, LineStyle last for each edge. Added regression test asserting order across all four edges.
 
 Commits: `45c171ea2c8f249e3ce78678464f23fee553722a` code; `66852d558d47f0959e22ca2b6b7efa9cfcaa3098` test. CI for this fix is not yet confirmed. Wait for green CI before next native run. Then focused tests plus one native acceptance execution. Preserve all outputs; production Restore/Apply remains closed.
+
+
+## Third native rollback checkpoint — THERAPIST_DAILY panel snapshot mismatch
+
+Preserved output: `Excel/previews/DIOMIL_RESTORE_BORDER_FIX_NATIVE_20261214_002902_332`.
+
+Synthetic template/ledger integrity passed (820 lines, SHA-256 match). Five-adapter success transaction, read-only reopen, and all five preflights passed. First injected rollback reached verification. Previous Interior.Pattern and border LineStyle cell mismatches no longer appeared. Rollback still refused acceptance due to `THERAPIST_DAILY panel cells rollback mismatch`.
+
+The failing comparison is the full A:G panel `CellVisualSnapshot` tuple, which includes cell content/formula, formats, alignment, protection, font, interior, four borders and per-character fonts. Current error does not identify the differing cell/field. Do not weaken or guess. Next action: read-only, macros-disabled comparison of `FICTIONAL_RESTORE_TEMPLATE.xlsm` vs `ROLLBACK_DAILY_REPLACEMENT_FACTS_TARGET.xlsm` in the preserved output folder; locate panel title, derive end from max ledger DisplayRow + 2, and report exact per-cell/per-field differences. No native rerun until cause is established. Preserve all outputs; production Restore/Apply remains closed.
