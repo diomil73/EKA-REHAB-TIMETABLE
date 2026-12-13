@@ -256,3 +256,12 @@ def test_reopened_ledger_immutable_mismatch_reports_exact_cells_and_excel_values
     assert '"number_format": str(cell.NumberFormat)' in source
     assert '"display_text": str(cell.Text)' in source
     assert '"formula": str(cell.Formula)' in source
+
+
+def test_synthetic_ledger_date_uses_excel_serial_and_preserves_display():
+    source = inspect.getsource(diagnostic)
+    assert "LEDGER_ROW_IMMUTABLE = (" in source
+    assert "RESTORE_DATE_EXCEL_SERIAL," in source
+    assert 'ledger.Cells(2, 2).NumberFormat = "η/μ/εεεε"' in source
+    assert "ledger.Columns(2).ColumnWidth = 14.0" in source
+    assert 'ledger.Cells(2, 2).NumberFormat) != "η/μ/εεεε"' in source
