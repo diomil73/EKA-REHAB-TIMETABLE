@@ -3800,3 +3800,8 @@ Workflow run 49128038702: 4/4 success. Windows full suite 3,773 passed; Ubuntu f
 ### DAILY_STATISTICS native preflight tracing CI result
 
 Exact HEAD `b2bd4ae0b5ca7665ac0020561f229f3e3ba4369c`, workflow `49128679881`: 4/4 green. Windows regression 3,774 passed; Ubuntu 3,773 passed, 1 skipped; synthetic safety 233 each platform. Next PC run should collect `NATIVE_PREFLIGHT_FAILURE_OPERATION` within DAILY_STATISTICS. Native acceptance pending; production Restore/Apply closed.
+
+
+### 2026-12-13 — Title merge granular tracing CI result
+
+Exact HEAD `47d878a0950ec00b9a8f0880da78966abd71cb0e`, Actions run `49129671690`: 4/4 green. Windows regression 3,775 passed; Ubuntu 3,774 passed, 1 skipped; synthetic safety 233 each platform. Static helper API compatibility restored with optional callback. Next PC run: guarded sync, focused tests, native diagnostic for exact DAILY_STATISTICS title merge operation. Native acceptance pending; production Restore/Apply closed.
