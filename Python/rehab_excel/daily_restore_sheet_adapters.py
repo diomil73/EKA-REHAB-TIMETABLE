@@ -1283,11 +1283,22 @@ class TherapistDailyRestoreAdapter:
             patient = _value(self.ledger_adapter.target, ledger_row, 5)
             from_text = _value(self.ledger_adapter.target, ledger_row, 6)
             to_text = _value(self.ledger_adapter.target, ledger_row, 7)
+            raw_reason = str(_value(self.ledger_adapter.target, ledger_row, 8) or "").strip()
+            expected_reason = (
+                "Απουσία θεραπευτή"
+                if raw_reason.casefold() in {
+                    "", "temporary replacement",
+                    "daily_input therapist absence", "daily input therapist absence",
+                }
+                else raw_reason
+            )
             panel_row = display_row
             if _value(self.target, panel_row, 2) != patient:
                 raise RestoreAdapterPreflightError(f"THERAPIST_DAILY panel patient mismatch at row {panel_row}")
             if _value(self.target, panel_row, 3) != from_text or _value(self.target, panel_row, 4) != to_text:
                 raise RestoreAdapterPreflightError(f"THERAPIST_DAILY panel assignment mismatch at row {panel_row}")
+            if str(_value(self.target, panel_row, 5) or "") != expected_reason:
+                raise RestoreAdapterPreflightError(f"THERAPIST_DAILY panel reason mismatch at row {panel_row}")
             expected_status = "Επαναφέρθηκε" if status == "RESTORED" else "Ενεργή αλλαγή"
             if str(_value(self.target, panel_row, 6) or "") != expected_status:
                 raise RestoreAdapterPreflightError(f"THERAPIST_DAILY panel status mismatch at row {panel_row}")
