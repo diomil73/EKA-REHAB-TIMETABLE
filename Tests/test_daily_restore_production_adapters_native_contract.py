@@ -78,6 +78,16 @@ def test_native_fixture_instruments_renderer_only_after_verified_adapter_preflig
     assert "in_session_bridge.execute_restore_transaction = instrument_after_bridge_preflight" in source
     assert "for name, preflight in original_preflights.items()" in source
 
+def test_native_fixture_reports_exact_therapist_controls_on_preflight_failure():
+    source = inspect.getsource(diagnostic._preflight_and_instrument_adapter_renderer)
+    assert "THERAPIST_DAILY_PREFLIGHT_DIAGNOSTIC=" in source
+    assert '"expected_owned_names"' in source
+    assert '"actual_owned_names"' in source
+    assert '"ledger_rows"' in source
+    assert '"form_control_type"' in source
+    assert "adapter._is_owned_shape(item)" in source
+
+
 def test_native_fixture_instruments_renderer_failures_without_modal_dialogs():
     source = inspect.getsource(diagnostic._instrument_synthetic_renderer)
     for stage in (
