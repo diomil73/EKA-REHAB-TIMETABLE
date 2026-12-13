@@ -44,10 +44,11 @@ def test_bulk_restore_pipeline_uses_single_output_backend_for_master_plan_stats_
     source = inspect.getsource(restore_replacements_and_recompute)
 
     projection_pos = source.index("master_projection = build_master_projection(stage, patients=patients)")
+    backend_pos = source.index("restore_backend = _RestoreOutputBackend(")
     apply_pos = source.index("apply_write_plan_to_copy(")
-    backend_pos = source.index("backend=_RestoreOutputBackend(")
 
-    assert projection_pos < apply_pos < backend_pos
+    assert projection_pos < backend_pos < apply_pos
+    assert "backend=restore_backend" in source
     assert "refresh_master_projection_in_place(stage)" not in source
     assert "write_daily_statistics(output, target_date, statistics)" not in source
     assert "_finalize_restore_output_once(" not in source
