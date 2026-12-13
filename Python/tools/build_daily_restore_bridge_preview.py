@@ -208,6 +208,14 @@ def _sync_ledger_from_authoritative_facts(workbook, rows) -> None:
                 row[8] = old[1]
             if row[9] == RESTORED_STATUS:
                 row[10] = old[2]
+        if (
+            row[9] == ACTIVE_STATUS
+            and str(row[2]).strip().casefold()
+            not in {"patient_absence", "session_cancellation", "replacement"}
+        ):
+            raise DailyRestoreBridgePreviewError(
+                f"Active replacement {replacement_id!r} has no supported Restore ledger action"
+            )
         row[11] = None  # DisplayRow is rebuilt by RefreshDailyChangeLedgerView.
 
         for column, value in enumerate(row, start=1):
