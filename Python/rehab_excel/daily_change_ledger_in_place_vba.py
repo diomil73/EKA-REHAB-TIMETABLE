@@ -198,7 +198,7 @@ Public Sub RefreshDailyChangeLedgerView()
             ' Reused panel rows must not inherit the previous RESTORED row's muted style.
             wsDaily.Range("B" & displayRow & ":G" & displayRow).Font.ColorIndex = xlAutomatic
             wsDaily.Range("B" & displayRow & ":G" & displayRow).Font.Italic = False
-            If changeType = "patient_absence" Or changeType = "session_cancellation" Then
+            If changeType = "patient_absence" Or changeType = "session_cancellation" Or changeType = "replacement" Then
                 Set cb = wsDaily.Shapes.AddFormControl(1, wsDaily.Cells(displayRow, 1).Left + 4, wsDaily.Cells(displayRow, 1).Top + 2, 16, 16)
                 cb.Name = SHAPE_PREFIX & "Select_" & CStr(ledgerRow)
                 cb.TextFrame.Characters.Text = ""
