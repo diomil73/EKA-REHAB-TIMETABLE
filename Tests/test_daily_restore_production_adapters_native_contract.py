@@ -56,7 +56,8 @@ def test_native_fixture_exercises_replacement_change_type_and_reopened_panel_con
     assert "application=excel" in source
     assert "Reopened DAILY_REPLACEMENT_FACTS immutable A:I fields mismatch" in source
     assert "Reopened DAILY_CHANGE_LEDGER immutable A:I fields mismatch" in source
-    assert "Reopened ledger DisplayRow L was not preserved" in source
+    assert "renderer-owned derived state" in source
+    assert "DisplayRow does not point to its patient panel row" in source
     assert "Reopened THERAPIST_DAILY ledger panel anchor/content mismatch" in source
     assert "ForeignActionMustSurvive" in source
     assert "RestoreDailyChangeRow" in source
@@ -265,3 +266,15 @@ def test_synthetic_ledger_date_uses_excel_serial_and_preserves_display():
     assert 'ledger.Cells(2, 2).NumberFormat = "η/μ/εεεε"' in source
     assert "ledger.Columns(2).ColumnWidth = 14.0" in source
     assert 'ledger.Cells(2, 2).NumberFormat) != "η/μ/εεεε"' in source
+
+
+def test_reopened_ledger_display_row_is_verified_as_renderer_owned_panel_pointer():
+    source = inspect.getsource(diagnostic._assert_state)
+    assert "display_row_value = ledger.Cells(2, 12).Value2" in source
+    assert "display_row = int(display_row_value)" in source
+    assert "panel_start_row = display_row - 2" in source
+    assert 'daily.Cells(display_row, 2).Value2 or "") != "FICTIONAL PATIENT"' in source
+    assert "daily.Cells(panel_start_row, 1).Value2" in source
+    assert "daily.Cells(display_row, column).Value2" in source
+    assert "daily.Cells(display_row, 7).Value2" in source
+    assert "ledger.Cells(2, 12).Value2) != 17" not in source
