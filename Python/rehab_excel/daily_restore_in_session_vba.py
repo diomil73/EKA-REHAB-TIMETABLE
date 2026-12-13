@@ -538,18 +538,18 @@ def build_in_session_modern_ledger_vba(base_code: str) -> str:
         raise ValueError("Modern DAILY_INPUT ledger rollback helper endings were not found")
     ledger_rollback_helpers = (
         base_code[rollback_start:rollback_end + len("End Sub")]
-        + "\\n\\n"
+        + "\n\n"
         + base_code[rollback_helper_start:rollback_helper_end + len("End Sub")]
     )
 
     transformed = (
         base_code[:start]
         + _IN_SESSION_BLOCK
-        + "\\n"
+        + "\n"
         + _JSON_STRING_VALUE_BLOCK
-        + "\\n"
+        + "\n"
         + ledger_rollback_helpers
-        + "\\n"
+        + "\n"
         + base_code[end:]
     )
     transformed = transformed.replace(
