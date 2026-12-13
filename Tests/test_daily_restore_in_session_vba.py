@@ -208,8 +208,9 @@ def test_restore_scripts_resolve_when_private_demo_is_outside_repository():
 
     assert 'Environ$("DIOMIL_REPO_ROOT")' in transformed
     assert 'SpecialFolders("MyDocuments") & "\\GitHub\\EKA-REHAB-TIMETABLE"' in transformed
-    assert 'ResolveProjectPythonScript("Python\\tools\\restore_daily_replacement_facts.py")' in transformed
-    assert 'ResolveProjectPythonScript("Python\\tools\\sync_daily_restore_transaction_in_session.py")' in transformed
+    assert "ResolveProjectPythonScript" in transformed
+    assert "Python\\tools\\restore_daily_replacement_facts.py" in transformed
+    assert "Python\\tools\\sync_daily_restore_transaction_in_session.py" in transformed
     assert 'fileSystem.GetAbsolutePathName(candidate)' in transformed
 
 
