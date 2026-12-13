@@ -251,8 +251,10 @@ class Win32ComMasterProjectionBackend:
                     # highlighting is reapplied after the projection is rebuilt.
                     ws.Range(f"B{template_row}:C{template_row}").Copy()
                     ws.Range(f"B{row}:C{row}").PasteSpecial(Paste=-4122)
-            except Exception:
-                pass
+            except Exception as exc:
+                raise MasterProjectionWriteError(
+                    f"Could not restore MASTER_SCHEDULE row formatting at row {row}: {exc}"
+                ) from exc
             end_col = "M" if total_cols == 13 else "K"
             ws.Range(f"A{row}:{end_col}{row}").ClearContents()
 
