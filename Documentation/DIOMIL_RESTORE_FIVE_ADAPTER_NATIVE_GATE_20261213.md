@@ -686,3 +686,10 @@ Latest PC native run: focused tests 32 passed; ledger source integrity exact (82
 Added per-adapter preflight stage and fail-only exception diagnostics in commit `c6e2af1b462b69d714c6262feda3733240ed0e0f`: it prints `NATIVE_PREFLIGHT_ADAPTER` before each of the five production preflights and, on failure, prints the exact adapter name, exception type/repr/args and COM excepinfo. Added contract coverage in `171b97a41f48864b2636c93642896d97d7940498`. This does not bypass or alter any production preflight. Actions for the latest diagnostic/test commits are running; verify completion before asking for the next PC run.
 
 Next step after CI green: guarded dynamic fast-forward, focused tests, one native diagnostic. The first failing `NATIVE_PREFLIGHT_ADAPTER` will identify which sheet adapter needs deeper COM instrumentation. Keep all existing output folders and production Restore/Apply closed.
+
+
+## 2026-12-13 — Per-adapter preflight instrumentation CI GREEN
+
+Actions run `49128038702` completed 4/4 SUCCESS for the per-adapter native preflight diagnostic and its contract test. Windows complete regression: 3,773 passed, 30 warnings. Ubuntu complete regression: 3,772 passed, 1 skipped, 28 warnings. Windows synthetic safety: 233 passed. Ubuntu synthetic safety: 233 passed. The Windows job was the last to finish; it is now confirmed green.
+
+This validates the diagnostic/test changes only. Native Excel confirmation is still pending. Next PC run: guarded fast-forward to current branch head, focused tests (`Tests/test_daily_restore_production_adapters_native_contract.py` and `Tests/test_daily_restore_sheet_adapters.py`), then one native diagnostic. Capture the first `NATIVE_PREFLIGHT_ADAPTER` and the matching failure fields. Preserve previous output `DIOMIL_RESTORE_PRODUCTION_ADAPTERS_NATIVE_20261213_172836_329`. Production Restore/Apply remains closed.
