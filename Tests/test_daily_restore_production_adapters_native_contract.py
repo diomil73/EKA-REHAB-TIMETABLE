@@ -156,3 +156,12 @@ def test_native_renderer_anchor_matcher_tolerates_vbide_case_and_whitespace_vari
     assert updated.startswith("    renderStage = \"read ledger extent\"\n")
     assert "lastLedgerRow = wsLedger.Cells(wsLedger.Rows.Count, 1).End(xlUp).Row\n" in updated
     assert "\tlastLedgerRow" not in updated
+
+
+def test_native_diagnostic_reports_exact_excel_com_failure_stage_and_details():
+    source = inspect.getsource(diagnostic.diagnose)
+    assert "NATIVE_FAILURE_STAGE=" in source
+    assert "NATIVE_FAILURE_EXCEPTION_REPR=" in source
+    assert "NATIVE_FAILURE_EXCEPTION_ARGS=" in source
+    assert "NATIVE_FAILURE_COM_EXCEPINFO=" in source
+    assert "NATIVE_STAGE=" in source
