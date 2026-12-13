@@ -3947,3 +3947,12 @@ GitHub Actions run `49169462543` passed all four jobs:
 Current branch source confirms _restore_cell writes Interior.Color, then Interior.PatternColor, then Interior.Pattern last. The regression test asserting this COM property order is present.
 
 Next PC step: fast-forward to current branch HEAD, run focused adapter tests, then one native five-adapter diagnostic in a fresh timestamped output folder. Confirm rollback no longer changes Interior.Pattern from -4142 to 1 in the three previously affected cells. If first rollback succeeds, allow remaining rollback cases to run. Preserve all outputs; production Restore/Apply remains closed.
+
+
+## Confirmed second rollback issue — Excel border LineStyle
+
+Read-only inspection of preserved output `DIOMIL_RESTORE_PATTERN_FIX_NATIVE_20261214_000608_266` confirmed the remaining mismatch. In THERAPIST_DAILY!B2 and MASTER_SCHEDULE!A1, border edges 7/8/9/10 changed from LineStyle=-4142 (xlLineStyleNone) to 1 (xlContinuous). DAILY_STATISTICS!A1 edges 7/8/9 changed similarly; edge 10 remained -4142. Border Weight and Color matched. Interior.Pattern now matches at -4142 in baseline and rollback.
+
+Cause: shared _restore_cell assigned Border.LineStyle before Weight and Color; Excel changed no-line borders to continuous after later writes. Corrected order to Weight, Color, LineStyle last for each edge. Added regression test asserting order across all four edges.
+
+Commits: `45c171ea2c8f249e3ce78678464f23fee553722a` code; `66852d558d47f0959e22ca2b6b7efa9cfcaa3098` test. CI for this fix is not yet confirmed. Wait for green CI before next native run. Then focused tests plus one native acceptance execution. Preserve all outputs; production Restore/Apply remains closed.
