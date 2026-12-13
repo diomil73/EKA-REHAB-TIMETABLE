@@ -25,12 +25,12 @@ _IN_SESSION_BLOCK = r'''Private Function RunAuthoritativeRestore(ByVal replaceme
     Dim syncSeconds As Double
     Dim saveSeconds As Double
 
-    If Not DailyRestoreNativeAccepted() Then
-        MsgBox "Η επαναφορά παραμένει απενεργοποιημένη μέχρι την ολοκλήρωση της native αποδοχής.", vbExclamation, "Επαναφορά"
-        Exit Function
-    End If
-
     On Error GoTo RestoreError
+
+    If Not DailyRestoreNativeAccepted() Then
+        Err.Raise vbObjectError + 2912, "RunAuthoritativeRestore", _
+                  "Η επαναφορά παραμένει απενεργοποιημένη μέχρι την ολοκλήρωση της native αποδοχής."
+    End If
 
     If ThisWorkbook.ReadOnly Then
         MsgBox "Το αρχείο είναι μόνο για ανάγνωση. Δεν μπορεί να γίνει επαναφορά.", vbExclamation, "Επαναφορά"
@@ -595,6 +595,10 @@ def build_in_session_modern_ledger_vba(base_code: str) -> str:
         raise ValueError("Modern A:L schema marker was not preserved")
     if "DailyInputJournalApplyEnabled()" not in transformed:
         raise ValueError("Daily Input journal write gate was unexpectedly removed")
+    if "DailyRestoreNativeAccepted = False" not in transformed:
+        raise ValueError("Restore native acceptance gate was unexpectedly enabled")
+    if "vbObjectError + 2912" not in transformed:
+        raise ValueError("Fail-closed Restore guard vbObjectError + 2912 was removed")
     if "RestoreOneSheetFromRollback rollbackPath, LEDGER_SHEET" not in transformed:
         raise ValueError("DAILY_INPUT ledger rollback helper was not preserved")
     return transformed
