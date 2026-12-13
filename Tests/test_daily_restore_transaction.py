@@ -16,6 +16,8 @@ class FakeSheet:
     sheet_name: str
     value: str = "before"
     fail_preflight: bool = False
+    fail_snapshot: bool = False
+    fail_release: bool = False
     fail_commit: bool = False
     fail_verify: bool = False
     fail_rollback: bool = False
@@ -32,7 +34,14 @@ class FakeSheet:
 
     def snapshot_owned_state(self):
         self._event("snapshot")
+        if self.fail_snapshot:
+            raise RuntimeError("snapshot failed")
         return self.value
+
+    def release_snapshot(self, snapshot):
+        self._event("release")
+        if self.fail_release:
+            raise RuntimeError("release failed")
 
     def commit_owned_state(self):
         self._event("commit")
@@ -124,3 +133,38 @@ def test_wrong_or_incomplete_sheet_set_is_rejected_before_preflight():
     with pytest.raises(RestoreTransactionError, match="exact five-sheet order"):
         execute_restore_transaction(adapters)
     assert events == []
+
+
+
+def test_success_releases_all_snapshots_only_after_all_commit_verification():
+    adapters, events = _adapters()
+    receipt = execute_restore_transaction(adapters)
+    first_release = next(i for i, event in enumerate(events) if event.endswith(":release"))
+    last_verify = max(i for i, event in enumerate(events) if event.endswith(":verify"))
+    assert first_release > last_verify
+    assert all(f"{name}:release" in events for name in RESTORE_SHEET_ORDER)
+    assert receipt.snapshot_cleanup_errors == ()
+
+
+def test_snapshot_failure_releases_only_snapshots_already_created():
+    adapters, events = _adapters(
+        THERAPIST_DAILY={"fail_snapshot": True}
+    )
+    with pytest.raises(RuntimeError, match="snapshot failed"):
+        execute_restore_transaction(adapters)
+    assert "DAILY_REPLACEMENT_FACTS:release" in events
+    assert "DAILY_CHANGE_LEDGER:release" in events
+    assert "THERAPIST_DAILY:release" not in events
+    assert not any(event.endswith(":commit") for event in events)
+
+
+def test_success_reports_snapshot_release_failure_without_claiming_rollback():
+    adapters, _ = _adapters(
+        MASTER_SCHEDULE={"fail_release": True}
+    )
+    receipt = execute_restore_transaction(adapters)
+    assert receipt.committed_sheets == RESTORE_SHEET_ORDER
+    assert receipt.rollback_verified is False
+    assert receipt.snapshot_cleanup_errors == (
+        "MASTER_SCHEDULE: snapshot release failed: release failed",
+    )
