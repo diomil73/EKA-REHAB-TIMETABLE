@@ -35,7 +35,7 @@ def test_native_master_backend_forces_disabled_macros_before_open():
 
 
 def test_native_psychology_cell_uses_explicit_text_format_before_value():
-    source = inspect.getsource(Win32ComMasterProjectionBackend.apply)
+    source = inspect.getsource(Win32ComMasterProjectionBackend.apply_to_workbook)
     assert 'psychology_cell.NumberFormat = "@"' in source
     assert source.index('psychology_cell.NumberFormat = "@"') < source.index(
         "psychology_cell.Value = item.psychology_display"
