@@ -343,6 +343,7 @@ class DailyStatisticsSnapshot:
     clear_last_row: int
     column_widths: tuple[float, float, float]
     title_merged: bool
+    shape_signature: tuple[tuple[object, ...], ...]
 
 
 class DailyStatisticsRestoreAdapter:
@@ -370,6 +371,7 @@ class DailyStatisticsRestoreAdapter:
         self.target = None
         self._source_last_row = 0
         self._target_last_row = 0
+        self._shape_signature = ()
 
     @staticmethod
     def _last_report_row(sheet) -> int:
@@ -460,6 +462,47 @@ class DailyStatisticsRestoreAdapter:
             )
         self._reject_other_merges(self.source, self._source_last_row)
         self._reject_other_merges(self.target, self._target_last_row)
+        self._shape_signature = TherapistDailyRestoreAdapter._shape_signature(self.target)
+        for row in range(1, self._target_last_row + 1):
+            for column in range(1, 4):
+                cell = self.target.Cells(row, column)
+                try:
+                    if cell.Comment is not None:
+                        raise RestoreAdapterPreflightError(
+                            f"DAILY_STATISTICS cell {row},{column} has a comment"
+                        )
+                except RestoreAdapterPreflightError:
+                    raise
+                except Exception:
+                    pass
+                try:
+                    if int(cell.Hyperlinks.Count) > 0:
+                        raise RestoreAdapterPreflightError(
+                            f"DAILY_STATISTICS cell {row},{column} has a hyperlink"
+                        )
+                except RestoreAdapterPreflightError:
+                    raise
+                except Exception:
+                    pass
+                try:
+                    validation_type = cell.Validation.Type
+                    if validation_type not in (None, 0):
+                        raise RestoreAdapterPreflightError(
+                            f"DAILY_STATISTICS cell {row},{column} has data validation"
+                        )
+                except RestoreAdapterPreflightError:
+                    raise
+                except Exception:
+                    pass
+                try:
+                    if int(cell.FormatConditions.Count) > 0:
+                        raise RestoreAdapterPreflightError(
+                            f"DAILY_STATISTICS cell {row},{column} has conditional formatting"
+                        )
+                except RestoreAdapterPreflightError:
+                    raise
+                except Exception:
+                    pass
         for index in range(1, int(self.target.ListObjects.Count) + 1):
             table = self.target.ListObjects.Item(index)
             first_row = int(table.Range.Row)
@@ -491,6 +534,7 @@ class DailyStatisticsRestoreAdapter:
             clear_last_row=max(self._target_last_row, self._source_last_row),
             column_widths=widths,
             title_merged=self._merged_title_is_exact(self.target),
+            shape_signature=self._shape_signature,
         )
 
     def commit_owned_state(self) -> None:
@@ -532,6 +576,8 @@ class DailyStatisticsRestoreAdapter:
                 raise RestoreAdapterPreflightError(
                     f"DAILY_STATISTICS committed column width mismatch: {column}"
                 )
+        if TherapistDailyRestoreAdapter._shape_signature(self.target) != self._shape_signature:
+            raise RestoreAdapterPreflightError("DAILY_STATISTICS drawings/controls changed")
         for row in range(self._source_last_row + 1, self._target_last_row + 1):
             if any(self.target.Cells(row, column).Value2 not in (None, "") for column in range(1, 4)):
                 raise RestoreAdapterPreflightError(
@@ -577,6 +623,8 @@ class DailyStatisticsRestoreAdapter:
                 raise RestoreAdapterPreflightError(
                     f"DAILY_STATISTICS rollback column width mismatch: {column}"
                 )
+        if TherapistDailyRestoreAdapter._shape_signature(self.target) != snapshot.shape_signature:
+            raise RestoreAdapterPreflightError("DAILY_STATISTICS rollback drawings/controls mismatch")
 
     def release_snapshot(self, snapshot: DailyStatisticsSnapshot) -> None:
         return None
@@ -619,6 +667,7 @@ class MasterScheduleRestoreAdapter:
         self._table_signature = ()
         self._name_signature = ()
         self._protection_signature = ()
+        self._merged_areas: tuple[str, ...] = ()
 
     @staticmethod
     def _column_number(letters: str) -> int:
@@ -829,6 +878,9 @@ class MasterScheduleRestoreAdapter:
         )
         self._reject_crossing_merges(self.target, self.clear_last_row)
         self._reject_crossing_merges(self.source, max(self.clear_last_row, self.header_row + len(self.projection)))
+        self._merged_areas = self._merge_signature_for(
+            self.target, self.header_row, self.clear_last_row, self.total_columns
+        )
         self._protection_signature = self._protection_signature_for(self.target)
         self._shape_signature = self._shape_signature_for(self.target)
         self._table_signature = self._table_signature_for(self.target)
@@ -927,6 +979,10 @@ class MasterScheduleRestoreAdapter:
             raise RestoreAdapterPreflightError("MASTER_SCHEDULE N/P out-of-schema sentinels changed")
         if self._shape_signature_for(self.target) != self._shape_signature:
             raise RestoreAdapterPreflightError("MASTER_SCHEDULE drawings/controls changed")
+        if self._merge_signature_for(
+            self.target, self.header_row, self.clear_last_row, self.total_columns
+        ) != self._merged_areas:
+            raise RestoreAdapterPreflightError("MASTER_SCHEDULE merged regions changed")
         if self._table_signature_for(self.target) != self._table_signature:
             raise RestoreAdapterPreflightError("MASTER_SCHEDULE tables changed")
         if self._name_signature_for(self.target_workbook) != self._name_signature:
