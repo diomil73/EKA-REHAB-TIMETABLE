@@ -2080,3 +2080,10 @@ PC native run at HEAD `5119f3c2894978ce1adc99ac4151d8af48c674b5`: 38 focused tes
 Added detailed A:I diagnostics (cell address/header, expected/actual values and types, NumberFormat, display Text, Formula) plus contract test. Exact HEAD `3e514aee437c3023869d50b21540790943de17a7`, Actions run `49133114483`: 4/4 green; Windows 3,779 passed; Ubuntu 3,778 passed, 1 skipped; synthetic safety 233 per OS.
 
 Next PC: guarded sync to exact HEAD, focused tests, rerun native diagnostic into a new output directory, inspect detailed ledger mismatch. No production Restore/Apply. Keep all generated outputs.
+
+
+## DAILY_CHANGE_LEDGER Date serial mismatch corrected in synthetic fixture
+
+Native failure at PC HEAD `e6072b8fa21d6906d908dc216e44b660ed9e4e52` isolated to `DAILY_CHANGE_LEDGER!B2` (`Date`): Excel reopened correct numeric serial `46369.0`, but fixture expected text; Greek date format was present but column width rendered `########`. This repeated the known Excel date serial contract. Synthetic fixture now expects `RESTORE_DATE_EXCEL_SERIAL`, sets B2 NumberFormat `η/μ/εεεε`, sets ledger column B width 14.0, and verifies both after reopen. Added regression contract test. No production adapter changed; no assertion weakened.
+
+Exact HEAD `f7004024a6984ce179ac5939b98e4e5f5d4308da`, Actions run `49133722401`: 4/4 success; Windows regression 3,780 passed; Ubuntu 3,779 passed, 1 skipped; synthetic safety 233 passed on both OSes. Next PC: guarded sync to current HEAD, focused tests, one native rerun in a new output directory. Preserve previous outputs. Production Restore/Apply closed.
