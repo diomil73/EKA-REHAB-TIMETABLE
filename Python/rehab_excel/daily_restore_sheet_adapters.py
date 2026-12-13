@@ -338,11 +338,11 @@ class DailyChangeLedgerRestoreAdapter:
 
 @dataclass(frozen=True)
 class DailyStatisticsSnapshot:
-    backup_workbook: object
-    backup_sheet: object
+    cells: tuple[tuple[int, int, CellVisualSnapshot], ...]
     target_last_row: int
     clear_last_row: int
     column_widths: tuple[float, float, float]
+    title_merged: bool
 
 
 class DailyStatisticsRestoreAdapter:
@@ -476,32 +476,22 @@ class DailyStatisticsRestoreAdapter:
             raise RestoreAdapterPreflightError(
                 "DAILY_STATISTICS adapter must preflight before snapshot"
             )
-        backup_workbook = None
-        try:
-            backup_workbook = self.target_workbook.Application.Workbooks.Add()
-            backup_sheet = backup_workbook.Worksheets(1)
-            self._copy_range(
-                self.target.Range(f"A1:C{self._target_last_row}"),
-                backup_sheet.Range("A1"),
-            )
-            widths = tuple(
-                float(self.target.Columns(column).ColumnWidth)
-                for column in ("A", "B", "C")
-            )
-            return DailyStatisticsSnapshot(
-                backup_workbook=backup_workbook,
-                backup_sheet=backup_sheet,
-                target_last_row=self._target_last_row,
-                clear_last_row=max(self._target_last_row, self._source_last_row),
-                column_widths=widths,
-            )
-        except Exception:
-            if backup_workbook is not None:
-                try:
-                    backup_workbook.Close(SaveChanges=False)
-                except Exception:
-                    pass
-            raise
+        cells = tuple(
+            (row, column, TherapistDailyRestoreAdapter._snapshot_cell(self.target.Cells(row, column)))
+            for row in range(1, self._target_last_row + 1)
+            for column in range(1, 4)
+        )
+        widths = tuple(
+            float(self.target.Columns(column).ColumnWidth)
+            for column in ("A", "B", "C")
+        )
+        return DailyStatisticsSnapshot(
+            cells=cells,
+            target_last_row=self._target_last_row,
+            clear_last_row=max(self._target_last_row, self._source_last_row),
+            column_widths=widths,
+            title_merged=self._merged_title_is_exact(self.target),
+        )
 
     def commit_owned_state(self) -> None:
         if self.source is None or self.target is None:
@@ -555,10 +545,13 @@ class DailyStatisticsRestoreAdapter:
             )
         self.target.Range(f"A1:C{snapshot.clear_last_row}").UnMerge()
         self.target.Range(f"A1:C{snapshot.clear_last_row}").Clear()
-        self._copy_range(
-            snapshot.backup_sheet.Range(f"A1:C{snapshot.target_last_row}"),
-            self.target.Range("A1"),
-        )
+        for row, column, cell_snapshot in snapshot.cells:
+            TherapistDailyRestoreAdapter._restore_cell(
+                self.target.Cells(row, column),
+                cell_snapshot,
+            )
+        if snapshot.title_merged:
+            self.target.Range("A1:C1").Merge()
         for column, width in zip(("A", "B", "C"), snapshot.column_widths):
             self.target.Columns(column).ColumnWidth = width
 
@@ -567,15 +560,15 @@ class DailyStatisticsRestoreAdapter:
             raise RestoreAdapterPreflightError(
                 "DAILY_STATISTICS adapter must preflight before rollback verification"
             )
-        for row in range(1, snapshot.target_last_row + 1):
-            for column in range(1, 4):
-                expected = snapshot.backup_sheet.Cells(row, column).Formula
-                actual = self.target.Cells(row, column).Formula
-                if actual != expected:
-                    raise RestoreAdapterPreflightError(
-                        f"DAILY_STATISTICS rollback mismatch at row {row}, column {column}"
-                    )
-        if not self._merged_title_is_exact(self.target):
+        for row, column, cell_snapshot in snapshot.cells:
+            if not TherapistDailyRestoreAdapter._cell_matches(
+                self.target.Cells(row, column),
+                cell_snapshot,
+            ):
+                raise RestoreAdapterPreflightError(
+                    f"DAILY_STATISTICS rollback mismatch at row {row}, column {column}"
+                )
+        if snapshot.title_merged != self._merged_title_is_exact(self.target):
             raise RestoreAdapterPreflightError(
                 "DAILY_STATISTICS rollback title merge is not A1:C1"
             )
@@ -586,13 +579,13 @@ class DailyStatisticsRestoreAdapter:
                 )
 
     def release_snapshot(self, snapshot: DailyStatisticsSnapshot) -> None:
-        snapshot.backup_workbook.Close(SaveChanges=False)
+        return None
 
 
 @dataclass(frozen=True)
 class MasterScheduleSnapshot:
-    backup_workbook: object
-    backup_sheet: object
+    cells: tuple[tuple[int, int, CellVisualSnapshot], ...]
+    merged_areas: tuple[str, ...]
     header_row: int
     total_columns: int
     clear_last_row: int
