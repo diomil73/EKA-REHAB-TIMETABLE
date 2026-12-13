@@ -197,3 +197,13 @@ def test_restore_bridge_keeps_five_sheet_preflight_and_routes_to_adapter_transac
         "DAILY_STATISTICS",
     ):
         assert f'"{name}"' in source
+
+
+def test_restore_scripts_resolve_when_private_demo_is_outside_repository():
+    transformed = build_in_session_ledger_vba(VBA_CODE)
+
+    assert 'Environ$("DIOMIL_REPO_ROOT")' in transformed
+    assert 'SpecialFolders("MyDocuments") & "\\GitHub\\EKA-REHAB-TIMETABLE"' in transformed
+    assert 'ResolveProjectPythonScript("Python\\tools\\restore_daily_replacement_facts.py")' in transformed
+    assert 'ResolveProjectPythonScript("Python\\tools\\sync_daily_restore_transaction_in_session.py")' in transformed
+    assert 'fileSystem.GetAbsolutePathName(candidate)' in transformed
