@@ -67,6 +67,28 @@ Public Sub PersistDailyChangePayload(ByVal parts As Variant)
     ws.Visible = xlSheetVeryHidden
 End Sub
 
+Private Function DailyLedgerActionMatches(ByVal shp As Shape, ByVal expectedAction As String) As Boolean
+    Dim actionText As String, qualifier As String, separator As Long
+    actionText = Trim$(CStr(shp.OnAction))
+    separator = InStrRev(actionText, "!")
+    If separator > 0 Then
+        qualifier = Trim$(Left$(actionText, separator - 1))
+        ' Excel persists a macro assigned in the current workbook as [0]!Macro.
+        ' Also accept an explicit current-workbook qualifier, never another workbook.
+        If qualifier <> "[0]" Then
+            If Left$(qualifier, 1) = "'" And Right$(qualifier, 1) = "'" Then
+                qualifier = Mid$(qualifier, 2, Len(qualifier) - 2)
+            End If
+            If Left$(qualifier, 1) = "[" And Right$(qualifier, 1) = "]" Then
+                qualifier = Mid$(qualifier, 2, Len(qualifier) - 2)
+            End If
+            If StrComp(qualifier, ThisWorkbook.Name, vbTextCompare) <> 0 Then Exit Function
+        End If
+        actionText = Mid$(actionText, separator + 1)
+    End If
+    DailyLedgerActionMatches = (StrComp(actionText, expectedAction, vbTextCompare) = 0)
+End Function
+
 Private Function IsOwnedDailyChangeLedgerShape(ByVal shp As Shape) As Boolean
     Dim shapeName As String, suffix As String
     shapeName = CStr(shp.Name)
@@ -77,7 +99,7 @@ Private Function IsOwnedDailyChangeLedgerShape(ByVal shp As Shape) As Boolean
     If suffix = "RestoreSelected" Then
         If shp.Type <> 8 Then Exit Function
         If shp.FormControlType <> 0 Then Exit Function
-        If CStr(shp.OnAction) = "RestoreSelectedDailyChanges" Then
+        If DailyLedgerActionMatches(shp, "RestoreSelectedDailyChanges") Then
             IsOwnedDailyChangeLedgerShape = True
         End If
         Exit Function
@@ -86,7 +108,7 @@ Private Function IsOwnedDailyChangeLedgerShape(ByVal shp As Shape) As Boolean
     If suffix = "RestoreAll" Then
         If shp.Type <> 8 Then Exit Function
         If shp.FormControlType <> 0 Then Exit Function
-        If CStr(shp.OnAction) = "RestoreAllDailyChanges" Then
+        If DailyLedgerActionMatches(shp, "RestoreAllDailyChanges") Then
             IsOwnedDailyChangeLedgerShape = True
         End If
         Exit Function
@@ -95,7 +117,7 @@ Private Function IsOwnedDailyChangeLedgerShape(ByVal shp As Shape) As Boolean
     If Left$(suffix, 8) = "Restore_" Then
         If shp.Type <> 8 Then Exit Function
         If shp.FormControlType <> 0 Then Exit Function
-        If CStr(shp.OnAction) = "RestoreDailyChangeRow" Then
+        If DailyLedgerActionMatches(shp, "RestoreDailyChangeRow") Then
             If IsNumeric(Mid$(suffix, 9)) Then IsOwnedDailyChangeLedgerShape = True
         Else
             Exit Function
