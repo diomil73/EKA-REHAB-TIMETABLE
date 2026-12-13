@@ -704,3 +704,10 @@ Workflow run `49128679881` completed 4/4 SUCCESS for exact HEAD `b2bd4ae0b5ca766
 - Ubuntu synthetic safety: 233 passed.
 
 This confirms the new DAILY_STATISTICS preflight operation-stage instrumentation and its tests only. Latest native result before this instrumentation identified `DAILY_STATISTICS` as the failing adapter after the first four adapters passed; native output preserved at `Excel/previews/DIOMIL_RESTORE_PRODUCTION_ADAPTERS_NATIVE_20261213_173330_254`. The next native run must use the exact green HEAD above, pass focused tests, then capture `NATIVE_PREFLIGHT_FAILURE_OPERATION` to identify the failing COM operation within DAILY_STATISTICS. Preserve all prior outputs. Do not change production behavior or bypass preflight; production Restore/Apply remains closed.
+
+
+## 2026-12-13 — Backward-compatible title helper; exact-head CI GREEN
+
+Exact HEAD `47d878a0950ec00b9a8f0880da78966abd71cb0e`, Actions run `49129671690`, completed 4/4 SUCCESS. Windows full regression: 3,775 passed, 30 warnings. Ubuntu full regression: 3,774 passed, 1 skipped, 28 warnings. Windows synthetic safety: 233 passed. Ubuntu synthetic safety: 233 passed.
+
+This confirms the static `_merged_title_is_exact` API is preserved while optional callback tracing exposes the four individual COM operations during DAILY_STATISTICS title-merge validation. Next PC step: guarded fast-forward to this exact head, focused tests (`Tests/test_daily_restore_production_adapters_native_contract.py` and `Tests/test_daily_restore_sheet_adapters.py`), then one native diagnostic. Capture `NATIVE_PREFLIGHT_FAILURE_OPERATION` if it stops. Preserve previous native output `DIOMIL_RESTORE_PRODUCTION_ADAPTERS_NATIVE_20261213_174129_313`. Native acceptance pending; production Restore/Apply remains closed.
