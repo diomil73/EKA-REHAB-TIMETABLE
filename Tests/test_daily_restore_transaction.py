@@ -188,3 +188,49 @@ def test_dependent_projection_finalizes_after_all_sheet_rollbacks_before_verific
     first_verify = min(i for i, event in enumerate(events) if event.endswith(":verify_rollback"))
     assert finalize > last_restore
     assert finalize < first_verify
+
+
+
+def test_workbook_save_occurs_after_all_commits_and_before_verification():
+    adapters, events = _adapters()
+    receipt = execute_restore_transaction(
+        adapters,
+        save_workbook=lambda: events.append("WORKBOOK:save"),
+    )
+    save_index = events.index("WORKBOOK:save")
+    last_commit = max(i for i, event in enumerate(events) if event.endswith(":commit"))
+    first_verify = min(i for i, event in enumerate(events) if event.endswith(":verify"))
+    assert last_commit < save_index < first_verify
+    assert receipt.snapshot_cleanup_errors == ()
+
+
+def test_failed_commit_save_triggers_rollback_and_persists_rollback():
+    adapters, events = _adapters()
+    calls = 0
+
+    def save():
+        nonlocal calls
+        calls += 1
+        events.append(f"WORKBOOK:save:{calls}")
+        if calls == 1:
+            raise RuntimeError("synthetic commit save failure")
+
+    with pytest.raises(RestoreTransactionError, match="rollback verified"):
+        execute_restore_transaction(adapters, save_workbook=save)
+    assert calls == 2
+    assert "WORKBOOK:save:2" in events
+    assert all(f"{name}:verify_rollback" in events for name in RESTORE_SHEET_ORDER)
+
+
+def test_failed_rollback_save_is_reported_as_unverified():
+    adapters, events = _adapters()
+    calls = 0
+
+    def save():
+        nonlocal calls
+        calls += 1
+        raise RuntimeError("synthetic save failure")
+
+    with pytest.raises(RestoreTransactionError, match="rollback UNVERIFIED"):
+        execute_restore_transaction(adapters, save_workbook=save)
+    assert calls == 2
