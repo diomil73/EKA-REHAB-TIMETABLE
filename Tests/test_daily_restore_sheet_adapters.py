@@ -404,3 +404,77 @@ def test_daily_statistics_adapter_rejects_wrong_report_identity_before_snapshot(
     with pytest.raises(RestoreAdapterPreflightError, match="title identity mismatch"):
         adapter.preflight()
     assert not app.created
+
+
+class FakeMasterCell:
+    def __init__(self, sheet, row, column):
+        self.sheet, self.row, self.column = sheet, row, column
+
+    @property
+    def Formula(self):
+        return self.sheet.formulas.get((self.row, self.column), self.sheet.values.get((self.row, self.column)))
+
+    @property
+    def Value(self):
+        return self.sheet.values.get((self.row, self.column))
+
+
+class FakeMasterSheet:
+    def __init__(self, formulas, values):
+        self.formulas = formulas
+        self.values = values
+
+    def Cells(self, row, column):
+        return FakeMasterCell(self, row, column)
+
+
+def test_master_adapter_verifies_rendered_doctor_identity_without_expect_formula_in_c():
+    from rehab_excel.daily_restore_sheet_adapters import MasterScheduleRestoreAdapter
+    from rehab_excel.master_projection import MasterProjectionRow
+
+    adapter = MasterScheduleRestoreAdapter.__new__(MasterScheduleRestoreAdapter)
+    adapter.header_row = 1
+    adapter.total_columns = 11
+    adapter.clear_last_row = 3
+    adapter._templates = {
+        1: "=PATIENT_PLANNER!D2",
+        2: "=PATIENT_PLANNER!B2",
+        3: "=PATIENT_PLANNER!C2",
+        4: "=PATIENT_PLANNER!F2",
+        11: "=PATIENT_PLANNER!E2",
+    }
+    adapter.projection = (
+        MasterProjectionRow(
+            target_row=2,
+            planner_row=4,
+            patient_id="P-4",
+            room="A01",
+            display_name="FICTIONAL PATIENT",
+            infectious=False,
+            status="ACTIVE",
+            responsible_doctor="FICTIONAL DOCTOR",
+        ),
+    )
+    formulas = {
+        (2, 1): "=PATIENT_PLANNER!D4",
+        (2, 2): "=PATIENT_PLANNER!B4",
+        (2, 4): "=PATIENT_PLANNER!F4",
+        (2, 11): "=PATIENT_PLANNER!E4",
+    }
+    values = {(2, 3): "FICTIONAL PATIENT\n✚ FICTIONAL DOCTOR"}
+    adapter._verify_projection_on_sheet(FakeMasterSheet(formulas, values))
+
+
+def test_master_adapter_rejects_noncontiguous_projection_rows():
+    from rehab_excel.daily_restore_sheet_adapters import (
+        MasterScheduleRestoreAdapter,
+        RestoreAdapterPreflightError,
+    )
+    from rehab_excel.master_projection import MasterProjectionRow
+
+    rows = (
+        MasterProjectionRow(2, 3, "P-1", "A01", "ONE", False, "ACTIVE"),
+        MasterProjectionRow(4, 4, "P-2", "A02", "TWO", False, "ACTIVE"),
+    )
+    with pytest.raises(RestoreAdapterPreflightError, match="unique and contiguous"):
+        MasterScheduleRestoreAdapter._validate_projection_rows(1, rows)
