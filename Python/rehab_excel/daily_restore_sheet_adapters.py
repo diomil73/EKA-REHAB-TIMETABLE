@@ -392,7 +392,7 @@ class DailyStatisticsRestoreAdapter:
         if not bool(title.MergeCells):
             return False
         address = str(title.MergeArea.Address).replace("$", "").upper()
-        return address in {"A1:C1", "A1:C1"}
+        return address == "A1:C1"
 
     @staticmethod
     def _reject_other_merges(sheet, last_row: int) -> None:
@@ -463,13 +463,14 @@ class DailyStatisticsRestoreAdapter:
         self._reject_other_merges(self.source, self._source_last_row)
         self._reject_other_merges(self.target, self._target_last_row)
         self._shape_signature = TherapistDailyRestoreAdapter._shape_signature(self.target)
-        for row in range(1, self._target_last_row + 1):
-            for column in range(1, 4):
-                cell = self.target.Cells(row, column)
+        for sheet_label, sheet in (("preview", self.source), ("target", self.target)):
+            for row in range(1, (self._source_last_row if sheet_label == "preview" else self._target_last_row) + 1):
+                for column in range(1, 4):
+                    cell = sheet.Cells(row, column)
                 try:
                     if cell.Comment is not None:
                         raise RestoreAdapterPreflightError(
-                            f"DAILY_STATISTICS cell {row},{column} has a comment"
+                            f"DAILY_STATISTICS {sheet_label} cell {row},{column} has a comment"
                         )
                 except RestoreAdapterPreflightError:
                     raise
@@ -478,7 +479,7 @@ class DailyStatisticsRestoreAdapter:
                 try:
                     if int(cell.Hyperlinks.Count) > 0:
                         raise RestoreAdapterPreflightError(
-                            f"DAILY_STATISTICS cell {row},{column} has a hyperlink"
+                            f"DAILY_STATISTICS {sheet_label} cell {row},{column} has a hyperlink"
                         )
                 except RestoreAdapterPreflightError:
                     raise
@@ -488,7 +489,7 @@ class DailyStatisticsRestoreAdapter:
                     validation_type = cell.Validation.Type
                     if validation_type not in (None, 0):
                         raise RestoreAdapterPreflightError(
-                            f"DAILY_STATISTICS cell {row},{column} has data validation"
+                            f"DAILY_STATISTICS {sheet_label} cell {row},{column} has data validation"
                         )
                 except RestoreAdapterPreflightError:
                     raise
@@ -497,7 +498,7 @@ class DailyStatisticsRestoreAdapter:
                 try:
                     if int(cell.FormatConditions.Count) > 0:
                         raise RestoreAdapterPreflightError(
-                            f"DAILY_STATISTICS cell {row},{column} has conditional formatting"
+                            f"DAILY_STATISTICS {sheet_label} cell {row},{column} has conditional formatting"
                         )
                 except RestoreAdapterPreflightError:
                     raise
@@ -877,7 +878,7 @@ class MasterScheduleRestoreAdapter:
             max((item.target_row for item in self.projection), default=self.header_row),
         )
         self._reject_crossing_merges(self.target, self.clear_last_row)
-        self._reject_crossing_merges(self.source, max(self.clear_last_row, self.header_row + len(self.projection)))
+        self._reject_crossing_merges(self.source, self.source_clear_last_row)
         self._merged_areas = self._merge_signature_for(
             self.target, self.header_row, self.clear_last_row, self.total_columns
         )
