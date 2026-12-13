@@ -3761,3 +3761,10 @@ Added forensic failure output and contract coverage in commits ccde08c258f57e342
 Actions run 49125223724 for test commit a5ab40c9a92431cd693908b05255e319db24b908 is 4/4 SUCCESS: Windows full suite 3,768 passed (30 warnings); Ubuntu full suite 3,767 passed, 1 skipped (28 warnings); Windows synthetic safety 233 passed; Ubuntu synthetic safety 233 passed. The added forensic reporting and contract test are CI-validated, but native Excel COM acceptance remains pending.
 
 Remote branch HEAD is ca1784e3038123b29fa79702a27daa57e717395f. Next PC step: safe dynamic sync, focused contract pytest, one native diagnostic. On repeat of THERAPIST_DAILY owned-control mismatch, capture the complete THERAPIST_DAILY_PREFLIGHT_DIAGNOSTIC JSON output. Do not relax preflight or invoke production Restore/Apply.
+
+
+## 2026-12-13 — Excel OnAction qualification fix
+
+Candidate cause for the THERAPIST_DAILY owned-control mismatch: Excel may return workbook-qualified macro actions, but the production adapter compared raw OnAction against unqualified procedure names. Added normalization for ownership and expected row/bulk action comparisons in commit `68cdb3a280b0ba3e3f38ae958a4bd22f141d3854`; retained raw OnAction in snapshots and strict control identity/type/row checks. Added unit tests in `f43e73f12cdf0db68bf07bcc9f23332ceca9582e`.
+
+Exact-head Actions run 49125823268 is 4/4 SUCCESS: Ubuntu 3,769 passed, 1 skipped; Windows 3,770 passed; synthetic safety 233 passed on each platform. Native Excel confirmation remains pending. Next PC step: guarded sync, focused tests, one fresh native diagnostic. Preserve old outputs and keep production Restore/Apply closed until native acceptance.
