@@ -460,6 +460,16 @@ class DailyStatisticsRestoreAdapter:
             )
         self._reject_other_merges(self.source, self._source_last_row)
         self._reject_other_merges(self.target, self._target_last_row)
+        for index in range(1, int(self.target.ListObjects.Count) + 1):
+            table = self.target.ListObjects.Item(index)
+            first_row = int(table.Range.Row)
+            first_column = int(table.Range.Column)
+            last_row = first_row + int(table.Range.Rows.Count) - 1
+            last_column = first_column + int(table.Range.Columns.Count) - 1
+            if first_column <= 3 and last_column >= 1 and first_row <= self._target_last_row and last_row >= 1:
+                raise RestoreAdapterPreflightError(
+                    f"DAILY_STATISTICS report overlaps Excel table {table.Name!r}"
+                )
 
     def snapshot_owned_state(self) -> DailyStatisticsSnapshot:
         if self.target is None or self._target_last_row < 1:
@@ -759,11 +769,12 @@ class MasterScheduleRestoreAdapter:
         tail_row = max((item.target_row for item in self.projection), default=self.header_row) + 1
         verification_last_row = self.clear_last_row if clear_last_row is None else clear_last_row
         if tail_row <= verification_last_row:
-            for column in range(1, self.total_columns + 1):
-                if sheet.Cells(tail_row, column).Value not in (None, ""):
-                    raise RestoreAdapterPreflightError(
-                        f"MASTER_SCHEDULE stale projection value at row {tail_row}, column {column}"
-                    )
+            for row in range(tail_row, verification_last_row + 1):
+                for column in range(1, self.total_columns + 1):
+                    if sheet.Cells(row, column).Formula not in (None, ""):
+                        raise RestoreAdapterPreflightError(
+                            f"MASTER_SCHEDULE stale projection formula/value at row {row}, column {column}"
+                        )
 
     def preflight(self) -> None:
         self.source = _worksheet(self.source_workbook, self.sheet_name)
