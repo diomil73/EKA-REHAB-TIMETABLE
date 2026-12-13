@@ -626,10 +626,30 @@ def _assert_state(workbook, *, restored: bool) -> None:
         raise RuntimeError("Reopened DAILY_STATISTICS A3:C3 headers mismatch")
     if tuple(str(statistics.Cells(row, 1).Value2 or "") for row in range(4, 14)) != DailyStatisticsRestoreAdapter._keys:
         raise RuntimeError("Reopened DAILY_STATISTICS report key sequence mismatch")
-    if tuple(str(statistics.Cells(row, 3).Value2) for row in range(4, 14)) != tuple(
-        str(expected_statistic) for _ in range(10)
-    ):
-        raise RuntimeError("Reopened DAILY_STATISTICS A:C values mismatch")
+    actual_statistics = tuple(
+        statistics.Cells(row, 3).Value2 for row in range(4, 14)
+    )
+    for row, actual in enumerate(actual_statistics, start=4):
+        if (
+            isinstance(actual, bool)
+            or not isinstance(actual, (int, float))
+            or actual != expected_statistic
+        ):
+            cell = statistics.Cells(row, 3)
+            difference = {
+                "cell": str(cell.Address),
+                "expected": repr(expected_statistic),
+                "expected_type": type(expected_statistic).__name__,
+                "actual": repr(actual),
+                "actual_type": type(actual).__name__,
+                "number_format": str(cell.NumberFormat),
+                "display_text": str(cell.Text),
+                "formula": str(cell.Formula),
+            }
+            raise RuntimeError(
+                "Reopened DAILY_STATISTICS C4:C13 numeric values mismatch: "
+                + json.dumps(difference, ensure_ascii=False, sort_keys=True)
+            )
     if tuple(float(statistics.Columns(column).ColumnWidth) for column in "ABC") != (24.0, 34.0, 18.0):
         raise RuntimeError("Reopened DAILY_STATISTICS column widths mismatch")
     if str(statistics.Range("D1").Value2) != "D_OUT_OF_SCOPE_SENTINEL":
