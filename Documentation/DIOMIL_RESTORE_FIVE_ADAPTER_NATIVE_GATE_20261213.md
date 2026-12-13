@@ -792,3 +792,27 @@ Native five-adapter acceptance remains PENDING. Production Restore/Apply gate re
 
 
 Follow-up contract hardening: commit `312fbeaee8b2b10614d0bf625165a1a5125d40a0` extends the regression test to assert the effective in-session VBA source itself contains the `temporary replacement` → `Απουσία θεραπευτή` mapping. This prevents the diagnostic expectation and effective renderer contract from silently drifting apart. The follow-up test commit has not yet been independently observed in a completed Actions run.
+
+
+## 2026-12-13 — DAILY_STATISTICS native reopen numeric comparison
+
+The PC read-only inspection of all four generated XLSM files showed:
+- Preview template: C4:C13 = numeric 2.
+- Baseline target template: C4:C13 = numeric 1.
+- SUCCESS_PREVIEW: C4:C13 = numeric 2.
+- SUCCESS_TARGET after the successful transaction: C4:C13 = numeric 2.
+Both openpyxl formula and data-only reads returned the same values. No formula/cache discrepancy was observed in the inspected range.
+
+Source inspection found that the native reopen assertion converted Excel COM `Value2` values and expected integers to strings before comparison. Excel COM may represent an integer-valued cell as Python float `2.0`, for which `str(2.0) != str(2)` despite numeric equality. This is the identified diagnostic defect; the file inspection supports the expected saved values but does not independently expose the exact COM runtime type.
+
+Correction:
+- Added `_matches_excel_numeric_value`, accepting only non-boolean int/float values with numeric equality.
+- Reopened statistics now compare C4:C13 numerically and report the exact mismatching cell, expected/actual repr and types, NumberFormat, display text, and formula.
+- Added behavioral regression assertions for int/float equivalence and rejection of numeric strings, booleans, and unequal values.
+
+Commits:
+- Initial detailed numeric comparison: `cd94f4be7e20c1ead23501be8590ed270a7d4740`.
+- Behavioral helper: `2247eca2f2dd25ae8983e52f7ca98e0bb5ef5b06`.
+- Behavioral regression: `45441bea3a40b754bd3c81b96d40fb5fcd9ec907`.
+
+CI for the final code/test commits must be observed before the next PC run. Native five-adapter acceptance remains pending; production Restore/Apply remains closed.
