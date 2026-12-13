@@ -1566,3 +1566,12 @@ The first CI run for the guard had two stale assertions in the old test file; th
 Added `Python/rehab_excel/daily_restore_sheet_ownership.py` and `Tests/test_daily_restore_sheet_ownership.py`. This is a descriptive, fail-closed inventory for the five sheets: DAILY_REPLACEMENT_FACTS, DAILY_CHANGE_LEDGER, THERAPIST_DAILY, MASTER_SCHEDULE, DAILY_STATISTICS. It records exact evidence still required and explicitly authorizes no sheet for writes. Current CI for inventory/test commits is running; do not claim green until exact latest-head workflow completes.
 
 Next engineering work: build the first isolated native ownership fixture for MASTER_SCHEDULE (11/13-column schema, formula/header/out-of-schema sentinels, objects/protection) and THERAPIST_DAILY (patient-centric patch region, dynamic daily-change panel anchor/extent, FormControls/shapes/OnAction). Then specify and test the remaining three sheet contracts. No real workbook, macro, Restore, Apply, or clinical write is authorized. Acceptance remains 8/72; D01.1 IN_PROGRESS / NOT PASSED.
+
+
+## 2026-12-13 — next native ownership probes located and prepared
+
+Repository inspection found that the focused native diagnostics already exist; do not write duplicate probes:
+- `Python/tools/diagnose_master_projection_schema_ownership_native.py`: two fresh fictional XLSX fixtures for MASTER_SCHEDULE 11- and 13-column schemas; checks N/P out-of-schema sentinels, formula, number format, and fill preservation. Macros disabled; no existing workbook; no Restore/Apply.
+- `Python/tools/diagnose_therapist_daily_ledger_controls_native.py`: one newly-created fictional XLSM; injects the production `modDailyChangeLedger` source into that synthetic workbook and runs only its refresh macro. Checks empty-ledger no-op, selective owned-control replacement, preservation of foreign controls and program cells, and Save/Close/ReadOnly-Reopen. It sets AutomationSecurity=1 solely for the newly created fixture containing the exact injected module. It never opens an existing workbook and never invokes Restore/Apply.
+
+Added `Tests/test_restore_native_ownership_diagnostics_contract.py` to freeze the scope/safety properties of both existing probes. Added in commit `7b043d6f68996b881242f225d247e71f1d884050`. The native diagnostics are not yet executed in this session. Next PC gate is to run both diagnostics in separate fresh output directories, after latest CI for the new contract test is GREEN. Preserve all outputs on failure; do not rerun prior ledger schema diagnostic.
