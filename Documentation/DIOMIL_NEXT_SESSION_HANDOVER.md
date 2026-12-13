@@ -1765,3 +1765,8 @@ The operator's standing instruction is **continue automatically**:
 - Keep the handover current so a new chat can resume without reconstructing the plan. A refreshed raw conversation ZIP is needed only when the new chat must include the complete transcript through the intervening conversation; the GitHub handover/history reconciliation carries the technical checkpoint.
 
 This protocol is an existing instruction recovered from the supplied 46-conversation export, not a new preference request.
+
+
+### PC sync checkpoint correction
+
+Two documentation-only commits followed the first PC-action entry. The current live branch tip is now `dc948b212759961f936430f2fa21bd0c67ffd038`, **24 commits ahead** of the last known local P0 checkpoint `284dc84cde76a1156b654dc37a92fa96c0054b99`. The same exact 12 incoming paths listed above remain the complete compare result. Use `dc948b212759961f936430f2fa21bd0c67ffd038` as the expected remote/final HEAD for the safe fast-forward. No code changed after the GREEN exact-head regression at `dff57b3e2f3a7340ba3f0d2e29f61155b2123687`; later commits are documentation only.
