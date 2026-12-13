@@ -718,3 +718,7 @@ def test_therapist_adapter_binds_manifest_patches_to_preview_and_both_renderers(
     assert "self._verify_embedded_renderer(self.target_workbook)" in preflight
     assert "self._expected_patch_cells" in verify
     assert "self._cell_matches(self.target.Range(address), expected_snapshot)" in verify
+
+
+def test_therapist_panel_adapter_supports_replacement_fact_restore_controls():
+    assert "replacement" in TherapistDailyRestoreAdapter._SUPPORTED_RESTORE_TYPES
