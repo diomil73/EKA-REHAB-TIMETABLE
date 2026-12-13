@@ -84,6 +84,16 @@ def _sha256(path: Path) -> str:
     return hashlib.sha256(path.read_bytes()).hexdigest()
 
 
+def _normalize_vba_code_module_text(source: str) -> str:
+    """Normalize VBIDE CRLF/CR/LF output for deterministic source anchors."""
+    return source.replace("\\r\\n", "\\n").replace("\\r", "\\n")
+
+
+def _restore_vba_code_module_line_endings(source: str) -> str:
+    """Use Windows CRLF when sending instrumented source back to VBIDE."""
+    return _normalize_vba_code_module_text(source).replace("\\n", "\\r\\n")
+
+
 def _macro_action_name(value: Any) -> str:
     action = str(value or "").strip()
     return action.rsplit("!", 1)[-1]
@@ -211,7 +221,9 @@ def _instrument_synthetic_renderer(workbook) -> None:
     """Add diagnostic-only stage reporting to the synthetic VBA renderer."""
     component = workbook.VBProject.VBComponents.Item("modDailyChangeLedger")
     code_module = component.CodeModule
-    source = str(code_module.Lines(1, int(code_module.CountOfLines)))
+    source = _normalize_vba_code_module_text(
+        str(code_module.Lines(1, int(code_module.CountOfLines)))
+    )
     start = source.index("Public Sub RefreshDailyChangeLedgerView()")
     end = source.index("End Sub", start) + len("End Sub")
     procedure = source[start:end]
@@ -255,7 +267,7 @@ def _instrument_synthetic_renderer(workbook) -> None:
         procedure = procedure.replace(old_text, new_text, 1)
     instrumented = source[:start] + procedure + source[end:]
     code_module.DeleteLines(1, int(code_module.CountOfLines))
-    code_module.AddFromString(instrumented)
+    code_module.AddFromString(_restore_vba_code_module_line_endings(instrumented))
 
 
 def _create_template(excel, output: Path) -> Path:
