@@ -26,15 +26,17 @@ def test_in_session_restore_avoids_redundant_success_path_saves():
     assert 'phaseStarted = Timer\n    ThisWorkbook.Save\n    saveSeconds = ElapsedRestoreSeconds(phaseStarted)' in transformed
 
 
-def test_in_session_sync_avoids_bloated_used_range_copy():
+def test_in_session_sync_fails_closed_until_sheet_ownership_is_approved():
     transformed = build_in_session_ledger_vba(VBA_CODE)
+    sync = transformed.split("Private Sub SyncRestoreSheetSet", 1)[1].split(
+        "End Sub", 1
+    )[0]
 
-    assert 'Set sourceRange = MeaningfulRestoreRange(sourceSheet)' in transformed
-    assert 'sourceSheet.UsedRange' not in transformed
-    assert 'Private Function MeaningfulRestoreRange(ByVal ws As Worksheet) As Range' in transformed
-    assert 'SearchOrder:=xlByRows' in transformed
-    assert 'SearchOrder:=xlByColumns' in transformed
-    assert 'LookIn:=xlFormulas' in transformed
+    assert "SAFETY GATE" in sync
+    assert "Err.Raise vbObjectError + 2912" in sync
+    assert "sourceRange.Copy" not in sync
+    assert "MeaningfulRestoreRange" not in sync
+    assert "sourceSheet.UsedRange" not in sync
 
 
 def test_restore_success_reports_phase_timings_for_performance_diagnosis():
@@ -126,14 +128,13 @@ def test_restore_preflight_requires_lazily_created_replacement_fact_sheet():
     assert "Err.Raise vbObjectError + 2911" in preflight
 
 
-def test_restore_copy_back_currently_has_no_destination_trailing_cell_clear():
-    """Record a recovery limitation instead of falsely certifying exact rollback."""
+def test_restore_copy_back_does_not_perform_unqualified_sheet_writes():
     source = build_in_session_ledger_vba(VBA_CODE)
     sync = source.split("Private Sub SyncRestoreSheetSet", 1)[1].split(
         "End Sub", 1
     )[0]
-    assert "Set sourceRange = MeaningfulRestoreRange(sourceSheet)" in sync
-    assert "sourceRange.Copy Destination:=targetSheet.Range(sourceRange.Address)" in sync
+    assert "Err.Raise vbObjectError + 2912" in sync
+    assert "Copy Destination" not in sync
     assert "ClearContents" not in sync
     assert "Clear" not in sync
 
@@ -165,3 +166,25 @@ def test_authoritative_restore_validates_target_sheets_before_first_save():
     assert entry.index("ValidateRestoreSheetSet ThisWorkbook") < entry.index(
         "exitCode = CLng(shell.Run(commandLine, 0, True))"
     )
+
+
+def test_restore_safety_gate_names_all_five_sheets_and_blocks_before_save():
+    source = build_in_session_ledger_vba(VBA_CODE)
+    entry = source.split("Private Function RunAuthoritativeRestore", 1)[1].split(
+        "End Function", 1
+    )[0]
+    sync = source.split("Private Sub SyncRestoreSheetSet", 1)[1].split(
+        "End Sub", 1
+    )[0]
+    assert entry.index("ValidateRestoreSheetSet ThisWorkbook") < entry.index(
+        "ThisWorkbook.Save"
+    )
+    assert "Err.Raise vbObjectError + 2912" in sync
+    for name in (
+        "DAILY_REPLACEMENT_FACTS",
+        "DAILY_CHANGE_LEDGER",
+        "THERAPIST_DAILY",
+        "MASTER_SCHEDULE",
+        "DAILY_STATISTICS",
+    ):
+        assert f'"{name}"' in source
