@@ -2009,3 +2009,10 @@ The THERAPIST_DAILY control mismatch was traced to an inconsistency: Excel may r
 Actions run `49125823268` for exact code/test HEAD `f43e73f12cdf0db68bf07bcc9f23332ceca9582e`: 4/4 SUCCESS. Ubuntu full suite 3,769 passed, 1 skipped; Windows full suite 3,770 passed; synthetic safety 233 passed on each platform.
 
 This is CI/source confirmation, not native Excel COM acceptance. Next PC step: safe dynamic fast-forward, focused `Tests/test_daily_restore_production_adapters_native_contract.py` plus relevant adapter tests, then one fresh native five-adapter diagnostic. Preserve all old outputs. Do not relax preflight or invoke production Restore/Apply. Native acceptance remains pending; production gate closed.
+
+
+## Latest native run and next step
+
+PC run at synced HEAD `ab0dcea45317252708259ef28b7180c68a53bedc`: focused tests 30 passed; ledger exact match 820 lines and SHA256 a06cdda8bdd950557b80925929d8c446f633944936b8b7322db4afbb7b52f6f7. Native Excel then raised generic `com_error` HRESULT `-2146827284`. Output preserved at `Excel/previews/DIOMIL_RESTORE_PRODUCTION_ADAPTERS_NATIVE_20261213_171117_900`.
+
+Added stage-level COM diagnostics in commit `a23a77762aa4db1cc0f84d42da2fe0299abe848e` and test coverage in `a5a8102b728a99697b76fce28fb3d376693a3595`. The next run prints the exact last native stage and exception COM details. No production behavior changed. Next PC step: safe sync, focused tests, one native run. Native acceptance remains pending and production Restore/Apply closed.
