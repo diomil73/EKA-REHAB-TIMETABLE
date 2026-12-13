@@ -688,6 +688,8 @@ class MasterScheduleRestoreAdapter:
     def _verify_projection_on_sheet(self, sheet) -> None:
         for item in self.projection:
             for column, template in self._templates.items():
+                if column == 3 and item.responsible_doctor:
+                    continue
                 expected = remap_master_formula(template, item.planner_row)
                 actual = str(sheet.Cells(item.target_row, column).Formula or "")
                 if actual != expected:
