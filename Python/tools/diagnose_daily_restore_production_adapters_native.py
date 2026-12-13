@@ -319,6 +319,11 @@ def _preflight_and_instrument_adapter_renderer(adapters):
             adapter.preflight()
         except Exception as exc:
             print(f"NATIVE_PREFLIGHT_FAILURE_ADAPTER={name}", flush=True)
+            print(
+                "NATIVE_PREFLIGHT_FAILURE_OPERATION="
+                + str(getattr(adapter, "_preflight_stage", "not_instrumented")),
+                flush=True,
+            )
             print(f"NATIVE_PREFLIGHT_FAILURE_TYPE={type(exc).__name__}", flush=True)
             print(f"NATIVE_PREFLIGHT_FAILURE_REPR={exc!r}", flush=True)
             print(f"NATIVE_PREFLIGHT_FAILURE_ARGS={getattr(exc, 'args', None)!r}", flush=True)
