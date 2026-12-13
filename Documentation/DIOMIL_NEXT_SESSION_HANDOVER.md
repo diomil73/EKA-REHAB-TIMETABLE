@@ -1984,3 +1984,12 @@ The latest native attempt was blocked in setup because the diagnostic renderer i
 Code/test commits: 7e61525b9e656029c38d1b99ff4a0fe87c52263f and 74a54e6910edd3b441ed34839010872f6c297da3. Exact-head Actions run 49123967411: 4/4 SUCCESS — Windows regression 3,767 passed; Ubuntu regression 3,766 passed, 1 skipped; Windows synthetic 233 passed; Ubuntu synthetic 233 passed. 28 warnings on each full regression suite.
 
 Native Excel COM acceptance is still PENDING; VBA Restore operational gate remains CLOSED. On PC, inspect branch, HEAD, tracked changes, and all untracked files. Preserve every local artifact. Do not reset, clean, stash, checkout, or bulk-add. Fetch the current remote branch and fast-forward only if tracked worktree is clean, local HEAD is an ancestor, and no incoming tracked path collides with an untracked file. Then run one fresh native diagnostic in a new timestamped folder. Do not repeat the separate ledger test or earlier isolated tests. The guarded PowerShell procedure is in Documentation/DIOMIL_RESTORE_FIVE_ADAPTER_NATIVE_GATE_20261213.md; it fetches the remote ref dynamically and stops safely on any preflight error.
+
+
+## 2026-12-13 — Latest native stop: therapist control inventory mismatch
+
+PC native run synchronized Git and confirmed ledger source match: 820 expected/actual lines and SHA256 a06cdda8bdd950557b80925929d8c446f633944936b8b7322db4afbb7b52f6f7. It then stopped in THERAPIST_DAILY preflight: `owned ledger controls do not match active ledger rows`. This is before transaction execution; no adapter commit or rollback was tested.
+
+Added fail-only forensic diagnostics (commit ccde08c258f57e3420996ecf1bf6addf5e7b8f9a) and a contract test (commit a5ab40c9a92431cd693908b05255e319db24b908). Failure output now includes expected vs actual recognized owned-control names, ledger rows/status/change types/DisplayRows, and all shape signatures including FormControlType, OnAction, and top-left cell. This preserves the strict preflight; it does not weaken acceptance or alter production VBA/adapter behavior.
+
+Previous native output is preserved at `Excel/previews/DIOMIL_RESTORE_PRODUCTION_ADAPTERS_NATIVE_20261213_170038_882`. Next PC action: safe fast-forward, focused native-diagnostic contract pytest, then one fresh native run. Need the forensic JSON line if the same failure recurs. Native acceptance remains PENDING; production Restore remains CLOSED.
