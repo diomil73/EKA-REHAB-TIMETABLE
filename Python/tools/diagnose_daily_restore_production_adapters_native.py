@@ -64,18 +64,18 @@ FACT_ROW = (
     "THERAPIST-NEW",
     RESTORE_DATE,
     "09:00",
-    "synthetic replacement reason",
+    "temporary replacement",
     "PHYSIO",
 )
 LEDGER_ROW_IMMUTABLE = (
     REPLACEMENT_ID,
     RESTORE_DATE,
-    "patient_absence",
+    "replacement",
     PATIENT_ID,
     "FICTIONAL PATIENT",
     "THERAPIST-OLD 08:00",
     "THERAPIST-NEW 09:00",
-    "synthetic replacement reason",
+    "temporary replacement",
     23,
 )
 
@@ -464,6 +464,7 @@ def diagnose(output_dir: Path) -> int:
 
         print("DAILY_RESTORE_PRODUCTION_ADAPTERS_NATIVE=GREEN")
         print("SUCCESS_CASE=YES")
+        print("MACROS_ENABLED_FOR_SYNTHETIC_FIXTURES=YES")
         print("FAILURE_POINTS_TESTED=5")
         print("ALL_FIVE_PRODUCTION_ADAPTERS_ROLLBACK_AND_REOPEN_VERIFIED=YES")
         print("PREVIEW_WORKBOOKS_UNCHANGED=YES")
