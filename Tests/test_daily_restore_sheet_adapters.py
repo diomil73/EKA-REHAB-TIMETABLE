@@ -856,3 +856,62 @@ def test_restore_cell_sets_interior_pattern_after_colors_to_preserve_no_fill():
         ("interior", "PatternColor", 0),
         ("interior", "Pattern", -4142),
     ]
+
+
+def test_restore_cell_sets_border_line_style_after_weight_and_color():
+    from rehab_excel.daily_restore_sheet_adapters import (
+        CellVisualSnapshot,
+        TherapistDailyRestoreAdapter,
+    )
+
+    writes = []
+
+    class RecordingObject:
+        def __init__(self, prefix):
+            object.__setattr__(self, "_prefix", prefix)
+
+        def __setattr__(self, name, value):
+            if name != "_prefix":
+                writes.append((self._prefix, name, value))
+            object.__setattr__(self, name, value)
+
+    class RecordingCell(RecordingObject):
+        def __init__(self):
+            super().__init__("cell")
+            object.__setattr__(self, "Font", RecordingObject("font"))
+            object.__setattr__(self, "Interior", RecordingObject("interior"))
+            object.__setattr__(self, "_borders", {})
+
+        def Borders(self, edge):
+            if edge not in self._borders:
+                self._borders[edge] = RecordingObject(f"border_{edge}")
+            return self._borders[edge]
+
+    snapshot = CellVisualSnapshot(
+        formula=None, has_formula=False, value=None,
+        number_format="General", wrap_text=False,
+        horizontal_alignment=1, vertical_alignment=-4107, orientation=0,
+        shrink_to_fit=False, indent_level=0, reading_order=0,
+        locked=True, formula_hidden=False, font_name="Aptos Narrow",
+        font_size=11, font_bold=False, font_underline=-4142,
+        font_strikethrough=False, font_italic=False,
+        font_color=0, font_color_index=1,
+        interior_pattern=-4142, interior_color=16777215,
+        interior_pattern_color=0,
+        borders=(
+            (7, -4142, 2, 0),
+            (8, -4142, 2, 0),
+            (9, -4142, 2, 0),
+            (10, -4142, 2, 0),
+        ),
+        character_fonts=(),
+    )
+    TherapistDailyRestoreAdapter._restore_cell(RecordingCell(), snapshot)
+
+    for edge in (7, 8, 9, 10):
+        prefix = f"border_{edge}"
+        assert [entry for entry in writes if entry[0] == prefix] == [
+            (prefix, "Weight", 2),
+            (prefix, "Color", 0),
+            (prefix, "LineStyle", -4142),
+        ]
