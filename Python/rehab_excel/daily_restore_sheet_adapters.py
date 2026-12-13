@@ -1319,14 +1319,17 @@ class TherapistDailyRestoreAdapter:
         if snapshot.interior_pattern_color is not None:
             cell.Interior.PatternColor = snapshot.interior_pattern_color
         cell.Interior.Pattern = snapshot.interior_pattern
+        # Excel may turn an xlLineStyleNone border into a solid line when
+        # Weight or Color is assigned afterwards. Restore those attributes first
+        # and LineStyle last, so the original no-border state remains absent.
         for edge, line_style, weight, color in snapshot.borders:
             border = cell.Borders(edge)
-            if line_style is not None:
-                border.LineStyle = line_style
             if weight is not None:
                 border.Weight = weight
             if color is not None:
                 border.Color = color
+            if line_style is not None:
+                border.LineStyle = line_style
         if isinstance(snapshot.value, str) and snapshot.value and not snapshot.has_formula:
             for index, (strike, italic, color, bold) in enumerate(snapshot.character_fonts, start=1):
                 font = cls._characters(cell, index, 1).Font
