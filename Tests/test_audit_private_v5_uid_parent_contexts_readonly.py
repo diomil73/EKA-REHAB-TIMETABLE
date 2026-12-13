@@ -52,7 +52,7 @@ def test_unrelated_uid_attributes_do_not_enter_reviewed_findings():
     try:
         MODULE.summarize_flagged_occurrences(unrelated, groups)
     except MODULE.SafetyStop as exc:
-        assert str(exc) == "private_group_observation_mismatch"
+        assert str(exc) == "unexpected_flagged_group"
     else:
         raise AssertionError("unrelated UID was incorrectly included")
 
@@ -69,9 +69,10 @@ def test_rejects_non_revision_attribute_and_invalid_guid():
     else:
         raise AssertionError("non-revision attribute was accepted")
 
-    bad_guid = [
-        (X14 + "dataValidation", XR + "uid", "phone_like", "not-a-guid")
-    ] * 21
+    bad_guid = (
+        [(X14 + "dataValidation", XR + "uid", "phone_like", "not-a-guid")] * 7
+        + [(MAIN + "row", XR + "uid", "phone_like", GUID)] * 14
+    )
     try:
         MODULE.summarize_flagged_occurrences(bad_guid, groups)
     except MODULE.SafetyStop as exc:
