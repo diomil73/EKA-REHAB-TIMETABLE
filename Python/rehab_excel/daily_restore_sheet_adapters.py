@@ -1067,7 +1067,14 @@ from rehab_excel.daily_change_ledger_in_place_vba import (
     MODULE_NAME as MODERN_LEDGER_MODULE_NAME,
     VBA_CODE as MODERN_LEDGER_VBA_CODE,
 )
+from rehab_excel.daily_restore_in_session_vba import (
+    build_in_session_modern_ledger_vba,
+)
 from rehab_excel.native_excel import Win32ComExcelBackend
+
+MODERN_LEDGER_IN_SESSION_VBA_CODE = build_in_session_modern_ledger_vba(
+    MODERN_LEDGER_VBA_CODE
+)
 from rehab_excel.writeback import WriteIntent, validate_write_plan
 
 
@@ -1180,7 +1187,7 @@ class TherapistDailyRestoreAdapter:
             raise RestoreAdapterPreflightError(
                 "Cannot read embedded modern ledger VBA renderer; transactional panel refresh is blocked"
             ) from exc
-        if cls._canonical_vba(actual) != cls._canonical_vba(MODERN_LEDGER_VBA_CODE):
+        if cls._canonical_vba(actual) != cls._canonical_vba(MODERN_LEDGER_IN_SESSION_VBA_CODE):
             raise RestoreAdapterPreflightError(
                 "Embedded modern ledger VBA renderer does not match the verified source"
             )
