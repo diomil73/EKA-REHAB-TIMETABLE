@@ -73,7 +73,7 @@ FACT_ROW = (
 )
 LEDGER_ROW_IMMUTABLE = (
     REPLACEMENT_ID,
-    RESTORE_DATE,
+    RESTORE_DATE_EXCEL_SERIAL,
     "replacement",
     PATIENT_ID,
     "FICTIONAL PATIENT",
@@ -427,6 +427,10 @@ def _create_template(excel, output: Path) -> Path:
 
         for column, value in enumerate(LEDGER_ROW_IMMUTABLE + (ACTIVE_STATUS, None, 17), start=1):
             ledger.Cells(2, column).Value2 = value
+        # The ledger Date field follows the established Excel serial model.
+        # Keep the display format and column width valid after save/reopen.
+        ledger.Cells(2, 2).NumberFormat = "η/μ/εεεε"
+        ledger.Columns(2).ColumnWidth = 14.0
         excel.Run(f"'{workbook.Name}'!RefreshDailyChangeLedgerView")
         ledger.Visible = 2  # xlSheetVeryHidden
         daily.Activate()
@@ -540,6 +544,10 @@ def _assert_state(workbook, *, restored: bool) -> None:
             "Reopened DAILY_CHANGE_LEDGER immutable A:I fields mismatch: "
             + json.dumps(differences, ensure_ascii=False, sort_keys=True)
         )
+    if str(ledger.Cells(2, 2).NumberFormat) != "η/μ/εεεε":
+        raise RuntimeError("Reopened DAILY_CHANGE_LEDGER date NumberFormat mismatch")
+    if float(ledger.Columns(2).ColumnWidth) < 14.0:
+        raise RuntimeError("Reopened DAILY_CHANGE_LEDGER date column width mismatch")
     if str(ledger.Cells(2, 10).Value2) != expected_status:
         raise RuntimeError("Reopened DAILY_CHANGE_LEDGER status mismatch")
     restored_at = str(ledger.Cells(2, 11).Value2 or "")
