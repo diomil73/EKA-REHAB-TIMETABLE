@@ -538,3 +538,14 @@ Use the following as ONE pasted PowerShell script block. It reports the local st
 ```
 
 This command does not delete, overwrite, stage, stash, or reset any untracked file. If it stops on a tracked change, branch mismatch, divergence, or collision, send the complete output before any further action. A native GREEN result is still limited to the five synthetic adapters and rollback scope; it does not open the production Restore gate.
+
+
+## 2026-12-13 — THERAPIST_DAILY control preflight failure; diagnostic detail added
+
+Latest PC native attempt: Git sync GREEN; ledger source exact match YES (820 lines; expected/actual SHA256 a06cdda8bdd950557b80925929d8c446f633944936b8b7322db4afbb7b52f6f7). Native diagnostic stopped during THERAPIST_DAILY adapter preflight with `RestoreAdapterPreflightError: THERAPIST_DAILY owned ledger controls do not match active ledger rows`. This occurs before instrumentation and before transaction commit/rollback. Do not classify as a production adapter defect yet.
+
+Added fail-only forensic output in commit `ccde08c258f57e3420996ecf1bf6addf5e7b8f9a` and a contract test in `a5ab40c9a92431cd693908b05255e319db24b908`. On this exact preflight failure the native diagnostic now prints `THERAPIST_DAILY_PREFLIGHT_DIAGNOSTIC=` JSON with expected owned control names derived from ledger row/status/type, actual recognized owned names, all ledger row IDs/types/status/DisplayRows, and every shape's name/type/action/address/row/FormControlType/control value/text. This will distinguish missing renderer controls from a shape-recognition mismatch without weakening the production preflight.
+
+No production adapter logic or VBA renderer was changed. No existing workbook or real patient data was used. Previous output folder `DIOMIL_RESTORE_PRODUCTION_ADAPTERS_NATIVE_20261213_170038_882` is preserved.
+
+Next PC step: safe dynamic fast-forward to current branch, run the focused contract test `Tests/test_daily_restore_production_adapters_native_contract.py`, then one new native diagnostic. Preserve the full output. If it fails at the same check, capture the new JSON forensic line; do not bypass or relax the control ownership assertion. Native acceptance remains PENDING; production Restore gate CLOSED.
