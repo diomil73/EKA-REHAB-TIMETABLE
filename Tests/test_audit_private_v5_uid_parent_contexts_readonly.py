@@ -20,18 +20,25 @@ MAIN = "{http://schemas.openxmlformats.org/spreadsheetml/2006/main}"
 GUID = "{01234567-89AB-CDEF-0123-456789ABCDEF}"
 
 
-def test_reconciles_only_the_four_reviewed_detector_groups():
+def fixture():
     groups = {
         ("datavalidation", "uid", "phone_like"): 7,
         ("row", "uid", "phone_like"): 10,
-        ("ext", "uid", "identifier_like"): 4,
+        ("ext", "uid", "phone_like"): 3,
+        ("extlst", "uid", "identifier_like"): 1,
     }
     occurrences = (
         [(X14 + "dataValidation", XR + "uid", "phone_like", GUID)] * 7
         + [(MAIN + "row", XR + "uid", "phone_like", GUID)] * 10
-        + [(MAIN + "ext", XR + "uid", "identifier_like", GUID)] * 4
+        + [(MAIN + "ext", XR + "uid", "phone_like", GUID)] * 3
+        + [(MAIN + "extLst", XR + "uid", "identifier_like", GUID)]
     )
-    result = MODULE.summarize_flagged_occurrences(list(occurrences), groups)
+    return groups, list(occurrences)
+
+
+def test_reconciles_only_the_four_reviewed_detector_groups():
+    groups, occurrences = fixture()
+    result = MODULE.summarize_flagged_occurrences(occurrences, groups)
     assert result["total"] == 21
     assert result["data_validation"] == 7
     assert result["other_context"] == 14
@@ -43,36 +50,30 @@ def test_reconciles_only_the_four_reviewed_detector_groups():
     assert result["role_counts"]["SPREADSHEETML_ELEMENT"] == 14
 
 
-def test_unrelated_uid_attributes_do_not_enter_reviewed_findings():
-    groups = {("datavalidation", "uid", "phone_like"): 1}
-    unrelated = [
-        (X14 + "dataValidation", XR + "uid", "phone_like", GUID),
-        (MAIN + "row", XR + "uid", "phone_like", GUID),
-    ]
+def test_rejects_fields_outside_the_four_reviewed_groups():
+    groups, occurrences = fixture()
+    occurrences.append((MAIN + "row", XR + "uid", "email", GUID))
     try:
-        MODULE.summarize_flagged_occurrences(unrelated, groups)
+        MODULE.summarize_flagged_occurrences(occurrences, groups)
     except MODULE.SafetyStop as exc:
         assert str(exc) == "unexpected_flagged_group"
     else:
-        raise AssertionError("unrelated UID was incorrectly included")
+        raise AssertionError("unreviewed finding was incorrectly included")
 
 
 def test_rejects_non_revision_attribute_and_invalid_guid():
-    groups = {("datavalidation", "uid", "phone_like"): 21}
-    wrong_namespace = [
-        (X14 + "dataValidation", "{urn:other}uid", "phone_like", GUID)
-    ] * 21
+    groups, occurrences = fixture()
+    bad_namespace = list(occurrences)
+    bad_namespace[0] = (X14 + "dataValidation", "{urn:other}uid", "phone_like", GUID)
     try:
-        MODULE.summarize_flagged_occurrences(wrong_namespace, groups)
+        MODULE.summarize_flagged_occurrences(bad_namespace, groups)
     except MODULE.SafetyStop as exc:
         assert str(exc) == "flagged_field_not_revision_uid"
     else:
         raise AssertionError("non-revision attribute was accepted")
 
-    bad_guid = (
-        [(X14 + "dataValidation", XR + "uid", "phone_like", "not-a-guid")] * 7
-        + [(MAIN + "row", XR + "uid", "phone_like", GUID)] * 14
-    )
+    bad_guid = list(occurrences)
+    bad_guid[0] = (X14 + "dataValidation", XR + "uid", "phone_like", "not-a-guid")
     try:
         MODULE.summarize_flagged_occurrences(bad_guid, groups)
     except MODULE.SafetyStop as exc:
