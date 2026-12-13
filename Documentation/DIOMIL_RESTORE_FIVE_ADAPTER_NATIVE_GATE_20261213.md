@@ -303,3 +303,14 @@ Review all reported local modifications/untracked files and preserve them. Only 
 The next native test must use a NEW timestamped output folder after the corrected source is present locally. Do not rerun until exact-head CI for the new line-ending fix is green and the local worktree changes are understood. The original source SHA check does not need to be repeated as a separate task; the native run performs it.
 
 Native five-adapter acceptance remains PENDING. Restore operational gate remains CLOSED.
+
+
+### Line-ending correction CI result
+
+Exact code/test commit `fd84380c8ec32400d7f3b332d2a2c84a6eedcc21`, workflow run `49118557645`: all 4 jobs SUCCESS.
+- Ubuntu synthetic safety: 233 passed.
+- Windows synthetic safety: 233 passed.
+- Ubuntu complete regression: 3,764 passed, 1 skipped.
+- Windows complete regression: 3,765 passed.
+
+The source/test correction is CI-green. The documentation-only follow-up commits are `9ce178876dad2c6913568e8f096984be909bc4da` and `38987ef085be0d7b8f50843b876d607ccea5931f`. Current branch head at this handover update is checked separately. Do not run the next native diagnostic until the operator's local dirty worktree has been inspected and safely reconciled with the latest branch.
