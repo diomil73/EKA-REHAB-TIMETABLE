@@ -1783,3 +1783,14 @@ This closes the pending native synthetic modern renderer marker proof. Do not re
 Live branch HEAD at result checkpoint: `7ce04bb1f081e70102b5b02b2292682dd90c3471`; exact-head Actions run `49105128350` SUCCESS. The live branch advances with documentation update.
 
 **Next:** continue P1 production-specific adapter implementation. No additional isolated native test is needed before source work. Build explicit adapter contracts for all five sheets using existing writer/schema evidence; preflight and snapshot all five before mutation; preserve relevant controls/shapes, formulas, merged regions, widths, visibility, and out-of-scope sentinels; verify commit and rollback independently. Keep `vbObjectError + 2912` active. Official acceptance 8/72; privacy and operational acceptance NO.
+
+
+## 2026-12-13 — P1 first production-adapter tranche complete (source + CI)
+
+Implemented `DailyReplacementFactsRestoreAdapter` and `DailyChangeLedgerRestoreAdapter` in `Python/rehab_excel/daily_restore_sheet_adapters.py`. Facts adapter validates exact A:J schemas, selected unique IDs, immutable A:I equality, ACTIVE target/RESTORED preview status, and snapshots/writes/verifies only J plus VeryHidden visibility. Ledger adapter validates exact modern A:L or legacy A:S schema in both workbooks, checks the embedded VBA schema marker in both, enforces selected ChangeID uniqueness and source/target row-presence parity, compares immutable fields through DisplayRow, and snapshots/writes/verifies only mapped Status/RestoredAt cells. Both reject protected targets and formulas in owned cells. Missing ledger history is allowed only when the selected ID is absent in both source and target, matching current authoritative backend semantics.
+
+Added mocked adapter tests. Final exact-head CI run `49105926983` on `2895fc134410c1d663099cc45f0746e1f9673789`: 4/4 SUCCESS; Windows 3,723 passed / 29 warnings; Ubuntu 3,722 passed / 1 skipped / 27 warnings; both synthetic safety jobs SUCCESS. Intermediate defects in the first attempts were corrected before this final GREEN run.
+
+**Important boundary:** these two adapter classes are not yet integrated with `execute_restore_transaction` or the VBA `SyncRestoreSheetSet`. No production Restore/Apply or native Excel integration was run. Keep `vbObjectError + 2912` active.
+
+**Next work:** implement the remaining THERAPIST_DAILY, MASTER_SCHEDULE and DAILY_STATISTICS adapters from existing native/source evidence; then assemble all five in the transaction coordinator, add full synthetic five-adapter fault injection, and only then prepare one native Excel COM integration diagnostic. Do not repeat the successful facts/ledger isolated probes or the just-completed mocked regression absent source change. Official acceptance 8/72; privacy and operational acceptance NO.
