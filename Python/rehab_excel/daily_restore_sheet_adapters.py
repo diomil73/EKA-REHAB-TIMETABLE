@@ -801,8 +801,11 @@ class MasterScheduleRestoreAdapter:
         )
         if source_headers != target_headers:
             raise RestoreAdapterPreflightError("MASTER_SCHEDULE preview/target headers differ")
-        if source_template_row != target_template_row or source_templates != target_templates:
-            raise RestoreAdapterPreflightError("MASTER_SCHEDULE preview/target formula templates differ")
+        if source_template_row != target_template_row:
+            raise RestoreAdapterPreflightError("MASTER_SCHEDULE preview/target template row differs")
+        # Formula text in the preview is already remapped to each patient's
+        # planner row. Validate those row-specific formulas below against the
+        # target's canonical template instead of comparing the two raw maps.
         self.header_row = target_header
         self.total_columns = target_columns
         self._templates = dict(target_templates)
