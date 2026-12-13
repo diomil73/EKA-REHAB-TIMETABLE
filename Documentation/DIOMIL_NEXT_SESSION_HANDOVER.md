@@ -1651,3 +1651,12 @@ Next engineering gate: design and implement a transaction coordinator that:
 7. refuses operation if any sheet has not been explicitly accepted or any shape/control/protection contract is unresolved.
 
 Start with source-level contract tests and a synthetic fault-injection model of the five-sheet coordinator. Then build a disposable native Excel COM fixture that fails deliberately at each commit stage to prove full rollback. No real Restore/Apply or clinical writes. D01.1 remains IN_PROGRESS / NOT PASSED; acceptance remains 8/72; privacy and operational acceptance NO.
+
+
+## 2026-12-13 — five-sheet transaction protocol model added
+
+After all five isolated sheet ownership native probes returned GREEN, added a pure-Python transaction protocol model at `Python/rehab_excel/daily_restore_transaction.py` and fault-injection tests at `Tests/test_daily_restore_transaction.py`.
+
+The model enforces exact five-sheet ordering; completes all preflights and snapshots before the first write; commits only through per-sheet adapters; verifies all five projections after commit; and, on any commit/verification exception, restores every captured sheet in reverse order (including the possibly partially-written failing sheet) and independently verifies every restored snapshot. Any rollback failure is reported as UNVERIFIED, never success.
+
+This is a testable protocol model only. It is NOT wired to Excel COM/VBA and does not authorize production writes. The in-session VBA guard `vbObjectError + 2912` remains in place. Next work is to test the model in CI, then build a disposable native Excel COM fault-injection fixture and only afterwards design the production adapter/bridge integration. A successful model test is not native rollback proof.
