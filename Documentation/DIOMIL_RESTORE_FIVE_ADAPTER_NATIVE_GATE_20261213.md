@@ -936,3 +936,24 @@ GitHub Actions run `49169462543` completed all four jobs successfully for the re
 The current branch source was re-read and confirms the corrected order in `_restore_cell`: assign `Interior.Color`, then `Interior.PatternColor`, then `Interior.Pattern` last. The regression test for this exact COM write order is present.
 
 Next PC step: fast-forward to the current branch HEAD, run the focused adapter tests, then run the native five-adapter diagnostic once in a new timestamped output folder. The immediate acceptance question is whether the rollback checks now preserve `Interior.Pattern=-4142` at the three previously mismatching cells. If the first rollback passes, allow the diagnostic to continue through the remaining rollback adapters. Preserve all prior outputs. Production Restore/Apply remains closed.
+
+
+## Second confirmed rollback mismatch — Excel border LineStyle
+
+Read-only Excel inspection of `DIOMIL_RESTORE_PATTERN_FIX_NATIVE_20261214_000608_266` compared the baseline `FICTIONAL_RESTORE_TEMPLATE.xlsm` with `ROLLBACK_DAILY_REPLACEMENT_FACTS_TARGET.xlsm`.
+
+For the same three reported cells:
+- `THERAPIST_DAILY!B2`: all four border edges 7/8/9/10 changed from `LineStyle=-4142` (xlLineStyleNone) to `LineStyle=1` (xlContinuous).
+- `MASTER_SCHEDULE!A1`: same four-edge change.
+- `DAILY_STATISTICS!A1`: edges 7/8/9 changed to 1; edge 10 remained -4142.
+- Border Weight and Color remained equal (2 and 0); Interior.Pattern is now equal at -4142 in baseline and rollback.
+
+This proves the remaining three adapter failures are caused by border restoration order, not Interior.Pattern. Shared `_restore_cell` previously assigned `Border.LineStyle` first and then Weight and Color. Excel turns a no-line border into a continuous line when those attributes are subsequently written.
+
+Correction committed: set Weight, then Color, then LineStyle last for each edge. Added a regression test asserting this exact order on all four edges with `xlLineStyleNone`.
+
+Commits:
+- `45c171ea2c8f249e3ce78678464f23fee553722a` — code.
+- `66852d558d47f0959e22ca2b6b7efa9cfcaa3098` — regression test.
+
+The latest native run is preserved at `Excel/previews/DIOMIL_RESTORE_PATTERN_FIX_NATIVE_20261214_000608_266`. Do not rerun native acceptance until CI for the border-order fix is confirmed green. Then run focused tests and one native acceptance execution; expected next result is that the first rollback case clears the three prior snapshot mismatches, allowing the remaining four failure-injection cases to execute. Preserve all prior outputs. Production Restore/Apply remains closed.
