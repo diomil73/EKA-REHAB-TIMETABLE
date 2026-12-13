@@ -225,14 +225,17 @@ class DailyChangeLedgerRestoreAdapter:
 
         source_rows = _selected_rows(self.source, self.replacement_ids)
         target_rows = _selected_rows(self.target, self.replacement_ids)
-        duplicates = []
         pairs: list[tuple[int, int]] = []
         for change_id in self.replacement_ids:
             source_row = source_rows.get(change_id)
             target_row = target_rows.get(change_id)
-            if source_row is None or target_row is None:
-                # The authoritative backend permits a missing matching ledger row.
+            if source_row is None and target_row is None:
+                # The authoritative backend permits an ID with no ledger history.
                 continue
+            if source_row is None or target_row is None:
+                raise RestoreAdapterPreflightError(
+                    f"Preview/target ledger row presence differs for {change_id!r}"
+                )
             for column in range(1, self.schema.display_row_column + 1):
                 if column in (self.schema.status_column, self.schema.restored_at_column):
                     continue
