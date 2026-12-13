@@ -1841,6 +1841,12 @@ Commits:
 - Instrumentation and local planner formula-order fix: `c3660abac1ce5c5750a09509d0d751c63d6a1b98`.
 - Instrumentation contract test correction: `84001cc3c85cb0c4ff11282a713e9442b18d7735`.
 
-The exact-head CI run `49117114332` had Ubuntu synthetic safety 233 passed, Windows synthetic safety 233 passed, and Ubuntu full regression 3,761 passed / 1 skipped. Windows full regression was still running when this note was prepared. Verify the run before describing CI as fully GREEN.
+The exact-code-head CI run `49117114332` completed SUCCESS with all four jobs green:
+- Ubuntu synthetic safety: 233 passed.
+- Windows synthetic safety: 233 passed.
+- Ubuntu full regression: 3,761 passed, 1 skipped, 27 warnings.
+- Windows full regression: 3,762 passed, 30 warnings.
+
+The source code tested is `84001cc3c85cb0c4ff11282a713e9442b18d7735`. Later documentation-only commits record the results without changing the tested source.
 
 The previous output folder remains `Excel/previews/DIOMIL_RESTORE_PRODUCTION_ADAPTERS_NATIVE_20261213_153016`. If `FICTIONAL_RESTORE_PREVIEW_TEMPLATE.xlsm` still exists there, inspect it as it is the post-second-render artifact. Otherwise, after the exact-head CI is GREEN, rerun the documented integrated native test once with the instrumented diagnostic to obtain the precise renderer failure stage. Do not rerun the old diagnostic or repeat the standalone ledger schema test. Restore gate remains CLOSED.
