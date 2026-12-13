@@ -169,15 +169,16 @@ Private Sub ApplyAuthoritativeRestorePreview( _
     Set previewWorkbook = Nothing
     On Error GoTo ApplyError
 
-    On Error Resume Next
-    If Dir$(rollbackPath) <> "" Then Kill rollbackPath
-    On Error GoTo ApplyError
-
 ApplyExit:
     Application.Calculation = previousCalculation
     Application.DisplayAlerts = previousAlerts
     Application.ScreenUpdating = previousScreenUpdating
     Application.EnableEvents = previousEvents
+    If Len(rollbackPath) > 0 And Dir$(rollbackPath) <> "" Then
+        On Error Resume Next
+        Kill rollbackPath
+        On Error GoTo 0
+    End If
     Exit Sub
 
 ApplyError:
@@ -191,7 +192,9 @@ RollbackAttempt:
     On Error GoTo RollbackFailed
 
     If Not transactionStarted Then
+        On Error Resume Next
         If Len(rollbackPath) > 0 And Dir$(rollbackPath) <> "" Then Kill rollbackPath
+        On Error GoTo 0
         GoTo NoTransactionFailure
     End If
 
@@ -343,37 +346,6 @@ Private Sub SyncRestoreSheetSet( _
     On Error Resume Next
     If Dir$(responsePath) <> "" Then Kill responsePath
     On Error GoTo 0
-End Sub
-
-Private Function ElapsedRestoreSeconds(ByVal startedAt As Double) As Double
-    Dim elapsed As Double
-    elapsed = Timer - startedAt
-    If elapsed < 0 Then elapsed = elapsed + 86400#
-    ElapsedRestoreSeconds = elapsed
-End Function
-
-Private Sub HideWorkbookWindow(ByVal workbookValue As Workbook)
-    On Error Resume Next
-    If workbookValue.Windows.Count > 0 Then workbookValue.Windows(1).Visible = False
-    On Error GoTo 0
-End Sub
-
-Private Sub ValidateRestoreSheetSet(ByVal workbookValue As Workbook)
-    Dim sheetNames As Variant
-    Dim sheetName As Variant
-    Dim ws As Worksheet
-
-    sheetNames = RestoreSheetNames()
-    For Each sheetName In sheetNames
-        Set ws = Nothing
-        On Error Resume Next
-        Set ws = workbookValue.Worksheets(CStr(sheetName))
-        On Error GoTo 0
-        If ws Is Nothing Then
-            Err.Raise vbObjectError + 2911, , _
-                "Λείπει απαιτούμενο φύλλο επαναφοράς: " & CStr(sheetName)
-        End If
-    Next sheetName
 End Sub
 
 Private Function RestoreSheetNames() As Variant
