@@ -3870,3 +3870,18 @@ Regression test commit: `45441bea3a40b754bd3c81b96d40fb5fcd9ec907`.
 Detailed record: `Documentation/DIOMIL_RESTORE_FIVE_ADAPTER_NATIVE_GATE_20261213.md`.
 
 Wait for CI confirmation on code/test commits, then next PC action is preservation-first fast-forward and focused tests, followed by one new native run in a new timestamped folder. Do not delete/reuse previous synthetic outputs, open existing workbooks, or invoke production Restore/Apply. Native acceptance remains pending; production gate remains closed.
+
+
+## Latest native Restore checkpoint — bulk control row diagnosis (2026-12-13)
+
+The latest PC run passed 43 focused tests, five adapter preflights, the five-adapter success transaction, and read-only reopen up to the bulk Restore control position check. Inspection of preserved SUCCESS_TARGET confirmed the bulk controls are correctly present at A25 and D25 with the expected actions. The restored success workbook correctly has no active row-specific Restore/Select controls; foreign controls remain.
+
+Root cause: native diagnostic hardcoded bulk controls to row 19, while the production adapter positions them at `max(display_rows) + 2`. The reopened fixture's renderer-owned DisplayRow is 23, so the correct bulk row is 25. This is a stale diagnostic assertion, not a production renderer defect.
+
+Fixed native assertion to derive `display_row + 2` and report expected/actual/address; added a regression test tied to the production adapter rule.
+
+Code: `0ffc152405cc5296dd751e8cd39c246a99525c1c`.
+Regression test: `9420e6513fc8cd408df621d403f5fb487d487874`.
+Detailed record: `Documentation/DIOMIL_RESTORE_FIVE_ADAPTER_NATIVE_GATE_20261213.md`.
+
+Wait for CI, then preservation-first fast-forward, focused tests, and one fresh native run in a new timestamped output directory. Never delete or reuse existing outputs. Production Restore/Apply remains closed.
