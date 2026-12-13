@@ -2047,3 +2047,8 @@ Actions run `49128038702` completed 4/4 SUCCESS: Windows full regression 3,773 p
 ## DAILY_STATISTICS operation tracing — exact-head CI green
 
 Exact HEAD `b2bd4ae0b5ca7665ac0020561f229f3e3ba4369c`, Actions run `49128679881`: 4/4 success. Windows full suite 3,774 passed; Ubuntu 3,773 passed, 1 skipped; synthetic safety 233 passed on both platforms. Prior native run identified DAILY_STATISTICS as the failing adapter. New instrumentation exposes the exact operation within its preflight. Next: guarded PC fast-forward, focused tests, one native diagnostic; preserve previous outputs. Production Restore/Apply remains closed.
+
+
+## Title-merge granular diagnostic — exact-head CI green
+
+Exact HEAD `47d878a0950ec00b9a8f0880da78966abd71cb0e`, workflow `49129671690`: 4/4 success. Windows full regression 3,775 passed; Ubuntu 3,774 passed, 1 skipped; synthetic safety 233 passed on both platforms. Static `_merged_title_is_exact` calling compatibility retained; optional stage callback added. Next PC: safe sync, focused tests, one native diagnostic. Prior native output preserved. Production Restore/Apply closed.
