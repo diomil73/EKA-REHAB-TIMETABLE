@@ -964,6 +964,7 @@ from rehab_excel.daily_change_ledger_in_place_vba import (
     VBA_CODE as MODERN_LEDGER_VBA_CODE,
 )
 from rehab_excel.native_excel import Win32ComExcelBackend
+from rehab_excel.writeback import WriteIntent
 
 
 @dataclass(frozen=True)
@@ -1015,6 +1016,7 @@ class TherapistDailyRestoreAdapter:
         self.source = None
         self.target = None
         self.backend = Win32ComExcelBackend()
+        self._panel_snapshot_before_commit: TherapistPanelSnapshot | None = None
 
     @staticmethod
     def _canonical_vba(source: str) -> str:
@@ -1324,7 +1326,8 @@ class TherapistDailyRestoreAdapter:
                     f"Unsupported THERAPIST_DAILY patch intent {patch.intent!r}"
                 )
         self._verify_embedded_renderer(self.target_workbook)
-        self._panel_bounds()
+        initial_panel = self._snapshot_panel()
+        self._verify_panel_rows_and_controls(initial_panel)
 
     def snapshot_owned_state(self) -> TherapistDailySnapshot:
         if self.target is None:
@@ -1333,9 +1336,11 @@ class TherapistDailyRestoreAdapter:
             (patch.cell, self._snapshot_cell(self.target.Range(patch.cell)))
             for patch in self.patches
         )
+        panel = self._snapshot_panel()
+        self._panel_snapshot_before_commit = panel
         return TherapistDailySnapshot(
             patch_cells=patch_cells,
-            panel=self._snapshot_panel(),
+            panel=panel,
         )
 
     def commit_owned_state(self) -> None:
@@ -1364,14 +1369,9 @@ class TherapistDailyRestoreAdapter:
                 raise RestoreAdapterPreflightError(
                     f"THERAPIST_DAILY clear verification failed at {patch.cell}"
                 )
-        snapshot = TherapistPanelSnapshot(
-            panel_start=None,
-            panel_end=None,
-            panel_cells=(),
-            column_widths=(),
-            shapes=self._shape_signature(self.target),
-        )
-        self._verify_panel_rows_and_controls(snapshot)
+        if self._panel_snapshot_before_commit is None:
+            raise RestoreAdapterPreflightError("THERAPIST_DAILY panel snapshot is unavailable")
+        self._verify_panel_rows_and_controls(self._panel_snapshot_before_commit)
 
     def restore_snapshot(self, snapshot: TherapistDailySnapshot) -> None:
         if self.target is None:
