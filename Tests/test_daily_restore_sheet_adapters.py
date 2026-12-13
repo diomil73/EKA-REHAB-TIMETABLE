@@ -300,6 +300,7 @@ class FakeStatsSheet:
             for column, value in enumerate(values, start=1):
                 self.data[(row, column)] = value
         self.ProtectContents = False
+        self.ListObjects = SimpleNamespace(Count=0)
 
     @property
     def max_row(self):
