@@ -2023,3 +2023,10 @@ Added stage-level COM diagnostics in commit `a23a77762aa4db1cc0f84d42da2fe0299ab
 At local synced HEAD `d64270eb3b9c0a12dd3c87ad14a0fd1da65e4926`, focused tests passed 31/31. Native diagnostic passed synthetic template creation, read-only preview creation, and opening the success workbook pair, then hit a `NameError` because the success wrapper referenced `failure_sheet`, which exists only in the subsequent rollback loop.
 
 Fixed this instrumentation-only scope bug in commit `6347cd47bccfdbb9fc25bb11d8c643c282fc974c`; added a contract test in `4dcc4a4b687f43fb7cb78b1abaf2d238373f6960`. No production code/VBA changed. Previous output is preserved. Next PC step: guarded sync, focused tests, one fresh native run. Native acceptance remains pending and production Restore gate closed.
+
+
+## 2026-12-13 — Latest exact-head CI green; native rerun authorized
+
+Commit `3cd088da2edc17dd160d1c789ef5c25796e16828` corrects the regression assertion: success wrapper must not reference rollback-loop `failure_sheet`, while the rollback loop and its actual stage remain present. Exact-head Actions run `49126750459` is 4/4 SUCCESS: Windows full suite 3,772 passed; Ubuntu 3,771 passed, 1 skipped; synthetic safety 233 passed on both platforms. Remote HEAD verified.
+
+Next PC action: guarded sync, focused native-contract + sheet-adapter tests, then one native diagnostic. Preserve all prior outputs. Native acceptance still pending; production Restore/Apply closed.
