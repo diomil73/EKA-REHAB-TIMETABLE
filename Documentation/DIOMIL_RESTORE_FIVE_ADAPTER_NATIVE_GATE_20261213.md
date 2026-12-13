@@ -677,3 +677,12 @@ Exact-head GitHub Actions run `49126750459` completed 4/4 SUCCESS:
 - Ubuntu synthetic safety: 233 passed.
 
 Remote branch HEAD independently verified as `3cd088da2edc17dd160d1c789ef5c25796e16828`. Next PC step: safe fast-forward, focused tests (`Tests/test_daily_restore_production_adapters_native_contract.py` and `Tests/test_daily_restore_sheet_adapters.py`), then one fresh native five-adapter diagnostic. Preserve all earlier output folders. Native Excel acceptance remains pending; production Restore/Apply stays closed.
+
+
+## 2026-12-13 — Native preflight COM failure narrowed to individual adapter
+
+Latest PC native run: focused tests 32 passed; ledger source integrity exact (820 lines; SHA256 a06cdda8bdd950557b80925929d8c446f633944936b8b7322db4afbb7b52f6f7); synthetic template and read-only preview template creation passed; success workbook pair opened; execution entered `preflight_success_adapters` and then failed with generic Excel COM HRESULT `-2146827284`. Output preserved: `Excel/previews/DIOMIL_RESTORE_PRODUCTION_ADAPTERS_NATIVE_20261213_172836_329`.
+
+Added per-adapter preflight stage and fail-only exception diagnostics in commit `c6e2af1b462b69d714c6262feda3733240ed0e0f`: it prints `NATIVE_PREFLIGHT_ADAPTER` before each of the five production preflights and, on failure, prints the exact adapter name, exception type/repr/args and COM excepinfo. Added contract coverage in `171b97a41f48864b2636c93642896d97d7940498`. This does not bypass or alter any production preflight. Actions for the latest diagnostic/test commits are running; verify completion before asking for the next PC run.
+
+Next step after CI green: guarded dynamic fast-forward, focused tests, one native diagnostic. The first failing `NATIVE_PREFLIGHT_ADAPTER` will identify which sheet adapter needs deeper COM instrumentation. Keep all existing output folders and production Restore/Apply closed.
