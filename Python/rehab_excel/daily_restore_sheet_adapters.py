@@ -1343,8 +1343,15 @@ class TherapistDailyRestoreAdapter:
         return tuple(sorted(items, key=lambda item: str(item[0])))
 
     @staticmethod
+    def _macro_action_name(value: object) -> str:
+        # Excel may return a workbook-qualified OnAction even when VBA assigned
+        # the unqualified procedure name. Compare the procedure, not workbook path.
+        return str(value or "").strip().rsplit("!", 1)[-1]
+
+    @staticmethod
     def _is_owned_shape(signature: tuple[object, ...]) -> bool:
         name, shape_type, action, _address, _row, *_rest, form_type, _control, _text = signature
+        action = TherapistDailyRestoreAdapter._macro_action_name(action)
         prefix = "ekaLedger_"
         if not str(name).startswith(prefix) or int(shape_type) != 8:
             return False
@@ -1516,7 +1523,7 @@ class TherapistDailyRestoreAdapter:
             raise RestoreAdapterPreflightError("THERAPIST_DAILY owned ledger controls do not match active ledger rows")
         for name, (display_row, action, form_type) in expected_row_actions.items():
             shape = owned[name]
-            if int(shape[4]) != display_row or str(shape[2]) != action or int(shape[11]) != form_type:
+            if int(shape[4]) != display_row or self._macro_action_name(shape[2]) != action or int(shape[11]) != form_type:
                 raise RestoreAdapterPreflightError(f"THERAPIST_DAILY control contract mismatch for {name}")
         for prior_shape in previous_snapshot.shapes:
             if prior_shape[11] == 1 and prior_shape[12] == 1:
@@ -1531,7 +1538,7 @@ class TherapistDailyRestoreAdapter:
             ("ekaLedger_RestoreAll", "RestoreAllDailyChanges"),
         ):
             shape = owned[name]
-            if int(shape[4]) != bulk_row or str(shape[2]) != action:
+            if int(shape[4]) != bulk_row or self._macro_action_name(shape[2]) != action:
                 raise RestoreAdapterPreflightError(f"THERAPIST_DAILY bulk control mismatch for {name}")
 
         previous_foreign = tuple(item for item in previous_snapshot.shapes if not self._is_owned_shape(item))
