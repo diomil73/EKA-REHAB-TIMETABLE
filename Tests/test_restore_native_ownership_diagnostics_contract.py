@@ -36,6 +36,9 @@ def test_therapist_native_fixture_checks_empty_noop_and_owned_control_refresh():
     assert "program_cells_unchanged" in source
     assert "old_panel_cleared_and_rebuilt" in source
     assert "after_save_close_reopen" in source
+    assert "DailyChangeLedgerSchemaVersion" in source
+    assert 'schema_marker != "MODERN_A_L"' in source
+    assert "LEDGER_SCHEMA_MARKER=" in source
     assert "EXISTING_WORKBOOKS_OPENED=NO" in source
     assert "RESTORE_OR_APPLY_INVOKED=NO" in source
 
