@@ -375,7 +375,8 @@ def test_daily_statistics_adapter_commits_a_c_only_and_can_restore_snapshot():
     snapshot = adapter.snapshot_owned_state()
     adapter.commit_owned_state()
     adapter.verify_committed_state()
-    assert target_sheet.Cells(5, 3).Value2 == 9
+    assert target_sheet.Cells(5, 3).Value2 == 10
+    assert target_sheet.Cells(6, 3).Value2 == 9
     assert target_sheet.Cells(14, 1).Value2 is None
     assert target_sheet.widths == source_sheet.widths
 
