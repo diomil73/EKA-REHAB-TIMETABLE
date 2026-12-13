@@ -842,6 +842,10 @@ def diagnose(output_dir: Path) -> int:
         if _sha256(success_preview) != _sha256(preview_template):
             raise RuntimeError("Success transaction modified its read-only preview workbook")
 
+        # The success reopen above deliberately disabled macros. Re-enable them
+        # only for the disposable synthetic rollback fixtures, whose embedded
+        # schema marker is read through the workbook VBA project.
+        excel.AutomationSecurity = 1
         # Fault injection after each real adapter commit. Every rollback is saved and reopened.
         for failure_sheet in RESTORE_SHEET_ORDER:
             case_name = "ROLLBACK_" + failure_sheet
