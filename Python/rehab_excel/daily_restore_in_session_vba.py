@@ -316,6 +316,7 @@ Private Sub SyncRestoreSheetSet( _
                   " --target " & QuoteArg(targetWorkbook.FullName) & _
                   " --preview " & QuoteArg(sourceWorkbook.FullName) & _
                   " --manifest " & QuoteArg(manifestPath) & _
+                  " --excel-hwnd " & CStr(targetWorkbook.Application.Hwnd) & _
                   " --response " & QuoteArg(responsePath)
 
     Set shell = CreateObject("WScript.Shell")
