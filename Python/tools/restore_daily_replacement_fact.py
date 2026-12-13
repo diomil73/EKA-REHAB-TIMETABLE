@@ -9,6 +9,7 @@ from pathlib import Path
 from zipfile import ZipFile
 
 from openpyxl import load_workbook
+from dataclasses import dataclass
 
 REPO_ROOT = Path(__file__).resolve().parents[2]
 PYTHON_ROOT = REPO_ROOT / "Python"
@@ -19,6 +20,7 @@ from rehab_core.base_schedule import materialize_sessions_for_date  # noqa: E402
 from rehab_core.daily_state import build_daily_session_states  # noqa: E402
 from rehab_core.daily_statistics import calculate_daily_treatment_statistics  # noqa: E402
 from rehab_excel.daily_input_reader import DailyInputReadError, read_daily_input  # noqa: E402
+from rehab_excel.daily_change_ledger_in_place_vba import HEADERS as MODERN_DAILY_CHANGE_LEDGER_HEADERS  # noqa: E402
 from rehab_excel.daily_preview_composer import (  # noqa: E402
     DailyPreviewCompositionError,
     compose_outpatient_daily_plan,
@@ -74,10 +76,52 @@ LEGACY_DAILY_CHANGE_LEDGER_HEADERS = (
 )
 
 
-def _validate_legacy_daily_change_ledger_headers(actual_headers) -> None:
-    """Fail closed unless the ledger uses the exact legacy 19-column A:S schema."""
+@dataclass(frozen=True)
+class DailyChangeLedgerSchema:
+    """Exact column ownership for one supported, non-migrating ledger schema."""
+
+    name: str
+    status_column: int
+    restored_at_column: int
+    display_row_column: int
+
+
+MODERN_DAILY_CHANGE_LEDGER_SCHEMA = DailyChangeLedgerSchema(
+    name="MODERN_A_L",
+    status_column=10,
+    restored_at_column=11,
+    display_row_column=12,
+)
+LEGACY_DAILY_CHANGE_LEDGER_SCHEMA = DailyChangeLedgerSchema(
+    name="LEGACY_A_S",
+    status_column=12,
+    restored_at_column=17,
+    display_row_column=19,
+)
+
+
+def classify_daily_change_ledger_headers(actual_headers) -> DailyChangeLedgerSchema:
+    """Accept only the exact modern A:L or legacy A:S header signature.
+
+    Trailing empty cells are ignored; any non-empty extra, missing, reordered,
+    or mixed header remains a hard stop. This classifies but never migrates.
+    """
     actual = tuple(str(value or "").strip() for value in actual_headers)
-    if actual != LEGACY_DAILY_CHANGE_LEDGER_HEADERS:
+    while actual and not actual[-1]:
+        actual = actual[:-1]
+    if actual == MODERN_DAILY_CHANGE_LEDGER_HEADERS:
+        return MODERN_DAILY_CHANGE_LEDGER_SCHEMA
+    if actual == LEGACY_DAILY_CHANGE_LEDGER_HEADERS:
+        return LEGACY_DAILY_CHANGE_LEDGER_SCHEMA
+    raise AuthoritativeDailyRestoreError(
+        "DAILY_CHANGE_LEDGER schema mismatch; expected exact modern A:L or legacy A:S headers"
+    )
+
+
+def _validate_legacy_daily_change_ledger_headers(actual_headers) -> None:
+    """Compatibility wrapper for callers that explicitly require legacy A:S."""
+    schema = classify_daily_change_ledger_headers(actual_headers)
+    if schema != LEGACY_DAILY_CHANGE_LEDGER_SCHEMA:
         raise AuthoritativeDailyRestoreError(
             "DAILY_CHANGE_LEDGER schema mismatch; expected legacy A:S headers"
         )
@@ -140,11 +184,12 @@ def _mark_ledger_restored(workbook_path: Path, replacement_id: str) -> None:
             workbook.Save()
             return
 
+        last_header_column = int(ws.Cells(1, ws.Columns.Count).End(-4159).Column)
         actual_headers = tuple(
             ws.Cells(1, col).Value
-            for col in range(1, len(LEGACY_DAILY_CHANGE_LEDGER_HEADERS) + 1)
+            for col in range(1, last_header_column + 1)
         )
-        _validate_legacy_daily_change_ledger_headers(actual_headers)
+        ledger_schema = classify_daily_change_ledger_headers(actual_headers)
 
         last_row = int(ws.Cells(ws.Rows.Count, 1).End(-4162).Row)
         matches: list[int] = []
@@ -157,8 +202,8 @@ def _mark_ledger_restored(workbook_path: Path, replacement_id: str) -> None:
             )
         if matches:
             row = matches[0]
-            ws.Cells(row, 12).Value = STATUS_RESTORED
-            ws.Cells(row, 17).Value = datetime.now()
+            ws.Cells(row, ledger_schema.status_column).Value = STATUS_RESTORED
+            ws.Cells(row, ledger_schema.restored_at_column).Value = datetime.now()
         workbook.Save()
         try:
             excel.Run(f"'{workbook.Name}'!RefreshDailyChangeLedgerView")
