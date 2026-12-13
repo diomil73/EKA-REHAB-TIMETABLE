@@ -789,3 +789,6 @@ The two updated files were read back from GitHub at exact HEAD `0ff54c42cfd89a91
 Next PC action: inspect and preserve the local worktree, then fast-forward only if branch is `work/afternoon-medical-scope-20261115`, tracked worktree is clean, local HEAD is an ancestor of the fetched remote, and no incoming tracked path collides with any untracked file. Preserve all untracked files and all previous synthetic outputs. Run the focused native-contract and adapter tests, then one native diagnostic in a NEW timestamped output folder. Do not rerun the standalone ledger test. Do not reset, clean, stash, bulk-add, open existing workbooks, or invoke production Restore/Apply.
 
 Native five-adapter acceptance remains PENDING. Production Restore/Apply gate remains CLOSED.
+
+
+Follow-up contract hardening: commit `312fbeaee8b2b10614d0bf625165a1a5125d40a0` extends the regression test to assert the effective in-session VBA source itself contains the `temporary replacement` → `Απουσία θεραπευτή` mapping. This prevents the diagnostic expectation and effective renderer contract from silently drifting apart. The follow-up test commit has not yet been independently observed in a completed Actions run.
