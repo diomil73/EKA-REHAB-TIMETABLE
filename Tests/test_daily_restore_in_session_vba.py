@@ -239,3 +239,9 @@ def test_modern_a_l_renderer_keeps_schema_marker_and_uses_five_sheet_bridge():
 def test_modern_a_l_transformer_fails_closed_when_restore_markers_are_missing():
     with pytest.raises(ValueError, match="Modern A:L Restore executor markers"):
         build_in_session_modern_ledger_vba("Option Explicit")
+
+
+def test_legacy_transform_also_keeps_restore_guard_closed():
+    transformed = build_in_session_ledger_vba(VBA_CODE)
+    assert "DailyRestoreNativeAccepted = False" in transformed
+    assert "vbObjectError + 2912" in transformed
