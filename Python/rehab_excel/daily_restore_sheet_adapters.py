@@ -2,6 +2,16 @@ from __future__ import annotations
 
 from dataclasses import dataclass
 from typing import Callable
+import re
+
+from rehab_excel.master_projection import MasterProjectionRow, remap_master_formula
+from rehab_excel.master_projection_writer import (
+    Win32ComMasterProjectionBackend,
+    _PSYCHOLOGY_HEADERS,
+    _build_psychology_display,
+    _header_column,
+    _patient_id_text,
+)
 
 from rehab_excel.daily_replacement_facts import (
     HEADERS as REPLACEMENT_FACT_HEADERS,
@@ -541,4 +551,354 @@ class DailyStatisticsRestoreAdapter:
                 )
 
     def release_snapshot(self, snapshot: DailyStatisticsSnapshot) -> None:
+        snapshot.backup_workbook.Close(SaveChanges=False)
+
+
+@dataclass(frozen=True)
+class MasterScheduleSnapshot:
+    backup_workbook: object
+    backup_sheet: object
+    header_row: int
+    total_columns: int
+    clear_last_row: int
+    out_of_schema_sentinels: tuple[tuple[int, int, object], ...]
+    shape_signature: tuple[tuple[object, ...], ...]
+    table_signature: tuple[tuple[str, str], ...]
+    name_signature: tuple[tuple[str, str, bool], ...]
+    protection_signature: tuple[bool, bool, bool]
+
+
+class MasterScheduleRestoreAdapter:
+    """Apply the authoritative generated MASTER projection inside the open transaction."""
+
+    sheet_name = "MASTER_SCHEDULE"
+
+    def __init__(self, source_workbook, target_workbook, projection: tuple[MasterProjectionRow, ...]):
+        self.source_workbook = source_workbook
+        self.target_workbook = target_workbook
+        self.projection = tuple(projection)
+        self.source = None
+        self.target = None
+        self.backend = Win32ComMasterProjectionBackend()
+        self.header_row = 0
+        self.total_columns = 0
+        self.old_last_row = 0
+        self.clear_last_row = 0
+        self._templates: dict[int, str] = {}
+        self._sentinels: tuple[tuple[int, int, object], ...] = ()
+        self._shape_signature = ()
+        self._table_signature = ()
+        self._name_signature = ()
+        self._protection_signature = ()
+
+    @staticmethod
+    def _column_number(letters: str) -> int:
+        value = 0
+        for char in letters.upper():
+            value = value * 26 + ord(char) - 64
+        return value
+
+    @staticmethod
+    def _shape_signature_for(sheet) -> tuple[tuple[object, ...], ...]:
+        items = []
+        for index in range(1, int(sheet.Shapes.Count) + 1):
+            shape = sheet.Shapes.Item(index)
+            try:
+                form_type = int(shape.FormControlType)
+            except Exception:
+                form_type = None
+            items.append((
+                str(shape.Name),
+                int(shape.Type),
+                str(shape.OnAction or ""),
+                str(shape.TopLeftCell.Address),
+                float(shape.Left),
+                float(shape.Top),
+                float(shape.Width),
+                float(shape.Height),
+                int(shape.Placement),
+                int(shape.Visible),
+                form_type,
+            ))
+        return tuple(sorted(items, key=lambda item: str(item[0])))
+
+    @staticmethod
+    def _table_signature_for(sheet) -> tuple[tuple[str, str], ...]:
+        return tuple(sorted(
+            (
+                str(sheet.ListObjects.Item(index).Name),
+                str(sheet.ListObjects.Item(index).Range.Address),
+            )
+            for index in range(1, int(sheet.ListObjects.Count) + 1)
+        ))
+
+    @staticmethod
+    def _name_signature_for(workbook) -> tuple[tuple[str, str, bool], ...]:
+        return tuple(sorted(
+            (
+                str(workbook.Names.Item(index).Name),
+                str(workbook.Names.Item(index).RefersTo),
+                bool(workbook.Names.Item(index).Visible),
+            )
+            for index in range(1, int(workbook.Names.Count) + 1)
+        ))
+
+    @staticmethod
+    def _protection_signature_for(sheet) -> tuple[bool, bool, bool]:
+        return (
+            bool(sheet.ProtectContents),
+            bool(sheet.ProtectDrawingObjects),
+            bool(sheet.ProtectScenarios),
+        )
+
+    @staticmethod
+    def _copy_range(source, destination) -> None:
+        try:
+            source.Copy(destination)
+        except Exception as exc:
+            raise RestoreAdapterPreflightError(
+                f"MASTER_SCHEDULE snapshot/restore copy failed: {exc}"
+            ) from exc
+
+    def _reject_crossing_merges(self, sheet, end_row: int) -> None:
+        for row in range(self.header_row, end_row + 1):
+            for column in range(1, self.total_columns + 1):
+                cell = sheet.Cells(row, column)
+                if not bool(cell.MergeCells):
+                    continue
+                address = str(cell.MergeArea.Address).replace("$", "").upper()
+                match = re.fullmatch(r"([A-Z]+)(\d+):([A-Z]+)(\d+)", address)
+                if match is None:
+                    raise RestoreAdapterPreflightError(
+                        f"Unrecognized MASTER_SCHEDULE merged range: {address}"
+                    )
+                first_column = self._column_number(match.group(1))
+                last_column = self._column_number(match.group(3))
+                first_row, last_row = int(match.group(2)), int(match.group(4))
+                if (
+                    first_column < 1
+                    or last_column > self.total_columns
+                    or first_row < self.header_row
+                    or last_row > end_row
+                ):
+                    raise RestoreAdapterPreflightError(
+                        f"MASTER_SCHEDULE merge crosses the owned projection boundary: {address}"
+                    )
+
+    def _verify_projection_on_sheet(self, sheet) -> None:
+        for item in self.projection:
+            for column, template in self._templates.items():
+                expected = remap_master_formula(template, item.planner_row)
+                actual = str(sheet.Cells(item.target_row, column).Formula or "")
+                if actual != expected:
+                    raise RestoreAdapterPreflightError(
+                        f"MASTER_SCHEDULE formula mismatch at row {item.target_row}, column {column}"
+                    )
+            if item.responsible_doctor:
+                expected_identity = f"{item.display_name}\n✚ {item.responsible_doctor}"
+                if str(sheet.Cells(item.target_row, 3).Value or "") != expected_identity:
+                    raise RestoreAdapterPreflightError(
+                        f"MASTER_SCHEDULE patient identity mismatch at row {item.target_row}"
+                    )
+            else:
+                expected_identity = remap_master_formula(self._templates[3], item.planner_row)
+                if str(sheet.Cells(item.target_row, 3).Formula or "") != expected_identity:
+                    raise RestoreAdapterPreflightError(
+                        f"MASTER_SCHEDULE identity formula mismatch at row {item.target_row}"
+                    )
+            if self.total_columns == 13:
+                if str(sheet.Cells(item.target_row, 11).Value or "") != str(item.psychology_display or ""):
+                    raise RestoreAdapterPreflightError(
+                        f"MASTER_SCHEDULE psychology display mismatch at row {item.target_row}"
+                    )
+        tail_row = max((item.target_row for item in self.projection), default=self.header_row) + 1
+        if tail_row <= self.clear_last_row:
+            for column in range(1, self.total_columns + 1):
+                if sheet.Cells(tail_row, column).Value not in (None, ""):
+                    raise RestoreAdapterPreflightError(
+                        f"MASTER_SCHEDULE stale projection value at row {tail_row}, column {column}"
+                    )
+
+    def preflight(self) -> None:
+        self.source = _worksheet(self.source_workbook, self.sheet_name)
+        self.target = _worksheet(self.target_workbook, self.sheet_name)
+        _require_unprotected(self.target, self.sheet_name)
+        try:
+            source_columns, _ = self.backend._schema(self.source)
+            target_columns, _ = self.backend._schema(self.target)
+            source_header = self.backend._header_row(self.source)
+            target_header = self.backend._header_row(self.target)
+            source_template_row, source_templates = self.backend._template_formulas(self.source)
+            target_template_row, target_templates = self.backend._template_formulas(self.target)
+        except Exception as exc:
+            raise RestoreAdapterPreflightError(f"MASTER_SCHEDULE schema/template preflight failed: {exc}") from exc
+        if source_columns != target_columns or source_header != target_header:
+            raise RestoreAdapterPreflightError("MASTER_SCHEDULE preview/target schema or header row differs")
+        if source_template_row != target_template_row or source_templates != target_templates:
+            raise RestoreAdapterPreflightError("MASTER_SCHEDULE preview/target formula templates differ")
+        self.header_row = target_header
+        self.total_columns = target_columns
+        self._templates = dict(target_templates)
+        expected_rows = tuple(range(self.header_row + 1, self.header_row + 1 + len(self.projection)))
+        actual_rows = tuple(item.target_row for item in self.projection)
+        if actual_rows != expected_rows:
+            raise RestoreAdapterPreflightError("MASTER_SCHEDULE projection rows are not unique and contiguous")
+        if len({item.patient_id for item in self.projection}) != len(self.projection):
+            raise RestoreAdapterPreflightError("MASTER_SCHEDULE projection contains duplicate PatientID")
+        self.old_last_row = self.backend._last_value_row(self.target)
+        self.clear_last_row = max(
+            self.old_last_row,
+            max((item.target_row for item in self.projection), default=self.header_row),
+        )
+        self._reject_crossing_merges(self.target, self.clear_last_row)
+        self._reject_crossing_merges(self.source, max(self.clear_last_row, self.header_row + len(self.projection)))
+        self._protection_signature = self._protection_signature_for(self.target)
+        self._shape_signature = self._shape_signature_for(self.target)
+        self._table_signature = self._table_signature_for(self.target)
+        self._name_signature = self._name_signature_for(self.target_workbook)
+        for index in range(1, int(self.target.ListObjects.Count) + 1):
+            table = self.target.ListObjects.Item(index)
+            first_row, first_col = int(table.Range.Row), int(table.Range.Column)
+            last_row = first_row + int(table.Range.Rows.Count) - 1
+            last_col = first_col + int(table.Range.Columns.Count) - 1
+            if first_row <= self.clear_last_row and last_row >= self.header_row and first_col <= self.total_columns:
+                raise RestoreAdapterPreflightError(
+                    f"MASTER_SCHEDULE projection overlaps Excel table {table.Name!r}"
+                )
+        sentinels = []
+        for row in range(1, self.clear_last_row + 1):
+            for column in (14, 16):
+                sentinels.append((row, column, self.target.Cells(row, column).Formula))
+        self._sentinels = tuple(sentinels)
+        if self.total_columns == 13:
+            source_planner = _worksheet(self.source_workbook, "PATIENT_PLANNER")
+            target_planner = _worksheet(self.target_workbook, "PATIENT_PLANNER")
+            patient_id_column = _header_column(target_planner, "PatientID") or 1
+            psychology_columns = {
+                key: _header_column(target_planner, header)
+                for key, header in _PSYCHOLOGY_HEADERS.items()
+            }
+            if any(value is None for value in psychology_columns.values()):
+                raise RestoreAdapterPreflightError("PATIENT_PLANNER psychology headers are incomplete")
+            for item in self.projection:
+                source_id = _patient_id_text(source_planner.Cells(item.planner_row, patient_id_column).Value)
+                target_id = _patient_id_text(target_planner.Cells(item.planner_row, patient_id_column).Value)
+                if source_id != item.patient_id or target_id != item.patient_id:
+                    raise RestoreAdapterPreflightError(
+                        f"PATIENT_PLANNER row identity mismatch for {item.patient_id!r}"
+                    )
+                def display(planner):
+                    return _build_psychology_display(
+                        planner.Cells(item.planner_row, psychology_columns["time"]).Value,
+                        planner.Cells(item.planner_row, psychology_columns["days"]).Value,
+                        planner.Cells(item.planner_row, psychology_columns["provider"]).Value,
+                    )
+                if display(source_planner) != item.psychology_display or display(target_planner) != item.psychology_display:
+                    raise RestoreAdapterPreflightError(
+                        f"PATIENT_PLANNER psychology source mismatch for {item.patient_id!r}"
+                    )
+        self._verify_projection_on_sheet(self.source)
+
+    def snapshot_owned_state(self) -> MasterScheduleSnapshot:
+        if self.target is None or self.clear_last_row < self.header_row:
+            raise RestoreAdapterPreflightError("MASTER_SCHEDULE adapter must preflight before snapshot")
+        end_column = "M" if self.total_columns == 13 else "K"
+        backup_workbook = None
+        try:
+            backup_workbook = self.target_workbook.Application.Workbooks.Add()
+            backup_sheet = backup_workbook.Worksheets(1)
+            self._copy_range(
+                self.target.Range(f"A{self.header_row}:{end_column}{self.clear_last_row}"),
+                backup_sheet.Range("A1"),
+            )
+            return MasterScheduleSnapshot(
+                backup_workbook=backup_workbook,
+                backup_sheet=backup_sheet,
+                header_row=self.header_row,
+                total_columns=self.total_columns,
+                clear_last_row=self.clear_last_row,
+                out_of_schema_sentinels=self._sentinels,
+                shape_signature=self._shape_signature,
+                table_signature=self._table_signature,
+                name_signature=self._name_signature,
+                protection_signature=self._protection_signature,
+            )
+        except Exception:
+            if backup_workbook is not None:
+                try:
+                    backup_workbook.Close(SaveChanges=False)
+                except Exception:
+                    pass
+            raise
+
+    def commit_owned_state(self) -> None:
+        if self.target is None:
+            raise RestoreAdapterPreflightError("MASTER_SCHEDULE adapter must preflight before commit")
+        try:
+            self.backend.apply_to_workbook(self.target_workbook, self.projection)
+        except Exception as exc:
+            raise RestoreAdapterPreflightError(f"MASTER_SCHEDULE projection commit failed: {exc}") from exc
+
+    def verify_committed_state(self) -> None:
+        if self.target is None:
+            raise RestoreAdapterPreflightError("MASTER_SCHEDULE adapter must preflight before verification")
+        self._verify_projection_on_sheet(self.target)
+        if tuple(
+            (row, column, self.target.Cells(row, column).Formula)
+            for row, column, _ in self._sentinels
+        ) != self._sentinels:
+            raise RestoreAdapterPreflightError("MASTER_SCHEDULE N/P out-of-schema sentinels changed")
+        if self._shape_signature_for(self.target) != self._shape_signature:
+            raise RestoreAdapterPreflightError("MASTER_SCHEDULE drawings/controls changed")
+        if self._table_signature_for(self.target) != self._table_signature:
+            raise RestoreAdapterPreflightError("MASTER_SCHEDULE tables changed")
+        if self._name_signature_for(self.target_workbook) != self._name_signature:
+            raise RestoreAdapterPreflightError("MASTER_SCHEDULE workbook names changed")
+        if self._protection_signature_for(self.target) != self._protection_signature:
+            raise RestoreAdapterPreflightError("MASTER_SCHEDULE protection state changed")
+
+    def restore_snapshot(self, snapshot: MasterScheduleSnapshot) -> None:
+        if self.target is None:
+            raise RestoreAdapterPreflightError("MASTER_SCHEDULE adapter must preflight before rollback")
+        end_column = "M" if snapshot.total_columns == 13 else "K"
+        target_range = self.target.Range(
+            f"A{snapshot.header_row}:{end_column}{snapshot.clear_last_row}"
+        )
+        target_range.UnMerge()
+        target_range.Clear()
+        self._copy_range(
+            snapshot.backup_sheet.Range(
+                f"A1:{end_column}{snapshot.clear_last_row - snapshot.header_row + 1}"
+            ),
+            self.target.Range(f"A{snapshot.header_row}"),
+        )
+
+    def verify_restored_snapshot(self, snapshot: MasterScheduleSnapshot) -> None:
+        if self.target is None:
+            raise RestoreAdapterPreflightError("MASTER_SCHEDULE adapter must preflight before rollback verification")
+        end_column = "M" if snapshot.total_columns == 13 else "K"
+        rows = snapshot.clear_last_row - snapshot.header_row + 1
+        for row in range(1, rows + 1):
+            for column in range(1, snapshot.total_columns + 1):
+                expected = snapshot.backup_sheet.Cells(row, column).Formula
+                actual = self.target.Cells(snapshot.header_row + row - 1, column).Formula
+                if actual != expected:
+                    raise RestoreAdapterPreflightError(
+                        f"MASTER_SCHEDULE rollback mismatch at row {snapshot.header_row + row - 1}, column {column}"
+                    )
+        if tuple(
+            (row, column, self.target.Cells(row, column).Formula)
+            for row, column, _ in snapshot.out_of_schema_sentinels
+        ) != snapshot.out_of_schema_sentinels:
+            raise RestoreAdapterPreflightError("MASTER_SCHEDULE rollback changed N/P sentinels")
+        if self._shape_signature_for(self.target) != snapshot.shape_signature:
+            raise RestoreAdapterPreflightError("MASTER_SCHEDULE rollback drawings/controls mismatch")
+        if self._table_signature_for(self.target) != snapshot.table_signature:
+            raise RestoreAdapterPreflightError("MASTER_SCHEDULE rollback tables mismatch")
+        if self._name_signature_for(self.target_workbook) != snapshot.name_signature:
+            raise RestoreAdapterPreflightError("MASTER_SCHEDULE rollback workbook names mismatch")
+        if self._protection_signature_for(self.target) != snapshot.protection_signature:
+            raise RestoreAdapterPreflightError("MASTER_SCHEDULE rollback protection mismatch")
+
+    def release_snapshot(self, snapshot: MasterScheduleSnapshot) -> None:
         snapshot.backup_workbook.Close(SaveChanges=False)
