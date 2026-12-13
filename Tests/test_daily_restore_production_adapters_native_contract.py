@@ -48,3 +48,16 @@ def test_native_diagnostic_preserves_generated_outputs_on_failure():
     assert "PRESERVE_ALL_GENERATED_SYNTHETIC_OUTPUTS=YES" in source
     assert "output.mkdir(parents=True, exist_ok=False)" in source
     assert "SAFETY STOP: production-adapter native diagnostic failed" in source
+
+
+def test_native_fixture_exercises_replacement_change_type_and_reopened_panel_contract():
+    source = inspect.getsource(diagnostic)
+    assert '"replacement"' in source.split("LEDGER_ROW_IMMUTABLE =", 1)[1].split(")", 1)[0]
+    assert "application=excel" in source
+    assert "Reopened DAILY_REPLACEMENT_FACTS immutable A:I fields mismatch" in source
+    assert "Reopened DAILY_CHANGE_LEDGER immutable A:I fields mismatch" in source
+    assert "Reopened ledger DisplayRow L was not preserved" in source
+    assert "Reopened THERAPIST_DAILY ledger panel anchor/content mismatch" in source
+    assert "ForeignActionMustSurvive" in source
+    assert "RestoreDailyChangeRow" in source
+    assert "Reopened DAILY_STATISTICS report key sequence mismatch" in source
