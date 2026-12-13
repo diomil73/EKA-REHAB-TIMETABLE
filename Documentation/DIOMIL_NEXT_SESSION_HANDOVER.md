@@ -1811,3 +1811,18 @@ The new disposable native diagnostic `Python/tools/diagnose_daily_restore_produc
 **Native Excel result is still PENDING.** No production workbook, patient data, Restore or Apply was used. The VBA guard `DailyRestoreNativeAccepted = False` / `vbObjectError + 2912` remains closed. The only next operator action is the documented synthetic native test on Windows Excel. If it fails, preserve the complete output and generated synthetic files; do not rerun or delete them before diagnosis.
 
 Acceptance remains 8/72; D01.1 IN_PROGRESS / NOT PASSED; privacy and operational acceptance NO.
+
+
+## 2026-12-13 — Native five-adapter Restore diagnostic first-run result
+
+The first PC execution stopped safely with exit code 2. Source verification itself was GREEN: `LEDGER_SOURCE_MATCH=YES`, 798/798 lines, SHA256 matched. The actual stop was `NameError: name 'Path' is not defined` in the therapist Restore adapter preflight. This was corrected in commit `5cc4394f2b1b8f877543599e83cba3bce283a1fe` by importing `pathlib.Path` and adding a regression test.
+
+Exact-head CI run `49116202002` passed all four jobs:
+- Ubuntu synthetic safety: 233 passed.
+- Ubuntu full regression: 3,759 passed, 1 skipped.
+- Windows synthetic safety: 233 passed.
+- Windows full regression: 3,760 passed.
+
+The same native run displayed a separate Excel VBA dialog from `RefreshDailyChangeLedgerView`: `Permission denied`. The current VBA renderer catches the error and displays only its description, not the failing line/stage. This is not yet explained and is NOT accepted as GREEN. The preserved output folder is `Excel/previews/DIOMIL_RESTORE_PRODUCTION_ADAPTERS_NATIVE_20261213_153016`; the synthetic workbook `FICTIONAL_RESTORE_TEMPLATE.xlsm` should be inspected before rerunning the integrated native test. The complete details are in `Documentation/DIOMIL_RESTORE_FIVE_ADAPTER_NATIVE_GATE_20261213.md`.
+
+No production workbook or patient data was used. Restore gate remains closed. Do not repeat the already-passed source-marker/ledger-schema test; diagnose only the integrated fixture's renderer Permission denied, then rerun the integrated native acceptance once the cause is resolved.
