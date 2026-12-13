@@ -646,3 +646,10 @@ Exact test-head Actions run `49125823268`: 4/4 SUCCESS.
 - Windows synthetic safety: 233 passed.
 
 This makes the suspected cause source-supported, but native Excel confirmation is still required. Current code/test head: `f43e73f12cdf0db68bf07bcc9f23332ceca9582e`. Next PC action: use the guarded dynamic sync + focused contract pytest + one native diagnostic procedure already in this file. Preserve all prior output folders. If the mismatch recurs, send the complete forensic JSON line; do not bypass preflight. Production Restore/Apply remains closed pending native acceptance.
+
+
+## 2026-12-13 — Native COM failure after qualified-OnAction fix; stage instrumentation added
+
+Latest PC run synced to `ab0dcea45317252708259ef28b7180c68a53bedc`; focused adapter/native-contract tests passed 30/30; ledger integrity still matched (820 lines; SHA256 a06cdda8bdd950557b80925929d8c446f633944936b8b7322db4afbb7b52f6f7). Native diagnostic then failed with a generic pywin32 `com_error` HRESULT `-2146827284` and no useful source description. Output folder preserved: `Excel/previews/DIOMIL_RESTORE_PRODUCTION_ADAPTERS_NATIVE_20261213_171117_900`.
+
+Added explicit native stage markers and fail-only exception diagnostics in commit `a23a77762aa4db1cc0f84d42da2fe0299abe848e`: last `NATIVE_STAGE`, `NATIVE_FAILURE_STAGE`, exception repr/args, and COM `excepinfo`. Contract coverage added in `a5a8102b728a99697b76fce28fb3d376693a3595`. This is diagnostic-only; no production adapter/VBA logic changed. Next PC run: safe fast-forward to current remote head, focused tests (native diagnostic contract + sheet adapters), then one native diagnostic. The stage marker will identify whether COM failure occurs in fixture/template creation, opening workbooks, success transaction, rollback adapter preflight/commit, or read-only reopen. Preserve all prior output. No production Restore/Apply.
