@@ -2071,3 +2071,12 @@ PC native run at `e50d425fda1449965052161d23915d8ad857ce6f` passed all five adap
 The native synthetic fixture now models the already-established Excel contract: date/time values are numeric `Value2` serials; `NumberFormat` controls their display; `.Text` is presentation only; `IsDate` is not reliable for numeric time serials. The mismatch at facts F2/G2 was fixture expectation drift, not a production adapter defect. Updated only synthetic fixture data to serials `46369.0` and `0.375`, retained Greek date/time formats, and added post-reopen format assertions plus display text in diagnostics. No production adapter behavior changed.
 
 Exact HEAD `0115ddd240a6ea3690f55238d82aee8a7c73257d`, Actions run `49132616499`: 4/4 success. Windows full regression 3,778 passed; Ubuntu 3,777 passed, 1 skipped; synthetic safety 233 passed on both OSes. Next PC: guarded sync to exact head, focused tests, one native diagnostic. Preserve all prior outputs. Production Restore/Apply remains closed.
+
+
+## 2026-12-13 — Ledger immutable reopen mismatch: diagnostic instrumentation added
+
+PC native run at HEAD `5119f3c2894978ce1adc99ac4151d8af48c674b5`: 38 focused tests passed; all five adapter preflights and transaction passed; after read-only reopen, ledger immutable A:I comparison failed. Preserved original output `DIOMIL_RESTORE_PRODUCTION_ADAPTERS_NATIVE_20261213_181537_524`. Exact differing cell is not yet known. Do not weaken assertion or infer cause.
+
+Added detailed A:I diagnostics (cell address/header, expected/actual values and types, NumberFormat, display Text, Formula) plus contract test. Exact HEAD `3e514aee437c3023869d50b21540790943de17a7`, Actions run `49133114483`: 4/4 green; Windows 3,779 passed; Ubuntu 3,778 passed, 1 skipped; synthetic safety 233 per OS.
+
+Next PC: guarded sync to exact HEAD, focused tests, rerun native diagnostic into a new output directory, inspect detailed ledger mismatch. No production Restore/Apply. Keep all generated outputs.
