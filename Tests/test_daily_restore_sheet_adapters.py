@@ -762,3 +762,49 @@ def test_therapist_control_contract_normalizes_workbook_qualified_action_names()
         "'FICTIONAL_RESTORE_TEMPLATE.xlsm'!RestoreDailyChangeRow"
     ) == "RestoreDailyChangeRow"
     assert TherapistDailyRestoreAdapter._macro_action_name("RestoreDailyChangeRow") == "RestoreDailyChangeRow"
+
+
+def test_cell_snapshot_match_uses_resolved_font_color_not_excel_palette_alias(monkeypatch):
+    from dataclasses import replace
+    from rehab_excel.daily_restore_sheet_adapters import (
+        CellVisualSnapshot,
+        TherapistDailyRestoreAdapter,
+    )
+
+    snapshot = CellVisualSnapshot(
+        formula="title", has_formula=False, value="title",
+        number_format="General", wrap_text=False,
+        horizontal_alignment=1, vertical_alignment=1, orientation=0,
+        shrink_to_fit=False, indent_level=0, reading_order=0,
+        locked=True, formula_hidden=False, font_name="Calibri",
+        font_size=11, font_bold=True, font_underline=0,
+        font_strikethrough=False, font_italic=False,
+        font_color=0, font_color_index=1,
+        interior_pattern=-4142, interior_color=0,
+        interior_pattern_color=0, borders=(), character_fonts=(),
+    )
+    equivalent = replace(snapshot, font_color_index=-4105)
+    monkeypatch.setattr(
+        TherapistDailyRestoreAdapter,
+        "_snapshot_cell",
+        classmethod(lambda cls, cell: equivalent),
+    )
+
+    assert TherapistDailyRestoreAdapter._cell_matches(object(), snapshot)
+
+    different_rgb = replace(equivalent, font_color=255)
+    monkeypatch.setattr(
+        TherapistDailyRestoreAdapter,
+        "_snapshot_cell",
+        classmethod(lambda cls, cell: different_rgb),
+    )
+    assert not TherapistDailyRestoreAdapter._cell_matches(object(), snapshot)
+
+    palette_only_snapshot = replace(snapshot, font_color=None)
+    palette_only_current = replace(equivalent, font_color=None)
+    monkeypatch.setattr(
+        TherapistDailyRestoreAdapter,
+        "_snapshot_cell",
+        classmethod(lambda cls, cell: palette_only_current),
+    )
+    assert not TherapistDailyRestoreAdapter._cell_matches(object(), palette_only_snapshot)
