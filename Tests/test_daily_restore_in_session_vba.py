@@ -39,6 +39,7 @@ def test_in_session_sync_invokes_exact_five_adapter_python_bridge_without_boundi
     assert '" --target "' in sync
     assert '" --preview "' in sync
     assert '" --manifest "' in sync
+    assert '" --excel-hwnd "' in sync
     assert "transactionRollbackVerified" in sync
     assert "transactionCommitted" in sync
     assert "MeaningfulRestoreRange" not in sync
