@@ -9,10 +9,19 @@ import pytest
 from rehab_excel.writeback import WriteIntent
 from tools.sync_daily_restore_transaction_in_session import (
     InSessionRestoreBridgeError,
+    build_adapters,
     build_transaction_inputs,
     find_open_workbook,
     load_transaction_manifest,
     validate_excel_instance,
+)
+from rehab_excel.daily_restore_transaction import RESTORE_SHEET_ORDER
+from rehab_excel.daily_restore_sheet_adapters import (
+    DailyChangeLedgerRestoreAdapter,
+    DailyReplacementFactsRestoreAdapter,
+    DailyStatisticsRestoreAdapter,
+    MasterScheduleRestoreAdapter,
+    TherapistDailyRestoreAdapter,
 )
 
 
@@ -111,3 +120,39 @@ def test_bridge_rejects_wrong_running_excel_instance():
     validate_excel_instance(app, 1234)
     with pytest.raises(InSessionRestoreBridgeError, match="wrong Excel instance"):
         validate_excel_instance(app, 5678)
+
+
+def test_build_transaction_inputs_rejects_duplicate_replacement_ids(tmp_path):
+    preview = tmp_path / "preview.xlsm"
+    manifest = _manifest(preview)
+    manifest["replacement_ids"] = ["RID-1", "RID-1"]
+
+    with pytest.raises(InSessionRestoreBridgeError, match="duplicate replacement ids"):
+        build_transaction_inputs(preview, manifest)
+
+
+def test_build_adapters_wires_exact_five_sheets_and_shares_ledger_adapter():
+    preview = SimpleNamespace(FullName="C:/fictional/preview.xlsm")
+    target = SimpleNamespace(FullName="C:/fictional/target.xlsm")
+    therapist_plan = SimpleNamespace(
+        write_plan=SimpleNamespace(
+            workbook_path="C:/fictional/preview.xlsm",
+            patches=(),
+        )
+    )
+
+    adapters = build_adapters(
+        preview,
+        target,
+        ("RID-1",),
+        (),
+        therapist_plan,
+    )
+
+    assert tuple(adapters) == RESTORE_SHEET_ORDER
+    assert isinstance(adapters["DAILY_REPLACEMENT_FACTS"], DailyReplacementFactsRestoreAdapter)
+    assert isinstance(adapters["DAILY_CHANGE_LEDGER"], DailyChangeLedgerRestoreAdapter)
+    assert isinstance(adapters["THERAPIST_DAILY"], TherapistDailyRestoreAdapter)
+    assert isinstance(adapters["MASTER_SCHEDULE"], MasterScheduleRestoreAdapter)
+    assert isinstance(adapters["DAILY_STATISTICS"], DailyStatisticsRestoreAdapter)
+    assert adapters["THERAPIST_DAILY"].ledger_adapter is adapters["DAILY_CHANGE_LEDGER"]
