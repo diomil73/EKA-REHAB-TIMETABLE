@@ -5,7 +5,7 @@ from typing import Callable
 
 from rehab_excel.daily_replacement_facts import (
     HEADERS as REPLACEMENT_FACT_HEADERS,
-    STATUS_RESTORED,
+    RESTORED_STATUS,
 )
 from tools.restore_daily_replacement_fact import (
     DailyChangeLedgerSchema,
@@ -110,7 +110,7 @@ class DailyReplacementFactsRestoreAdapter:
                 raise RestoreAdapterPreflightError(f"Formula found in owned Status cell for {replacement_id!r}")
             source_status = str(_value(self.source, source_row, 10) or "").strip().upper()
             target_status = str(_value(self.target, target_row, 10) or "ACTIVE").strip().upper()
-            if source_status != STATUS_RESTORED or target_status != "ACTIVE":
+            if source_status != RESTORED_STATUS or target_status != "ACTIVE":
                 raise RestoreAdapterPreflightError(
                     f"Unexpected replacement fact status for {replacement_id!r}: preview={source_status!r}, target={target_status!r}"
                 )
