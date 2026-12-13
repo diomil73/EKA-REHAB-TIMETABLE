@@ -178,10 +178,12 @@ Source commits:
 - Synthetic renderer instrumentation + local planner formula-order fix: `c3660abac1ce5c5750a09509d0d751c63d6a1b98`.
 - Instrumentation test assertion correction: `84001cc3c85cb0c4ff11282a713e9442b18d7735`.
 
-The exact-head CI run for `84001cc3...` is `49117114332`. At handover update time:
+The exact-code-head CI run for `84001cc3c85cb0c4ff11282a713e9442b18d7735` is `49117114332`, completed SUCCESS with all four jobs green:
 - Ubuntu synthetic safety: 233 passed.
 - Windows synthetic safety: 233 passed.
-- Ubuntu full regression: 3,761 passed, 1 skipped.
-- Windows full regression: still running; do not mark the run fully green until it completes.
+- Ubuntu full regression: 3,761 passed, 1 skipped, 27 warnings.
+- Windows full regression: 3,762 passed, 30 warnings.
+
+A later documentation-only commit `b11c41c05b85764664f98df1e8b9f0f00d238b68` records these findings; it does not change the tested source code.
 
 Native integrated acceptance remains PENDING. No production workbook or patient data has been opened. VBA Restore gate remains closed.
