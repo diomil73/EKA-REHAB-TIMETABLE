@@ -1163,7 +1163,7 @@ class TherapistDailyRestoreAdapter:
     def _snapshot_cell(cls, cell) -> CellVisualSnapshot:
         value = cell.Value2
         char_fonts = []
-        if isinstance(value, str) and value:
+        if isinstance(value, str) and value and not bool(cell.HasFormula):
             for index in range(1, len(value) + 1):
                 font = cls._characters(cell, index, 1).Font
                 char_fonts.append((
@@ -1254,7 +1254,7 @@ class TherapistDailyRestoreAdapter:
                 border.Weight = weight
             if color is not None:
                 border.Color = color
-        if isinstance(snapshot.value, str) and snapshot.value:
+        if isinstance(snapshot.value, str) and snapshot.value and not snapshot.has_formula:
             for index, (strike, italic, color, bold) in enumerate(snapshot.character_fonts, start=1):
                 font = cls._characters(cell, index, 1).Font
                 font.Strikethrough = strike
