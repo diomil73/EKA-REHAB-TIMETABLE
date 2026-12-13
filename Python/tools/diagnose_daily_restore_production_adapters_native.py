@@ -41,6 +41,7 @@ from rehab_excel.master_projection_writer import (  # noqa: E402
 )
 from rehab_excel.daily_statistics_writer import REPORT_TITLE  # noqa: E402
 from tools.diagnose_therapist_daily_ledger_controls_native import (  # noqa: E402
+    EFFECTIVE_VBA_CODE,
     _make_workbook,
 )
 from tools.sync_daily_restore_transaction_in_session import (  # noqa: E402
@@ -325,12 +326,14 @@ class _FailAfterCommit:
     def __init__(self, inner, sheet_name: str):
         self._inner = inner
         self.sheet_name = sheet_name
+        self.did_commit = False
 
     def __getattr__(self, name: str):
         return getattr(self._inner, name)
 
     def commit_owned_state(self) -> None:
         self._inner.commit_owned_state()
+        self.did_commit = True
         raise RuntimeError(f"INJECTED_FAILURE_AFTER_COMMIT:{self.sheet_name}")
 
 
@@ -348,6 +351,13 @@ def diagnose(output_dir: Path) -> int:
         import win32com.client  # type: ignore[import-not-found]
     except ImportError:
         print("SAFETY STOP: pywin32 is required")
+        return 2
+
+    if (
+        "DailyRestoreNativeAccepted = False" not in EFFECTIVE_VBA_CODE
+        or "vbObjectError + 2912" not in EFFECTIVE_VBA_CODE
+    ):
+        print("SAFETY STOP: VBA Restore fail-closed gate is not present")
         return 2
 
     output = output_dir.resolve()
@@ -416,8 +426,9 @@ def diagnose(output_dir: Path) -> int:
                 projection,
                 therapist_plan,
             )
+            fault_adapter = _FailAfterCommit(adapters[failure_sheet], failure_sheet)
             wrapped = {
-                name: _FailAfterCommit(adapter, name) if name == failure_sheet else adapter
+                name: fault_adapter if name == failure_sheet else adapter
                 for name, adapter in adapters.items()
             }
             try:
@@ -427,6 +438,8 @@ def diagnose(output_dir: Path) -> int:
                 )
             except RestoreTransactionError as exc:
                 message = str(exc).casefold()
+                if not fault_adapter.did_commit:
+                    raise RuntimeError(f"{case_name} failed before the injected post-commit point: {exc}") from exc
                 if f"commit failed at {failure_sheet}".casefold() not in message or "rollback verified" not in message:
                     raise RuntimeError(f"{case_name} did not verify rollback: {exc}") from exc
             else:
