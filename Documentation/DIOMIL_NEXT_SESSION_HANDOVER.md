@@ -1538,3 +1538,12 @@ D01.1 remains IN_PROGRESS / NOT PASSED; acceptance remains 8/72; privacy and ope
 ### Follow-on change — MASTER formatting fail-closed (2026-12-13)
 
 During the same read-only D01.1 review, `_RestoreOutputBackend._apply_master_projection` was found to suppress exceptions from two `PasteSpecial(Paste=-4122)` template-formatting operations and continue clearing/rebuilding the MASTER projection. This could let a staged Restore continue after a required format-copy failure. Removed those two silent exception handlers so a formatting failure now aborts the staged write path; added a focused source-contract test. Commit `9f6751e821daa4c16f45a9f81cc3d013295855c1` (implementation) and `9292afb516a5069ba62d90556ca656a4f6c5bda7` (test). CI run `49093399752`: Ubuntu regression 3,674 passed / 1 skipped / 26 warnings; both synthetic safety jobs SUCCESS; Windows regression still running at checkpoint. This is a fail-closed source change only, not native Excel formatting acceptance. D01.1 remains IN_PROGRESS / NOT PASSED; accepted count 8/72.
+
+
+### 2026-12-13 — MASTER formatting fail-closed exact CI closeout
+
+Follow-up to commits 9f6751e821daa4c16f45a9f81cc3d013295855c1 (implementation) and 9292afb516a5069ba62d90556ca656a4f6c5bda7 (focused source-contract test): exact workflow run 49093399752 is now confirmed 4/4 SUCCESS, including both complete Python regression jobs (Windows and Ubuntu) and both synthetic safety jobs. This closes source/CI verification for the narrow fail-closed MASTER formatting-copy change. It does NOT establish native Excel MASTER formatting acceptance, full five-sheet ownership, or operational Restore acceptance.
+
+The documentation-only follow-up commits 2d07cafea9fa78b1172d90137506a2e118c5a5b0 and a9065bc82a6d401ef22e19082c3b3b4faedb2ae9 also passed their synthetic-safety workflow runs 49093542455 and 49093548386 respectively. Current branch tip at this checkpoint: a9065bc82a6d401ef22e19082c3b3b4faedb2ae9.
+
+Next PC-native gate remains unchanged: after safe fast-forward preserving all untracked files, run only the synthetic Excel COM dual-schema Restore ledger dispatch diagnostic Python/tools/diagnose_daily_restore_ledger_schema_native.py in a fresh output directory. This is fictional-workbook-only; no existing workbook, macros, real Restore/Apply or clinical writes. Do not repeat XML/UID audits or prior native ledger/navigation/OLE tests. Following that, continue sheet-specific ownership preflight design. D01.1 remains IN_PROGRESS / NOT PASSED; acceptance 8/72; privacy and operational acceptance NO.
