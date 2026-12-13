@@ -227,7 +227,7 @@ def test_modern_a_l_renderer_keeps_schema_marker_and_uses_five_sheet_bridge():
     assert "RestoreOneSheetFromRollback" not in transformed
     assert "DailyInputJournalApplyEnabled()" in transformed
     assert "Public Sub RestoreDailyChangeLedgerFromRollback" in transformed
-    assert "Manual sheet rollback is disabled" not in transformed  # Greek safety message is localized.
+    assert "vbObjectError + 2921" in transformed
 
 
 def test_modern_a_l_transformer_fails_closed_when_restore_markers_are_missing():
