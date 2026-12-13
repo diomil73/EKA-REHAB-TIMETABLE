@@ -205,3 +205,15 @@ def test_daily_statistics_native_preflight_exposes_operation_stage():
         assert stage in adapters
     diagnostic_source = inspect.getsource(diagnostic._preflight_and_instrument_adapter_renderer)
     assert "NATIVE_PREFLIGHT_FAILURE_OPERATION=" in diagnostic_source
+
+
+def test_daily_statistics_merged_title_reports_exact_com_operation():
+    source = inspect.getsource(diagnostic.DailyStatisticsRestoreAdapter)
+    assert "def _merged_title_is_exact(self, sheet, label: str)" in source
+    for stage in (
+        "title_resolve_range",
+        "title_read_merge_cells",
+        "title_resolve_merge_area",
+        "title_read_merge_address",
+    ):
+        assert stage in source
