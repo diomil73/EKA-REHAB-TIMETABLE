@@ -273,8 +273,15 @@ def _assert_state(workbook, *, restored: bool) -> None:
     master = workbook.Worksheets("MASTER_SCHEDULE")
     statistics = workbook.Worksheets("DAILY_STATISTICS")
 
+    if tuple(facts.Cells(2, column).Value2 for column in range(1, 10)) != FACT_ROW:
+        raise RuntimeError("Reopened DAILY_REPLACEMENT_FACTS immutable A:I fields mismatch")
     if str(facts.Cells(2, 10).Value2) != expected_status:
         raise RuntimeError("Reopened DAILY_REPLACEMENT_FACTS status mismatch")
+    if int(facts.Visible) != 2:
+        raise RuntimeError("Reopened DAILY_REPLACEMENT_FACTS is not VeryHidden")
+
+    if tuple(ledger.Cells(2, column).Value2 for column in range(1, 10)) != LEDGER_ROW_IMMUTABLE:
+        raise RuntimeError("Reopened DAILY_CHANGE_LEDGER immutable A:I fields mismatch")
     if str(ledger.Cells(2, 10).Value2) != expected_status:
         raise RuntimeError("Reopened DAILY_CHANGE_LEDGER status mismatch")
     restored_at = str(ledger.Cells(2, 11).Value2 or "")
@@ -282,6 +289,35 @@ def _assert_state(workbook, *, restored: bool) -> None:
         raise RuntimeError("Reopened ledger RestoredAt is blank")
     if not restored and restored_at:
         raise RuntimeError("Rollback did not restore blank ledger RestoredAt")
+    if int(ledger.Cells(2, 12).Value2) != 17:
+        raise RuntimeError("Reopened ledger DisplayRow L was not preserved")
+    if int(ledger.Visible) != 2:
+        raise RuntimeError("Reopened DAILY_CHANGE_LEDGER is not VeryHidden")
+
+    expected_panel_status = "Επαναφέρθηκε" if restored else "Ενεργή αλλαγή"
+    expected_panel = (
+        "Αλλαγές ημέρας",
+        "✓", "Ασθενής / Θεραπευτής", "Από", "Προς", "Αιτία", "Κατάσταση", "Ενέργεια",
+        "FICTIONAL PATIENT",
+        "THERAPIST-OLD 08:00",
+        "THERAPIST-NEW 09:00",
+        "synthetic replacement reason",
+        expected_panel_status,
+    )
+    actual_panel = (
+        str(daily.Range("A15").Value2 or ""),
+        *(str(daily.Cells(16, column).Value2 or "") for column in range(1, 8)),
+        *(str(daily.Cells(17, column).Value2 or "") for column in range(2, 7)),
+    )
+    if actual_panel != expected_panel:
+        raise RuntimeError("Reopened THERAPIST_DAILY ledger panel anchor/content mismatch")
+    if daily.Range("G17").Value2 not in (None, ""):
+        raise RuntimeError("Reopened THERAPIST_DAILY panel action cell is unexpectedly populated")
+    expected_widths = (8.0, 28.0, 24.0, 24.0, 30.0, 18.0, 21.0)
+    actual_widths = tuple(float(daily.Columns(column).ColumnWidth) for column in "ABCDEFG")
+    if actual_widths != expected_widths:
+        raise RuntimeError("Reopened THERAPIST_DAILY panel column widths mismatch")
+
     if str(daily.Range("B2").Value2) != expected_therapist:
         raise RuntimeError("Reopened THERAPIST_DAILY patch mismatch")
     if str(daily.Range("A10").Value2) != "FICTIONAL THERAPIST SCHEDULE":
@@ -290,10 +326,20 @@ def _assert_state(workbook, *, restored: bool) -> None:
         raise RuntimeError("THERAPIST_DAILY program cell changed")
     if str(daily.Range("H10").Value2) != "OUTSIDE PANEL SENTINEL":
         raise RuntimeError("THERAPIST_DAILY foreign cell changed")
+    if str(statistics.Range("A1").Value2 or "") != REPORT_TITLE:
+        raise RuntimeError("Reopened DAILY_STATISTICS report title mismatch")
+    if tuple(str(statistics.Cells(3, column).Value2 or "") for column in range(1, 4)) != (
+        "Δείκτης", "Περιγραφή", "Τιμή"
+    ):
+        raise RuntimeError("Reopened DAILY_STATISTICS A3:C3 headers mismatch")
+    if tuple(str(statistics.Cells(row, 1).Value2 or "") for row in range(4, 14)) != DailyStatisticsRestoreAdapter._keys:
+        raise RuntimeError("Reopened DAILY_STATISTICS report key sequence mismatch")
     if tuple(str(statistics.Cells(row, 3).Value2) for row in range(4, 14)) != tuple(
         str(expected_statistic) for _ in range(10)
     ):
         raise RuntimeError("Reopened DAILY_STATISTICS A:C values mismatch")
+    if tuple(float(statistics.Columns(column).ColumnWidth) for column in "ABC") != (24.0, 34.0, 18.0):
+        raise RuntimeError("Reopened DAILY_STATISTICS column widths mismatch")
     if str(statistics.Range("D1").Value2) != "D_OUT_OF_SCOPE_SENTINEL":
         raise RuntimeError("DAILY_STATISTICS D1 out-of-scope sentinel changed")
     if str(statistics.Range("D14").Value2) != "D14_OUT_OF_SCOPE_SENTINEL":
@@ -314,10 +360,35 @@ def _assert_state(workbook, *, restored: bool) -> None:
     for foreign in ("ekaLedger_Restore_999", "external_program_button", "ekaLedger_Select_foreign", "ekaLedger_Restore_998"):
         if foreign not in names:
             raise RuntimeError(f"Foreign THERAPIST_DAILY control {foreign} was not preserved")
+    foreign_actions = {
+        "ekaLedger_Restore_999": "ForeignActionMustSurvive",
+        "external_program_button": "ExternalProgramAction",
+    }
+    for shape_name, expected_action in foreign_actions.items():
+        if str(daily.Shapes.Item(shape_name).OnAction or "") != expected_action:
+            raise RuntimeError(f"Foreign THERAPIST_DAILY action changed for {shape_name}")
+    for shape_name, expected_action in (
+        ("ekaLedger_RestoreSelected", "RestoreSelectedDailyChanges"),
+        ("ekaLedger_RestoreAll", "RestoreAllDailyChanges"),
+    ):
+        if shape_name not in names or str(daily.Shapes.Item(shape_name).OnAction or "") != expected_action:
+            raise RuntimeError(f"Reopened THERAPIST_DAILY bulk Restore control mismatch: {shape_name}")
+        if int(daily.Shapes.Item(shape_name).TopLeftCell.Row) != 19:
+            raise RuntimeError(f"Reopened THERAPIST_DAILY bulk Restore control row mismatch: {shape_name}")
     if restored and "ekaLedger_Restore_2" in names:
         raise RuntimeError("Restored ledger row still exposes an active Restore button")
-    if not restored and "ekaLedger_Restore_2" not in names:
-        raise RuntimeError("Rollback did not restore the active row Restore button")
+    if not restored:
+        if "ekaLedger_Restore_2" not in names:
+            raise RuntimeError("Rollback did not restore the active row Restore button")
+        row_button = daily.Shapes.Item("ekaLedger_Restore_2")
+        if str(row_button.OnAction or "") != "RestoreDailyChangeRow":
+            raise RuntimeError("Reopened THERAPIST_DAILY row Restore action mismatch")
+        if int(row_button.TopLeftCell.Row) != 17:
+            raise RuntimeError("Reopened THERAPIST_DAILY row Restore control position mismatch")
+        if "ekaLedger_Select_2" not in names:
+            raise RuntimeError("Rollback did not restore the active row checkbox")
+        if int(daily.Shapes.Item("ekaLedger_Select_2").TopLeftCell.Row) != 17:
+            raise RuntimeError("Reopened THERAPIST_DAILY row checkbox position mismatch")
     if not bool(workbook.HasVBProject):
         raise RuntimeError("Synthetic workbook VBA project did not persist")
 
@@ -392,6 +463,7 @@ def diagnose(output_dir: Path) -> int:
             manifest_path=success_manifest,
             excel_hwnd=int(excel.Hwnd),
             response_path=success_response,
+            application=excel,
         )
         if not success.get("ok") or not success.get("commit_verified"):
             raise RuntimeError(f"Five-adapter success path did not verify: {success!r}")
