@@ -879,3 +879,28 @@ GitHub Actions run `49139429851` completed successfully on all four jobs:
 - Ubuntu synthetic safety: 233 passed.
 
 The AutomationSecurity transition correction and its ordering regression are therefore green on Windows and Ubuntu. Next PC action: fast-forward to the latest branch HEAD, rerun the focused native-contract/adapter tests, then run the native five-adapter diagnostic once in a new timestamped output folder. Preserve every previous synthetic output. Native rollback acceptance remains pending; production Restore/Apply remains closed.
+
+
+## 2026-12-13 — First native rollback execution reached cross-adapter snapshot verification
+
+Latest PC run:
+- Focused tests: 45 passed.
+- Five success-path adapter preflights passed.
+- Five-adapter success transaction and read-only reopen passed.
+- First injected failure after `DAILY_REPLACEMENT_FACTS` commit correctly triggered reverse rollback.
+- Rollback was NOT accepted. Verification reported:
+  - `THERAPIST_DAILY` patch rollback mismatch at B2.
+  - `MASTER_SCHEDULE` rollback mismatch at row 1, column 1.
+  - `DAILY_STATISTICS` rollback mismatch at row 1, column 1.
+- Output preserved at `Excel/previews/DIOMIL_RESTORE_PRODUCTION_ADAPTERS_NATIVE_20261213_235113_762`.
+
+The same shared `TherapistDailyRestoreAdapter._cell_matches` / `CellVisualSnapshot` comparison is used by these three checks. Inspection found that snapshots retain both resolved `Font.Color` and the secondary `Font.ColorIndex`, while restoration writes `Font.Color` when available. Excel can normalize the palette index while preserving the resolved rendered color. This is a plausible common cause, but the prior native output only reported the first mismatching cell, not differing fields, so it is not yet proven.
+
+A narrowly scoped equivalence correction now treats resolved `Font.Color` as authoritative when equal and ignores the redundant palette index in that case; it still compares actual resolved color and preserves ColorIndex comparison when no resolved color is available. Added regression coverage for same RGB/different palette index, changed RGB, and palette-only snapshots.
+
+Commits:
+- Adapter comparison: `9fef86a0dcc819f4e665265741a37ac465ff7038`.
+- Regression test: `411dd7796ceb7874c3df5b0d648e49787c34d68d`.
+- Missing stdlib `dataclasses.replace` import correction: `0a15e9bfb0d6f0c0cdbee7f096cf67eed7ef8827`.
+
+CI for the import-corrected HEAD is running. Do not start another native run until all four CI jobs pass. If the next native run still fails at a cell snapshot, add field-level mismatch diagnostics before changing further restore behavior. Preserve all prior outputs. Production Restore/Apply remains closed.
