@@ -1582,3 +1582,47 @@ Added `Tests/test_restore_native_ownership_diagnostics_contract.py` to freeze th
 Operator executed `Python/tools/diagnose_master_projection_schema_ownership_native.py` in native Windows Excel COM. Exact result: `MASTER_SCHEMA_OWNERSHIP_NATIVE=GREEN`; 11-column schema GREEN; 13-column schema GREEN; out-of-schema N/P sentinels preserved YES; existing workbooks opened NO; macros enabled NO; Restore/Apply invoked NO; exit 0. Output: `Excel/previews/DIOMIL_MASTER_OWNERSHIP_NATIVE_20261213_122848`.
 
 This closes the native projection ownership proof for the two MASTER_SCHEDULE schema variants and the tested N/P value/formula/format/fill sentinels. It does not prove complete worksheet-object ownership or operational five-sheet Restore acceptance. Next remaining PC-native probe already exists: `Python/tools/diagnose_therapist_daily_ledger_controls_native.py`. It creates a new fictional XLSM, installs only the production daily-change ledger VBA module into that synthetic file, and tests empty-ledger no-op, selective owned control refresh, foreign controls/shapes, program-cell preservation and Save/Close/ReadOnly-Reopen. It does not open existing workbooks or invoke Restore/Apply. Run only this probe next; do not repeat the MASTER or ledger schema tests. D01.1 remains IN_PROGRESS / NOT PASSED; acceptance 8/72; privacy and operational acceptance NO.
+
+
+## 2026-12-13 — native MASTER_SCHEDULE and THERAPIST_DAILY ownership GREEN
+
+Operator executed both existing native Windows Excel COM diagnostics at 12:28 and 12:31.
+
+MASTER exact result:
+```
+MASTER_SCHEMA_OWNERSHIP_NATIVE=GREEN
+MASTER_11_COLUMN_SCHEMA=GREEN
+MASTER_13_COLUMN_SCHEMA=GREEN
+OUT_OF_SCHEMA_N_P_SENTINELS_PRESERVED=YES
+EXISTING_WORKBOOKS_OPENED=NO
+MACROS_ENABLED=NO
+RESTORE_OR_APPLY_INVOKED=NO
+MASTER_OWNERSHIP_EXIT_CODE=0
+```
+Output: `Excel/previews/DIOMIL_MASTER_OWNERSHIP_NATIVE_20261213_122848`.
+
+THERAPIST exact result:
+```
+LEDGER_SOURCE_MATCH=YES
+LEDGER_EXPECTED_LINES=546
+LEDGER_ACTUAL_LINES=546
+THERAPIST_DAILY_LEDGER_NATIVE=GREEN
+EMPTY_LEDGER_NOOP=YES
+FOREIGN_CONTROLS_PRESERVED=YES
+PROGRAM_CELLS_PRESERVED=YES
+SAVE_CLOSE_REOPEN=YES
+EXISTING_WORKBOOKS_OPENED=NO
+RESTORE_OR_APPLY_INVOKED=NO
+THERAPIST_OWNERSHIP_EXIT_CODE=0
+```
+Output: `Excel/previews/DIOMIL_THERAPIST_OWNERSHIP_NATIVE_20261213_123152/FICTIONAL_THERAPIST_DAILY_LEDGER.xlsm`. The production embedded ledger VBA source was read back from the fictional XLSM and matched exactly (546 lines; SHA256 1e4c23135e5955f249de112c6c5e5fd2ee27821cfafe974ac9bffe427fc1f347).
+
+These close the synthetic native ownership probes for MASTER_SCHEDULE, THERAPIST_DAILY panel/control renderer, and embedded ledger module source identity. They do NOT close the in-session five-sheet Restore transaction or operational acceptance.
+
+Previously completed native ownership proofs also include DAILY_CHANGE_LEDGER Python dual-schema dispatch (A:L and A:S) and DAILY_REPLACEMENT_FACTS Python status-only worker; however, the latter's detailed native result is not yet surfaced in this checkpoint and must not be inferred from its source/test existence. DAILY_STATISTICS A:C bounded-clear native proof is implemented but not yet executed in this current sequence.
+
+Next PC native probes, no repetition:
+1. `Python/tools/diagnose_daily_replacement_facts_ownership_native.py` — exact A:J schema, J-only status write, malformed/duplicate/missing fail-before-write, K/L and unrelated row sentinels, very-hidden sheet, Save/Close/ReadOnly-Reopen.
+2. `Python/tools/diagnose_daily_statistics_owned_range_native.py` — A:C report clear only, D:XFD data/formula/format and shape preservation, foreign title refusal, Save/Close/ReadOnly-Reopen.
+
+D01.1 remains IN_PROGRESS / NOT PASSED; acceptance remains 8/72; privacy and operational acceptance NO. Keep the explicit fail-closed in-session Restore guard. No real Restore/Apply or clinical writes.
