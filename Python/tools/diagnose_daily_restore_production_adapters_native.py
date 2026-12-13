@@ -86,12 +86,12 @@ def _sha256(path: Path) -> str:
 
 def _normalize_vba_code_module_text(source: str) -> str:
     """Normalize VBIDE CRLF/CR/LF output for deterministic source anchors."""
-    return source.replace("\\r\\n", "\\n").replace("\\r", "\\n")
+    return source.replace("\r\n", "\n").replace("\r", "\n")
 
 
 def _restore_vba_code_module_line_endings(source: str) -> str:
     """Use Windows CRLF when sending instrumented source back to VBIDE."""
-    return _normalize_vba_code_module_text(source).replace("\\n", "\\r\\n")
+    return _normalize_vba_code_module_text(source).replace("\n", "\r\n")
 
 
 def _macro_action_name(value: Any) -> str:
