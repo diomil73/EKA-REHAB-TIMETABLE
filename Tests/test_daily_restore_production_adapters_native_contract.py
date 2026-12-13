@@ -228,3 +228,13 @@ def test_reopened_facts_immutable_mismatch_reports_exact_cells_and_types():
     assert '"expected_type": type(expected).__name__' in source
     assert '"actual_type": type(actual).__name__' in source
     assert '"number_format": str(cell.NumberFormat)' in source
+
+
+def test_synthetic_facts_fixture_uses_excel_native_date_and_time_serials():
+    source = inspect.getsource(diagnostic)
+    assert "RESTORE_DATE_EXCEL_SERIAL = 46369.0" in source
+    assert "RESTORE_TIME_EXCEL_SERIAL = 0.375" in source
+    assert "sheet.Cells(2, 6).NumberFormat = \"η/μ/εεεε\"" in source
+    assert "sheet.Cells(2, 7).NumberFormat = \"ω:λλ\"" in source
+    assert "RESTORE_DATE_EXCEL_SERIAL," in source
+    assert "RESTORE_TIME_EXCEL_SERIAL," in source
