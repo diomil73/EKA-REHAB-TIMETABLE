@@ -463,7 +463,7 @@ Current acceptance status:
 
 ## Safe PC synchronization and next native run — updated after CI closeout
 
-The latest remote branch head after the three continuity-document commits is `b54737cdd8e0aaf72a5b20d002f703ba1b155a55`. The tested code/test head remains `74a54e6910edd3b441ed34839010872f6c297da3`; later commits in this sequence update documentation only.
+The tested code/test head remains `74a54e6910edd3b441ed34839010872f6c297da3`; later commits update continuity documentation and the guarded runbook only. The PowerShell block below fetches the current remote branch head dynamically rather than relying on a stale hard-coded SHA.
 
 Use the following as ONE pasted PowerShell script block. It reports the local state, fetches the remote branch, refuses tracked modifications or divergence, checks every incoming tracked path against existing untracked files, preserves all untracked artifacts, fast-forwards only when safe, and runs exactly one fresh native diagnostic. The outer script block catches failures and returns before later steps can execute.
 
