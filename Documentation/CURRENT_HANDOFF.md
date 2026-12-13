@@ -3738,3 +3738,12 @@ Exact-head Actions run 49123967411 for 74a54e6910edd3b441ed34839010872f6c297da3:
 - Ubuntu synthetic safety: 233 passed.
 
 This is source/CI validation only. Native five-adapter Excel COM acceptance remains pending. Preserve every prior diagnostic output. Next PC step: inspect local branch/HEAD/status/diffs/untracked files, preserve all local artifacts, fast-forward only if safe, then run one new timestamped native diagnostic. Do not invoke production Restore/Apply; VBA Restore gate remains closed.
+
+
+## 2026-12-13 — Latest Restore native harness status
+
+A new harness sequencing defect was corrected: production adapter preflight must finish for all five adapters before synthetic renderer instrumentation. The current diagnostic does this, modifies only the disposable writable target VBA, leaves the read-only preview/source untouched, restores original preflight methods in finally, and applies the same sequence to the success path and five rollback injection cases.
+
+Exact-head CI run 49123967411 for code/test head 74a54e6910edd3b441ed34839010872f6c297da3 is 4/4 SUCCESS: Windows full suite 3,767 passed; Ubuntu full suite 3,766 passed, 1 skipped; both platform synthetic safety suites 233 passed. Each full suite reported 28 warnings.
+
+This does not constitute native Excel COM acceptance. Native five-adapter test remains pending; production Restore/Apply remains prohibited and the VBA Restore gate remains closed. Next PC step: use the guarded instructions in DIOMIL_RESTORE_FIVE_ADAPTER_NATIVE_GATE_20261213.md. Inspect all local state and untracked files, preserve everything, fast-forward only if safe, and execute one fresh timestamped native diagnostic. Do not repeat previous isolated checks.
