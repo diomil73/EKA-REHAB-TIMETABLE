@@ -191,9 +191,13 @@ def run_in_session_restore(
             adapters,
             save_workbook=lambda: target_workbook.Save(),
         )
+    except RestoreTransactionError as exc:
+        exc.transaction_started = True
+        raise
     except Exception as exc:
+        # Preflight/snapshot failures occur before the first business write.
         try:
-            setattr(exc, "transaction_started", True)
+            setattr(exc, "transaction_started", False)
         except Exception:
             pass
         raise
