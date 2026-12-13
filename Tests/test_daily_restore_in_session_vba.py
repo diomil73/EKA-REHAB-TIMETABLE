@@ -8,9 +8,11 @@ def test_transformer_replaces_close_reopen_bridge_with_in_session_apply():
     transformed = build_in_session_ledger_vba(VBA_CODE)
 
     assert 'exitCode = CLng(shell.Run(commandLine, 0, True))' in transformed
-    assert 'ApplyAuthoritativeRestorePreview previewPath' in transformed
+    assert 'ApplyAuthoritativeRestorePreview previewPath, manifestPath' in transformed
+    assert 'ResolveInSessionRestoreBridgeScript' in transformed
+    assert 'sync_daily_restore_transaction_in_session.py' in transformed
     assert 'ThisWorkbook.SaveCopyAs rollbackPath' in transformed
-    assert 'SyncRestoreSheetSet previewWorkbook, ThisWorkbook' in transformed
+    assert 'SyncRestoreSheetSet previewWorkbook, ThisWorkbook, manifestPath' in transformed
     assert 'ThisWorkbook.Close SaveChanges:=True' not in transformed
     assert 'Set exec = shell.Exec(commandLine)' not in transformed
     assert 'authoritative_commit_worker_cli.py' not in transformed
@@ -22,21 +24,25 @@ def test_in_session_restore_avoids_redundant_success_path_saves():
     assert 'ApplyAuthoritativeRestorePreview previewPath\n    RefreshDailyChangeLedgerView\n    ThisWorkbook.Save' not in transformed
     assert 'ThisWorkbook.Save\n    ThisWorkbook.SaveCopyAs rollbackPath' not in transformed
     assert 'ThisWorkbook.SaveCopyAs rollbackPath' in transformed
-    assert 'SyncRestoreSheetSet previewWorkbook, ThisWorkbook\n    ThisWorkbook.Save' not in transformed
-    assert 'phaseStarted = Timer\n    ThisWorkbook.Save\n    saveSeconds = ElapsedRestoreSeconds(phaseStarted)' in transformed
+    assert 'SyncRestoreSheetSet previewWorkbook, ThisWorkbook, manifestPath' in transformed
+    assert 'saveSeconds = 0#' in transformed
+    assert 'Πενταπλός συγχρονισμός και save:' in transformed
 
 
-def test_in_session_sync_fails_closed_until_sheet_ownership_is_approved():
+def test_in_session_sync_invokes_exact_five_adapter_python_bridge_without_bounding_copy():
     transformed = build_in_session_ledger_vba(VBA_CODE)
     sync = transformed.split("Private Sub SyncRestoreSheetSet", 1)[1].split(
         "End Sub", 1
     )[0]
 
-    assert "SAFETY GATE" in sync
-    assert "Err.Raise vbObjectError + 2912" in sync
-    assert "sourceRange.Copy" not in sync
+    assert "ResolveInSessionRestoreBridgeScript" in sync
+    assert '" --target "' in sync
+    assert '" --preview "' in sync
+    assert '" --manifest "' in sync
+    assert "transactionRollbackVerified" in sync
+    assert "transactionCommitted" in sync
     assert "MeaningfulRestoreRange" not in sync
-    assert "sourceSheet.UsedRange" not in sync
+    assert "sourceWorkbook.UsedRange" not in sync
 
 
 def test_restore_success_reports_phase_timings_for_performance_diagnosis():
@@ -47,14 +53,14 @@ def test_restore_success_reports_phase_timings_for_performance_diagnosis():
     assert 'rollbackSeconds = ElapsedRestoreSeconds(phaseStarted)' in transformed
     assert 'previewOpenSeconds = ElapsedRestoreSeconds(phaseStarted)' in transformed
     assert 'syncSeconds = ElapsedRestoreSeconds(phaseStarted)' in transformed
-    assert 'saveSeconds = ElapsedRestoreSeconds(phaseStarted)' in transformed
+    assert 'saveSeconds = 0#' in transformed
     assert 'Private Function ElapsedRestoreSeconds(ByVal startedAt As Double) As Double' in transformed
     assert '"Διαγνωστικοί χρόνοι:"' in transformed
     assert '"Backend: "' in transformed
     assert '"Rollback copy: "' in transformed
     assert '"Άνοιγμα preview: "' in transformed
     assert '"Συγχρονισμός φύλλων: "' in transformed
-    assert '"Τελικό save: "' in transformed
+    assert '"Πενταπλός συγχρονισμός και save: "' in transformed
 
 
 def test_transformer_keeps_atomic_selected_and_all_backend_arguments():
@@ -90,7 +96,7 @@ def test_transformer_requires_known_bridge_markers():
         build_in_session_ledger_vba("Option Explicit")
 
 
-def test_in_session_failure_does_not_delete_recovery_snapshot_or_claim_success():
+def test_in_session_failure_distinguishes_no_start_verified_rollback_and_unverified_rollback():
     transformed = build_in_session_ledger_vba(VBA_CODE)
     block = transformed.split("Private Sub ApplyAuthoritativeRestorePreview", 1)[1].split(
         "Private Function ElapsedRestoreSeconds", 1
@@ -98,13 +104,14 @@ def test_in_session_failure_does_not_delete_recovery_snapshot_or_claim_success()
     assert "ApplyError:" in block
     assert "Resume RollbackAttempt" in block
     assert "RollbackAttempt:" in block
-    assert "On Error GoTo RollbackFailed" in block
-    assert "RollbackFailed:" in block
-    assert "Resume RollbackUnverified" in block
+    assert "If Not transactionStarted Then" in block
+    assert "If transactionRollbackVerified Then GoTo RollbackVerifiedFailure" in block
+    assert "If transactionCommitted Then GoTo CommitCleanupFailure" in block
+    assert "RollbackVerifiedFailure:" in block
+    assert "CommitCleanupFailure:" in block
     assert "RollbackUnverified:" in block
     assert "Μην συνεχίσετε καταχωρίσεις" in block
-    assert "Kill rollbackPath" not in block.split("ApplyError:", 1)[1]
-    assert "ThisWorkbook.Save" in block.split("RollbackAttempt:", 1)[1]
+    assert "SyncRestoreSheetSet rollbackWorkbook" not in block
 
 
 def test_restore_preflight_requires_lazily_created_replacement_fact_sheet():
@@ -128,15 +135,15 @@ def test_restore_preflight_requires_lazily_created_replacement_fact_sheet():
     assert "Err.Raise vbObjectError + 2911" in preflight
 
 
-def test_restore_copy_back_does_not_perform_unqualified_sheet_writes():
+def test_restore_bridge_does_not_use_bounding_rectangle_or_unqualified_sheet_copy():
     source = build_in_session_ledger_vba(VBA_CODE)
     sync = source.split("Private Sub SyncRestoreSheetSet", 1)[1].split(
         "End Sub", 1
     )[0]
-    assert "Err.Raise vbObjectError + 2912" in sync
+    assert "sync_daily_restore_transaction_in_session.py" in source
     assert "Copy Destination" not in sync
     assert "ClearContents" not in sync
-    assert "Clear" not in sync
+    assert "MeaningfulRestoreRange" not in sync
 
 
 def test_authoritative_restore_currently_saves_before_backend_preview():
@@ -168,7 +175,7 @@ def test_authoritative_restore_validates_target_sheets_before_first_save():
     )
 
 
-def test_restore_safety_gate_names_all_five_sheets_and_blocks_before_save():
+def test_restore_bridge_keeps_five_sheet_preflight_and_routes_to_adapter_transaction():
     source = build_in_session_ledger_vba(VBA_CODE)
     entry = source.split("Private Function RunAuthoritativeRestore", 1)[1].split(
         "End Function", 1
@@ -179,7 +186,9 @@ def test_restore_safety_gate_names_all_five_sheets_and_blocks_before_save():
     assert entry.index("ValidateRestoreSheetSet ThisWorkbook") < entry.index(
         "ThisWorkbook.Save"
     )
-    assert "Err.Raise vbObjectError + 2912" in sync
+    assert "ResolveInSessionRestoreBridgeScript" in sync
+    assert "transactionCommitted" in sync
+    assert "Err.Raise vbObjectError + 2912" not in sync
     for name in (
         "DAILY_REPLACEMENT_FACTS",
         "DAILY_CHANGE_LEDGER",
