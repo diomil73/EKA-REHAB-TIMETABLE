@@ -187,3 +187,78 @@ The exact-code-head CI run for `84001cc3c85cb0c4ff11282a713e9442b18d7735` is `49
 A later documentation-only commit `b11c41c05b85764664f98df1e8b9f0f00d238b68` records these findings; it does not change the tested source code.
 
 Native integrated acceptance remains PENDING. No production workbook or patient data has been opened. VBA Restore gate remains closed.
+
+
+## 2026-12-13 — Renderer Permission denied root cause isolated and source fix committed
+
+The operator supplied both generated files from the first native attempt:
+- `FICTIONAL_RESTORE_TEMPLATE.xlsm` — SHA256 `0720ffdf63d3542c8243798be27a387f5ae88287cfe6784ba07a50371c8d111d`
+- `FICTIONAL_RESTORE_PREVIEW_TEMPLATE.xlsm` — SHA256 `1ef8c6b677f48388a3c2cd9caae66861a9c56a4d2e28b084abc3bf29a3d2bf70`
+
+Direct OOXML/VML inspection of the saved preview showed:
+- Existing `ekaLedger_Restore_2`, `ekaLedger_RestoreSelected`, and `ekaLedger_RestoreAll` controls remained.
+- `ekaLedger_Select_2` had been removed.
+- A new default-named `Button 12` had been created at the same position as `ekaLedger_RestoreSelected`.
+- The VML `FmlaMacro` values on the existing owned buttons were workbook-qualified, e.g. `[0]!RestoreDailyChangeRow`, `[0]!RestoreSelectedDailyChanges`, and `[0]!RestoreAllDailyChanges`.
+
+The production VBA ownership predicate compared `CStr(shp.OnAction)` to the bare macro name. It therefore failed to recognize the existing buttons after Excel persisted the current-workbook qualifier. The checkbox was recognized and deleted because it has no OnAction. The old named bulk button remained, a new default Form Control was created, and assigning the duplicate expected name failed. The evidence is consistent with the observed `Permission denied` during the second renderer refresh, at creation of the bulk Restore Selected control. The original run did not capture the numeric VBA error; the new synthetic instrumentation now records stage and original error number/description if a failure recurs.
+
+Source correction:
+- Added `DailyLedgerActionMatches` to normalize the final macro name.
+- Accepts unqualified action names, Excel's current-workbook `[0]!` qualifier, and explicit qualifiers matching `ThisWorkbook.Name`.
+- Rejects qualifiers for another workbook.
+- Updated all three owned button checks: row Restore, Restore Selected, Restore All.
+- Kept the ownership checks for shape name, shape type, and FormControlType. Foreign controls with different actions remain outside the owned-control deletion rule.
+- Added regression coverage for the qualified action matcher.
+- Updated the native diagnostic to normalize action names on readback, reject stale restored-row controls, and reject any leftover default `Button <n>` controls.
+
+The uploaded first-attempt files predate the already-committed fixture-order correction. The current diagnostic source creates `PATIENT_PLANNER` before assigning the `MASTER_SCHEDULE` formulas; a source contract test verifies this ordering. The uploaded old preview still contains `[1]PATIENT_PLANNER` external references and is not evidence against the current source version.
+
+Commits:
+- VBA ownership fix: `f6370edf8a46a7437d7d444c031badf720f077bf`
+- VBA ownership regression test: `9514aea35306479ed1be6a50fbce40bcf979b510`
+- Native readback assertions: `6ba5d13b8194d3241f951ef3bb677fa6cf395654`
+- Native diagnostic contract test: `158c8bd54be93f2b25e81c2801a314cff862c1f0`
+
+Exact-head CI run `49117770545` for HEAD `158c8bd54be93f2b25e81c2801a314cff862c1f0`: all 4 jobs SUCCESS.
+- Ubuntu synthetic safety: 233 passed.
+- Windows synthetic safety: 233 passed.
+- Ubuntu complete regression: 3,763 passed, 1 skipped.
+- Windows complete regression: 3,764 passed.
+
+## Next PC action
+
+The next native run is now justified. It will generate fresh fixtures from the corrected VBA source; do not reuse or edit the preserved first-run workbooks. Use a new timestamped output folder. First require the exact branch and a clean worktree, then fast-forward:
+
+```powershell
+Set-Location "$HOME\Documents\GitHub\EKA-REHAB-TIMETABLE"
+
+$expectedBranch = "work/afternoon-medical-scope-20261115"
+$actualBranch = (git branch --show-current).Trim()
+if ($actualBranch -ne $expectedBranch) {
+    throw "SAFETY STOP: expected branch $expectedBranch; found $actualBranch"
+}
+$dirty = git status --porcelain
+if ($dirty) {
+    throw "SAFETY STOP: local worktree is not clean. Preserve and inspect local changes before pulling."
+}
+
+git pull --ff-only origin $expectedBranch
+if ($LASTEXITCODE -ne 0) {
+    throw "SAFETY STOP: Git fast-forward failed"
+}
+
+$source = "Python\tools\diagnose_daily_restore_production_adapters_native.py"
+$output = Join-Path "$PWD\Excel\previews" ("DIOMIL_RESTORE_PRODUCTION_ADAPTERS_NATIVE_" + (Get-Date -Format "yyyyMMdd_HHmmss"))
+python $source --output-dir $output
+$nativeExit = $LASTEXITCODE
+"DAILY_RESTORE_PRODUCTION_ADAPTERS_NATIVE_EXIT_CODE=$nativeExit"
+"OUTPUT=$output"
+if ($nativeExit -ne 0) {
+    throw "SAFETY STOP: preserve all synthetic outputs and the complete diagnostic output"
+}
+```
+
+Expected final result remains `DAILY_RESTORE_PRODUCTION_ADAPTERS_NATIVE=GREEN`, `FAILURE_POINTS_TESTED=5`, full Save/Close/ReadOnly-Reopen rollback verification, no existing workbooks opened, no production Restore/Apply invoked, and VBA gate still closed. If it stops, send the complete output and preserve the new output folder; the instrumented error will now include `DIOMIL_RENDER_STAGE` and `ORIGINAL_VBA_ERROR`.
+
+The first attempt is a diagnostic failure, not a transaction acceptance. Native five-adapter acceptance remains PENDING until the corrected run passes. VBA Restore operational gate remains CLOSED.
