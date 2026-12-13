@@ -1924,3 +1924,14 @@ Exact-head CI run `49120008633` must be confirmed green before next PC run. Tech
 Local repo was synchronized to HEAD `fb4f961351079e8ae9844443b53f3f94b0a979b9` before the third attempt. Known untracked historical logs, Forensic_Backups, Preview, and synthetic workbooks remain preserved. The next code/test commits only modify the diagnostic Python script and its contract test. After CI green, fast-forward only after verifying branch and exact local HEAD, no tracked modifications, and no untracked collisions with those two paths. Never clean/reset/stash or bulk-add the untracked files.
 
 Native five-adapter acceptance remains PENDING. Production Restore gate remains CLOSED.
+
+
+The whitespace-tolerant renderer instrumentation matcher is CI-GREEN at code/test HEAD `494eb29799e8cccff1ed9edac9c145e8a46dd3a2`, workflow run `49120008633`, all 4 jobs SUCCESS:
+- Windows synthetic safety 233 passed.
+- Ubuntu synthetic safety 233 passed.
+- Windows complete regression 3,766 passed.
+- Ubuntu complete regression 3,765 passed, 1 skipped.
+
+Native Excel COM execution is still required. The exact next action and current safety conditions are in `Documentation/DIOMIL_RESTORE_FIVE_ADAPTER_NATIVE_GATE_20261213.md`. Local HEAD after prior sync was `fb4f961351079e8ae9844443b53f3f94b0a979b9`; preserve all known untracked history/backups/previews. Incoming code/test changes are limited to the native diagnostic Python script and its contract test. Verify exact local HEAD, no tracked modifications, and no untracked collisions before fast-forwarding. Then execute one fresh native run in a new timestamped folder. Do not clean/reset/stash or bulk-add untracked files.
+
+Native five-adapter acceptance remains PENDING; production Restore gate remains CLOSED.
