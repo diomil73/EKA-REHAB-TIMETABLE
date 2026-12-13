@@ -360,6 +360,28 @@ class _RestoreOutputBackend(Win32ComExcelBackend):
         )
         self.ledger_schema = classify_daily_change_ledger_headers(actual_headers)
 
+    def _validate_ledger_renderer(self, excel, workbook) -> None:
+        """Require the embedded renderer to declare the exact detected ledger schema."""
+
+        if not self.require_ledger:
+            return
+        if self.ledger_schema is None:
+            raise AuthoritativeDailyRestoreError(
+                "DAILY_CHANGE_LEDGER renderer cannot be validated before schema preflight"
+            )
+        macro_name = f"'{workbook.Name}'!DailyChangeLedgerSchemaVersion"
+        try:
+            actual_version = str(excel.Run(macro_name)).strip()
+        except Exception as exc:
+            raise AuthoritativeDailyRestoreError(
+                "In-session Restore requires a readable DAILY_CHANGE_LEDGER VBA schema marker"
+            ) from exc
+        if actual_version != self.ledger_schema.name:
+            raise AuthoritativeDailyRestoreError(
+                "DAILY_CHANGE_LEDGER VBA renderer/schema mismatch: "
+                f"expected {self.ledger_schema.name}, got {actual_version or '<empty>'}"
+            )
+
     def _mark_ledger_rows(self, workbook) -> None:
         if not self.replacement_ids:
             return
@@ -429,6 +451,7 @@ class _RestoreOutputBackend(Win32ComExcelBackend):
             )
 
             self._validate_ledger_schema(workbook)
+            self._validate_ledger_renderer(excel, workbook)
             self._apply_master_projection(workbook)
             for patch in patches:
                 self._apply_patch(workbook, patch)
