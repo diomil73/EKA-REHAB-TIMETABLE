@@ -816,3 +816,27 @@ Commits:
 - Behavioral regression: `45441bea3a40b754bd3c81b96d40fb5fcd9ec907`.
 
 CI for the final code/test commits must be observed before the next PC run. Native five-adapter acceptance remains pending; production Restore/Apply remains closed.
+
+
+## 2026-12-13 — THERAPIST_DAILY bulk Restore control row
+
+The next native run passed 43 focused tests, all five adapter preflights, the five-adapter success transaction, and read-only reopen through the DAILY_STATISTICS checks. It then stopped on a stale diagnostic expectation for the two bulk Restore controls.
+
+Read-only inspection of the preserved `SUCCESS_TARGET.xlsm` confirmed:
+- `ekaLedger_RestoreSelected`: `$A$25`, row 25, visible, action `RestoreSelectedDailyChanges`.
+- `ekaLedger_RestoreAll`: `$D$25`, row 25, visible, action `RestoreAllDailyChanges`.
+- The restored success state correctly has no active row-specific `ekaLedger_Restore_2` or `ekaLedger_Select_2`.
+- Foreign controls remain present.
+
+The production adapter contract derives the bulk row as `max(display_rows) + 2`. The native diagnostic had incorrectly hardcoded row 19, although its own reopened ledger DisplayRow is already read and validated dynamically. This was a stale diagnostic assertion, not a control-rendering defect. The separate native ledger-controls diagnostic also expects the bulk controls at row 25 after its populated refresh.
+
+Correction:
+- The native reopen assertion now derives the expected bulk-control row from the reopened renderer-owned DisplayRow (`display_row + 2`, one ledger row in this synthetic fixture).
+- Mismatch diagnostics include expected/actual row, DisplayRow, and actual address.
+- Added a regression contract test tying the native assertion to the production adapter's `bulk_row = max(display_rows) + 2` rule and rejecting the old hardcoded row 19.
+
+Commits:
+- Dynamic row correction: `0ffc152405cc5296dd751e8cd39c246a99525c1c`.
+- Regression test: `9420e6513fc8cd408df621d403f5fb487d487874`.
+
+CI must pass before the next PC native run. All prior synthetic output folders remain preserved. The next native run should use a new timestamped output folder. Production Restore/Apply remains closed.
