@@ -620,3 +620,14 @@ Run this single PowerShell block. It dynamically fetches the current remote head
 ```
 
 If the same preflight failure recurs, the required evidence is the complete `THERAPIST_DAILY_PREFLIGHT_DIAGNOSTIC=` JSON line. It reports the exact expected/actual owned control names, ledger row metadata, and all shape signatures. Do not rerun repeatedly and do not manually edit the synthetic workbook or relax the adapter check.
+
+
+### Forensic diagnostic commit CI result (2026-12-13)
+
+Exact test commit `a5ab40c9a92431cd693908b05255e319db24b908` completed Actions run `49125223724`, all four jobs SUCCESS:
+- Windows synthetic safety: 233 passed.
+- Ubuntu synthetic safety: 233 passed.
+- Ubuntu complete regression: 3,767 passed, 1 skipped, 28 warnings.
+- Windows complete regression: 3,768 passed, 30 warnings.
+
+This validates the fail-only forensic output and contract test. The diagnostic has not yet been rerun on native Excel after this commit. Current remote branch head is `ca1784e3038123b29fa79702a27daa57e717395f` (subsequent commits are documentation/runbook only). The PC runbook now performs safe sync, focused contract test, and one fresh native run. If the THERAPIST_DAILY ownership preflight fails again, preserve and provide the entire `THERAPIST_DAILY_PREFLIGHT_DIAGNOSTIC=` JSON line. Do not bypass the preflight.
