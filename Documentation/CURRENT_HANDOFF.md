@@ -3815,3 +3815,10 @@ Native failure isolated to requesting MergeArea from multi-cell `A1:C1`. Fixed t
 ### 2026-12-13 — Reopen mismatch diagnostic CI result
 
 All five adapters passed preflight in the latest native run. Reopen check then found immutable DAILY_REPLACEMENT_FACTS A:I mismatch. Detailed per-cell diagnostics added and tested. Exact HEAD `f73f69942bea44a7ba5c28b3d4439bf1561fb433`, run `49131537907`: 4/4 green (Windows 3,776 passed; Ubuntu 3,775 passed, 1 skipped; synthetic safety 233 each OS). Next PC action: guarded sync, focused tests, native rerun to identify exact differing cell. Production Restore/Apply closed.
+
+
+### Excel-native date/time fixture and format check — 2026-12-13
+
+Prior native mismatch at facts F2/G2 was because synthetic fixture expected date/time strings, but Excel correctly reopened numeric Value2 serials `46369.0` and `0.375`. Established rule reaffirmed: Value2 numeric serials; NumberFormat controls display; Text is display-only; IsDate is unreliable for numeric time serials. Updated synthetic fixture only; added reopen NumberFormat assertions and Text in mismatch diagnostics. No production adapter behavior changed.
+
+Exact HEAD `0115ddd240a6ea3690f55238d82aee8a7c73257d`, Actions run `49132616499`: 4/4 green (Windows 3,778 passed; Ubuntu 3,777 passed, 1 skipped; synthetic safety 233 each OS). Next PC action: guarded sync, focused tests, native rerun. Production Restore/Apply closed.
