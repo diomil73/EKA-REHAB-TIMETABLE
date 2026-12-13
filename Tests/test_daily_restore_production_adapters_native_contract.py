@@ -2,6 +2,7 @@ from pathlib import Path
 import inspect
 
 from tools import diagnose_daily_restore_production_adapters_native as diagnostic
+from rehab_excel.daily_restore_sheet_adapters import TherapistDailyRestoreAdapter
 
 
 def test_native_diagnostic_uses_only_new_fictional_workbook_fixtures():
@@ -309,7 +310,7 @@ def test_reopened_daily_statistics_accepts_excel_numeric_int_float_equivalence()
 
 def test_reopened_bulk_restore_controls_follow_renderer_display_row():
     source = inspect.getsource(diagnostic._assert_state)
-    adapter_source = inspect.getsource(diagnostic.TherapistDailyRestoreAdapter)
+    adapter_source = inspect.getsource(TherapistDailyRestoreAdapter)
     assert "expected_bulk_control_row = display_row + 2" in source
     assert "actual_bulk_control_row != expected_bulk_control_row" in source
     assert '"display_row": display_row' in source
