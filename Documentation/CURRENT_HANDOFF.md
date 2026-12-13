@@ -3857,3 +3857,16 @@ Next PC step: safe preservation-first fast-forward, focused tests, then one new 
 
 
 Follow-up test hardening: commit `312fbeaee8b2b10614d0bf625165a1a5125d40a0` now also asserts the effective in-session VBA source contains the exact `temporary replacement` to `Απουσία θεραπευτή` mapping. CI confirmation for this follow-up commit is pending.
+
+
+## Latest native Restore diagnostic checkpoint — 2026-12-13
+
+The latest PC run passed 42 focused tests, all five adapter preflights, and the five-adapter success transaction, then stopped at read-only reopen of DAILY_STATISTICS. Read-only inspection of all four generated XLSM files showed the expected values: baseline target C4:C13=1, preview C4:C13=2, SUCCESS_TARGET C4:C13=2, with formula and data-only reads agreeing.
+
+The diagnostic had string-coerced Excel COM numeric values before comparison, potentially rejecting numeric 2.0 versus expected 2. It now uses strict non-boolean int/float numeric equality and emits exact cell/type/format diagnostics. A behavioral regression test covers int/float equivalence and rejects booleans, strings, and unequal values.
+
+Code commit: `2247eca2f2dd25ae8983e52f7ca98e0bb5ef5b06`.
+Regression test commit: `45441bea3a40b754bd3c81b96d40fb5fcd9ec907`.
+Detailed record: `Documentation/DIOMIL_RESTORE_FIVE_ADAPTER_NATIVE_GATE_20261213.md`.
+
+Wait for CI confirmation on code/test commits, then next PC action is preservation-first fast-forward and focused tests, followed by one new native run in a new timestamped folder. Do not delete/reuse previous synthetic outputs, open existing workbooks, or invoke production Restore/Apply. Native acceptance remains pending; production gate remains closed.
