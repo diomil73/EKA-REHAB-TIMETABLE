@@ -408,3 +408,66 @@ def test_ledger_renderer_schema_preflight_runs_before_first_business_write():
     assert source.index("self._validate_ledger_schema(workbook)") < source.index(
         "self._validate_ledger_renderer(excel, workbook)"
     ) < source.index("self._apply_master_projection(workbook)")
+
+
+def test_restore_transaction_manifest_serializes_exact_therapist_patches_and_projection(tmp_path):
+    import json
+    from datetime import date
+    from rehab_excel.master_projection import MasterProjectionRow
+    from rehab_excel.writeback import CellPatch, TextRunPatch, WriteIntent
+    from tools.restore_daily_replacement_facts import (
+        _write_restore_transaction_manifest,
+        MODERN_DAILY_CHANGE_LEDGER_SCHEMA,
+    )
+
+    manifest_path = tmp_path / "restore-manifest.json"
+    patches = (
+        CellPatch(
+            sheet="THERAPIST_DAILY",
+            cell="B22",
+            value="FICTIONAL PATIENT",
+            intent=WriteIntent.VALUE,
+            wrap_text=True,
+            text_runs=(TextRunPatch(1, 8, False, False, "default"),),
+            source_tag="patient_centric_preview",
+        ),
+        CellPatch(
+            sheet="MASTER_SCHEDULE",
+            cell="A2",
+            value="ignored",
+            intent=WriteIntent.PRESENTATION,
+        ),
+    )
+    projection = (
+        MasterProjectionRow(
+            target_row=2,
+            planner_row=4,
+            patient_id="FICTIONAL-P1",
+            room="A01",
+            display_name="FICTIONAL PATIENT",
+            infectious=False,
+            status="ACTIVE",
+            responsible_doctor="FICTIONAL DOCTOR",
+            psychology_display="08:00 | Δευτέρα",
+        ),
+    )
+
+    _write_restore_transaction_manifest(
+        manifest_path,
+        preview_path=tmp_path / "preview.xlsm",
+        target_date=date(2026, 12, 13),
+        replacement_ids=("FICTIONAL-R1",),
+        master_projection=projection,
+        patches=patches,
+        ledger_schema=MODERN_DAILY_CHANGE_LEDGER_SCHEMA,
+    )
+
+    payload = json.loads(manifest_path.read_text(encoding="utf-8-sig"))
+    assert payload["manifest_version"] == 1
+    assert payload["ledger_schema"] == "MODERN_A_L"
+    assert payload["replacement_ids"] == ["FICTIONAL-R1"]
+    assert len(payload["master_projection"]) == 1
+    assert payload["master_projection"][0]["planner_row"] == 4
+    assert len(payload["therapist_patches"]) == 1
+    assert payload["therapist_patches"][0]["cell"] == "B22"
+    assert payload["therapist_patches"][0]["text_runs"][0]["font_role"] == "default"
