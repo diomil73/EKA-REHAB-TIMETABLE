@@ -324,3 +324,37 @@ Exact-head CI run `49104696039` at `dff57b3e2f3a7340ba3f0d2e29f61155b2123687`: *
 The first run after inventory changes exposed six stale assertions; they were corrected, and the final exact-head run above passed. Do not repeat that regression absent a new source change.
 
 The updated modern ledger schema-marker native diagnostic remains pending one operator-PC run. It is the existing THERAPIST_DAILY controls diagnostic, extended only to assert `LEDGER_SCHEMA_MARKER=MODERN_A_L`; it is not a new duplicate test. Keep `vbObjectError + 2912` active. Production-specific five-sheet adapters remain unimplemented; actual approved shell provenance remains unresolved. Official acceptance 8/72; privacy and operational acceptance NO.
+
+
+## 2026-12-13 — native modern ledger renderer/schema marker GREEN
+
+Operator executed the already-existing updated `Python/tools/diagnose_therapist_daily_ledger_controls_native.py` against a fresh fictional XLSM. Exact reported output:
+
+```
+LEDGER_SOURCE_MATCH=YES
+LEDGER_EXPECTED_LINES=550
+LEDGER_ACTUAL_LINES=550
+LEDGER_EXPECTED_SHA256=29c9f9ab65a7a291e09bc9b1c41a786d4fe2d959c6c2ad17b398fc07d4a3d941
+LEDGER_ACTUAL_SHA256=29c9f9ab65a7a291e09bc9b1c41a786d4fe2d959c6c2ad17b398fc07d4a3d941
+LEDGER_SCHEMA_MARKER=MODERN_A_L
+THERAPIST_DAILY_LEDGER_NATIVE=GREEN
+EMPTY_LEDGER_NOOP=YES
+FOREIGN_CONTROLS_PRESERVED=YES
+PROGRAM_CELLS_PRESERVED=YES
+SAVE_CLOSE_REOPEN=YES
+EXISTING_WORKBOOKS_OPENED=NO
+RESTORE_OR_APPLY_INVOKED=NO
+LEDGER_SCHEMA_MARKER_NATIVE_EXIT_CODE=0
+```
+
+Synthetic output: `Excel/previews/DIOMIL_THERAPIST_LEDGER_MARKER_NATIVE_20261213_134506/FICTIONAL_THERAPIST_DAILY_LEDGER.xlsm`.
+
+This closes the native proof that the modern production VBA renderer source is injected/read back exactly in the fictional workbook and exposes `DailyChangeLedgerSchemaVersion() = MODERN_A_L`; existing THERAPIST_DAILY control/panel invariants and Save/Close/ReadOnly-Reopen remain GREEN. No existing workbook was opened and no Restore/Apply was invoked.
+
+Scope boundary: this proves the modern module variant only in the synthetic diagnostic. It does not identify the user's final approved shell, prove a legacy A:S embedded module in that shell, or integrate THERAPIST_DAILY with the five-sheet transaction. No production writes are authorized.
+
+Live branch HEAD at the time of recording: `7ce04bb1f081e70102b5b02b2292682dd90c3471`; exact-head GitHub Actions push run `49105128350` completed SUCCESS. The marker-native operator result is separate from CI.
+
+**Next P1 engineering work:** begin production-adapter design from existing native evidence and source writers, not another isolated probe. The five adapter contracts must cover (1) replacement facts selected J/Status rows and VeryHidden state, (2) exact dual-schema ledger mapped Status/RestoredAt plus renderer marker and DisplayRow preservation, (3) THERAPIST_DAILY validated preview CellPatch set plus ledger panel and exact control snapshots, (4) MASTER_SCHEDULE exact 11/13-column generated projection plus formula/toolbar/out-of-schema object preservation, and (5) DAILY_STATISTICS report-title-guarded A:C rebuild with merged-title/width/format preservation and D+ preservation. All five must preflight and snapshot before any mutation; rollback must restore and verify both owned cells and relevant non-cell state. Keep `vbObjectError + 2912` active until production adapters and native transaction acceptance pass.
+
+Official acceptance remains 8/72; privacy and operational acceptance remain NO.
