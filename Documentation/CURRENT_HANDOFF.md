@@ -3916,3 +3916,12 @@ GitHub Actions run `49139429851` completed all four jobs successfully:
 The correction restoring Excel `AutomationSecurity=1` before synthetic rollback fixtures, plus its regression guard, is green on both OSes.
 
 Next PC step: fast-forward to the latest branch HEAD; rerun focused native-contract/adapter tests; then run the native five-adapter diagnostic once in a fresh timestamped output folder. Preserve every existing output. Production Restore/Apply remains closed until native acceptance is complete.
+
+
+## Latest native Restore checkpoint — first rollback snapshot verification
+
+PC run passed 45 focused tests, all five success-path preflights, five-adapter commit and read-only reopen. First injected failure after DAILY_REPLACEMENT_FACTS commit triggered rollback, but verification did NOT pass: THERAPIST_DAILY B2, MASTER_SCHEDULE A1, DAILY_STATISTICS A1 snapshot mismatches. Output preserved: `DIOMIL_RESTORE_PRODUCTION_ADAPTERS_NATIVE_20261213_235113_762`.
+
+The three checks share TherapistDailyRestoreAdapter._cell_matches. Snapshot stores both Font.Color and Font.ColorIndex; restore writes resolved Font.Color, and Excel may normalize the redundant palette index. Narrow comparator correction now ignores palette-index drift only when resolved Font.Color remains equal; changed RGB remains a failure. Regression test added. Code commits: `9fef86a0dcc819f4e665265741a37ac465ff7038`, `411dd7796ceb7874c3df5b0d648e49787c34d68d`, import correction `0a15e9bfb0d6f0c0cdbee7f096cf67eed7ef8827`.
+
+CI run 49168969804 is in progress. Wait for all four jobs before another PC native run. If it still fails, add field-level mismatch diagnostics before further behavioral changes. Preserve all outputs. Production Restore/Apply remains closed.
