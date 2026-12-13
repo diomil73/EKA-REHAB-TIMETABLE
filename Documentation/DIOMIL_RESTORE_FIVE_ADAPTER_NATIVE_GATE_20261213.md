@@ -596,7 +596,7 @@ Run this single PowerShell block. It dynamically fetches the current remote head
         Write-Host "SYNCED_HEAD=$((git rev-parse HEAD).Trim())"
 
         $env:PYTHONPATH = "$PWD\Python"
-        python -m pytest -q Tests/test_daily_restore_production_adapters_native_contract.py
+        python -m pytest -q Tests/test_daily_restore_production_adapters_native_contract.py Tests/test_daily_restore_sheet_adapters.py
         $contractExit = $LASTEXITCODE
         Write-Host "NATIVE_DIAGNOSTIC_CONTRACT_TEST_EXIT_CODE=$contractExit"
         if ($contractExit -ne 0) { throw 'SAFETY STOP: contract tests failed; native diagnostic not run.' }
