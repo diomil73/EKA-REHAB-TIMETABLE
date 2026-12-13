@@ -1468,3 +1468,21 @@ The operator then ran the actual native candidate build:
 The actual independent candidate acceptance blocker already established in the previous conversation: \`verify_private_v5_ledger_candidate_readonly.py\` returned \`CANDIDATE_CLEAN_SHELL_PREFLIGHT=GREEN\`, \`REASON_CODE=MISSING_REQUIRED_VBA_COMPONENTS\`, \`SAFE_CONTRACT_DETAIL=modDailyInputJournal\`. A separate new-candidate journal installer was attempted and returned \`V5_JOURNAL_COMPLETED_CANDIDATE=SAFETY_STOP\`, \`REASON_CODE=NativeJournalProvisionError\`, and later investigations moved to UserForm/OLE constraints. See \`Documentation/DIOMIL_V5_JOURNAL_OLE_BLOCKER_20261212.md\`; this remains the correct active build blocker, NOT casing of the ledger module. The latest candidate navigation native read-only proof is GREEN, but does not clear OLE/journal or privacy.
 
 **Immediate rule:** no further PC prompts for \`diagnose_h10_v5_ledger_module_readonly.py\` or redundant casing/quoted-literal checks. Before recommending any native test, compare against the real previous-chat Markdown and historical CI/frozen evidence. Do not equate exact source hash mismatch with functional semantic mismatch when the narrow validated \`equivalent_vba_readback\` already passed the native build. No modification of frozen XLSM; operational acceptance 8/72, privacy and operational NO.
+
+
+### 2026-12-13 — XML UID parent-context follow-up prepared (do not repeat earlier audits)
+
+Source basis: uploaded conversation archive 046-2026-12-12-Συνέχεια ελέγχου XML.md records the native read-only ECMA/MS-XLSX result:
+- 21/21 matches are the Microsoft MSXLSX_15 revision namespace's uid attribute.
+- All 21 are lexically valid ST_Guid.
+- 7 are on the specifically recognized Microsoft CT_DataValidation element.
+- 14 are on other parent contexts; exact parent element contexts have not yet been classified.
+- All 21 remain NOT_CLEARED; workbook hash unchanged, no Save, no macros. ECMA-only schema validation found no declaration/wildcard for all 21, as expected for this Microsoft extension namespace. Do not rerun ECMA/XSD or MS-XLSX namespace matching.
+
+The four-group human local review was already completed in the earlier conversation: all four groups were marked UNKNOWN_REQUIRES_REVIEW, 21 fields, decisions saved locally. Do not ask the operator to repeat that review or paste any private XML names.
+
+Added one distinct, read-only local utility: Python/tools/audit_private_v5_uid_parent_contexts_readonly.py, with synthetic tests Tests/test_audit_private_v5_uid_parent_contexts_readonly.py. It reads only the hash-pinned candidate's 25 worksheet XML parts, no Excel/COM, no cells as business data, no VBA, and prints only fixed aggregate buckets for parent element namespace and role. It emits no XML local names, namespace URIs, part paths, or attribute values. It verifies exact expected totals 21/7/14, GUID lexical validity, and source hash unchanged. It does not clear findings or grant privacy/operational acceptance.
+
+Code commit f40525efade75c50d99a61581b0d303f5504b4f9; test commit 1d6b1ece9ca9c4508e1cfb56cdbb04988e7f812b. GitHub Actions run 49090136588: Ubuntu full regression 3,665 passed / 1 skipped / 29 warnings; both synthetic safety jobs SUCCESS; Windows full regression was still running at checkpoint.
+
+Next PC step after Windows job also succeeds: pull latest branch tip, verify local worktree safety while preserving all untracked files, then run only the new audit_private_v5_uid_parent_contexts_readonly.py against %USERPROFILE%\\Documents\\DIOMIL_PRIVATE. Do not rerun prior ECMA audit, UID audit, interactive 4-group review, VBA casefold comparison, navigation audit, OLE no-edit control, or journal builder. Return only aggregate output. Interpret namespace/role buckets against official MS-XLSX definitions before making any clearance decision. Journal/OLE integration remains separately blocked; acceptance 8/72; privacy and operational acceptance NO.
