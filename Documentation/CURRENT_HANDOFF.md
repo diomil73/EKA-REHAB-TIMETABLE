@@ -3754,3 +3754,10 @@ This does not constitute native Excel COM acceptance. Native five-adapter test r
 Latest PC run: Git sync GREEN; ledger source match YES, 820 lines, SHA256 a06cdda8bdd950557b80925929d8c446f633944936b8b7322db4afbb7b52f6f7. Native preflight stopped with `THERAPIST_DAILY owned ledger controls do not match active ledger rows`, before transaction execution. No basis yet to blame production adapter logic.
 
 Added forensic failure output and contract coverage in commits ccde08c258f57e3420996ecf1bf6addf5e7b8f9a and a5ab40c9a92431cd693908b05255e319db24b908. The next failure output will report expected/actual owned control names, ledger row statuses/types/DisplayRows, and full control shape signatures. Keep the preflight strict; do not bypass it. Prior output folder remains preserved. Next PC step: safe sync, run focused contract tests, then one fresh native diagnostic. Native acceptance pending; production Restore gate closed.
+
+
+### 2026-12-13 — Forensic diagnostic CI result
+
+Actions run 49125223724 for test commit a5ab40c9a92431cd693908b05255e319db24b908 is 4/4 SUCCESS: Windows full suite 3,768 passed (30 warnings); Ubuntu full suite 3,767 passed, 1 skipped (28 warnings); Windows synthetic safety 233 passed; Ubuntu synthetic safety 233 passed. The added forensic reporting and contract test are CI-validated, but native Excel COM acceptance remains pending.
+
+Remote branch HEAD is ca1784e3038123b29fa79702a27daa57e717395f. Next PC step: safe dynamic sync, focused contract pytest, one native diagnostic. On repeat of THERAPIST_DAILY owned-control mismatch, capture the complete THERAPIST_DAILY_PREFLIGHT_DIAGNOSTIC JSON output. Do not relax preflight or invoke production Restore/Apply.
