@@ -122,11 +122,13 @@ def test_canonical_build_installs_ledger_after_operator_patch():
     )
 
 
-def test_installer_ensures_sheet_and_patches_daily_input():
+def test_installer_ensures_sheet_and_installs_transformed_modern_restore_bridge():
     source = inspect.getsource(install_daily_change_ledger)
     assert "ensure_daily_change_ledger_sheet(workbook)" in source
     assert 'vbproject.VBComponents("modDailyInputAction")' in source
     assert "patch_daily_input_for_ledger(current)" in source
+    assert "build_in_session_modern_ledger_vba(VBA_CODE)" in source
+    assert "module.CodeModule.AddFromString(effective_vba)" in source
 
 
 def test_restore_failure_keeps_snapshot_and_does_not_claim_rollback_is_verified():
