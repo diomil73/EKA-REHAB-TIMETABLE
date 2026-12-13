@@ -1660,3 +1660,12 @@ After all five isolated sheet ownership native probes returned GREEN, added a pu
 The model enforces exact five-sheet ordering; completes all preflights and snapshots before the first write; commits only through per-sheet adapters; verifies all five projections after commit; and, on any commit/verification exception, restores every captured sheet in reverse order (including the possibly partially-written failing sheet) and independently verifies every restored snapshot. Any rollback failure is reported as UNVERIFIED, never success.
 
 This is a testable protocol model only. It is NOT wired to Excel COM/VBA and does not authorize production writes. The in-session VBA guard `vbObjectError + 2912` remains in place. Next work is to test the model in CI, then build a disposable native Excel COM fault-injection fixture and only afterwards design the production adapter/bridge integration. A successful model test is not native rollback proof.
+
+
+## 2026-12-13 — native COM rollback fault-injection probe prepared
+
+The transaction protocol model and fault-injection unit tests passed the full GitHub Actions regression run `49099181315` (success) at HEAD `37bece4034aabee1ecf2f662ee7aea228e35d687`.
+
+Added `Python/tools/diagnose_daily_restore_transaction_native.py` and `Tests/test_daily_restore_transaction_native_contract.py`. The native diagnostic creates five disposable fictional XLSX workbooks, injects a failure after each of the five sheet adapters has written its owned A2:B3 fixture region, exercises the coordinator rollback, then saves/closes/reopens read-only and verifies all five regions plus foreign D4 values and H20 formulas. It opens no existing workbook, enables no macros, and never invokes production Restore/Apply. This is native proof of the coordinator's COM adapter protocol only, not production sheet adapters or clinical workbook acceptance.
+
+The native diagnostic has NOT been executed yet. Next step after CI green: operator runs this one native command on Windows Excel. If it passes, next design work is the production-specific owned-range adapter contracts and non-cell object snapshots; the VBA `vbObjectError + 2912` guard remains until those are independently implemented and accepted. No operational acceptance.
