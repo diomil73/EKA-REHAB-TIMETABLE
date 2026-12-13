@@ -317,3 +317,18 @@ def test_reopened_bulk_restore_controls_follow_renderer_display_row():
     assert '"address": str(daily.Shapes.Item(shape_name).TopLeftCell.Address)' in source
     assert "TopLeftCell.Row) != 19" not in source
     assert "bulk_row = max(display_rows) + 2" in adapter_source
+
+
+def test_native_rollback_preflight_reenables_macros_after_readonly_success_reopen():
+    source = inspect.getsource(diagnostic.diagnose)
+    readonly_reopen = source.index('excel.AutomationSecurity = 3  # Read-only verification does not need macros.')
+    rollback_security = source.index(
+        'excel.AutomationSecurity = 1',
+        readonly_reopen,
+    )
+    rollback_loop = source.index(
+        '# Fault injection after each real adapter commit.',
+        readonly_reopen,
+    )
+    assert readonly_reopen < rollback_security < rollback_loop
+    assert source.index('target, preview = _open_pair(excel, case_target, case_preview)', rollback_loop) > rollback_security
