@@ -394,12 +394,16 @@ class DailyStatisticsRestoreAdapter:
         )
         return max(1, int(found.Row)) if found is not None else 1
 
-    @staticmethod
-    def _merged_title_is_exact(sheet) -> bool:
+    def _merged_title_is_exact(self, sheet, label: str) -> bool:
+        self._preflight_stage = f"{label}_title_resolve_range"
         title = sheet.Range("A1:C1")
+        self._preflight_stage = f"{label}_title_read_merge_cells"
         if not bool(title.MergeCells):
             return False
-        address = str(title.MergeArea.Address).replace("$", "").upper()
+        self._preflight_stage = f"{label}_title_resolve_merge_area"
+        merge_area = title.MergeArea
+        self._preflight_stage = f"{label}_title_read_merge_address"
+        address = str(merge_area.Address).replace("$", "").upper()
         return address == "A1:C1"
 
     @staticmethod
@@ -439,7 +443,7 @@ class DailyStatisticsRestoreAdapter:
                     f"DAILY_STATISTICS {label} report title identity mismatch"
                 )
             self._preflight_stage = f"{label}_validate_title_merge"
-            if not self._merged_title_is_exact(sheet):
+            if not self._merged_title_is_exact(sheet, label):
                 raise RestoreAdapterPreflightError(
                     f"DAILY_STATISTICS {label} title must be merged exactly across A1:C1"
                 )
