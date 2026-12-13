@@ -1697,3 +1697,20 @@ Commits: `9b4812b1cd62af0b8f2c9ef08dc889662852dd52`, `4315e4709184e4ff5e42b67edb
 Exact-head GitHub Actions run `49103977128`: 4/4 SUCCESS. Windows 3,711 passed / 25 warnings; Ubuntu 3,710 passed / 1 skipped / 24 warnings; both synthetic safety jobs SUCCESS.
 
 This does not complete P1 production adapters and does not authorize removal of `vbObjectError + 2912`. Next: implement and prove production-specific adapters for all five sheets with complete preflight, owned-cell and non-cell snapshots, commit verification, and independently verified rollback. Keep the approved shell and embedded ledger/VBA identity unresolved until positively established. Official acceptance 8/72; privacy and operational acceptance NO.
+
+
+## 2026-12-13 — P1 embedded ledger renderer/schema parity
+
+The in-session bridge now fails closed unless the VBA renderer's declared schema matches the exact ledger header signature detected by Python.
+
+Modern module marker: `MODERN_A_L`.
+Legacy module marker: `LEGACY_A_S`.
+Required bridge mode calls `DailyChangeLedgerSchemaVersion()` before any business write and compares it to the classifier result. Missing marker or mismatch stops the staged Restore. Standalone preview remains backward-compatible.
+
+Code commits: `98d8ca7bfebbe5a18de65028b33acaa916a8350b`, `f21e006b7de8596f0748a569ecbbf3c7ab2e0975`, `c66fa0eee1f7e05a966a6322abccf0a8cd8b9633`. Tests/diagnostic commits: `1a3dcbd20daf931af05fe9eb6dce0a2b8829e75f`, `a00832d46afae6518cf91bae225896738bcc5763`, `3b850b2f104f7f52f177175420bab30530dee9cc`, `35b62908cec989317892ac5edef5da8b852725e0`, `0077fdfcf58a7cf96ff1e5bd62acf36818568f07`.
+
+Exact-head CI run `49104331692`: 4/4 SUCCESS. Windows 3,715 passed / 29 warnings; Ubuntu 3,714 passed / 1 skipped / 26 warnings; both synthetic safety jobs SUCCESS.
+
+**Next PC-native step:** after safe fast-forward to the live branch tip, run the already-existing updated `Python/tools/diagnose_therapist_daily_ledger_controls_native.py` once with a fresh `Excel/previews/DIOMIL_THERAPIST_LEDGER_MARKER_NATIVE_<timestamp>` output directory. Expected new line: `LEDGER_SCHEMA_MARKER=MODERN_A_L`; all prior THERAPIST_DAILY ownership assertions must remain GREEN. This is a new code-path proof in a fresh fictional XLSM, not a repeat of the old test; no existing workbook and no production Restore/Apply. If not at PC, continue source work and defer only this native proof.
+
+Keep `vbObjectError + 2912` active. Production-specific five-sheet adapters remain the next engineering gate; actual approved shell provenance and installed VBA identity remain unresolved. Official acceptance 8/72; privacy and operational acceptance NO.
