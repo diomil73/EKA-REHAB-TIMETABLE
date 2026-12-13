@@ -3721,3 +3721,20 @@ Therefore the final private demo inherits ledger schema/module from the exact su
 - V2/V3/V4 failures resolved through V5: `PATIENT_HISTORY_REPORT` protection modes must preserve `011`, achieved by the verified positional `Protect` call; V4 failed on two retained patient entries in `DAILY_INPUT` rows 21-22; V5 addressed them. Earlier source/probe tests need not be rerun.
 - **Next:** test candidate against `assert_clean_native_demo_shell` and `assert_application_contract` read-only / without any production writes. Investigate PATIENTS D1 alias `Μολυσματικός` versus strict seed expectation `Λοιμώδης` with explicit fail-closed choice. Verify embedded modern A:L ledger VBA module identity and full privacy incl non-cell caches/comments/embedded objects before approval; then controlled Excel UI smoke. No Restore/Apply/grouped save authorized.
 - Demo acceptance remains **8/72**, D01.1 **IN_PROGRESS / NOT PASSED**. Full details: `Documentation/DIOMIL_H10_PRIVATE_SHELL_V5_CHECKPOINT_20261209.md`.
+
+
+### 2026-12-13 — Five-adapter diagnostic harness sequencing fix; exact-head CI GREEN
+
+The latest native attempt had stopped before adapter execution because the diagnostic instrumented the synthetic renderer before the transaction's actual production preflight. This was a test-harness sequencing defect, not evidence of a production renderer failure.
+
+The harness now runs all five actual adapter preflights first, instruments only the disposable writable target VBA (never the read-only preview/source workbook), temporarily avoids only duplicate preflight calls while the transaction runs, and restores all original preflight methods in finally. The same ordering applies to the success path and all five injected post-commit rollback cases.
+
+Commits: 7e61525b9e656029c38d1b99ff4a0fe87c52263f and 74a54e6910edd3b441ed34839010872f6c297da3.
+
+Exact-head Actions run 49123967411 for 74a54e6910edd3b441ed34839010872f6c297da3: 4/4 SUCCESS.
+- Windows regression: 3,767 passed, 28 warnings.
+- Ubuntu regression: 3,766 passed, 1 skipped, 28 warnings.
+- Windows synthetic safety: 233 passed.
+- Ubuntu synthetic safety: 233 passed.
+
+This is source/CI validation only. Native five-adapter Excel COM acceptance remains pending. Preserve every prior diagnostic output. Next PC step: inspect local branch/HEAD/status/diffs/untracked files, preserve all local artifacts, fast-forward only if safe, then run one new timestamped native diagnostic. Do not invoke production Restore/Apply; VBA Restore gate remains closed.
