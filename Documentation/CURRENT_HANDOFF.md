@@ -3885,3 +3885,14 @@ Regression test: `9420e6513fc8cd408df621d403f5fb487d487874`.
 Detailed record: `Documentation/DIOMIL_RESTORE_FIVE_ADAPTER_NATIVE_GATE_20261213.md`.
 
 Wait for CI, then preservation-first fast-forward, focused tests, and one fresh native run in a new timestamped output directory. Never delete or reuse existing outputs. Production Restore/Apply remains closed.
+
+
+### CI confirmation — dynamic bulk Restore control row
+
+GitHub Actions run `49138799862` for `fb264fdd2f3a60e0b5170041e45436165bc5225d` is GREEN, all four jobs:
+- Ubuntu full regression: 3,783 passed, 1 skipped.
+- Windows full regression: 3,784 passed.
+- Ubuntu synthetic safety: 233 passed.
+- Windows synthetic safety: 233 passed.
+
+Next PC step: safe fast-forward to the branch HEAD, focused native-contract and adapter tests, then one native run in a new timestamped output folder. Preserve all existing outputs. Native acceptance remains pending; production Restore/Apply remains closed.
