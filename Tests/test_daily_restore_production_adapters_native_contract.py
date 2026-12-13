@@ -292,10 +292,14 @@ def test_reopened_panel_uses_production_localized_temporary_replacement_reason()
 
 def test_reopened_daily_statistics_accepts_excel_numeric_int_float_equivalence():
     source = inspect.getsource(diagnostic._assert_state)
+    matcher = diagnostic._matches_excel_numeric_value
+    assert matcher(2.0, 2) is True
+    assert matcher(2, 2.0) is True
+    assert matcher(2.5, 2) is False
+    assert matcher("2", 2) is False
+    assert matcher(True, 1) is False
     assert "actual_statistics = tuple(" in source
-    assert "isinstance(actual, bool)" in source
-    assert "not isinstance(actual, (int, float))" in source
-    assert "actual != expected_statistic" in source
+    assert "_matches_excel_numeric_value(actual, expected_statistic)" in source
     assert '"actual_type": type(actual).__name__' in source
     assert '"number_format": str(cell.NumberFormat)' in source
     assert '"display_text": str(cell.Text)' in source
