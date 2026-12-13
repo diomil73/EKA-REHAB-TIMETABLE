@@ -720,3 +720,12 @@ Latest native result at PC HEAD `caed36dcb91d233d58146043289ffa7227345b53`: 35 f
 Corrected in commit `2baf64a10098572ae768a6f65659515eff5b11b2`: resolve `MergeArea` from single-cell `A1`, while still checking the returned address equals exactly `A1:C1`. Added regression contract in `9c5cfe64c1f27f4d647903ef11ac529016b6b4f3` asserting the single-cell access and forbidding the old multi-cell access. Exact-head Actions run `49130727512` is 4/4 SUCCESS: Windows full regression 3,775 passed; Ubuntu full regression 3,774 passed, 1 skipped; Windows synthetic safety 233 passed; Ubuntu synthetic safety 233 passed.
 
 Next required PC action: guarded fast-forward to `9c5cfe64c1f27f4d647903ef11ac529016b6b4f3`, run focused tests (`Tests/test_daily_restore_production_adapters_native_contract.py` and `Tests/test_daily_restore_sheet_adapters.py`), then one native diagnostic. This is the first native rerun after correcting the precise failing COM operation. Preserve all prior outputs, including `DIOMIL_RESTORE_PRODUCTION_ADAPTERS_NATIVE_20261213_175403_632`. Production Restore/Apply remains closed.
+
+
+## 2026-12-13 — Reopened immutable-facts mismatch diagnostics CI GREEN
+
+Native run on PC at HEAD `e50d425fda1449965052161d23915d8ad857ce6`: 35 focused tests passed; exact ledger integrity (820 lines; SHA256 `a06cdda8bdd950557b80925929d8c446f633944936b8b7322db4afbb7b52f6f7`); all five adapters passed preflight. Reopen verification then stopped on `DAILY_REPLACEMENT_FACTS immutable A:I fields mismatch`.
+
+Added exact per-cell diagnostics (column/address, expected and actual repr/type, NumberFormat, Formula) and a regression contract test. Exact-head CI run `49131537907` for HEAD `f73f69942bea44a7ba5c28b3d4439bf1561fb433` completed 4/4 SUCCESS: Windows full regression 3,776 passed; Ubuntu full regression 3,775 passed, 1 skipped; Windows synthetic safety 233 passed; Ubuntu synthetic safety 233 passed.
+
+Next PC test is now warranted: guarded fast-forward to `f73f69942bea44a7ba5c28b3d4439bf1561fb433`, run focused tests (`Tests/test_daily_restore_production_adapters_native_contract.py` and `Tests/test_daily_restore_sheet_adapters.py`), then one native diagnostic. The expected new output identifies exact mismatching immutable facts cell(s). Preserve previous native output `DIOMIL_RESTORE_PRODUCTION_ADAPTERS_NATIVE_20261213_180120_609`. No production Restore/Apply.
