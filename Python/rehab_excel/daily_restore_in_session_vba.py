@@ -11,6 +11,7 @@ _IN_SESSION_BLOCK = r'''Private Function RunAuthoritativeRestore(ByVal replaceme
     Dim scriptPath As String
     Dim outputPath As String
     Dim responsePath As String
+    Dim manifestPath As String
     Dim commandLine As String
     Dim shell As Object
     Dim exitCode As Long
@@ -37,16 +38,17 @@ _IN_SESSION_BLOCK = r'''Private Function RunAuthoritativeRestore(ByVal replaceme
         Exit Function
     End If
 
-    ' Required sheets must exist before any workbook Save or backend invocation.
     ValidateRestoreSheetSet ThisWorkbook
     ThisWorkbook.Save
 
     outputPath = ThisWorkbook.Path & "\AUTHORITATIVE_LEDGER_RESTORE_PREVIEW.xlsm"
+    manifestPath = outputPath & ".manifest.json"
     responsePath = Environ$("TEMP") & "\eka_daily_restore_response_" & _
                    Format$(Now, "yyyymmdd_hhnnss") & "_" & CStr(Timer * 100) & ".json"
 
     On Error Resume Next
     If Dir$(outputPath) <> "" Then Kill outputPath
+    If Dir$(manifestPath) <> "" Then Kill manifestPath
     If Dir$(responsePath) <> "" Then Kill responsePath
     On Error GoTo RestoreError
 
@@ -54,6 +56,7 @@ _IN_SESSION_BLOCK = r'''Private Function RunAuthoritativeRestore(ByVal replaceme
                   " --input " & QuoteArg(ThisWorkbook.FullName) & _
                   " --output " & QuoteArg(outputPath) & _
                   " --response " & QuoteArg(responsePath) & _
+                  " --manifest " & QuoteArg(manifestPath) & _
                   " --overwrite" & replacementArgs
     If restoreAll Then commandLine = commandLine & " --all-active"
 
@@ -77,16 +80,19 @@ _IN_SESSION_BLOCK = r'''Private Function RunAuthoritativeRestore(ByVal replaceme
         MsgBox "Το backend δεν επέστρεψε έγκυρο verified preview.", vbCritical, "Επαναφορά"
         GoTo FailedCleanup
     End If
+    If Len(Trim$(JsonStringValue(responseText, "manifest_path"))) = 0 Or Dir$(manifestPath) = "" Then
+        MsgBox "Το backend δεν επέστρεψε έγκυρο transaction manifest.", vbCritical, "Επαναφορά"
+        GoTo FailedCleanup
+    End If
 
-    ApplyAuthoritativeRestorePreview previewPath, rollbackSeconds, previewOpenSeconds, syncSeconds, saveSeconds
+    ApplyAuthoritativeRestorePreview previewPath, manifestPath, rollbackSeconds, previewOpenSeconds, syncSeconds, saveSeconds
 
     MsgBox "Η επαναφορά ολοκληρώθηκε επιτυχώς." & vbCrLf & vbCrLf & _
            "Διαγνωστικοί χρόνοι:" & vbCrLf & _
            "Backend: " & Format$(backendSeconds, "0.00") & " s" & vbCrLf & _
            "Rollback copy: " & Format$(rollbackSeconds, "0.00") & " s" & vbCrLf & _
            "Άνοιγμα preview: " & Format$(previewOpenSeconds, "0.00") & " s" & vbCrLf & _
-           "Συγχρονισμός φύλλων: " & Format$(syncSeconds, "0.00") & " s" & vbCrLf & _
-           "Τελικό save: " & Format$(saveSeconds, "0.00") & " s", _
+           "Πενταπλός συγχρονισμός και save: " & Format$(syncSeconds, "0.00") & " s", _
            vbInformation, "Επαναφορά"
 
     RunAuthoritativeRestore = True
@@ -95,6 +101,7 @@ FailedCleanup:
     Application.StatusBar = False
     On Error Resume Next
     If Len(responsePath) > 0 And Dir$(responsePath) <> "" Then Kill responsePath
+    If Len(manifestPath) > 0 And Dir$(manifestPath) <> "" Then Kill manifestPath
     If Len(outputPath) > 0 And Dir$(outputPath) <> "" Then Kill outputPath
     On Error GoTo 0
     Exit Function
@@ -107,12 +114,12 @@ End Function
 
 Private Sub ApplyAuthoritativeRestorePreview( _
     ByVal previewPath As String, _
+    ByVal manifestPath As String, _
     ByRef rollbackSeconds As Double, _
     ByRef previewOpenSeconds As Double, _
     ByRef syncSeconds As Double, _
     ByRef saveSeconds As Double)
     Dim previewWorkbook As Workbook
-    Dim rollbackWorkbook As Workbook
     Dim rollbackPath As String
     Dim previousEvents As Boolean
     Dim previousScreenUpdating As Boolean
@@ -120,6 +127,9 @@ Private Sub ApplyAuthoritativeRestorePreview( _
     Dim previousCalculation As XlCalculation
     Dim errorText As String
     Dim phaseStarted As Double
+    Dim transactionStarted As Boolean
+    Dim transactionRollbackVerified As Boolean
+    Dim transactionCommitted As Boolean
 
     On Error GoTo ApplyError
 
@@ -149,19 +159,19 @@ Private Sub ApplyAuthoritativeRestorePreview( _
     ValidateRestoreSheetSet previewWorkbook
     ValidateRestoreSheetSet ThisWorkbook
     phaseStarted = Timer
-    SyncRestoreSheetSet previewWorkbook, ThisWorkbook
+    SyncRestoreSheetSet previewWorkbook, ThisWorkbook, manifestPath, _
+                        transactionStarted, transactionRollbackVerified, transactionCommitted
     syncSeconds = ElapsedRestoreSeconds(phaseStarted)
+    saveSeconds = 0#
 
-    phaseStarted = Timer
-    ThisWorkbook.Save
-    saveSeconds = ElapsedRestoreSeconds(phaseStarted)
-
-    previewWorkbook.Close SaveChanges:=False
+    On Error Resume Next
+    If Not previewWorkbook Is Nothing Then previewWorkbook.Close SaveChanges:=False
     Set previewWorkbook = Nothing
+    On Error GoTo ApplyError
 
     On Error Resume Next
     If Dir$(rollbackPath) <> "" Then Kill rollbackPath
-    On Error GoTo 0
+    On Error GoTo ApplyError
 
 ApplyExit:
     Application.Calculation = previousCalculation
@@ -172,7 +182,6 @@ ApplyExit:
 
 ApplyError:
     errorText = Err.Description
-    ' Exit the active handler before the recovery leg can raise its own error.
     Resume RollbackAttempt
 
 RollbackAttempt:
@@ -181,34 +190,61 @@ RollbackAttempt:
     Set previewWorkbook = Nothing
     On Error GoTo RollbackFailed
 
-    If Len(rollbackPath) > 0 And Dir$(rollbackPath) <> "" Then
-        Set rollbackWorkbook = Application.Workbooks.Open( _
-            Filename:=rollbackPath, UpdateLinks:=0, ReadOnly:=True, AddToMru:=False)
-        HideWorkbookWindow rollbackWorkbook
-        ValidateRestoreSheetSet rollbackWorkbook
-        SyncRestoreSheetSet rollbackWorkbook, ThisWorkbook
-        ThisWorkbook.Save
-        rollbackWorkbook.Close SaveChanges:=False
-        Set rollbackWorkbook = Nothing
-        ' Never delete an attempted recovery snapshot on a failed transaction.
-        ' An in-session copy-back is not independent Save/Close/Reopen proof.
+    If Not transactionStarted Then
+        If Len(rollbackPath) > 0 And Dir$(rollbackPath) <> "" Then Kill rollbackPath
+        GoTo NoTransactionFailure
     End If
+
+    If transactionCommitted Then GoTo CommitCleanupFailure
+    If transactionRollbackVerified Then GoTo RollbackVerifiedFailure
     GoTo RollbackUnverified
 
 RollbackFailed:
-    Resume RollbackUnverified
+    errorText = errorText & " Recovery cleanup error: " & Err.Description
+    GoTo RollbackUnverified
+
+NoTransactionFailure:
+    On Error Resume Next
+    Application.Calculation = previousCalculation
+    Application.DisplayAlerts = previousAlerts
+    Application.ScreenUpdating = previousScreenUpdating
+    Application.EnableEvents = previousEvents
+    On Error GoTo 0
+    Err.Raise vbObjectError + 2916, "ApplyAuthoritativeRestorePreview", _
+              "Η συναλλαγή δεν ξεκίνησε και δεν έγιναν επιχειρησιακές εγγραφές. " & errorText
+
+RollbackVerifiedFailure:
+    On Error Resume Next
+    Application.Calculation = previousCalculation
+    Application.DisplayAlerts = previousAlerts
+    Application.ScreenUpdating = previousScreenUpdating
+    Application.EnableEvents = previousEvents
+    On Error GoTo 0
+    Err.Raise vbObjectError + 2913, "ApplyAuthoritativeRestorePreview", _
+              "Η επαναφορά απέτυχε, αλλά το rollback των πέντε φύλλων επαληθεύτηκε. " & _
+              "Το αντίγραφο ασφαλείας διατηρήθηκε: " & rollbackPath & ". " & errorText
+
+CommitCleanupFailure:
+    On Error Resume Next
+    Application.Calculation = previousCalculation
+    Application.DisplayAlerts = previousAlerts
+    Application.ScreenUpdating = previousScreenUpdating
+    Application.EnableEvents = previousEvents
+    On Error GoTo 0
+    Err.Raise vbObjectError + 2915, "ApplyAuthoritativeRestorePreview", _
+              "Η πενταπλή συναλλαγή και η αποθήκευση επαληθεύτηκαν, αλλά απέτυχε ο καθαρισμός snapshot. " & _
+              "Μην επαναλάβετε την ενέργεια. Διατηρήθηκε αντίγραφο: " & rollbackPath & ". " & errorText
 
 RollbackUnverified:
     On Error Resume Next
-    If Not rollbackWorkbook Is Nothing Then rollbackWorkbook.Close SaveChanges:=False
     Application.Calculation = previousCalculation
     Application.DisplayAlerts = previousAlerts
     Application.ScreenUpdating = previousScreenUpdating
     Application.EnableEvents = previousEvents
     On Error GoTo 0
     Err.Raise vbObjectError + 2910, "ApplyAuthoritativeRestorePreview", _
-              "Η επαναφορά απέτυχε. Δεν επιβεβαιώθηκε πλήρης αποκατάσταση. " & _
-              "Μην συνεχίσετε καταχωρίσεις. Επικοινωνήστε με τον διαχειριστή."
+              "Η επαναφορά απέτυχε και το rollback δεν επαληθεύτηκε. " & _
+              "Μην συνεχίσετε καταχωρίσεις. Διατηρήθηκε αντίγραφο ασφαλείας: " & rollbackPath & ". " & errorText
 End Sub
 
 Private Function ElapsedRestoreSeconds(ByVal startedAt As Double) As Double
@@ -242,46 +278,103 @@ Private Sub ValidateRestoreSheetSet(ByVal workbookValue As Workbook)
     Next sheetName
 End Sub
 
-Private Sub SyncRestoreSheetSet(ByVal sourceWorkbook As Workbook, ByVal targetWorkbook As Workbook)
-    ' SAFETY GATE: a single A1-anchored bounding rectangle is not an
-    ' authorized ownership contract for these mixed-purpose worksheets.
-    ' Keep in-session Restore disabled until every sheet has an explicit,
-    ' independently validated owned-range synchronizer.
-    Err.Raise vbObjectError + 2912, "SyncRestoreSheetSet", _
-        "Η επαναφορά έχει ανασταλεί: δεν έχει εγκριθεί ακόμη το όριο ιδιοκτησίας των πέντε φύλλων."
-End Sub
+Private Sub SyncRestoreSheetSet( _
+    ByVal sourceWorkbook As Workbook, _
+    ByVal targetWorkbook As Workbook, _
+    ByVal manifestPath As String, _
+    ByRef transactionStarted As Boolean, _
+    ByRef transactionRollbackVerified As Boolean, _
+    ByRef transactionCommitted As Boolean)
+    Dim scriptPath As String
+    Dim responsePath As String
+    Dim commandLine As String
+    Dim responseText As String
+    Dim errorText As String
+    Dim shell As Object
+    Dim exitCode As Long
 
-Private Function MeaningfulRestoreRange(ByVal ws As Worksheet) As Range
-    Dim lastRowCell As Range
-    Dim lastColumnCell As Range
+    transactionStarted = False
+    transactionRollbackVerified = False
+    transactionCommitted = False
+
+    scriptPath = ResolveInSessionRestoreBridgeScript()
+    If Len(scriptPath) = 0 Then
+        Err.Raise vbObjectError + 2917, "SyncRestoreSheetSet", _
+            "Δεν βρέθηκε ο in-session five-adapter Restore bridge."
+    End If
+    If Len(Trim$(manifestPath)) = 0 Or Dir$(manifestPath) = "" Then
+        Err.Raise vbObjectError + 2918, "SyncRestoreSheetSet", _
+            "Λείπει το verified Restore transaction manifest."
+    End If
+
+    responsePath = Environ$("TEMP") & "\eka_daily_restore_transaction_" & _
+                   Format$(Now, "yyyymmdd_hhnnss") & "_" & CStr(Timer * 100) & ".json"
+    commandLine = QuoteArg("python") & " " & QuoteArg(scriptPath) & _
+                  " --target " & QuoteArg(targetWorkbook.FullName) & _
+                  " --preview " & QuoteArg(sourceWorkbook.FullName) & _
+                  " --manifest " & QuoteArg(manifestPath) & _
+                  " --response " & QuoteArg(responsePath)
+
+    Set shell = CreateObject("WScript.Shell")
+    exitCode = CLng(shell.Run(commandLine, 0, True))
+    If Dir$(responsePath) <> "" Then responseText = ReadUtf8Text(responsePath)
+
+    transactionStarted = (InStr(1, responseText, Chr$(34) & "transaction_started" & Chr$(34) & ": true", vbTextCompare) > 0)
+    transactionRollbackVerified = (InStr(1, responseText, Chr$(34) & "rollback_verified" & Chr$(34) & ": true", vbTextCompare) > 0)
+    transactionCommitted = (InStr(1, responseText, Chr$(34) & "commit_verified" & Chr$(34) & ": true", vbTextCompare) > 0)
+
+    If exitCode <> 0 Or InStr(1, responseText, Chr$(34) & "ok" & Chr$(34) & ": false", vbTextCompare) > 0 Then
+        errorText = JsonStringValue(responseText, "error")
+        If Len(errorText) = 0 Then errorText = "Άγνωστο σφάλμα in-session Restore bridge."
+        On Error Resume Next
+        If Dir$(responsePath) <> "" Then Kill responsePath
+        On Error GoTo 0
+        Err.Raise vbObjectError + 2919, "SyncRestoreSheetSet", errorText
+    End If
+
+    If Not transactionCommitted Then
+        On Error Resume Next
+        If Dir$(responsePath) <> "" Then Kill responsePath
+        On Error GoTo 0
+        Err.Raise vbObjectError + 2920, "SyncRestoreSheetSet", _
+            "Το bridge δεν επιβεβαίωσε commit και save των πέντε φύλλων."
+    End If
 
     On Error Resume Next
-    Set lastRowCell = ws.Cells.Find( _
-        What:="*", _
-        After:=ws.Cells(1, 1), _
-        LookIn:=xlFormulas, _
-        LookAt:=xlPart, _
-        SearchOrder:=xlByRows, _
-        SearchDirection:=xlPrevious, _
-        MatchCase:=False)
-    Set lastColumnCell = ws.Cells.Find( _
-        What:="*", _
-        After:=ws.Cells(1, 1), _
-        LookIn:=xlFormulas, _
-        LookAt:=xlPart, _
-        SearchOrder:=xlByColumns, _
-        SearchDirection:=xlPrevious, _
-        MatchCase:=False)
+    If Dir$(responsePath) <> "" Then Kill responsePath
     On Error GoTo 0
+End Sub
 
-    If lastRowCell Is Nothing Or lastColumnCell Is Nothing Then
-        Set MeaningfulRestoreRange = ws.Range("A1")
-    Else
-        Set MeaningfulRestoreRange = ws.Range( _
-            ws.Cells(1, 1), _
-            ws.Cells(lastRowCell.Row, lastColumnCell.Column))
-    End If
+Private Function ElapsedRestoreSeconds(ByVal startedAt As Double) As Double
+    Dim elapsed As Double
+    elapsed = Timer - startedAt
+    If elapsed < 0 Then elapsed = elapsed + 86400#
+    ElapsedRestoreSeconds = elapsed
 End Function
+
+Private Sub HideWorkbookWindow(ByVal workbookValue As Workbook)
+    On Error Resume Next
+    If workbookValue.Windows.Count > 0 Then workbookValue.Windows(1).Visible = False
+    On Error GoTo 0
+End Sub
+
+Private Sub ValidateRestoreSheetSet(ByVal workbookValue As Workbook)
+    Dim sheetNames As Variant
+    Dim sheetName As Variant
+    Dim ws As Worksheet
+
+    sheetNames = RestoreSheetNames()
+    For Each sheetName In sheetNames
+        Set ws = Nothing
+        On Error Resume Next
+        Set ws = workbookValue.Worksheets(CStr(sheetName))
+        On Error GoTo 0
+        If ws Is Nothing Then
+            Err.Raise vbObjectError + 2911, , _
+                "Λείπει απαιτούμενο φύλλο επαναφοράς: " & CStr(sheetName)
+        End If
+    Next sheetName
+End Sub
 
 Private Function RestoreSheetNames() As Variant
     RestoreSheetNames = Array( _
@@ -307,6 +400,21 @@ Private Function ResolveAuthoritativeRestoreScript() As String
     End If
 End Function
 
+Private Function ResolveInSessionRestoreBridgeScript() As String
+    Dim candidate As String
+
+    candidate = ThisWorkbook.Path & "\Python\tools\sync_daily_restore_transaction_in_session.py"
+    If Dir$(candidate) <> "" Then
+        ResolveInSessionRestoreBridgeScript = candidate
+        Exit Function
+    End If
+
+    candidate = ThisWorkbook.Path & "\..\..\Python\tools\sync_daily_restore_transaction_in_session.py"
+    If Dir$(candidate) <> "" Then
+        ResolveInSessionRestoreBridgeScript = CreateObject("Scripting.FileSystemObject").GetAbsolutePathName(candidate)
+    End If
+End Function
+
 Private Function GreekLedgerReason(ByVal rawReason As String) As String
     Dim normalized As String
 
@@ -320,6 +428,7 @@ Private Function GreekLedgerReason(ByVal rawReason As String) As String
 End Function
 
 '''
+
 
 
 def build_in_session_ledger_vba(base_code: str) -> str:
