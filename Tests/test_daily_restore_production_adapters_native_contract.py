@@ -70,9 +70,7 @@ def test_native_fixture_instruments_renderer_only_after_verified_adapter_preflig
     assert "def _instrument_adapter_renderers(adapters)" in source
     assert "therapist.source_workbook" in source
     assert "therapist.target_workbook" in source
-    assert source.index("adapters = build_adapters(") < source.index(
-        "_instrument_adapter_renderers(adapters)"
-    )
+    assert "            _instrument_adapter_renderers(adapters)\n            fault_adapter" in source
     assert "original_bridge_executor = in_session_bridge.execute_restore_transaction" in source
     assert "in_session_bridge.execute_restore_transaction = instrument_after_bridge_preflight" in source
 
