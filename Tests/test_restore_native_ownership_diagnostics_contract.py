@@ -12,8 +12,8 @@ def _source(path: Path) -> str:
 
 def test_master_native_ownership_fixture_is_synthetic_and_covers_both_schemas():
     source = _source(MASTER)
-    assert "FICTIONAL_MASTER_11COL_SOURCE.xlsx" in source
-    assert "FICTIONAL_MASTER_13COL_SOURCE.xlsx" in source
+    assert 'f"FICTIONAL_MASTER_{suffix}_SOURCE.xlsx"' in source
+    assert 'f"FICTIONAL_MASTER_{suffix}_NATIVE.xlsx"' in source
     assert "foreign_n2_preserved" in source
     assert "foreign_p2_formula_preserved" in source
     assert "foreign_n20_preserved" in source
