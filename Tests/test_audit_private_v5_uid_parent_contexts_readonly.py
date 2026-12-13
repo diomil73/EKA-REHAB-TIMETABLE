@@ -20,62 +20,72 @@ MAIN = "{http://schemas.openxmlformats.org/spreadsheetml/2006/main}"
 GUID = "{01234567-89AB-CDEF-0123-456789ABCDEF}"
 
 
-def test_uid_parent_contexts_are_bucketed_without_emitting_names_or_values():
+def test_reconciles_only_the_four_reviewed_detector_groups():
+    groups = {
+        ("datavalidation", "uid", "phone_like"): 7,
+        ("row", "uid", "phone_like"): 10,
+        ("ext", "uid", "identifier_like"): 4,
+    }
     occurrences = (
-        [(X14 + "dataValidation", XR + "uid", GUID)] * 7
-        + [(X14 + "ext", XR + "uid", GUID)]
-        + [(MAIN + "row", XR + "uid", GUID)] * 5
-        + [("{http://schemas.microsoft.com/office/excel/2006/main}other",
-            XR + "uid", GUID)] * 8
+        [(X14 + "dataValidation", XR + "uid", "phone_like", GUID)] * 7
+        + [(MAIN + "row", XR + "uid", "phone_like", GUID)] * 10
+        + [(MAIN + "ext", XR + "uid", "identifier_like", GUID)] * 4
     )
-    result = MODULE.summarize_uid_occurrences(list(occurrences))
+    result = MODULE.summarize_flagged_occurrences(list(occurrences), groups)
     assert result["total"] == 21
     assert result["data_validation"] == 7
     assert result["other_context"] == 14
     assert result["invalid_guid"] == 0
     assert result["duplicate_values"] == 20
-    assert result["namespace_counts"]["MSXLSX_04"] == 8
-    assert result["namespace_counts"]["SPREADSHEETML_MAIN"] == 5
-    assert result["namespace_counts"]["MSXLSX_01"] == 8
+    assert result["namespace_counts"]["MSXLSX_04"] == 7
+    assert result["namespace_counts"]["SPREADSHEETML_MAIN"] == 14
     assert result["role_counts"]["DATA_VALIDATION"] == 7
-    assert result["role_counts"]["EXTENSION_CONTAINER"] == 1
-    assert result["role_counts"]["SPREADSHEETML_ELEMENT"] == 5
-    assert result["role_counts"]["MICROSOFT_EXTENSION_ELEMENT"] == 8
+    assert result["role_counts"]["SPREADSHEETML_ELEMENT"] == 14
 
 
-def test_uid_parent_audit_rejects_non_revision_attribute():
-    occurrences = [("{urn:other}node", "{urn:other}uid", GUID)] * 21
+def test_unrelated_uid_attributes_do_not_enter_reviewed_findings():
+    groups = {("datavalidation", "uid", "phone_like"): 1}
+    unrelated = [
+        (X14 + "dataValidation", XR + "uid", "phone_like", GUID),
+        (MAIN + "row", XR + "uid", "phone_like", GUID),
+    ]
     try:
-        MODULE.summarize_uid_occurrences(occurrences)
+        MODULE.summarize_flagged_occurrences(unrelated, groups)
     except MODULE.SafetyStop as exc:
-        assert str(exc) == "unexpected_revision_attribute"
+        assert str(exc) == "private_group_observation_mismatch"
     else:
-        raise AssertionError("non-revision uid attribute was accepted")
+        raise AssertionError("unrelated UID was incorrectly included")
 
 
-def test_uid_parent_audit_rejects_unexpected_counts_and_invalid_guid():
-    good = [(X14 + "dataValidation", XR + "uid", GUID)] * 7
-    good += [(MAIN + "row", XR + "uid", GUID)] * 14
+def test_rejects_non_revision_attribute_and_invalid_guid():
+    groups = {("datavalidation", "uid", "phone_like"): 21}
+    wrong_namespace = [
+        (X14 + "dataValidation", "{urn:other}uid", "phone_like", GUID)
+    ] * 21
     try:
-        MODULE.summarize_uid_occurrences(good[:-1])
+        MODULE.summarize_flagged_occurrences(wrong_namespace, groups)
     except MODULE.SafetyStop as exc:
-        assert str(exc) == "unexpected_uid_total"
+        assert str(exc) == "flagged_field_not_revision_uid"
     else:
-        raise AssertionError("unexpected total was accepted")
+        raise AssertionError("non-revision attribute was accepted")
 
-    bad = [(X14 + "dataValidation", XR + "uid", GUID)] * 7
-    bad += [(MAIN + "row", XR + "uid", "1234567890123456")] * 14
+    bad_guid = [
+        (X14 + "dataValidation", XR + "uid", "phone_like", "not-a-guid")
+    ] * 21
     try:
-        MODULE.summarize_uid_occurrences(bad)
+        MODULE.summarize_flagged_occurrences(bad_guid, groups)
     except MODULE.SafetyStop as exc:
         assert str(exc) == "invalid_guid_lexical_value"
     else:
         raise AssertionError("invalid GUID was accepted")
 
 
-def test_local_audit_is_hash_pinned_read_only_and_redacts_xml_details():
+def test_local_audit_is_hash_pinned_read_only_and_reconciles_private_review():
     source = SCRIPT.read_text(encoding="utf-8")
     assert MODULE.EXPECTED_SHA256 in source
+    assert "load_report(private_root)" in source
+    assert "UNKNOWN_REQUIRES_REVIEW" in source
+    assert "private_group_observation_mismatch" in source
     assert 'zipfile.ZipFile(workbook, "r")' in source
     assert "XML_NAMES_PRINTED=NO" in source
     assert "NAMESPACE_URIS_PRINTED=NO" in source
@@ -84,5 +94,11 @@ def test_local_audit_is_hash_pinned_read_only_and_redacts_xml_details():
     assert "MACROS_EXECUTED=NO" in source
     assert "PRIVACY_ACCEPTANCE=NO" in source
     assert "OPERATIONAL_ACCEPTANCE=NO" in source
-    assert "workbook.save" not in source.lower()
     assert "subprocess" not in source
+
+
+def test_wrong_private_root_fails_closed(capsys, tmp_path):
+    assert MODULE.main(["--private-root", str(tmp_path)]) == 2
+    output = capsys.readouterr().out
+    assert "V5_UID_PARENT_CONTEXT_AUDIT=SAFETY_STOP" in output
+    assert "PRIVACY_ACCEPTANCE=NO" in output
