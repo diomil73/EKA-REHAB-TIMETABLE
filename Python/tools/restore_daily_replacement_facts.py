@@ -203,20 +203,17 @@ class _RestoreOutputBackend(Win32ComExcelBackend):
         clear_last = max(old_last, new_last)
 
         if clear_last >= template_row:
-            try:
-                ws.Range(f"B{template_row}:C{template_row}").Copy()
-                ws.Range(f"B{template_row}:C{clear_last}").PasteSpecial(Paste=-4122)
-            except Exception:
-                pass
+            # Formatting is part of the MASTER projection contract. A failed
+            # template-format copy must abort the staged Restore, not silently
+            # continue with a partially formatted operational projection.
+            ws.Range(f"B{template_row}:C{template_row}").Copy()
+            ws.Range(f"B{template_row}:C{clear_last}").PasteSpecial(Paste=-4122)
             if clear_last > old_last:
                 end_col = "M" if total_cols == 13 else "K"
-                try:
-                    ws.Range(f"A{template_row}:{end_col}{template_row}").Copy()
-                    ws.Range(
-                        f"A{old_last + 1}:{end_col}{clear_last}"
-                    ).PasteSpecial(Paste=-4122)
-                except Exception:
-                    pass
+                ws.Range(f"A{template_row}:{end_col}{template_row}").Copy()
+                ws.Range(
+                    f"A{old_last + 1}:{end_col}{clear_last}"
+                ).PasteSpecial(Paste=-4122)
             clear_end_col = "M" if total_cols == 13 else "K"
             ws.Range(f"A{template_row}:{clear_end_col}{clear_last}").ClearContents()
 
