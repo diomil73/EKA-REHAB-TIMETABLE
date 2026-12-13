@@ -89,6 +89,73 @@ from tools.restore_daily_replacement_fact import (  # noqa: E402
 )
 
 
+def _write_restore_transaction_manifest(
+    path: Path,
+    *,
+    preview_path: Path,
+    target_date: date,
+    replacement_ids: tuple[str, ...],
+    master_projection,
+    patches,
+    ledger_schema: DailyChangeLedgerSchema | None,
+) -> None:
+    therapist_patches = []
+    for patch in patches:
+        if patch.sheet != "THERAPIST_DAILY":
+            continue
+        therapist_patches.append({
+            "sheet": patch.sheet,
+            "cell": patch.cell,
+            "value": patch.value,
+            "intent": patch.intent.value,
+            "strike_through": patch.strike_through,
+            "font_role": patch.font_role,
+            "fill_role": patch.fill_role,
+            "border_role": patch.border_role,
+            "wrap_text": patch.wrap_text,
+            "min_font_size": patch.min_font_size,
+            "source_tag": patch.source_tag,
+            "text_runs": [
+                {
+                    "start": run.start,
+                    "length": run.length,
+                    "strike_through": run.strike_through,
+                    "italic": run.italic,
+                    "font_role": run.font_role,
+                }
+                for run in patch.text_runs
+            ],
+        })
+    payload = {
+        "manifest_version": 1,
+        "preview_path": str(preview_path.resolve()),
+        "target_date": target_date.isoformat(),
+        "replacement_ids": list(replacement_ids),
+        "ledger_schema": ledger_schema.name if ledger_schema is not None else None,
+        "master_projection": [
+            {
+                "target_row": item.target_row,
+                "planner_row": item.planner_row,
+                "patient_id": item.patient_id,
+                "room": item.room,
+                "display_name": item.display_name,
+                "infectious": item.infectious,
+                "status": item.status,
+                "responsible_doctor": item.responsible_doctor,
+                "psychology_display": item.psychology_display,
+            }
+            for item in master_projection
+        ],
+        "therapist_patches": therapist_patches,
+    }
+    path = path.resolve()
+    path.parent.mkdir(parents=True, exist_ok=True)
+    path.write_text(
+        json.dumps(payload, ensure_ascii=False, indent=2),
+        encoding="utf-8-sig",
+    )
+
+
 def _write_response(path: Path | None, payload: dict[str, object]) -> None:
     """Write the small UTF-8 JSON bridge response when requested by Excel/VBA."""
 
@@ -491,6 +558,7 @@ def restore_replacements_and_recompute(
     restore_all: bool = False,
     overwrite: bool = False,
     require_ledger: bool = False,
+    manifest_path: str | Path | None = None,
 ) -> tuple[int, int, int, bool]:
     """Restore a validated fact set, then rebuild effective daily truth once."""
 
@@ -573,18 +641,29 @@ def restore_replacements_and_recompute(
             master_projection_rows=master_projection,
         )
         composed_plan = compose_master_daily_overlay(composed_plan, master_overlay)
+        restore_backend = _RestoreOutputBackend(
+            target_date=target_date,
+            statistics=statistics,
+            replacement_ids=tuple(restored_ids),
+            master_projection=master_projection,
+            require_ledger=require_ledger,
+        )
         report = apply_write_plan_to_copy(
             composed_plan,
             output,
-            backend=_RestoreOutputBackend(
-                target_date=target_date,
-                statistics=statistics,
-                replacement_ids=tuple(restored_ids),
-                master_projection=master_projection,
-                require_ledger=require_ledger,
-            ),
+            backend=restore_backend,
             overwrite=overwrite,
         )
+        if manifest_path is not None:
+            _write_restore_transaction_manifest(
+                Path(manifest_path),
+                preview_path=output,
+                target_date=target_date,
+                replacement_ids=tuple(restored_ids),
+                master_projection=master_projection,
+                patches=composed_plan.patches,
+                ledger_schema=restore_backend.ledger_schema,
+            )
 
         source_after = _sha256(source)
         if source_before != source_after:
@@ -623,6 +702,11 @@ def main() -> int:
     parser.add_argument("--all-active", action="store_true")
     parser.add_argument("--overwrite", action="store_true")
     parser.add_argument(
+        "--manifest",
+        type=Path,
+        help="Optional transaction manifest for the in-session five-sheet Restore bridge.",
+    )
+    parser.add_argument(
         "--response",
         type=Path,
         help="Optional UTF-8 JSON response file for the Excel/VBA authoritative bridge.",
@@ -640,6 +724,7 @@ def main() -> int:
             restore_all=args.all_active,
             overwrite=args.overwrite,
             require_ledger=args.response is not None,
+            manifest_path=args.manifest,
         )
     except (
         ApplicationContractError,
