@@ -2087,3 +2087,10 @@ Next PC: guarded sync to exact HEAD, focused tests, rerun native diagnostic into
 Native failure at PC HEAD `e6072b8fa21d6906d908dc216e44b660ed9e4e52` isolated to `DAILY_CHANGE_LEDGER!B2` (`Date`): Excel reopened correct numeric serial `46369.0`, but fixture expected text; Greek date format was present but column width rendered `########`. This repeated the known Excel date serial contract. Synthetic fixture now expects `RESTORE_DATE_EXCEL_SERIAL`, sets B2 NumberFormat `η/μ/εεεε`, sets ledger column B width 14.0, and verifies both after reopen. Added regression contract test. No production adapter changed; no assertion weakened.
 
 Exact HEAD `f7004024a6984ce179ac5939b98e4e5f5d4308da`, Actions run `49133722401`: 4/4 success; Windows regression 3,780 passed; Ubuntu 3,779 passed, 1 skipped; synthetic safety 233 passed on both OSes. Next PC: guarded sync to current HEAD, focused tests, one native rerun in a new output directory. Preserve previous outputs. Production Restore/Apply closed.
+
+
+## Renderer-owned ledger DisplayRow assertion corrected; all CI GREEN
+
+At PC HEAD `2754b9a0dba37bd58777653b5799774d3bacf78b`, 40 focused tests passed and native execution reached read-only reopen before failing because diagnostic expected DisplayRow L to equal 17. VBA renderer source shows DisplayRow is rewritten to the actual panel row. Diagnostic now validates it as a positive numeric pointer to the synthetic patient row and derives panel row checks dynamically. Production adapter unchanged; no immutable assertion weakened.
+
+Exact code HEAD `bf857e12e7924f2f5dd2ac0039ca50f398b7f9d2`, Actions `49135288442`: 4/4 green. Windows regression 3,781 passed, 30 warnings; Ubuntu 3,780 passed, 1 skipped, 27 warnings; synthetic safety 233 passed on each OS. Next PC: guarded sync to current HEAD, focused tests, native rerun in a new output directory. Preserve all prior outputs. Production Restore/Apply remains closed.
