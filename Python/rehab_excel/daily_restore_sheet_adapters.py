@@ -628,6 +628,16 @@ class MasterScheduleRestoreAdapter:
         return value
 
     @staticmethod
+    def _merge_signature_for(sheet, header_row: int, last_row: int, total_columns: int) -> tuple[str, ...]:
+        areas = set()
+        for row in range(header_row, last_row + 1):
+            for column in range(1, total_columns + 1):
+                cell = sheet.Cells(row, column)
+                if bool(cell.MergeCells):
+                    areas.add(str(cell.MergeArea.Address).replace("$", "").upper())
+        return tuple(sorted(areas))
+
+    @staticmethod
     def _shape_signature_for(sheet) -> tuple[tuple[object, ...], ...]:
         items = []
         for index in range(1, int(sheet.Shapes.Count) + 1):
@@ -712,6 +722,10 @@ class MasterScheduleRestoreAdapter:
                 ):
                     raise RestoreAdapterPreflightError(
                         f"MASTER_SCHEDULE merge crosses the owned projection boundary: {address}"
+                    )
+                if first_row != self.header_row or last_row != self.header_row:
+                    raise RestoreAdapterPreflightError(
+                        f"MASTER_SCHEDULE body projection contains merged cells: {address}"
                     )
 
     @staticmethod
@@ -865,34 +879,34 @@ class MasterScheduleRestoreAdapter:
     def snapshot_owned_state(self) -> MasterScheduleSnapshot:
         if self.target is None or self.clear_last_row < self.header_row:
             raise RestoreAdapterPreflightError("MASTER_SCHEDULE adapter must preflight before snapshot")
-        end_column = "M" if self.total_columns == 13 else "K"
-        backup_workbook = None
-        try:
-            backup_workbook = self.target_workbook.Application.Workbooks.Add()
-            backup_sheet = backup_workbook.Worksheets(1)
-            self._copy_range(
-                self.target.Range(f"A{self.header_row}:{end_column}{self.clear_last_row}"),
-                backup_sheet.Range("A1"),
-            )
-            return MasterScheduleSnapshot(
-                backup_workbook=backup_workbook,
-                backup_sheet=backup_sheet,
-                header_row=self.header_row,
-                total_columns=self.total_columns,
-                clear_last_row=self.clear_last_row,
-                out_of_schema_sentinels=self._sentinels,
-                shape_signature=self._shape_signature,
-                table_signature=self._table_signature,
-                name_signature=self._name_signature,
-                protection_signature=self._protection_signature,
-            )
-        except Exception:
-            if backup_workbook is not None:
-                try:
-                    backup_workbook.Close(SaveChanges=False)
-                except Exception:
-                    pass
-            raise
+        cells = []
+        merged_areas = set()
+        for row in range(self.header_row, self.clear_last_row + 1):
+            for column in range(1, self.total_columns + 1):
+                cell = self.target.Cells(row, column)
+                if bool(cell.MergeCells):
+                    area = cell.MergeArea
+                    address = str(area.Address).replace("$", "").upper()
+                    merged_areas.add(address)
+                    if int(area.Row) != row or int(area.Column) != column:
+                        continue
+                cells.append((
+                    row,
+                    column,
+                    TherapistDailyRestoreAdapter._snapshot_cell(cell),
+                ))
+        return MasterScheduleSnapshot(
+            cells=tuple(cells),
+            merged_areas=tuple(sorted(merged_areas)),
+            header_row=self.header_row,
+            total_columns=self.total_columns,
+            clear_last_row=self.clear_last_row,
+            out_of_schema_sentinels=self._sentinels,
+            shape_signature=self._shape_signature,
+            table_signature=self._table_signature,
+            name_signature=self._name_signature,
+            protection_signature=self._protection_signature,
+        )
 
     def commit_owned_state(self) -> None:
         if self.target is None:
@@ -923,32 +937,30 @@ class MasterScheduleRestoreAdapter:
     def restore_snapshot(self, snapshot: MasterScheduleSnapshot) -> None:
         if self.target is None:
             raise RestoreAdapterPreflightError("MASTER_SCHEDULE adapter must preflight before rollback")
-        end_column = "M" if snapshot.total_columns == 13 else "K"
-        target_range = self.target.Range(
-            f"A{snapshot.header_row}:{end_column}{snapshot.clear_last_row}"
-        )
-        target_range.UnMerge()
-        target_range.Clear()
-        self._copy_range(
-            snapshot.backup_sheet.Range(
-                f"A1:{end_column}{snapshot.clear_last_row - snapshot.header_row + 1}"
-            ),
-            self.target.Range(f"A{snapshot.header_row}"),
-        )
+        for row, column, cell_snapshot in snapshot.cells:
+            TherapistDailyRestoreAdapter._restore_cell(
+                self.target.Cells(row, column),
+                cell_snapshot,
+            )
 
     def verify_restored_snapshot(self, snapshot: MasterScheduleSnapshot) -> None:
         if self.target is None:
             raise RestoreAdapterPreflightError("MASTER_SCHEDULE adapter must preflight before rollback verification")
-        end_column = "M" if snapshot.total_columns == 13 else "K"
-        rows = snapshot.clear_last_row - snapshot.header_row + 1
-        for row in range(1, rows + 1):
-            for column in range(1, snapshot.total_columns + 1):
-                expected = snapshot.backup_sheet.Cells(row, column).Formula
-                actual = self.target.Cells(snapshot.header_row + row - 1, column).Formula
-                if actual != expected:
-                    raise RestoreAdapterPreflightError(
-                        f"MASTER_SCHEDULE rollback mismatch at row {snapshot.header_row + row - 1}, column {column}"
-                    )
+        for row, column, cell_snapshot in snapshot.cells:
+            if not TherapistDailyRestoreAdapter._cell_matches(
+                self.target.Cells(row, column),
+                cell_snapshot,
+            ):
+                raise RestoreAdapterPreflightError(
+                    f"MASTER_SCHEDULE rollback mismatch at row {row}, column {column}"
+                )
+        if self._merge_signature_for(
+            self.target,
+            snapshot.header_row,
+            snapshot.clear_last_row,
+            snapshot.total_columns,
+        ) != snapshot.merged_areas:
+            raise RestoreAdapterPreflightError("MASTER_SCHEDULE rollback merged-range mismatch")
         if tuple(
             (row, column, self.target.Cells(row, column).Formula)
             for row, column, _ in snapshot.out_of_schema_sentinels
@@ -964,7 +976,7 @@ class MasterScheduleRestoreAdapter:
             raise RestoreAdapterPreflightError("MASTER_SCHEDULE rollback protection mismatch")
 
     def release_snapshot(self, snapshot: MasterScheduleSnapshot) -> None:
-        snapshot.backup_workbook.Close(SaveChanges=False)
+        return None
 
 from rehab_excel.daily_change_ledger_in_place_vba import (
     MODULE_NAME as MODERN_LEDGER_MODULE_NAME,
