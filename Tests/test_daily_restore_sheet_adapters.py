@@ -637,3 +637,67 @@ def test_master_adapter_rejects_noncontiguous_projection_rows():
     )
     with pytest.raises(RestoreAdapterPreflightError, match="unique and contiguous"):
         MasterScheduleRestoreAdapter._validate_projection_rows(1, rows)
+
+
+class FakePlannerCell:
+    def __init__(self, value=None, last_column=1):
+        self.Value = value
+        self.Column = last_column
+
+    def End(self, direction):
+        if direction != -4159:
+            raise AssertionError("Unexpected planner header End direction")
+        return self
+
+
+class FakePlannerSheet:
+    def __init__(self, rows):
+        self.rows = rows
+        self.Columns = SimpleNamespace(Count=12)
+
+    def Cells(self, row, column):
+        if row == 1 and column == self.Columns.Count:
+            last = max(
+                (index for index, value in enumerate(self.rows[0], start=1) if value not in (None, "")),
+                default=1,
+            )
+            return FakePlannerCell(last_column=last)
+        values = self.rows[row - 1] if row - 1 < len(self.rows) else ()
+        value = values[column - 1] if column - 1 < len(values) else None
+        return FakePlannerCell(value=value, last_column=column)
+
+
+class FakePlannerWorkbook:
+    def __init__(self, sheet):
+        self.sheet = sheet
+
+    def Worksheets(self, name):
+        if name != "PATIENT_PLANNER":
+            raise KeyError(name)
+        return self.sheet
+
+
+def test_master_planner_identity_is_checked_for_eleven_column_schema_too():
+    from types import SimpleNamespace
+
+    source = FakePlannerWorkbook(
+        FakePlannerSheet([["PatientID", "Θάλαμος"], ["P-1", "A01"]])
+    )
+    target = FakePlannerWorkbook(
+        FakePlannerSheet([["PatientID", "Θάλαμος"], ["P-1", "A01"]])
+    )
+    projection = (SimpleNamespace(planner_row=2, patient_id="P-1"),)
+
+    source_sheet, target_sheet = MasterScheduleRestoreAdapter._validate_planner_identity(
+        source, target, projection
+    )
+    assert source_sheet is source.sheet
+    assert target_sheet is target.sheet
+
+    mismatched_target = FakePlannerWorkbook(
+        FakePlannerSheet([["PatientID", "Θάλαμος"], ["P-2", "A01"]])
+    )
+    with pytest.raises(RestoreAdapterPreflightError, match="row identity mismatch"):
+        MasterScheduleRestoreAdapter._validate_planner_identity(
+            source, mismatched_target, projection
+        )
