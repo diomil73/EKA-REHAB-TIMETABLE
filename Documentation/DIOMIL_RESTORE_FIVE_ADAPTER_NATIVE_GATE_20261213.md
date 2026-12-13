@@ -631,3 +631,18 @@ Exact test commit `a5ab40c9a92431cd693908b05255e319db24b908` completed Actions r
 - Windows complete regression: 3,768 passed, 30 warnings.
 
 This validates the fail-only forensic output and contract test. The diagnostic has not yet been rerun on native Excel after this commit. Current remote branch head is `ca1784e3038123b29fa79702a27daa57e717395f` (subsequent commits are documentation/runbook only). The PC runbook now performs safe sync, focused contract test, and one fresh native run. If the THERAPIST_DAILY ownership preflight fails again, preserve and provide the entire `THERAPIST_DAILY_PREFLIGHT_DIAGNOSTIC=` JSON line. Do not bypass the preflight.
+
+
+## 2026-12-13 — Excel-qualified OnAction normalization correction; CI GREEN
+
+Source inspection identified a concrete candidate for the THERAPIST_DAILY owned-control mismatch: Excel may expose a Form Control's OnAction as a workbook-qualified string (for example `'Workbook.xlsm'!RestoreDailyChangeRow`), while `TherapistDailyRestoreAdapter._is_owned_shape()` and its follow-up action-contract checks compared the raw string to the unqualified procedure name. The native diagnostic already had a `_macro_action_name()` normalizer for this Excel behavior, but the production adapter's control ownership checks did not.
+
+Corrected in commit `68cdb3a280b0ba3e3f38ae958a4bd22f141d3854`: normalize only the macro procedure portion after the final `!` for ownership recognition and expected row/bulk action comparisons. The raw OnAction value remains in the shape snapshot/signature, so foreign-shape preservation and before/after equality remain strict. Form-control type, shape type, control naming, row, and exact macro procedure are still required. Added unit coverage in `f43e73f12cdf0db68bf07bcc9f23332ceca9582e` for workbook-qualified row/bulk controls, checkboxes, and rejection of an unrelated macro.
+
+Exact test-head Actions run `49125823268`: 4/4 SUCCESS.
+- Ubuntu complete regression: 3,769 passed, 1 skipped, 28 warnings.
+- Windows complete regression: 3,770 passed, 30 warnings.
+- Ubuntu synthetic safety: 233 passed.
+- Windows synthetic safety: 233 passed.
+
+This makes the suspected cause source-supported, but native Excel confirmation is still required. Current code/test head: `f43e73f12cdf0db68bf07bcc9f23332ceca9582e`. Next PC action: use the guarded dynamic sync + focused contract pytest + one native diagnostic procedure already in this file. Preserve all prior output folders. If the mismatch recurs, send the complete forensic JSON line; do not bypass preflight. Production Restore/Apply remains closed pending native acceptance.
