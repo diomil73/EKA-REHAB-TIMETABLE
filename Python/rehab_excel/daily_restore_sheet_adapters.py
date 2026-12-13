@@ -431,7 +431,7 @@ class DailyStatisticsRestoreAdapter:
         self.target = _worksheet(self.target_workbook, self.sheet_name)
         self._preflight_stage = "check_target_protection"
         _require_unprotected(self.target, self.sheet_name)
-        for sheet, label in (("preview", self.source), ("target", self.target)):
+        for label, sheet in (("preview", self.source), ("target", self.target)):
             self._preflight_stage = f"{label}_read_title"
             title = str(sheet.Range("A1").Value or "").strip()
             if title != "ΗΜΕΡΗΣΙΑ ΣΤΑΤΙΣΤΙΚΑ ΘΕΡΑΠΕΙΩΝ":
