@@ -79,8 +79,8 @@ from tools.restore_daily_replacement_fact import (  # noqa: E402
     _has_vba,
     _read_daily_input_date,
     _sha256,
-    LEGACY_DAILY_CHANGE_LEDGER_HEADERS,
-    _validate_legacy_daily_change_ledger_headers,
+    classify_daily_change_ledger_headers,
+    DailyChangeLedgerSchema,
 )
 
 
@@ -172,6 +172,7 @@ class _RestoreOutputBackend(Win32ComExcelBackend):
         self.statistics = statistics
         self.replacement_ids = replacement_ids
         self.master_projection = tuple(master_projection)
+        self.ledger_schema: DailyChangeLedgerSchema | None = None
 
     def _apply_master_projection(self, workbook) -> None:
         """Rebuild MASTER with range-level COM writes instead of cell-by-cell traffic."""
@@ -342,12 +343,14 @@ class _RestoreOutputBackend(Win32ComExcelBackend):
             ledger = workbook.Worksheets(LEDGER_SHEET)
         except Exception:
             # Some source workbooks legitimately have no optional change ledger.
+            self.ledger_schema = None
             return
+        last_header_column = int(ledger.Cells(1, ledger.Columns.Count).End(-4159).Column)
         actual_headers = tuple(
             ledger.Cells(1, col).Value
-            for col in range(1, len(LEGACY_DAILY_CHANGE_LEDGER_HEADERS) + 1)
+            for col in range(1, last_header_column + 1)
         )
-        _validate_legacy_daily_change_ledger_headers(actual_headers)
+        self.ledger_schema = classify_daily_change_ledger_headers(actual_headers)
 
     def _mark_ledger_rows(self, workbook) -> None:
         if not self.replacement_ids:
@@ -356,6 +359,11 @@ class _RestoreOutputBackend(Win32ComExcelBackend):
             ledger = workbook.Worksheets(LEDGER_SHEET)
         except Exception:
             return
+
+        if self.ledger_schema is None:
+            raise AuthoritativeDailyRestoreError(
+                "DAILY_CHANGE_LEDGER schema was not preflighted before restore writes"
+            )
 
         wanted = set(self.replacement_ids)
         last_row = int(ledger.Cells(ledger.Rows.Count, 1).End(-4162).Row)
@@ -383,8 +391,8 @@ class _RestoreOutputBackend(Win32ComExcelBackend):
             if not matched_rows:
                 continue
             row = matched_rows[0]
-            ledger.Cells(row, 12).Value = STATUS_RESTORED
-            ledger.Cells(row, 17).Value = restored_at
+            ledger.Cells(row, self.ledger_schema.status_column).Value = STATUS_RESTORED
+            ledger.Cells(row, self.ledger_schema.restored_at_column).Value = restored_at
 
     def apply(self, workbook_path: Path, patches) -> None:
         if sys.platform != "win32":
