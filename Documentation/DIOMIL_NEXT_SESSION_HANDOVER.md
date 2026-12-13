@@ -1547,3 +1547,12 @@ Follow-up to commits 9f6751e821daa4c16f45a9f81cc3d013295855c1 (implementation) a
 The documentation-only follow-up commits 2d07cafea9fa78b1172d90137506a2e118c5a5b0 and a9065bc82a6d401ef22e19082c3b3b4faedb2ae9 also passed their synthetic-safety workflow runs 49093542455 and 49093548386 respectively. Current branch tip at this checkpoint: a9065bc82a6d401ef22e19082c3b3b4faedb2ae9.
 
 Next PC-native gate remains unchanged: after safe fast-forward preserving all untracked files, run only the synthetic Excel COM dual-schema Restore ledger dispatch diagnostic Python/tools/diagnose_daily_restore_ledger_schema_native.py in a fresh output directory. This is fictional-workbook-only; no existing workbook, macros, real Restore/Apply or clinical writes. Do not repeat XML/UID audits or prior native ledger/navigation/OLE tests. Following that, continue sheet-specific ownership preflight design. D01.1 remains IN_PROGRESS / NOT PASSED; acceptance 8/72; privacy and operational acceptance NO.
+
+
+## 2026-12-13 — native dual-schema Restore ledger dispatch GREEN
+
+Operator completed `Python/tools/diagnose_daily_restore_ledger_schema_native.py` in native Windows Excel COM using three fresh fictional XLSX fixtures. Exact result: `DAILY_RESTORE_LEDGER_SCHEMA_NATIVE=GREEN`; legacy A:S accepted/mapped YES; modern A:L accepted/mapped YES; malformed schema rejected YES; owned columns only YES; Save/Close/ReadOnly-Reopen YES; existing workbooks opened NO; macros enabled NO; Restore/Apply invoked NO; exit 0. Output: `Excel/previews/DIOMIL_LEDGER_SCHEMA_DISPATCH_NATIVE_20261213_115226`.
+
+This closes only the Python backend's dual-schema ledger dispatch and mapped Status/RestoredAt row-writer native proof. It does not prove embedded VBA module compatibility, whole-sheet ownership, five-sheet synchronization, rollback verification, or operational Restore acceptance. Acceptance remains 8/72; D01.1 IN_PROGRESS / NOT PASSED; privacy and operational acceptance NO. Do not repeat this native test or prior XML/UID/OLE/navigation audits.
+
+Detailed checkpoint and next gate: `Documentation/DIOMIL_RESTORE_LEDGER_NATIVE_ACCEPTANCE_20261213.md`. Next work is source-contract coverage and a fresh fictional native Excel fixture for sheet-specific ownership, prioritizing MASTER_SCHEDULE schema/formula/header sentinels and THERAPIST_DAILY panel/control boundaries. The broad A1-anchored rectangle copy remains unacceptable; real Restore/Apply stays disabled.
