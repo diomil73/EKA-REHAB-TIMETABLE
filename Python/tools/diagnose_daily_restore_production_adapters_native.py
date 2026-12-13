@@ -514,8 +514,32 @@ def _assert_state(workbook, *, restored: bool) -> None:
     if int(facts.Visible) != 2:
         raise RuntimeError("Reopened DAILY_REPLACEMENT_FACTS is not VeryHidden")
 
-    if tuple(ledger.Cells(2, column).Value2 for column in range(1, 10)) != LEDGER_ROW_IMMUTABLE:
-        raise RuntimeError("Reopened DAILY_CHANGE_LEDGER immutable A:I fields mismatch")
+    actual_ledger_immutable = tuple(
+        ledger.Cells(2, column).Value2 for column in range(1, 10)
+    )
+    if actual_ledger_immutable != LEDGER_ROW_IMMUTABLE:
+        differences = []
+        for column, (expected, actual) in enumerate(
+            zip(LEDGER_ROW_IMMUTABLE, actual_ledger_immutable), start=1
+        ):
+            if expected != actual:
+                cell = ledger.Cells(2, column)
+                differences.append({
+                    "column": column,
+                    "address": str(cell.Address),
+                    "header": str(ledger.Cells(1, column).Value2 or ""),
+                    "expected": repr(expected),
+                    "expected_type": type(expected).__name__,
+                    "actual": repr(actual),
+                    "actual_type": type(actual).__name__,
+                    "number_format": str(cell.NumberFormat),
+                    "display_text": str(cell.Text),
+                    "formula": str(cell.Formula),
+                })
+        raise RuntimeError(
+            "Reopened DAILY_CHANGE_LEDGER immutable A:I fields mismatch: "
+            + json.dumps(differences, ensure_ascii=False, sort_keys=True)
+        )
     if str(ledger.Cells(2, 10).Value2) != expected_status:
         raise RuntimeError("Reopened DAILY_CHANGE_LEDGER status mismatch")
     restored_at = str(ledger.Cells(2, 11).Value2 or "")
