@@ -3810,3 +3810,8 @@ Exact HEAD `47d878a0950ec00b9a8f0880da78966abd71cb0e`, Actions run `49129671690`
 ### DAILY_STATISTICS MergeArea fix, 2026-12-13
 
 Native failure isolated to requesting MergeArea from multi-cell `A1:C1`. Fixed to resolve from `A1` while asserting the merged area is exactly `A1:C1`. Exact-head CI run `49130727512` for commit `9c5cfe64c1f27f4d647903ef11ac529016b6b4f3`: 4/4 success (Windows 3,775 passed; Ubuntu 3,774 passed, 1 skipped; synthetic safety 233 each OS). Next PC action: guarded sync, focused tests, one native rerun. Production Restore/Apply closed.
+
+
+### 2026-12-13 — Reopen mismatch diagnostic CI result
+
+All five adapters passed preflight in the latest native run. Reopen check then found immutable DAILY_REPLACEMENT_FACTS A:I mismatch. Detailed per-cell diagnostics added and tested. Exact HEAD `f73f69942bea44a7ba5c28b3d4439bf1561fb433`, run `49131537907`: 4/4 green (Windows 3,776 passed; Ubuntu 3,775 passed, 1 skipped; synthetic safety 233 each OS). Next PC action: guarded sync, focused tests, native rerun to identify exact differing cell. Production Restore/Apply closed.
