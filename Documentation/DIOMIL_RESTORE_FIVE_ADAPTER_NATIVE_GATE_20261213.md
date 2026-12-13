@@ -653,3 +653,14 @@ This makes the suspected cause source-supported, but native Excel confirmation i
 Latest PC run synced to `ab0dcea45317252708259ef28b7180c68a53bedc`; focused adapter/native-contract tests passed 30/30; ledger integrity still matched (820 lines; SHA256 a06cdda8bdd950557b80925929d8c446f633944936b8b7322db4afbb7b52f6f7). Native diagnostic then failed with a generic pywin32 `com_error` HRESULT `-2146827284` and no useful source description. Output folder preserved: `Excel/previews/DIOMIL_RESTORE_PRODUCTION_ADAPTERS_NATIVE_20261213_171117_900`.
 
 Added explicit native stage markers and fail-only exception diagnostics in commit `a23a77762aa4db1cc0f84d42da2fe0299abe848e`: last `NATIVE_STAGE`, `NATIVE_FAILURE_STAGE`, exception repr/args, and COM `excepinfo`. Contract coverage added in `a5a8102b728a99697b76fce28fb3d376693a3595`. This is diagnostic-only; no production adapter/VBA logic changed. Next PC run: safe fast-forward to current remote head, focused tests (native diagnostic contract + sheet adapters), then one native diagnostic. The stage marker will identify whether COM failure occurs in fixture/template creation, opening workbooks, success transaction, rollback adapter preflight/commit, or read-only reopen. Preserve all prior output. No production Restore/Apply.
+
+
+## 2026-12-13 — Native success-path NameError fixed
+
+Latest PC run synced to `d64270eb3b9c0a12dd3c87ad14a0fd1da65e4926`; 31 focused tests passed; synthetic template and read-only preview template creation passed; success workbook pair opened; then the success transaction wrapper failed with `NameError: cannot access free variable 'failure_sheet' where it is not associated with a value in enclosing scope`.
+
+Root cause was introduced by our recent stage-instrumentation edit: the success-path wrapper accidentally used a rollback-loop variable that is not defined until the later rollback loop. Corrected in `6347cd47bccfdbb9fc25bb11d8c643c282fc974c`: the success wrapper now declares `nonlocal native_stage` and emits the fixed stage `preflight_success_adapters`; the rollback-specific stage continues to use `failure_sheet` only inside the rollback loop. Added a contract test in `4dcc4a4b687f43fb7cb78b1abaf2d238373f6960` to prevent this scope leak.
+
+This was a diagnostic instrumentation bug, not a production adapter or Excel COM failure. No production VBA, adapter transaction behavior, or Restore gate changed. Previous output preserved: `DIOMIL_RESTORE_PRODUCTION_ADAPTERS_NATIVE_20261213_171319_272`.
+
+Next PC action: safe dynamic fast-forward, focused contract + adapter tests, then one fresh native run. Expected next evidence is whether success preflight/transaction advances beyond the instrumentation wrapper. Preserve all prior output. Native acceptance remains pending; production Restore/Apply remains closed.
