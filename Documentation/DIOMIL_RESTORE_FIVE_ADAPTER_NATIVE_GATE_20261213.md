@@ -359,3 +359,14 @@ Once exact-head CI is GREEN, synchronize by fast-forward only after checking:
 Do not remove, add, or stash the untracked files. Use a new timestamped native output folder. Do not repeat the separate ledger marker/schema test; the native diagnostic runs its source check itself.
 
 Native five-adapter acceptance remains PENDING. Production Restore gate remains CLOSED.
+
+
+### Whitespace-tolerant instrumentation matcher CI result
+
+Exact code/test HEAD `494eb29799e8cccff1ed9edac9c145e8a46dd3a2`, workflow run `49120008633`: all 4 jobs SUCCESS.
+- Windows synthetic safety: 233 passed.
+- Ubuntu synthetic safety: 233 passed.
+- Windows complete regression: 3,766 passed.
+- Ubuntu complete regression: 3,765 passed, 1 skipped.
+
+This confirms the matcher and regression test pass on both operating systems. The native Excel run remains required because CI does not execute the local Excel COM fixture.
