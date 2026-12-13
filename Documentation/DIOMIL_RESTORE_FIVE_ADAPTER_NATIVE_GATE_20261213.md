@@ -957,3 +957,19 @@ Commits:
 - `66852d558d47f0959e22ca2b6b7efa9cfcaa3098` — regression test.
 
 The latest native run is preserved at `Excel/previews/DIOMIL_RESTORE_PATTERN_FIX_NATIVE_20261214_000608_266`. Do not rerun native acceptance until CI for the border-order fix is confirmed green. Then run focused tests and one native acceptance execution; expected next result is that the first rollback case clears the three prior snapshot mismatches, allowing the remaining four failure-injection cases to execute. Preserve all prior outputs. Production Restore/Apply remains closed.
+
+
+## Third native rollback checkpoint — panel visual snapshot mismatch
+
+Native run output preserved at `Excel/previews/DIOMIL_RESTORE_BORDER_FIX_NATIVE_20261214_002902_332`.
+
+Observed:
+- Synthetic template and ledger source integrity passed (820 lines; expected SHA-256 matched).
+- Five-adapter success transaction, read-only reopen, and all five adapter preflights passed.
+- First injected rollback case `ROLLBACK_DAILY_REPLACEMENT_FACTS` reached rollback verification.
+- Prior cell-level mismatches for `Interior.Pattern` and border `LineStyle` no longer appeared.
+- Rollback still correctly refused acceptance because `THERAPIST_DAILY panel cells rollback mismatch`.
+
+The failing comparison is `current_panel.panel_cells != snapshot.panel.panel_cells`. Each panel cell snapshot includes values/formula, number format, alignment, protection, font properties, interior properties, all four border edges, and per-character font properties. The current exception does not identify the first differing cell or field. Do not guess or weaken the comparison.
+
+Next step: use the preserved baseline `FICTIONAL_RESTORE_TEMPLATE.xlsm` and `ROLLBACK_DAILY_REPLACEMENT_FACTS_TARGET.xlsm` in this output folder, opened read-only with macros disabled, to compare the original panel A:G from its title row through max ledger DisplayRow + 2. Produce field-level differences for each cell snapshot, including per-character font properties and four border edges. Use that evidence to identify whether the renderer's rollback refresh normalizes a particular property or fails to restore a panel cell. Do not rerun native acceptance yet. Preserve all prior outputs. Production Restore/Apply remains closed.
