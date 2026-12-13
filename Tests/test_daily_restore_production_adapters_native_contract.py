@@ -112,3 +112,22 @@ def test_native_fixture_normalizes_vbide_line_endings_before_anchor_matching():
     source = inspect.getsource(diagnostic._instrument_synthetic_renderer)
     assert "_normalize_vba_code_module_text(" in source
     assert "_restore_vba_code_module_line_endings(instrumented)" in source
+
+
+def test_native_renderer_anchor_matcher_tolerates_vbide_whitespace_variants():
+    old = (
+        "    lastLedgerRow = wsLedger.Cells(wsLedger.Rows.Count, 1).End(xlUp).Row\n"
+    )
+    actual = (
+        "\tlastLedgerRow\t=\twsLedger.Cells(wsLedger.Rows.Count, 1).End(xlUp).Row   \r\n"
+    )
+    normalized = diagnostic._normalize_vba_code_module_text(actual)
+    updated = diagnostic._replace_vba_instrumentation_anchor(
+        normalized,
+        old,
+        "    renderStage = \"read ledger extent\"\n"
+        "    lastLedgerRow = wsLedger.Cells(wsLedger.Rows.Count, 1).End(xlUp).Row\n",
+    )
+    assert updated.startswith("    renderStage = \"read ledger extent\"\n")
+    assert "lastLedgerRow = wsLedger.Cells(wsLedger.Rows.Count, 1).End(xlUp).Row\n" in updated
+    assert "\tlastLedgerRow" not in updated
