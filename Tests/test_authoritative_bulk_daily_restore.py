@@ -337,3 +337,34 @@ def test_master_template_formatting_copy_failure_is_not_silently_ignored():
     assert 'ws.Range(f"A{template_row}:{end_col}{template_row}").Copy()' in source
     assert 'f"A{old_last + 1}:{end_col}{clear_last}"' in source
     assert "except Exception:\n                pass" not in source
+
+
+class _MissingLedgerWorkbook:
+    def Worksheets(self, _name):
+        raise KeyError("worksheet not found")
+
+
+def test_in_session_restore_requires_ledger_but_standalone_preview_keeps_optional_contract():
+    required = object.__new__(_RestoreOutputBackend)
+    required.require_ledger = True
+    required.ledger_schema = None
+    with pytest.raises(AuthoritativeDailyRestoreError, match="requires DAILY_CHANGE_LEDGER"):
+        required._validate_ledger_schema(_MissingLedgerWorkbook())
+
+    optional = object.__new__(_RestoreOutputBackend)
+    optional.require_ledger = False
+    optional.ledger_schema = None
+    optional._validate_ledger_schema(_MissingLedgerWorkbook())
+    assert optional.ledger_schema is None
+
+
+def test_restore_cli_enables_required_ledger_only_for_vba_response_bridge():
+    source = inspect.getsource(restore_replacements_and_recompute)
+    assert "require_ledger: bool = False" in source
+    assert "require_ledger=require_ledger" in source
+
+    cli_source = inspect.getsource(__import__(
+        "tools.restore_daily_replacement_facts",
+        fromlist=["main"],
+    ).main)
+    assert "require_ledger=args.response is not None" in cli_source
