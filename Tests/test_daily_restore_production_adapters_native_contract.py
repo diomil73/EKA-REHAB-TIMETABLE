@@ -245,3 +245,14 @@ def test_reopened_facts_preserves_excel_date_and_time_number_formats():
     assert 'facts.Cells(2, 6).NumberFormat) != "η/μ/εεεε"' in source
     assert 'facts.Cells(2, 7).NumberFormat) != "ω:λλ"' in source
     assert '"display_text": str(cell.Text)' in source
+
+
+def test_reopened_ledger_immutable_mismatch_reports_exact_cells_and_excel_values():
+    source = inspect.getsource(diagnostic._assert_state)
+    assert "actual_ledger_immutable" in source
+    assert '"header": str(ledger.Cells(1, column).Value2 or "")' in source
+    assert '"expected_type": type(expected).__name__' in source
+    assert '"actual_type": type(actual).__name__' in source
+    assert '"number_format": str(cell.NumberFormat)' in source
+    assert '"display_text": str(cell.Text)' in source
+    assert '"formula": str(cell.Formula)' in source
