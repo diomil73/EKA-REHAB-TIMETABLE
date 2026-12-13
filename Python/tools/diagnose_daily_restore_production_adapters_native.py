@@ -84,6 +84,11 @@ def _sha256(path: Path) -> str:
     return hashlib.sha256(path.read_bytes()).hexdigest()
 
 
+def _macro_action_name(value: Any) -> str:
+    action = str(value or "").strip()
+    return action.rsplit("!", 1)[-1]
+
+
 def _add_daily_input_stub(workbook) -> None:
     component = workbook.VBProject.VBComponents.Add(1)
     component.Name = "modDailyInputAction"
@@ -420,23 +425,27 @@ def _assert_state(workbook, *, restored: bool) -> None:
         "external_program_button": "ExternalProgramAction",
     }
     for shape_name, expected_action in foreign_actions.items():
-        if str(daily.Shapes.Item(shape_name).OnAction or "") != expected_action:
+        if _macro_action_name(daily.Shapes.Item(shape_name).OnAction) != expected_action:
             raise RuntimeError(f"Foreign THERAPIST_DAILY action changed for {shape_name}")
     for shape_name, expected_action in (
         ("ekaLedger_RestoreSelected", "RestoreSelectedDailyChanges"),
         ("ekaLedger_RestoreAll", "RestoreAllDailyChanges"),
     ):
-        if shape_name not in names or str(daily.Shapes.Item(shape_name).OnAction or "") != expected_action:
+        if shape_name not in names or _macro_action_name(daily.Shapes.Item(shape_name).OnAction) != expected_action:
             raise RuntimeError(f"Reopened THERAPIST_DAILY bulk Restore control mismatch: {shape_name}")
         if int(daily.Shapes.Item(shape_name).TopLeftCell.Row) != 19:
             raise RuntimeError(f"Reopened THERAPIST_DAILY bulk Restore control row mismatch: {shape_name}")
     if restored and "ekaLedger_Restore_2" in names:
         raise RuntimeError("Restored ledger row still exposes an active Restore button")
+    if restored and "ekaLedger_Select_2" in names:
+        raise RuntimeError("Restored ledger row still exposes an active selection checkbox")
+    if any(name.startswith("Button ") for name in names):
+        raise RuntimeError("Renderer left an unnamed default Form Control behind")
     if not restored:
         if "ekaLedger_Restore_2" not in names:
             raise RuntimeError("Rollback did not restore the active row Restore button")
         row_button = daily.Shapes.Item("ekaLedger_Restore_2")
-        if str(row_button.OnAction or "") != "RestoreDailyChangeRow":
+        if _macro_action_name(row_button.OnAction) != "RestoreDailyChangeRow":
             raise RuntimeError("Reopened THERAPIST_DAILY row Restore action mismatch")
         if int(row_button.TopLeftCell.Row) != 17:
             raise RuntimeError("Reopened THERAPIST_DAILY row Restore control position mismatch")
