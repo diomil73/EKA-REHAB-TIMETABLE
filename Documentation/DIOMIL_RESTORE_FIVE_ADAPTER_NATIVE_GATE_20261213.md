@@ -262,3 +262,44 @@ if ($nativeExit -ne 0) {
 Expected final result remains `DAILY_RESTORE_PRODUCTION_ADAPTERS_NATIVE=GREEN`, `FAILURE_POINTS_TESTED=5`, full Save/Close/ReadOnly-Reopen rollback verification, no existing workbooks opened, no production Restore/Apply invoked, and VBA gate still closed. If it stops, send the complete output and preserve the new output folder; the instrumented error will now include `DIOMIL_RENDER_STAGE` and `ORIGINAL_VBA_ERROR`.
 
 The first attempt is a diagnostic failure, not a transaction acceptance. Native five-adapter acceptance remains PENDING until the corrected run passes. VBA Restore operational gate remains CLOSED.
+
+
+## 2026-12-13 — Second native attempt stopped inside diagnostic instrumentation, before adapter execution
+
+Operator output from local run `DIOMIL_RESTORE_PRODUCTION_ADAPTERS_NATIVE_20261213_155503`:
+
+- `LEDGER_SOURCE_MATCH=YES`
+- `LEDGER_EXPECTED_LINES=820`, `LEDGER_ACTUAL_LINES=820`
+- Expected and actual ledger VBA SHA256 both `a06cdda8bdd950557b80925929d8c446f633944936b8b7322db4afbb7b52f6f7`
+- Failure: `Synthetic renderer instrumentation anchor missing: '    Dim statusText As String, changeType As String\n'`
+- `PRESERVE_ALL_GENERATED_SYNTHETIC_OUTPUTS=YES`
+- Exit code 2.
+
+This is a diagnostic-harness setup failure while matching the VBA CodeModule text, not an Excel renderer/Restore-adapter failure. The exact production ledger source was positively matched before the instrumentation stage. VBIDE COM can return code text with Windows CRLF line endings; the instrumentation anchors were LF-only. Corrected the harness by:
+- Normalizing CRLF, CR, and LF to LF before locating/replacing source anchors.
+- Converting the instrumented source back to CRLF before `CodeModule.AddFromString`.
+- Adding a focused contract test for mixed line endings and the round-trip conversion.
+
+Commits:
+- Harness normalization: `fc0e25acaf553aca29b915498fa7abf26b1bc7e0`
+- Correct escaped line-ending literals: `79d0a06c6630ae8fe86f6945b4859a6c9fe69726`
+- Mixed-line-ending regression test: `fd84380c8ec32400d7f3b332d2a2c84a6eedcc21`
+
+The failed run's output folder is preserved and must not be deleted or reused. It may contain a partially generated fictional workbook; it is not an acceptance artifact. No evidence from this run indicates that the corrected production renderer or any production Restore adapter was executed.
+
+### Local Git worktree caution
+
+The operator's `git status --porcelain` check raised `SAFETY STOP: worktree is not clean`, but subsequent commands were still entered interactively and `git pull --ff-only` then fast-forwarded local HEAD from `bbfe3a2a` to `edd7f0a8`. Do not infer that the worktree is now clean. Do not reset, clean, stash, checkout, or overwrite anything. Before another pull or native run, inspect and report:
+```powershell
+git branch --show-current
+git rev-parse --short HEAD
+git status --short
+git diff --stat
+git diff --name-only
+git ls-files --others --exclude-standard
+```
+Review all reported local modifications/untracked files and preserve them. Only after they are understood and safely reconciled should the local branch be fast-forwarded to the latest remote head.
+
+The next native test must use a NEW timestamped output folder after the corrected source is present locally. Do not rerun until exact-head CI for the new line-ending fix is green and the local worktree changes are understood. The original source SHA check does not need to be repeated as a separate task; the native run performs it.
+
+Native five-adapter acceptance remains PENDING. Restore operational gate remains CLOSED.
