@@ -1993,3 +1993,10 @@ PC native run synchronized Git and confirmed ledger source match: 820 expected/a
 Added fail-only forensic diagnostics (commit ccde08c258f57e3420996ecf1bf6addf5e7b8f9a) and a contract test (commit a5ab40c9a92431cd693908b05255e319db24b908). Failure output now includes expected vs actual recognized owned-control names, ledger rows/status/change types/DisplayRows, and all shape signatures including FormControlType, OnAction, and top-left cell. This preserves the strict preflight; it does not weaken acceptance or alter production VBA/adapter behavior.
 
 Previous native output is preserved at `Excel/previews/DIOMIL_RESTORE_PRODUCTION_ADAPTERS_NATIVE_20261213_170038_882`. Next PC action: safe fast-forward, focused native-diagnostic contract pytest, then one fresh native run. Need the forensic JSON line if the same failure recurs. Native acceptance remains PENDING; production Restore remains CLOSED.
+
+
+### Latest forensic diagnostic CI (2026-12-13)
+
+Actions run `49125223724` for test commit `a5ab40c9a92431cd693908b05255e319db24b908`: 4/4 SUCCESS. Windows full regression 3,768 passed, 30 warnings; Ubuntu full regression 3,767 passed, 1 skipped, 28 warnings; Windows synthetic 233 passed; Ubuntu synthetic 233 passed. This validates only the diagnostic and test changes, not native Excel COM acceptance.
+
+Current remote branch HEAD: `ca1784e3038123b29fa79702a27daa57e717395f`. Next PC step remains safe dynamic fast-forward, focused contract pytest, then one native diagnostic. If the THERAPIST_DAILY owned-control preflight fails, send the complete `THERAPIST_DAILY_PREFLIGHT_DIAGNOSTIC=` JSON line. Keep the preflight strict and preserve the prior output folder.
