@@ -3903,3 +3903,16 @@ Next PC step: safe fast-forward to the branch HEAD, focused native-contract and 
 PC run passed 44 focused tests, all five success-path adapter preflights, successful transaction, and read-only success reopen. First rollback pair stopped because DailyChangeLedgerSchemaVersion could not be read. The diagnostic had left Excel AutomationSecurity=3 after read-only reopen and failed to restore it before opening synthetic rollback fixtures. The ledger preflight reads this marker by executing embedded VBA. This is a native diagnostic setup defect, not production schema or adapter failure.
 
 Fixed by restoring AutomationSecurity=1 immediately before the synthetic rollback loop. Added regression test for the ordering. Code `fe9dec211b129c5bb7d6cc235f45e6713c185b92`; test `cbe9c52d85dda910751241b7787d3844b776f062`. Wait for Windows/Ubuntu CI before next PC run. Preserve all synthetic outputs; production Restore/Apply remains closed.
+
+
+### CI GREEN — rollback fixture macro-security correction
+
+GitHub Actions run `49139429851` completed all four jobs successfully:
+- Windows full regression: 3,785 passed.
+- Ubuntu full regression: 3,784 passed, 1 skipped.
+- Windows synthetic safety: 233 passed.
+- Ubuntu synthetic safety: 233 passed.
+
+The correction restoring Excel `AutomationSecurity=1` before synthetic rollback fixtures, plus its regression guard, is green on both OSes.
+
+Next PC step: fast-forward to the latest branch HEAD; rerun focused native-contract/adapter tests; then run the native five-adapter diagnostic once in a fresh timestamped output folder. Preserve every existing output. Production Restore/Apply remains closed until native acceptance is complete.
