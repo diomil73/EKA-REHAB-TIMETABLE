@@ -1714,3 +1714,16 @@ Exact-head CI run `49104331692`: 4/4 SUCCESS. Windows 3,715 passed / 29 warnings
 **Next PC-native step:** after safe fast-forward to the live branch tip, run the already-existing updated `Python/tools/diagnose_therapist_daily_ledger_controls_native.py` once with a fresh `Excel/previews/DIOMIL_THERAPIST_LEDGER_MARKER_NATIVE_<timestamp>` output directory. Expected new line: `LEDGER_SCHEMA_MARKER=MODERN_A_L`; all prior THERAPIST_DAILY ownership assertions must remain GREEN. This is a new code-path proof in a fresh fictional XLSM, not a repeat of the old test; no existing workbook and no production Restore/Apply. If not at PC, continue source work and defer only this native proof.
 
 Keep `vbObjectError + 2912` active. Production-specific five-sheet adapters remain the next engineering gate; actual approved shell provenance and installed VBA identity remain unresolved. Official acceptance 8/72; privacy and operational acceptance NO.
+
+
+## 2026-12-13 — refreshed archive cross-check and ownership inventory status
+
+The refreshed 46-conversation export confirms the private V5 candidate history. The candidate `DIOMIL_H10_V5_LEDGER_CANDIDATE_20261212.xlsm` was successfully built from V5 with SHA-256 `fa1318c6be93669bbcb3c7e16a21ff0598483bb6b8d2840f7a6a0e0e2e87569a`; only ledger VBA source was replaced and native Save/Reopen passed. However, the independent application-contract verification stopped with `ApplicationContractError`, and the later private XML review still has 21 unknown pairs (20 phone-like, 1 identifier-like). Privacy/operational acceptance remain NO. This is a private candidate, not an approved final `--shell`. Do not rebuild it or repeat completed XML audits without a specific new finding.
+
+Updated `daily_restore_sheet_ownership.py`: each of the five isolated native probes now correctly reads `NATIVE_GREEN`; all five remain `BLOCKED_` for integrated adapter/transaction acceptance. This is a status correction only, not write authorization.
+
+Inventory commits: `f30e3883f7b484942e0b086fbfa96483a501bd56`, `5b5f7c2a46988d6ee6ffcc28174911bbbc86ceb5`, `a87665f7b9280d40d41cb0ec42ddfb7213add9c9`, `dff57b3e2f3a7340ba3f0d2e29f61155b2123687`. Exact-head CI run `49104696039`: 4/4 SUCCESS; Windows 3,716 passed / 29 warnings; Ubuntu 3,715 passed / 1 skipped / 29 warnings; both synthetic safety jobs SUCCESS. An earlier run exposed stale assertions, which were corrected before this final GREEN run.
+
+Next operator-PC test remains the already-existing updated `diagnose_therapist_daily_ledger_controls_native.py`, once, with a fresh output directory, to verify the new `MODERN_A_L` marker in native Excel. No existing workbook or production Restore/Apply is used. Continue source work in parallel until that native proof is needed.
+
+P1 production-specific five-sheet adapters are still not implemented. Keep `vbObjectError + 2912`. Actual final shell identity, privacy acceptance, and operational acceptance remain NO; official acceptance remains 8/72.
