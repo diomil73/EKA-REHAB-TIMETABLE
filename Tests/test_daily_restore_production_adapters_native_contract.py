@@ -100,3 +100,15 @@ def test_native_diagnostic_normalizes_excel_qualified_actions_and_rejects_stale_
     assert "Restored ledger row still exposes an active selection checkbox" in source
     assert "_macro_action_name(daily.Shapes.Item(shape_name).OnAction)" in source
     assert "_macro_action_name(row_button.OnAction)" in source
+
+
+def test_native_fixture_normalizes_vbide_line_endings_before_anchor_matching():
+    mixed = "first\r\nsecond\rthird\n"
+    normalized = diagnostic._normalize_vba_code_module_text(mixed)
+    assert normalized == "first\nsecond\nthird\n"
+    assert diagnostic._restore_vba_code_module_line_endings(normalized) == (
+        "first\r\nsecond\r\nthird\r\n"
+    )
+    source = inspect.getsource(diagnostic._instrument_synthetic_renderer)
+    assert "_normalize_vba_code_module_text(" in source
+    assert "_restore_vba_code_module_line_endings(instrumented)" in source
