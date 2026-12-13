@@ -89,3 +89,14 @@ def test_native_fixture_creates_local_planner_before_master_formula_templates():
     assert source.index('planner.Name = "PATIENT_PLANNER"') < source.index(
         "Win32ComMasterProjectionBackend._canonical_formula_templates(11)"
     )
+
+
+def test_native_diagnostic_normalizes_excel_qualified_actions_and_rejects_stale_controls():
+    source = inspect.getsource(diagnostic)
+    assert "def _macro_action_name(value: Any) -> str:" in source
+    assert 'action.rsplit("!", 1)[-1]' in source
+    assert "Renderer left an unnamed default Form Control behind" in source
+    assert "Restored ledger row still exposes an active Restore button" in source
+    assert "Restored ledger row still exposes an active selection checkbox" in source
+    assert "_macro_action_name(daily.Shapes.Item(shape_name).OnAction)" in source
+    assert "_macro_action_name(row_button.OnAction)" in source
