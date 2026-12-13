@@ -47,6 +47,10 @@ Private Const SHAPE_PREFIX As String = "ekaLedger_"
 Private Const STATUS_ACTIVE As String = "ACTIVE"
 Private Const STATUS_RESTORED As String = "RESTORED"
 
+Public Function DailyChangeLedgerSchemaVersion() As String
+    DailyChangeLedgerSchemaVersion = "LEGACY_A_S"
+End Function
+
 Public Sub RefreshDailyChangeLedgerView()
     Dim wsDaily As Worksheet
     Dim wsLedger As Worksheet
