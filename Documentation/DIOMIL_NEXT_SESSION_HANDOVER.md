@@ -2000,3 +2000,12 @@ Previous native output is preserved at `Excel/previews/DIOMIL_RESTORE_PRODUCTION
 Actions run `49125223724` for test commit `a5ab40c9a92431cd693908b05255e319db24b908`: 4/4 SUCCESS. Windows full regression 3,768 passed, 30 warnings; Ubuntu full regression 3,767 passed, 1 skipped, 28 warnings; Windows synthetic 233 passed; Ubuntu synthetic 233 passed. This validates only the diagnostic and test changes, not native Excel COM acceptance.
 
 Current remote branch HEAD: `ca1784e3038123b29fa79702a27daa57e717395f`. Next PC step remains safe dynamic fast-forward, focused contract pytest, then one native diagnostic. If the THERAPIST_DAILY owned-control preflight fails, send the complete `THERAPIST_DAILY_PREFLIGHT_DIAGNOSTIC=` JSON line. Keep the preflight strict and preserve the prior output folder.
+
+
+## 2026-12-13 — Candidate root cause addressed; exact-head CI GREEN
+
+The THERAPIST_DAILY control mismatch was traced to an inconsistency: Excel may return workbook-qualified `OnAction` strings, but the production adapter was comparing them verbatim with unqualified macro procedure names. The native diagnostic already normalized this Excel-specific representation. Commit `68cdb3a280b0ba3e3f38ae958a4bd22f141d3854` adds equivalent normalization to owned-control recognition and row/bulk action checks. Raw OnAction strings remain in snapshots, preserving strict foreign-control change detection. Commit `f43e73f12cdf0db68bf07bcc9f23332ceca9582e` adds unit tests for qualified row/bulk actions and unrelated-action rejection.
+
+Actions run `49125823268` for exact code/test HEAD `f43e73f12cdf0db68bf07bcc9f23332ceca9582e`: 4/4 SUCCESS. Ubuntu full suite 3,769 passed, 1 skipped; Windows full suite 3,770 passed; synthetic safety 233 passed on each platform.
+
+This is CI/source confirmation, not native Excel COM acceptance. Next PC step: safe dynamic fast-forward, focused `Tests/test_daily_restore_production_adapters_native_contract.py` plus relevant adapter tests, then one fresh native five-adapter diagnostic. Preserve all old outputs. Do not relax preflight or invoke production Restore/Apply. Native acceptance remains pending; production gate closed.
