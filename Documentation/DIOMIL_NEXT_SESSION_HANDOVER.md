@@ -1899,3 +1899,12 @@ Preserve and inspect all local changes before reconciling with latest remote. Do
 Full incident record and next-step safety guidance: `Documentation/DIOMIL_RESTORE_FIVE_ADAPTER_NATIVE_GATE_20261213.md`.
 
 **Five-adapter native acceptance remains PENDING. Restore operational gate remains CLOSED.**
+
+
+The VBIDE line-ending correction is now CI-GREEN at code/test commit `fd84380c8ec32400d7f3b332d2a2c84a6eedcc21`, run `49118557645`, all 4 jobs SUCCESS:
+- Ubuntu synthetic safety 233 passed.
+- Windows synthetic safety 233 passed.
+- Ubuntu regression 3,764 passed, 1 skipped.
+- Windows regression 3,765 passed.
+
+The detailed incident record is updated in `Documentation/DIOMIL_RESTORE_FIVE_ADAPTER_NATIVE_GATE_20261213.md`. The only next user action is to report local branch/HEAD and dirty-worktree details using the inspection commands in that file. Do not run another pull or native test until local changes are understood and preserved. Native five-adapter acceptance remains PENDING; Restore gate remains CLOSED.
