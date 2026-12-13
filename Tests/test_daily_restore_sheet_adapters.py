@@ -7,6 +7,8 @@ import pytest
 from rehab_excel.daily_restore_sheet_adapters import (
     DailyChangeLedgerRestoreAdapter,
     DailyReplacementFactsRestoreAdapter,
+    MasterScheduleRestoreAdapter,
+    TherapistDailyRestoreAdapter,
     RestoreAdapterPreflightError,
 )
 from rehab_excel.daily_replacement_facts import HEADERS as FACT_HEADERS
