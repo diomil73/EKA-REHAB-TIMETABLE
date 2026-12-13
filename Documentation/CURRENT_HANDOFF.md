@@ -3934,3 +3934,16 @@ Read-only inspection of preserved output pair `DIOMIL_RESTORE_PRODUCTION_ADAPTER
 Cause: shared _restore_cell assigned Interior.Pattern before Interior.Color and PatternColor; Excel changed no-fill to solid during subsequent color writes. Corrected order: colors first, Pattern last. Regression test asserts COM write order. Commits: `ebce57f129345b201bc0a8535a30e3019af6a735` code; `4b54c41c0c45c00e5b3f61dbe54efa48bd38604f` test.
 
 Workflow lookup currently returned no runs for these commits, so CI is not confirmed yet. Do not run native acceptance until CI green. Then use focused tests and targeted native rollback verification, avoiding an unnecessary broad rerun. Preserve outputs; production Restore/Apply remains closed.
+
+
+### CI GREEN — Excel Interior.Pattern rollback fix
+
+GitHub Actions run `49169462543` passed all four jobs:
+- Windows full regression: 3,787 passed.
+- Ubuntu full regression: 3,786 passed, 1 skipped.
+- Ubuntu synthetic safety: 233 passed.
+- Windows synthetic safety: 233 passed.
+
+Current branch source confirms _restore_cell writes Interior.Color, then Interior.PatternColor, then Interior.Pattern last. The regression test asserting this COM property order is present.
+
+Next PC step: fast-forward to current branch HEAD, run focused adapter tests, then one native five-adapter diagnostic in a fresh timestamped output folder. Confirm rollback no longer changes Interior.Pattern from -4142 to 1 in the three previously affected cells. If first rollback succeeds, allow remaining rollback cases to run. Preserve all outputs; production Restore/Apply remains closed.
