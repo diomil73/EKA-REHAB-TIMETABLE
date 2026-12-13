@@ -213,3 +213,31 @@ Exact-head CI verification:
 Το επόμενο session ανοίγει αυτό το αρχείο, `DIOMIL_NEXT_SESSION_HANDOVER.md` και `DIOMIL_DEMO_ACCEPTANCE_TRACKER_20261206.md`. Επιβεβαιώνει το live branch HEAD από GitHub πριν από οποιαδήποτε ενέργεια. Συνεχίζει από το P0 native coordinator probe, όχι από παλιότερα XML/V5 scans ή ήδη GREEN sheet tests.
 
 Ο operator δεν χρειάζεται να δώσει έγκριση ανά βήμα. Ερωτάται μόνο για πραγματική επιχειρησιακή απόφαση ή για το ακριβές native αποτέλεσμα που δεν μπορεί να παραχθεί από το GitHub.
+
+
+## 2026-12-13 — native five-sheet coordinator rollback GREEN
+
+Operator executed the already-existing `Python/tools/diagnose_daily_restore_transaction_native.py` on Windows Excel COM after the documented P0 sync. Operator-reported exact aggregate output:
+
+```
+DAILY_RESTORE_TRANSACTION_NATIVE=GREEN
+FAILURE_POINTS_TESTED=5
+ALL_FIVE_SHEETS_ROLLED_BACK_AND_REOPEN_VERIFIED=YES
+EXISTING_WORKBOOKS_OPENED=NO
+MACROS_ENABLED=NO
+PRODUCTION_RESTORE_INVOKED=NO
+DAILY_RESTORE_TRANSACTION_NATIVE_EXIT_CODE=0
+```
+
+Output directory:
+`Excel/previews/DIOMIL_RESTORE_TRANSACTION_NATIVE_20261213_131032`
+
+This closes the **native coordinator COM fault-injection probe**: each of the five synthetic sheet adapters was made to fail after its owned fixture write, and all five fixture workbooks were rolled back, saved, closed, reopened read-only, and verified. No existing workbook was opened; macros were disabled; production Restore was not invoked.
+
+Scope boundary remains strict: the diagnostic uses generic fictional A2:B3 owned regions. It does **not** exercise the five production-specific sheet adapters, actual sheet schemas/owned regions, the production preview import, or the VBA bridge. It does not authorize removal of the fail-closed `vbObjectError + 2912` guard and does not constitute D01.1 or operational Restore acceptance.
+
+**P0 is complete. Next engineering gate is P1:** design and implement production-specific adapters from the existing per-sheet writer/schema evidence; preflight all five before any write; snapshot owned cells and relevant non-cell state; commit only exact accepted owned regions; verify commit and rollback independently. Preserve the VBA guard until the full production-adapter chain has its own synthetic and native acceptance.
+
+The branch HEAD immediately before this documentation update was verified from the live GitHub branch ref as `284dc84cde76a1156b654dc37a92fa96c0054b99`. Exact-head GitHub Actions run `49101403884` completed **4/4 SUCCESS** (Windows and Ubuntu full regression, plus both synthetic safety jobs). This CI result is separate from the operator's native Excel COM result.
+
+The earlier header reference to `8a07526324689bc86a9c3d40065c4a34253165da` is a historical checkpoint, not the live branch tip at the time of this native execution. Official acceptance remains **8/72**; privacy acceptance and operational acceptance remain **NO**.
