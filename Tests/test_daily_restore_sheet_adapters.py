@@ -808,3 +808,51 @@ def test_cell_snapshot_match_uses_resolved_font_color_not_excel_palette_alias(mo
         classmethod(lambda cls, cell: palette_only_current),
     )
     assert not TherapistDailyRestoreAdapter._cell_matches(object(), palette_only_snapshot)
+
+
+def test_restore_cell_sets_interior_pattern_after_colors_to_preserve_no_fill():
+    from types import SimpleNamespace
+    from rehab_excel.daily_restore_sheet_adapters import (
+        CellVisualSnapshot,
+        TherapistDailyRestoreAdapter,
+    )
+
+    writes = []
+
+    class RecordingObject:
+        def __init__(self, prefix):
+            object.__setattr__(self, "_prefix", prefix)
+
+        def __setattr__(self, name, value):
+            if name != "_prefix":
+                writes.append((self._prefix, name, value))
+            object.__setattr__(self, name, value)
+
+    class RecordingCell(RecordingObject):
+        def __init__(self):
+            super().__init__("cell")
+            object.__setattr__(self, "Font", RecordingObject("font"))
+            object.__setattr__(self, "Interior", RecordingObject("interior"))
+
+    snapshot = CellVisualSnapshot(
+        formula=None, has_formula=False, value=None,
+        number_format="General", wrap_text=False,
+        horizontal_alignment=1, vertical_alignment=-4107, orientation=0,
+        shrink_to_fit=False, indent_level=0, reading_order=0,
+        locked=True, formula_hidden=False, font_name="Aptos Narrow",
+        font_size=11, font_bold=False, font_underline=-4142,
+        font_strikethrough=False, font_italic=False,
+        font_color=0, font_color_index=1,
+        interior_pattern=-4142, interior_color=16777215,
+        interior_pattern_color=0, borders=(), character_fonts=(),
+    )
+    cell = RecordingCell()
+
+    TherapistDailyRestoreAdapter._restore_cell(cell, snapshot)
+
+    interior_writes = [entry for entry in writes if entry[0] == "interior"]
+    assert interior_writes == [
+        ("interior", "Color", 16777215),
+        ("interior", "PatternColor", 0),
+        ("interior", "Pattern", -4142),
+    ]
