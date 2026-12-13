@@ -851,3 +851,20 @@ The import-corrected test commit `fb264fdd2f3a60e0b5170041e45436165bc5225d` comp
 - Windows synthetic safety: 233 passed.
 
 All four jobs completed successfully. This confirms the test import correction and the dynamic bulk-control row contract pass CI. Native five-adapter acceptance is still pending the next PC run. Preserve all prior synthetic output folders; use a new timestamped folder. Production Restore/Apply remains closed.
+
+
+## 2026-12-13 — Rollback preflight macro-security transition
+
+Latest PC native run passed 44 focused tests, all five success-path adapter preflights, the five-adapter success transaction, and read-only success reopen. It then stopped at the first rollback pair (`DAILY_REPLACEMENT_FACTS`) because `DailyChangeLedgerSchemaVersion` was unreadable.
+
+Root cause confirmed from native diagnostic control flow: success reopen correctly sets `excel.AutomationSecurity = 3` because that workbook is opened read-only for verification. The subsequent rollback-fixture loop opened fresh synthetic target/preview workbooks without restoring macro security to 1. The ledger adapter's preflight reads the embedded schema marker by calling the workbook VBA function, so the first rollback preflight could not execute it. This is diagnostic fixture setup, not a production adapter or schema-marker defect.
+
+Correction: explicitly restore `excel.AutomationSecurity = 1` after the read-only success reopen and before entering the disposable synthetic rollback loop. The rollback workbooks are the only workbooks opened with macros enabled in this phase; later rollback reopen checks continue to set security to 3 and restore it to 1 after verification.
+
+Added regression test asserting the security transition occurs after the read-only reopen security setting and before the rollback loop.
+
+Commits:
+- Diagnostic correction: `fe9dec211b129c5bb7d6cc235f45e6713c185b92`.
+- Regression test: `cbe9c52d85dda910751241b7787d3844b776f062`.
+
+CI must be GREEN on Windows and Ubuntu before the next PC native run. Keep every prior synthetic output. Native five-adapter acceptance remains pending; production Restore/Apply remains closed.
