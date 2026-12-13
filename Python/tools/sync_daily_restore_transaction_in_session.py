@@ -104,6 +104,17 @@ def _path_key(value: str | Path) -> str:
     return str(Path(str(value)).resolve()).casefold()
 
 
+def validate_excel_instance(application, expected_hwnd: int) -> None:
+    try:
+        actual_hwnd = int(application.Hwnd)
+    except Exception as exc:
+        raise InSessionRestoreBridgeError(f"Could not read Excel instance HWND: {exc}") from exc
+    if actual_hwnd != int(expected_hwnd):
+        raise InSessionRestoreBridgeError(
+            f"Attached to the wrong Excel instance: expected HWND {expected_hwnd}, got {actual_hwnd}"
+        )
+
+
 def find_open_workbook(application, path: str | Path):
     wanted = _path_key(path)
     matches = []
@@ -153,6 +164,7 @@ def run_in_session_restore(
     target_path: str | Path,
     preview_path: str | Path,
     manifest_path: str | Path,
+    excel_hwnd: int,
     response_path: str | Path | None = None,
 ) -> dict[str, Any]:
     manifest = load_transaction_manifest(manifest_path)
@@ -170,6 +182,7 @@ def run_in_session_restore(
             "Could not attach to the already-running Excel application; no workbook was opened"
         ) from exc
 
+    validate_excel_instance(application, excel_hwnd)
     target_workbook = find_open_workbook(application, target_path)
     preview_workbook = find_open_workbook(application, preview_path)
     if target_workbook is preview_workbook:
@@ -236,6 +249,7 @@ def main() -> int:
     parser.add_argument("--target", required=True, type=Path)
     parser.add_argument("--preview", required=True, type=Path)
     parser.add_argument("--manifest", required=True, type=Path)
+    parser.add_argument("--excel-hwnd", required=True, type=int)
     parser.add_argument("--response", type=Path)
     args = parser.parse_args()
 
@@ -244,6 +258,7 @@ def main() -> int:
             target_path=args.target,
             preview_path=args.preview,
             manifest_path=args.manifest,
+            excel_hwnd=args.excel_hwnd,
             response_path=args.response,
         )
     except Exception as exc:
