@@ -118,3 +118,28 @@ Until the operator's native result is received:
 - Operational acceptance: NO.
 
 Do not repeat the already-green standalone ledger schema/marker probes, daily restore transaction isolated probe, or previous five-sheet component tests unless the new integrated native result identifies a specific regression.
+
+
+## 2026-12-13 — First native run stopped in preflight setup
+
+Operator ran the integrated diagnostic and preserved output at:
+`Excel/previews/DIOMIL_RESTORE_PRODUCTION_ADAPTERS_NATIVE_20261213_153016`
+
+Observed:
+- `LEDGER_SOURCE_MATCH=YES`
+- 798 expected/actual source lines.
+- Expected and actual SHA256 match: `30e55a1e52a60974dad64f89b30404aebb2209cbca657481d45bad5ba9276aa3`
+- Diagnostic stopped with `NameError: name 'Path' is not defined`, exit code 2.
+- A synthetic workbook VBA renderer also displayed `Permission denied` from `RefreshDailyChangeLedgerView`; this is an independent issue and remains under investigation. The VBA renderer currently catches the error and displays only `Err.Description`, so the failing statement/stage is not yet identified.
+
+Corrective commit:
+`5cc4394f2b1b8f877543599e83cba3bce283a1fe`
+- Added the missing `from pathlib import Path` import to `daily_restore_sheet_adapters.py`.
+- Added a regression test for the imported dependency.
+- Exact-head CI run `49116202002`: all 4 jobs green.
+  - Ubuntu synthetic safety: 233 passed.
+  - Ubuntu complete regression: 3,759 passed, 1 skipped.
+  - Windows synthetic safety: 233 passed.
+  - Windows complete regression: 3,760 passed.
+
+Important: the NameError is fixed in source and CI. The Permission denied renderer dialog is NOT yet explained or accepted. Do not treat the first native run as a Restore test pass. Before rerunning the full integrated native diagnostic, inspect the saved synthetic workbook `FICTIONAL_RESTORE_TEMPLATE.xlsm` from the preserved output folder (if available) to diagnose the renderer state. No production workbook or real patient data was used. Restore gate remains closed.
