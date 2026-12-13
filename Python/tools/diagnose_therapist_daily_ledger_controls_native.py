@@ -22,6 +22,11 @@ from rehab_excel.daily_change_ledger_in_place_vba import (  # noqa: E402
     MODULE_NAME,
     VBA_CODE,
 )
+from rehab_excel.daily_restore_in_session_vba import (  # noqa: E402
+    build_in_session_modern_ledger_vba,
+)
+
+EFFECTIVE_VBA_CODE = build_in_session_modern_ledger_vba(VBA_CODE)
 
 
 def _new_output(path: Path) -> Path:
@@ -134,9 +139,9 @@ def _add_module(workbook) -> None:
         raise RuntimeError("Synthetic VBA project is protected")
     component = workbook.VBProject.VBComponents.Add(1)
     component.Name = MODULE_NAME
-    component.CodeModule.AddFromString(VBA_CODE)
+    component.CodeModule.AddFromString(EFFECTIVE_VBA_CODE)
     actual = str(component.CodeModule.Lines(1, int(component.CodeModule.CountOfLines)))
-    comparison = _compare_vba_source(VBA_CODE, actual)
+    comparison = _compare_vba_source(EFFECTIVE_VBA_CODE, actual)
     print(f"LEDGER_SOURCE_MATCH={'YES' if comparison['matches'] else 'NO'}")
     print(f"LEDGER_EXPECTED_LINES={len(comparison['expected_lines'])}")
     print(f"LEDGER_ACTUAL_LINES={len(comparison['actual_lines'])}")
