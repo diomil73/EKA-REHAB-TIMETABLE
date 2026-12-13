@@ -1826,3 +1826,21 @@ Exact-head CI run `49116202002` passed all four jobs:
 The same native run displayed a separate Excel VBA dialog from `RefreshDailyChangeLedgerView`: `Permission denied`. The current VBA renderer catches the error and displays only its description, not the failing line/stage. This is not yet explained and is NOT accepted as GREEN. The preserved output folder is `Excel/previews/DIOMIL_RESTORE_PRODUCTION_ADAPTERS_NATIVE_20261213_153016`; the synthetic workbook `FICTIONAL_RESTORE_TEMPLATE.xlsm` should be inspected before rerunning the integrated native test. The complete details are in `Documentation/DIOMIL_RESTORE_FIVE_ADAPTER_NATIVE_GATE_20261213.md`.
 
 No production workbook or patient data was used. Restore gate remains closed. Do not repeat the already-passed source-marker/ledger-schema test; diagnose only the integrated fixture's renderer Permission denied, then rerun the integrated native acceptance once the cause is resolved.
+
+
+## 2026-12-13 — Uploaded native template inspected; renderer diagnosis instrumented
+
+The operator uploaded `FICTIONAL_RESTORE_TEMPLATE.xlsm` from the first native run (63,742 bytes; SHA256 `0720ffdf63d3542c8243798be27a387f5ae88287cfe6784ba07a50371c8d111d`). It is a valid synthetic XLSM with the six expected sheets and embedded VBA. The sheets are unprotected; facts and ledger are VeryHidden. The active replacement data and panel controls are present. The panel was successfully rendered at rows 21–25, proving the first `RefreshDailyChangeLedgerView` call in `_create_template` completed. The Permission denied is therefore not demonstrated to originate in that first render; the next renderer call is in `_create_preview`, when the copied template is refreshed after status changes.
+
+The uploaded template also exposed a separate fixture bug: MASTER_SCHEDULE formulas were assigned before the local PATIENT_PLANNER sheet existed, so Excel stored them as missing external-workbook references (`=[1]PATIENT_PLANNER!D2`, `xlPathMissing`, `refreshError=1`). The fixture builder now creates/populates PATIENT_PLANNER before assigning master formulas.
+
+The disposable native diagnostic now instruments only its synthetic VBA copy of `RefreshDailyChangeLedgerView`: it captures the renderer stage and original VBA error number/description and raises a COM-visible error rather than showing the generic modal dialog. Production VBA source and Restore gate are unchanged.
+
+Commits:
+- Path import fix: `5cc4394f2b1b8f877543599e83cba3bce283a1fe`.
+- Instrumentation and local planner formula-order fix: `c3660abac1ce5c5750a09509d0d751c63d6a1b98`.
+- Instrumentation contract test correction: `84001cc3c85cb0c4ff11282a713e9442b18d7735`.
+
+The exact-head CI run `49117114332` had Ubuntu synthetic safety 233 passed, Windows synthetic safety 233 passed, and Ubuntu full regression 3,761 passed / 1 skipped. Windows full regression was still running when this note was prepared. Verify the run before describing CI as fully GREEN.
+
+The previous output folder remains `Excel/previews/DIOMIL_RESTORE_PRODUCTION_ADAPTERS_NATIVE_20261213_153016`. If `FICTIONAL_RESTORE_PREVIEW_TEMPLATE.xlsm` still exists there, inspect it as it is the post-second-render artifact. Otherwise, after the exact-head CI is GREEN, rerun the documented integrated native test once with the instrumented diagnostic to obtain the precise renderer failure stage. Do not rerun the old diagnostic or repeat the standalone ledger schema test. Restore gate remains CLOSED.
