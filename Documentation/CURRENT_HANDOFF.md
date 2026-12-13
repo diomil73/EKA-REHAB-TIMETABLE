@@ -3795,3 +3795,8 @@ Latest native output: `DIOMIL_RESTORE_PRODUCTION_ADAPTERS_NATIVE_20261213_172836
 ### 2026-12-13 — Per-adapter preflight CI completed
 
 Workflow run 49128038702: 4/4 success. Windows full suite 3,773 passed; Ubuntu full suite 3,772 passed, 1 skipped; Windows and Ubuntu synthetic safety 233 passed each. Native Excel test remains pending. Next: guarded PC sync, focused tests, one native run to identify the failing adapter. Production Restore/Apply stays closed.
+
+
+### DAILY_STATISTICS native preflight tracing CI result
+
+Exact HEAD `b2bd4ae0b5ca7665ac0020561f229f3e3ba4369c`, workflow `49128679881`: 4/4 green. Windows regression 3,774 passed; Ubuntu 3,773 passed, 1 skipped; synthetic safety 233 each platform. Next PC run should collect `NATIVE_PREFLIGHT_FAILURE_OPERATION` within DAILY_STATISTICS. Native acceptance pending; production Restore/Apply closed.
