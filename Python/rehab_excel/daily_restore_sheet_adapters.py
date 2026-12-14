@@ -1340,16 +1340,19 @@ class TherapistDailyRestoreAdapter:
                 if bold is not None:
                     font.Bold = bold
 
-    @classmethod
-    def _cell_matches(cls, cell, snapshot: CellVisualSnapshot) -> bool:
-        current = cls._snapshot_cell(cell)
+    @staticmethod
+    def _snapshots_match(current: CellVisualSnapshot, snapshot: CellVisualSnapshot) -> bool:
         # Excel's Font.Color is the resolved visual RGB/OLE color. Font.ColorIndex
         # is only a palette/automatic alias and can normalize to a different index
-        # after restoring the same explicit Font.Color. Do not report a rollback
-        # mismatch when the actual rendered color is identical.
+        # after restoring the same explicit Font.Color. The same rule must apply
+        # to both individual patch cells and the full ledger panel snapshots.
         if snapshot.font_color is not None and current.font_color == snapshot.font_color:
             current = replace(current, font_color_index=snapshot.font_color_index)
         return current == snapshot
+
+    @classmethod
+    def _cell_matches(cls, cell, snapshot: CellVisualSnapshot) -> bool:
+        return cls._snapshots_match(cls._snapshot_cell(cell), snapshot)
 
     @staticmethod
     def _shape_signature(sheet) -> tuple[tuple[object, ...], ...]:
@@ -1750,8 +1753,23 @@ class TherapistDailyRestoreAdapter:
         current_panel = self._snapshot_panel()
         if current_panel.panel_start != snapshot.panel.panel_start or current_panel.panel_end != snapshot.panel.panel_end:
             raise RestoreAdapterPreflightError("THERAPIST_DAILY panel anchor/extent rollback mismatch")
-        if current_panel.panel_cells != snapshot.panel.panel_cells:
-            raise RestoreAdapterPreflightError("THERAPIST_DAILY panel cells rollback mismatch")
+        if len(current_panel.panel_cells) != len(snapshot.panel.panel_cells):
+            raise RestoreAdapterPreflightError(
+                "THERAPIST_DAILY panel cell count rollback mismatch: "
+                f"expected={len(snapshot.panel.panel_cells)}, actual={len(current_panel.panel_cells)}"
+            )
+        for (row, column, current_cell), (expected_row, expected_column, expected_cell) in zip(
+            current_panel.panel_cells, snapshot.panel.panel_cells
+        ):
+            if (row, column) != (expected_row, expected_column):
+                raise RestoreAdapterPreflightError(
+                    "THERAPIST_DAILY panel cell coordinate rollback mismatch: "
+                    f"expected=({expected_row},{expected_column}), actual=({row},{column})"
+                )
+            if not self._snapshots_match(current_cell, expected_cell):
+                raise RestoreAdapterPreflightError(
+                    f"THERAPIST_DAILY panel cells rollback mismatch at row {row}, column {column}"
+                )
         if current_panel.column_widths != snapshot.panel.column_widths:
             raise RestoreAdapterPreflightError("THERAPIST_DAILY panel column widths rollback mismatch")
         if current_panel.shapes != snapshot.panel.shapes:
