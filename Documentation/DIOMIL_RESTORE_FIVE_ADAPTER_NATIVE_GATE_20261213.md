@@ -1002,3 +1002,26 @@ Commits:
 - `368423fb9057e54b8524ebdf1830171419a26de8` — targeted regression test.
 
 Do not infer that all five rollbacks passed: only first transaction rollback verified; read-only reopen and remaining four cases are still pending. Confirm GitHub CI before next native test. Preserve all prior synthetic outputs; production Restore/Apply stays closed.
+
+
+## 2026-12-14 — FIVE-ADAPTER SYNTHETIC NATIVE ACCEPTANCE GREEN (operator PC evidence)
+
+The operator completed the exact guarded native diagnostic on Windows Excel with `NATIVE_EXIT_CODE=0` and `FIVE_ADAPTER_NATIVE_ACCEPTANCE=GREEN`.
+
+Preserved evidence folder (operator PC, not in GitHub):
+`Excel/previews/DIOMIL_RESTORE_ROW_CONTROL_NATIVE_20261214_232358_368`
+
+Evidence markers from complete operator log:
+- `GIT_SYNC=GREEN`, `LEDGER_SOURCE_MATCH=YES`, `LEDGER_EXPECTED_LINES=820`, `LEDGER_ACTUAL_LINES=820`, expected/actual SHA-256 `a06cdda8bdd950557b80925929d8c446f633944936b8b7322db4afbb7b52f6f7`.
+- `NATIVE_STAGE=execute_five_adapter_success_transaction` completed and the success workbook was reopened read-only.
+- Each of five adapter preflights completed for each case.
+- `ROLLBACK_DAILY_REPLACEMENT_FACTS=GREEN`.
+- `ROLLBACK_DAILY_CHANGE_LEDGER=GREEN`.
+- `ROLLBACK_THERAPIST_DAILY=GREEN`.
+- `ROLLBACK_MASTER_SCHEDULE=GREEN`.
+- `ROLLBACK_DAILY_STATISTICS=GREEN`.
+- `DAILY_RESTORE_PRODUCTION_ADAPTERS_NATIVE=GREEN`.
+- `SUCCESS_CASE=YES`, `FAILURE_POINTS_TESTED=5`, `ALL_FIVE_PRODUCTION_ADAPTERS_ROLLBACK_AND_REOPEN_VERIFIED=YES`.
+- `PREVIEW_WORKBOOKS_UNCHANGED=YES`, `EXISTING_WORKBOOKS_OPENED=NO`, `REAL_PATIENT_DATA_USED=NO`, `PRODUCTION_RESTORE_OR_APPLY_INVOKED=NO`, `VBA_RESTORE_GATE_REMAINS_CLOSED=YES`.
+
+Scope: this **closes the synthetic five-adapter native transaction/rollback-and-reopen acceptance gate**. It does NOT approve clinical/real-data workflows, operator demo acceptance, production Restore/Apply or the VBA Restore gate. Keep all synthetic evidence and frozen/private XLSM unchanged. DO NOT rerun the accepted native diagnostic without a material code change/explicit new acceptance need. The next work should prioritize the incomplete operational demo and the separate documented gating issues, not more synthetic Restore repeats.
