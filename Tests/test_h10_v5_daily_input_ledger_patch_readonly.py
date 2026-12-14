@@ -66,3 +66,46 @@ def test_installer_patch_requires_unmodified_markers_and_refuses_incomplete_sour
 
     with pytest.raises(RuntimeError, match="preflight marker"):
         patch_daily_input_for_ledger("Option Explicit\nPublic Sub NotTheExpectedModule()\nEnd Sub")
+
+
+def test_v5_daily_input_marker_classifier_tracks_exact_canonical_installer_source():
+    markers = diagnostic._installer_marker_literals()
+    assert len(markers) == 12
+    old_source = "\n".join(
+        markers[key] for key in (
+            "old_preflight", "old_apply", "rollback_marker",
+            "error_marker", "base_refresh_marker",
+        )
+    )
+    old_status = diagnostic.classify_installer_markers(old_source)
+    assert old_status == {
+        "PREFLIGHT": "OLD",
+        "APPLY": "OLD",
+        "ROLLBACK_FILTER": "OLD",
+        "ROLLBACK_RECOVERY": "OLD",
+        "REFRESH": "OLD",
+    }
+    new_source = "\n".join(
+        markers[key] for key in (
+            "new_preflight", "new_apply", "rollback_replacement",
+            "error_replacement", "normalized_refresh_replacement",
+        )
+    )
+    assert diagnostic.classify_installer_markers(new_source) == {
+        stage: "PATCHED" for stage in old_status
+    }
+    assert diagnostic.classify_installer_markers("Option Explicit") == {
+        stage: "ABSENT" for stage in old_status
+    }
+    mixed_source = old_source + "\n" + new_source
+    assert diagnostic.classify_installer_markers(mixed_source) == {
+        stage: "BOTH" for stage in old_status
+    }
+
+
+def test_v5_daily_input_diagnostic_reports_marker_states_without_vba_text():
+    source = inspect.getsource(diagnostic.inspect_candidate)
+    assert "classify_installer_markers(source)" in source
+    assert 'print("DAILY_INPUT_MARKER_" + stage + "=" + state)' in source
+    assert "print(source)" not in source
+    assert "print(patched)" not in source
