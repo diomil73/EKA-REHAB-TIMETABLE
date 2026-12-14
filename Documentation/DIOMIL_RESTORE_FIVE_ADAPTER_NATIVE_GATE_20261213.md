@@ -988,3 +988,17 @@ Commits:
 - `cbac2ad6dbee38ab9df8b6c4af7927afe9accfd4` — regression.
 
 CI for the new regression commit must be verified before another PC native run. The first injected rollback case remains unaccepted until native validation. Preserve all synthetic outputs; production Restore/Apply stays closed.
+
+
+## 2026-12-14 — First rollback verified; reopened row-control diagnostic hardcoded line
+
+Native run preserved at `Excel/previews/DIOMIL_RESTORE_PANEL_FIX_NATIVE_20261214_231759_723`.
+Focused unit tests: 49 passed. Five-adapter success transaction and read-only success reopen passed. The first fault-injected rollback `ROLLBACK_DAILY_REPLACEMENT_FACTS` passed transaction rollback verification and advanced to `reopen_rollback_DAILY_REPLACEMENT_FACTS_readonly`. The read-only reopen failed only at `Reopened THERAPIST_DAILY row Restore control position mismatch`; the later rollback cases have not yet been executed.
+
+Source audit revealed a deterministic stale diagnostic assumption, not proven production-renderer corruption: `_assert_state` already validates the row's ledger `DisplayRow`, the panel content, and the bulk controls relative to `DisplayRow`, but checked `ekaLedger_Restore_2` and `ekaLedger_Select_2` against a hardcoded row 17. This contradicts the dynamic panel anchor `DisplayRow` and previous observed panel positions. Corrected both row-control assertions to require `TopLeftCell.Row == display_row`, with expected/actual row and control address in mismatch diagnostics.
+
+Commits:
+- `2654afb90e3415202b30dae65f6818f12090a098` — diagnostic correction.
+- `368423fb9057e54b8524ebdf1830171419a26de8` — targeted regression test.
+
+Do not infer that all five rollbacks passed: only first transaction rollback verified; read-only reopen and remaining four cases are still pending. Confirm GitHub CI before next native test. Preserve all prior synthetic outputs; production Restore/Apply stays closed.
