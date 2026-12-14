@@ -3974,3 +3974,12 @@ Read-only comparison of `DIOMIL_RESTORE_BORDER_FIX_NATIVE_20261214_002902_332` b
 The panel verification previously compared raw CellVisualSnapshot tuples, unlike the already-safe patch-cell comparison which normalizes a palette index only when resolved Font.Color matches. Shared the strict `_snapshots_match` rule and applied it per panel cell, with exact cell coordinate reporting. Any real visual or content mismatch remains a hard failure. Behavioral regression added.
 
 Code commit `e1331370529d8dbe439d2031e6ad80067fc40516`; test `cbac2ad6dbee38ab9df8b6c4af7927afe9accfd4`. Check CI before next native test. Rollback acceptance still pending. Preserve all outputs, do not enable production Restore/Apply.
+
+
+## Latest 2026-12-14 checkpoint — First rollback verified, reopened control-row diagnostic fixed
+
+Native output `Excel/previews/DIOMIL_RESTORE_PANEL_FIX_NATIVE_20261214_231759_723` preserved. Focused Python tests 49 passed. Five-adapter success transaction and reopen passed. First injected rollback `ROLLBACK_DAILY_REPLACEMENT_FACTS` now passed in-transaction rollback verification for the first time, but the read-only reopened target failed `Reopened THERAPIST_DAILY row Restore control position mismatch`.
+
+Audited `Python/tools/diagnose_daily_restore_production_adapters_native.py`: row Restore and checkbox control assertions used stale hardcoded row 17 despite dynamic ledger DisplayRow and correctly dynamic bulk button checks. Changed both assertions to compare TopLeftCell.Row to `display_row`, reporting expected/actual row and control address on failure. Commits `2654afb90e3415202b30dae65f6818f12090a098` code; `368423fb9057e54b8524ebdf1830171419a26de8` test.
+
+Next: confirm CI for this change, then run focused unit tests and the five-adapter native synthetic diagnostic once. The first rollback read-only reopen and remaining four rollbacks remain unaccepted; do not claim full native green. Preserve all outputs, real patient data never opened, production Restore/Apply stays closed.
