@@ -6,7 +6,6 @@ This does not install modules or approve a final demo workbook.
 from __future__ import annotations
 
 import argparse
-import hashlib
 from pathlib import Path
 import sys
 
@@ -23,14 +22,6 @@ from rehab_excel.daily_change_ledger_in_place_vba import (
 from tools.inspect_patient_program_vba_readback import canonical_source
 
 DAILY_INPUT_MODULE = "modDailyInputAction"
-
-
-def _file_sha256(path: Path) -> str:
-    digest = hashlib.sha256()
-    with path.open("rb") as stream:
-        for chunk in iter(lambda: stream.read(1024 * 1024), b""):
-            digest.update(chunk)
-    return digest.hexdigest()
 
 
 def inspect_candidate(path_input: Path) -> int:
@@ -56,7 +47,6 @@ def inspect_candidate(path_input: Path) -> int:
 
     excel = None
     workbook = None
-    before = _file_sha256(path)
     try:
         excel = win32com.client.DispatchEx("Excel.Application")
         excel.Visible = False
@@ -132,8 +122,6 @@ def inspect_candidate(path_input: Path) -> int:
                 excel.Quit()
             except Exception:
                 pass
-        # A separate read-only file-hash verification is intentionally not
-        # logged with patient/workbook paths.
 
 
 def main(argv: list[str] | None = None) -> int:
