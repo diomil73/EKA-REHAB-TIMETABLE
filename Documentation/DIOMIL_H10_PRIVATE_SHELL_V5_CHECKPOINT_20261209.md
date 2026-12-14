@@ -211,3 +211,14 @@ Operator's preserved read-only output reported `GIT_SYNC=GREEN`, `WORKBOOK_OPEN_
 **Important source audit:** the newly introduced classifier had a real line-ending bug: `classify_installer_markers` was replacing escaped backslash sequences rather than actual carriage return/line feed characters. Unlike the production `patch_daily_input_for_ledger` (which already normalizes actual CRLF/CR correctly), the classifier could falsely show `ABSENT` for all five exact marker snippets when VBA text came from Excel with CRLF line endings. Therefore **do not treat five ABSENT statuses as definitive evidence of a fundamentally different implementation**. Patchability `NO` is still the actual result of the production in-memory patcher and remains a real blocker.
 
 Fixed only the classifier's line-ending normalization to actual `\r\n`/`\r` with source commit `bb5b45220b506569f9f5422db18c7203eef39289`; tests for LF, CRLF and CR source inputs added in `d8d97920e11683cee09d527764eb5c375c6d4b9d`. Check CI before asking the operator for ONE macro-disabled, read-only rerun. No installer invoked, no production workbook touched, no candidate created, V5 unchanged. If rerun still shows all ABSENT, the next safe distinction is normalized procedure-level/marker-family classification rather than guessing a patch.
+
+
+### 2026-12-14 — CRLF classifier correction CI 4/4 GREEN
+
+For test commit `d8d97920e11683cee09d527764eb5c375c6d4b9d`, GitHub Actions run `49401134489` finished all four jobs SUCCESS:
+- Windows full regression: 3,801 passed.
+- Ubuntu full regression: 3,800 passed, 1 skipped.
+- Windows synthetic safety: 233 passed.
+- Ubuntu synthetic safety: 233 passed.
+
+The revised read-only classifier correctly normalizes actual LF, CRLF and CR source endings in synthetic tests. This is **NOT** a pass for the private V5 patchability gate. Next bounded PC action is a one-time macro-disabled/read-only classifier of V5 against the corrected source, with the five stage statuses returned. Preserve V5 and do not install VBA.
