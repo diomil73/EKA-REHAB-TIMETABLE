@@ -262,3 +262,14 @@ Initial builder test commit `72206aa5e9c3792fade3bcfb31af89dd9ff0f8b0` passed Gi
 Added post-save `assert_clean_native_demo_shell(output)` on newly persisted candidate before read-only VBA reopen, and precise tracking of exclusive output creation even if the copy fails midstream. Code `2c7872ac5300d663879925e96a11003fe01f43df`; tests `2aa2bd35c2cb794c0e4015e68ff52eacd482ea6e`. CI for this final safety enhancement must be checked before invoking it on PC. No existing private workbook or source patient data has been opened/changed by ChatGPT and no private candidate has been built yet.
 
 Strict scope: only synthetic CI and code review of the new isolated-copy tool. Native VBA readback and UI smoke, full workbook metadata/drawing validation, patient-data privacy, clinical and operational approval remain PENDING.
+
+
+### Candidate builder final source CI GREEN (2026-12-14)
+
+Safety-hardened builder test commit `2aa2bd35c2cb794c0e4015e68ff52eacd482ea6e` passed GitHub Actions `49402808992`, four of four jobs SUCCESS:
+- Windows full regression: 3,807 passed.
+- Ubuntu full regression: 3,806 passed, 1 skipped.
+- Windows synthetic safety: 233 passed.
+- Ubuntu synthetic safety: 233 passed.
+
+The builder is now **source/CI validated**, but NOT native Excel validated and no private candidate has yet been created. The next optional PC action is a single guarded exclusive-output attempt in `%USERPROFILE%\Documents\DIOMIL_PRIVATE`, with SHA-pinned V5 and no production workbook opens or Restore/Apply macro calls. Any SAFETY STOP preserves the output and requires forensic inspection before retry. Passing this build would establish only a new ledger-module-updated private candidate plus exact VBA readback and empty-shell preflight, not a fully functioning demo or privacy/operational acceptance.
