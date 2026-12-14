@@ -170,3 +170,12 @@ GitHub Actions run `49398372775` triggered by test commit `1ba55dd9bf948947e532a
 - Ubuntu synthetic safety: 233 passed.
 
 This establishes **source/CI correctness of the adjusted comparison and its test**, not VBA identity of the preserved private V5, which remains MISMATCH/NOT APPROVED. Next engineering prerequisite before constructing any new private shell copy: audit `modDailyInputAction` patch markers and ancillary component compatibility for the canonical modern A:L installer.
+
+
+### 2026-12-14 — V5 modDailyInputAction installer compatibility preflight prepared
+
+A code-only audit of canonical `install_daily_change_ledger` confirmed that it modifies both `modDailyChangeLedger` and `modDailyInputAction`, with `patch_daily_input_for_ledger` requiring exact unmodified preflight, apply, rollback and refresh markers. The current V5 has **not** been proven compatible with these markers; a source-line count or A:L ledger headers is not sufficient.
+
+Added safe read-only operator diagnostic `Python/tools/diagnose_h10_v5_daily_input_ledger_patch_readonly.py`, tested in `Tests/test_h10_v5_daily_input_ledger_patch_readonly.py`. It opens only an explicit private XLSM outside the repo in a fresh native Excel instance, with macros disabled BEFORE open and `ReadOnly=True`. It checks exact modern A:L header cells/VeryHidden, fetches only the `modDailyInputAction` standard VBA module, runs the production patch transformation strictly **in memory**, confirms a nonidentity patch, never installs, saves, runs macros, logs the source, or outputs private data. Any missing marker is a fail-closed `MISMATCH`; native COM problems are `SAFETY_STOP`.
+
+Commits `ac76ac59455b4a37eee2e45c49aaf2ac72775b03` and `55d68063dc9b7784520a891aa5955ab5f221edd7` (diagnostic source); `81649d911361819baefa9f9ddae36fa1f16adf7c` (focused tests). CI verification pending. **No new private shell copy exists and V5 remains preserved/not approved.** After CI green, operator may run the single read-only compatibility check on V5, then decide whether a new disposable private copy with fully verified module dependencies can safely be built. There is NO permission to alter V5 itself, any production workbook, or the real-data workflow.
