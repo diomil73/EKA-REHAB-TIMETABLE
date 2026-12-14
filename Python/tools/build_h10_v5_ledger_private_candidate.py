@@ -182,9 +182,10 @@ def build_candidate(source_input: Path, output_input: Path, expected_source_sha2
             raise RuntimeError("Restore guard fail-closed error missing")
 
         # Exclusive output creation guarantees no candidate can be overwritten.
-        with output.open("xb") as destination, source.open("rb") as origin:
-            shutil.copyfileobj(origin, destination)
-        created = True
+        with output.open("xb") as destination:
+            created = True
+            with source.open("rb") as origin:
+                shutil.copyfileobj(origin, destination)
         if _file_sha256(source) != expected_source_sha256.lower():
             raise RuntimeError("Source changed during copy")
         candidate = excel.Workbooks.Open(str(output), UpdateLinks=0, ReadOnly=False)
@@ -205,6 +206,9 @@ def build_candidate(source_input: Path, output_input: Path, expected_source_sha2
         candidate.Save()
         candidate.Close(SaveChanges=False)
         candidate = None
+        # Independently re-run the existing no-patient-data / empty-shell
+        # structural preflight on the newly persisted private candidate.
+        assert_clean_native_demo_shell(output)
 
         reopened = excel.Workbooks.Open(str(output), UpdateLinks=0, ReadOnly=True)
         if not bool(reopened.ReadOnly):
