@@ -3983,3 +3983,10 @@ Native output `Excel/previews/DIOMIL_RESTORE_PANEL_FIX_NATIVE_20261214_231759_72
 Audited `Python/tools/diagnose_daily_restore_production_adapters_native.py`: row Restore and checkbox control assertions used stale hardcoded row 17 despite dynamic ledger DisplayRow and correctly dynamic bulk button checks. Changed both assertions to compare TopLeftCell.Row to `display_row`, reporting expected/actual row and control address on failure. Commits `2654afb90e3415202b30dae65f6818f12090a098` code; `368423fb9057e54b8524ebdf1830171419a26de8` test.
 
 Next: confirm CI for this change, then run focused unit tests and the five-adapter native synthetic diagnostic once. The first rollback read-only reopen and remaining four rollbacks remain unaccepted; do not claim full native green. Preserve all outputs, real patient data never opened, production Restore/Apply stays closed.
+
+
+## AUTHORITATIVE NEW CHECKPOINT — 2026-12-14 five-adapter synthetic native acceptance COMPLETE
+
+Operator PC run `DIOMIL_RESTORE_ROW_CONTROL_NATIVE_20261214_232358_368` reported `GIT_SYNC=GREEN`, `NATIVE_EXIT_CODE=0`, `DAILY_RESTORE_PRODUCTION_ADAPTERS_NATIVE=GREEN`, `SUCCESS_CASE=YES`, and **all five independently fault-injected rollback cases GREEN**: DAILY_REPLACEMENT_FACTS, DAILY_CHANGE_LEDGER, THERAPIST_DAILY, MASTER_SCHEDULE, DAILY_STATISTICS. Each was saved and verified upon read-only reopen. Ledger source 820 lines, SHA-256 match. Preview workbooks unchanged; only synthetic fixtures used; production Restore/Apply not invoked; VBA Restore gate remains closed.
+
+**This synthetic native gate is now CLOSED AS PASSED. Do not rerun it to reconfirm.** This does not imply operational demo, clinical real-data acceptance, Grouped Save or production Restore/Apply is ready. Shift effort toward finishing the end-to-end demo and its outstanding separate acceptance blockers. More detailed evidence in `Documentation/DIOMIL_RESTORE_FIVE_ADAPTER_NATIVE_GATE_20261213.md`. Preserve all native output folders and private/frozen XLSM.
