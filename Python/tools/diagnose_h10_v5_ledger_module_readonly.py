@@ -15,6 +15,9 @@ from rehab_excel.daily_change_ledger_in_place_vba import (
     MODULE_NAME,
     VBA_CODE,
 )
+from rehab_excel.daily_restore_in_session_vba import (
+    build_in_session_modern_ledger_vba,
+)
 from tools.inspect_patient_program_vba_readback import canonical_source, compare_source
 
 
@@ -131,7 +134,10 @@ def inspect_candidate(workbook_path: Path) -> int:
         code_module = component.CodeModule
         line_count = int(code_module.CountOfLines)
         actual_source = str(code_module.Lines(1, line_count)) if line_count else ""
-        expected_source = canonical_source(VBA_CODE)
+        # Match the module actually installed by install_daily_change_ledger,
+        # not its pre-transform template. The normal installer applies the
+        # reviewed in-session Restore bridge before writing VBComponents.
+        expected_source = canonical_source(build_in_session_modern_ledger_vba(VBA_CODE))
         actual_canonical = canonical_source(actual_source)
         comparison = compare_source(expected_source, actual_canonical)
         casefold_match = (
