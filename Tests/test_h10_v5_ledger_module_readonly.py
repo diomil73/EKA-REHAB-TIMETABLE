@@ -87,3 +87,19 @@ def test_diagnostic_reports_aggregate_literal_changes_without_approving_mismatch
     assert "MODULE_QUOTED_LITERAL_CHANGED_LINES" in source
     assert "MODULE_QUOTED_LITERALS_EXACT" in source
     assert "result = 0 if headers_match and source_match else 3" in source
+
+
+def test_v5_ledger_diagnostic_matches_the_actual_in_session_installer_payload():
+    from rehab_excel.daily_change_ledger_in_place_vba import VBA_CODE
+    from rehab_excel.daily_restore_in_session_vba import build_in_session_modern_ledger_vba
+    from tools.inspect_patient_program_vba_readback import canonical_source
+
+    source = inspect.getsource(diagnostic.inspect_candidate)
+    assert "expected_source = canonical_source(build_in_session_modern_ledger_vba(VBA_CODE))" in source
+    assert "expected_source = canonical_source(VBA_CODE)" not in source
+
+    actual_installed = canonical_source(build_in_session_modern_ledger_vba(VBA_CODE))
+    assert actual_installed != canonical_source(VBA_CODE)
+    assert 'DailyChangeLedgerSchemaVersion = "MODERN_A_L"' in actual_installed
+    assert "DailyRestoreNativeAccepted = False" in actual_installed
+    assert "vbObjectError + 2912" in actual_installed
