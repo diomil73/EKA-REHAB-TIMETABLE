@@ -3965,3 +3965,12 @@ Preserved output: `Excel/previews/DIOMIL_RESTORE_BORDER_FIX_NATIVE_20261214_0029
 Synthetic template/ledger integrity passed (820 lines, SHA-256 match). Five-adapter success transaction, read-only reopen, and all five preflights passed. First injected rollback reached verification. Previous Interior.Pattern and border LineStyle cell mismatches no longer appeared. Rollback still refused acceptance due to `THERAPIST_DAILY panel cells rollback mismatch`.
 
 The failing comparison is the full A:G panel `CellVisualSnapshot` tuple, which includes cell content/formula, formats, alignment, protection, font, interior, four borders and per-character fonts. Current error does not identify the differing cell/field. Do not weaken or guess. Next action: read-only, macros-disabled comparison of `FICTIONAL_RESTORE_TEMPLATE.xlsm` vs `ROLLBACK_DAILY_REPLACEMENT_FACTS_TARGET.xlsm` in the preserved output folder; locate panel title, derive end from max ledger DisplayRow + 2, and report exact per-cell/per-field differences. No native rerun until cause is established. Preserve all outputs; production Restore/Apply remains closed.
+
+
+## Latest rollback checkpoint — 29 THERAPIST_DAILY panel FontColorIndex differences
+
+Read-only comparison of `DIOMIL_RESTORE_BORDER_FIX_NATIVE_20261214_002902_332` baseline versus `ROLLBACK_DAILY_REPLACEMENT_FACTS_TARGET.xlsm` showed identical panel bounds (rows 21–25) and 29 field differences, exclusively FontColorIndex 1 vs -4105. Values, actual Font.Color, borders, interior and character-font properties matched.
+
+The panel verification previously compared raw CellVisualSnapshot tuples, unlike the already-safe patch-cell comparison which normalizes a palette index only when resolved Font.Color matches. Shared the strict `_snapshots_match` rule and applied it per panel cell, with exact cell coordinate reporting. Any real visual or content mismatch remains a hard failure. Behavioral regression added.
+
+Code commit `e1331370529d8dbe439d2031e6ad80067fc40516`; test `cbac2ad6dbee38ab9df8b6c4af7927afe9accfd4`. Check CI before next native test. Rollback acceptance still pending. Preserve all outputs, do not enable production Restore/Apply.
