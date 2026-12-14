@@ -78,8 +78,10 @@ def test_candidate_builder_never_opens_real_file_for_write_or_runs_macros():
     assert 'candidate = excel.Workbooks.Open(str(output), UpdateLinks=0, ReadOnly=False)' in source
     assert 'reopened = excel.Workbooks.Open(str(output), UpdateLinks=0, ReadOnly=True)' in source
     assert source.index("excel.AutomationSecurity = 3") < source.index("excel.Workbooks.Open(")
-    assert 'with output.open("xb") as destination, source.open("rb") as origin:' in source
+    assert 'with output.open("xb") as destination:' in source
     assert "shutil.copyfileobj(origin, destination)" in source
+    assert source.count("assert_clean_native_demo_shell(") == 2
+    assert source.index("assert_clean_native_demo_shell(output)") < source.index("reopened = excel.Workbooks.Open(")
     assert "assert_clean_native_demo_shell(source)" in source
     assert 'target_components.Remove(target_components.Item(MODULE_NAME))' in source
     assert "replacement.CodeModule.AddFromString(expected_ledger)" in source
