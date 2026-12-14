@@ -87,3 +87,26 @@ def test_missing_private_paths_fail_without_creating_any_output(tmp_path, capsys
     assert diagnostic.inspect(source, candidate, "0" * 64) == 2
     assert not candidate.exists()
     assert "SAFETY_STOP" in capsys.readouterr().out
+
+
+def test_preserved_ledger_forensic_reports_safe_line_and_literal_differences():
+    source = inspect.getsource(diagnostic.inspect)
+    assert "actual_code = canonical_source(_component_source(ledger_component))" in source
+    assert "expected_code = canonical_source(build_in_session_modern_ledger_vba(VBA_CODE))" in source
+    assert "_module_literal_audit(" in source
+    assert "line.casefold()" in source
+    assert 'values["CANDIDATE_LEDGER_EXPECTED_LINES"]' in source
+    assert 'values["CANDIDATE_LEDGER_ACTUAL_LINES"]' in source
+    assert 'values["CANDIDATE_LEDGER_CHANGED_LINES"]' in source
+    assert 'values["CANDIDATE_LEDGER_CHANGED_LITERAL_LINES"]' in source
+    assert 'values["CANDIDATE_LEDGER_LITERALS_EXACT"]' in source
+    assert 'values["CANDIDATE_LEDGER_FIRST_DIFFERENCE_LINE"]' in source
+    assert "print(actual_code)" not in source
+    assert "print(expected_code)" not in source
+
+
+def test_vba_literal_audit_preserves_string_semantics():
+    from tools.diagnose_h10_v5_ledger_module_readonly import _module_literal_audit
+    assert _module_literal_audit("name = \"ACTIVE\"", "NAME = \"ACTIVE\"") == (1, 0, True)
+    assert _module_literal_audit("name = \"ACTIVE\"", "name = \"RESTORED\"") == (1, 1, False)
+    assert _module_literal_audit("A\nB", "A\nB\nC") == (3, -1, False)
