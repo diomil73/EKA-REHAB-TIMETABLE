@@ -973,3 +973,18 @@ Observed:
 The failing comparison is `current_panel.panel_cells != snapshot.panel.panel_cells`. Each panel cell snapshot includes values/formula, number format, alignment, protection, font properties, interior properties, all four border edges, and per-character font properties. The current exception does not identify the first differing cell or field. Do not guess or weaken the comparison.
 
 Next step: use the preserved baseline `FICTIONAL_RESTORE_TEMPLATE.xlsm` and `ROLLBACK_DAILY_REPLACEMENT_FACTS_TARGET.xlsm` in this output folder, opened read-only with macros disabled, to compare the original panel A:G from its title row through max ledger DisplayRow + 2. Produce field-level differences for each cell snapshot, including per-character font properties and four border edges. Use that evidence to identify whether the renderer's rollback refresh normalizes a particular property or fails to restore a panel cell. Do not rerun native acceptance yet. Preserve all prior outputs. Production Restore/Apply remains closed.
+
+
+## 2026-12-14 — THERAPIST_DAILY panel snapshot FontColorIndex mismatch (29 cells)
+
+Read-only PC inspection compared the preserved native pair from `DIOMIL_RESTORE_BORDER_FIX_NATIVE_20261214_002902_332`. Panel bounds were identical (`PANEL_START=21`, `PANEL_END=25`) in baseline and rollback. Exactly 29 panel cell-property differences were reported, all `FontColorIndex`: baseline `1`, rollback `-4105`. No other field differed in the full panel inspection (including values/formulas, resolved font color, interior, borders and per-character font).
+
+Code review identified a verification inconsistency: individual patch cells use `_cell_matches`, which tolerates Excel palette-index normalization only when resolved `Font.Color` matches; panel cells were compared as raw `CellVisualSnapshot` tuples, bypassing that existing rule.
+
+Correction: extracted `_snapshots_match(current, expected)` for the same strict resolved-color comparison, delegated `_cell_matches` to it, and applied it individually to each panel snapshot cell in `verify_restored_snapshot`. Added explicit row/count/coordinate diagnostics. The comparison still refuses differences in actual font color, value, border, per-character font, or any other snapshot attribute. Added behavioral regression test for accepted palette normalization and rejected real visual/content changes.
+
+Commits:
+- `e1331370529d8dbe439d2031e6ad80067fc40516` — code.
+- `cbac2ad6dbee38ab9df8b6c4af7927afe9accfd4` — regression.
+
+CI for the new regression commit must be verified before another PC native run. The first injected rollback case remains unaccepted until native validation. Preserve all synthetic outputs; production Restore/Apply stays closed.
