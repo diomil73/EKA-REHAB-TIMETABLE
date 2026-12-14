@@ -190,3 +190,15 @@ Exact test commit `81649d911361819baefa9f9ddae36fa1f16adf7c`; GitHub Actions run
 - Ubuntu synthetic safety: 233 passed.
 
 The source/test scope of `Python/tools/diagnose_h10_v5_daily_input_ledger_patch_readonly.py` is confirmed by CI. The private V5 `modDailyInputAction` compatibility is **not yet measured**. The next **single PC-only** check is read-only, macro-disabled, and uses the existing private V5; it does not install or save VBA. On an incompatible marker, preserve the workbook and do not attempt installation. The existing five-adapter synthetic native acceptance remains GREEN and need not be repeated.
+
+
+### 2026-12-14 — V5 modDailyInputAction mismatch confirmed, classification prepared
+
+The operator executed the macro-disabled, read-only compatibility diagnostic against the private V5 after a green Git sync. Actual evidence:
+`H10_V5_DAILY_INPUT_LEDGER_PATCH_DIAGNOSTIC=COMPLETE`, `WORKBOOK_OPEN_READONLY=YES`, `MACROS_DISABLED=YES`, `LEDGER_HEADERS_MODERN_A_L=YES`, `DAILY_INPUT_MODULE_PRESENT=YES`, `DAILY_INPUT_PATCH_MARKERS_COMPATIBLE=NO`, `DAILY_INPUT_PATCH_WOULD_CHANGE_MODULE=NO`, `H10_V5_DAILY_INPUT_PATCH_PREFLIGHT=MISMATCH`, `PATCH_PREFLIGHT_EXIT_CODE=3`, `WORKBOOK_SAVED=NO`, `MACROS_EXECUTED=NO`. No source workbook was altered.
+
+This means the installer **cannot apply its exact transformation to the current V5 module**, but does not yet reveal whether any anchor is already patched, replaced by another historical version, or genuinely missing. Do NOT infer that an old VBA variant can be blindly replaced; do not make a new candidate or run installer at this stage.
+
+A more informative **read-only marker classifier** was added to the existing compatibility diagnostic, reusing the actual trusted production installer's literal patch anchors (not a drift-prone second copy). It reports only five bounded stage states `OLD`, `PATCHED`, `BOTH`, or `ABSENT`: `PREFLIGHT`, `APPLY`, `ROLLBACK_FILTER`, `ROLLBACK_RECOVERY`, `REFRESH`. This does not log the embedded VBA, cell contents or private paths. Commits `d40e3aa2f2e3cd384233c7a730b9749a86763671` and `4e5e45aeadbd8966df4f1bbe52a54d37143278b7` (targeted regression). CI of these commits must be checked before invoking the classifier.
+
+Next PC step, after CI green: rerun only the **now enriched read-only classifier** once against the unchanged private V5 and record the five states; its final exit code will remain 3 if original patchability remains MISMATCH. An intentional mismatch is not installation permission. After evidence arrives, reconcile the dependency with the actual V5 VBA variant and plan a new isolated private candidate only if the specific module integration can be proven safe.
