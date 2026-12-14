@@ -332,3 +332,16 @@ def test_native_rollback_preflight_reenables_macros_after_readonly_success_reope
     )
     assert readonly_reopen < rollback_security < rollback_loop
     assert source.index('target, preview = _open_pair(excel, case_target, case_preview)', rollback_loop) > rollback_security
+
+
+def test_reopened_row_restore_and_checkbox_positions_follow_ledger_display_row():
+    source = inspect.getsource(diagnostic._assert_state)
+    assert 'actual_restore_row = int(row_button.TopLeftCell.Row)' in source
+    assert 'actual_restore_row != display_row' in source
+    assert 'actual_checkbox_row = int(checkbox.TopLeftCell.Row)' in source
+    assert 'actual_checkbox_row != display_row' in source
+    assert '"expected_row": display_row' in source
+    assert '"actual_row": actual_restore_row' in source
+    assert '"actual_row": actual_checkbox_row' in source
+    assert "int(row_button.TopLeftCell.Row) != 17" not in source
+    assert 'int(daily.Shapes.Item("ekaLedger_Select_2").TopLeftCell.Row) != 17' not in source
