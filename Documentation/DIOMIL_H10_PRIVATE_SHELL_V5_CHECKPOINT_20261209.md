@@ -159,3 +159,14 @@ Operator ran `Python/tools/diagnose_h10_v5_ledger_module_readonly.py` against pr
 **Further source audit found the diagnostic itself compared with pre-transform `daily_change_ledger_in_place_vba.VBA_CODE`, whereas the real canonical installer `install_daily_change_ledger` installs `build_in_session_modern_ledger_vba(VBA_CODE)`. Corrected the diagnostic to compare against the exact installer-transformed source, with regression test. Commits `69472406044133ee76ef80f0ce982498735fbada` (code) and `1ba55dd9bf948947e532a3df15b685cbe9805770` (test). These do NOT alter the V5 candidate and do NOT make its existing module accepted. No need to rerun V5 read-only identity merely to reconfirm known old module; only validate a *new*, separately created disposable/private candidate after its intended installation.
 
 **Operational disposition:** V5 remains a preserved PRIVATE CANDIDATE, **NOT an approved final shell**. Do not replace its embedded module in place, run production Restore/Apply, or seed actual patient data into an unverified module. Next engineering work is a safe, explicit private candidate upgrade path: inspect all relevant VBA dependencies, create a NEW copy under private directory with exclusive filename, install the exact reviewed modern A:L in-session payload using the canonical installer under strict version/schema preflight, save/reopen, then perform read-only full identity and UI/contract testing on the new copy. No blind patch of V5; protect original SHA and source. Grouped Save remains disabled; real-data privacy and operator acceptance are separate gates.
+
+
+### CI confirmation for corrected expected installer module (2026-12-14)
+
+GitHub Actions run `49398372775` triggered by test commit `1ba55dd9bf948947e532a3df15b685cbe9805770` completed all four jobs successfully:
+- Windows full regression: 3,791 passed.
+- Ubuntu full regression: 3,790 passed, 1 skipped.
+- Windows synthetic safety: 233 passed.
+- Ubuntu synthetic safety: 233 passed.
+
+This establishes **source/CI correctness of the adjusted comparison and its test**, not VBA identity of the preserved private V5, which remains MISMATCH/NOT APPROVED. Next engineering prerequisite before constructing any new private shell copy: audit `modDailyInputAction` patch markers and ancillary component compatibility for the canonical modern A:L installer.
