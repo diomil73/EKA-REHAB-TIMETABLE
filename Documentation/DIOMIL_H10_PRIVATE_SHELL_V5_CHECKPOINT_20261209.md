@@ -179,3 +179,14 @@ A code-only audit of canonical `install_daily_change_ledger` confirmed that it m
 Added safe read-only operator diagnostic `Python/tools/diagnose_h10_v5_daily_input_ledger_patch_readonly.py`, tested in `Tests/test_h10_v5_daily_input_ledger_patch_readonly.py`. It opens only an explicit private XLSM outside the repo in a fresh native Excel instance, with macros disabled BEFORE open and `ReadOnly=True`. It checks exact modern A:L header cells/VeryHidden, fetches only the `modDailyInputAction` standard VBA module, runs the production patch transformation strictly **in memory**, confirms a nonidentity patch, never installs, saves, runs macros, logs the source, or outputs private data. Any missing marker is a fail-closed `MISMATCH`; native COM problems are `SAFETY_STOP`.
 
 Commits `ac76ac59455b4a37eee2e45c49aaf2ac72775b03` and `55d68063dc9b7784520a891aa5955ab5f221edd7` (diagnostic source); `81649d911361819baefa9f9ddae36fa1f16adf7c` (focused tests). CI verification pending. **No new private shell copy exists and V5 remains preserved/not approved.** After CI green, operator may run the single read-only compatibility check on V5, then decide whether a new disposable private copy with fully verified module dependencies can safely be built. There is NO permission to alter V5 itself, any production workbook, or the real-data workflow.
+
+
+### 2026-12-14 — V5 modDailyInputAction compatibility diagnostic CI 4/4 GREEN
+
+Exact test commit `81649d911361819baefa9f9ddae36fa1f16adf7c`; GitHub Actions run `49398867112` all four jobs SUCCESS:
+- Windows full regression: 3,797 passed.
+- Ubuntu full regression: 3,796 passed, 1 skipped.
+- Windows synthetic safety: 233 passed.
+- Ubuntu synthetic safety: 233 passed.
+
+The source/test scope of `Python/tools/diagnose_h10_v5_daily_input_ledger_patch_readonly.py` is confirmed by CI. The private V5 `modDailyInputAction` compatibility is **not yet measured**. The next **single PC-only** check is read-only, macro-disabled, and uses the existing private V5; it does not install or save VBA. On an incompatible marker, preserve the workbook and do not attempt installation. The existing five-adapter synthetic native acceptance remains GREEN and need not be repeated.
