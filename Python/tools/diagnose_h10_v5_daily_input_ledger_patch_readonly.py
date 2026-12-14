@@ -6,6 +6,8 @@ This does not install modules or approve a final demo workbook.
 from __future__ import annotations
 
 import argparse
+import ast
+import inspect
 from pathlib import Path
 import sys
 
@@ -22,6 +24,70 @@ from rehab_excel.daily_change_ledger_in_place_vba import (
 from tools.inspect_patient_program_vba_readback import canonical_source
 
 DAILY_INPUT_MODULE = "modDailyInputAction"
+
+
+def _installer_marker_literals() -> dict[str, str]:
+    """Recover exact old/new patch markers from the canonical production patcher.
+
+    No second hardcoded set of snippets can drift from the actual installer.
+    """
+    tree = ast.parse(inspect.getsource(patch_daily_input_for_ledger))
+    literals = {}
+    for node in ast.walk(tree):
+        if not isinstance(node, ast.Assign) or not isinstance(node.value, ast.Constant):
+            continue
+        if not isinstance(node.value.value, str):
+            continue
+        for target in node.targets:
+            if isinstance(target, ast.Name):
+                literals[target.id] = node.value.value
+    required = (
+        "old_preflight", "new_preflight", "old_apply", "new_apply",
+        "rollback_marker", "rollback_replacement",
+        "error_marker", "error_replacement",
+        "normalized_refresh_marker", "normalized_refresh_replacement",
+        "base_refresh_marker", "base_refresh_replacement",
+    )
+    if any(not literals.get(name) for name in required):
+        raise RuntimeError("Canonical installer marker definitions are incomplete")
+    return {name: literals[name] for name in required}
+
+
+def classify_installer_markers(source: str) -> dict[str, str]:
+    """Classify exact source anchors, without emitting workbook VBA or values."""
+    markers = _installer_marker_literals()
+    normalized = source.replace("\\r\\n", "\\n").replace("\\r", "\\n")
+    groups = {
+        "PREFLIGHT": ("old_preflight", "new_preflight"),
+        "APPLY": ("old_apply", "new_apply"),
+        "ROLLBACK_FILTER": ("rollback_marker", "rollback_replacement"),
+        "ROLLBACK_RECOVERY": ("error_marker", "error_replacement"),
+    }
+    states = {}
+    for group, (old, new) in groups.items():
+        old_seen = markers[old] in normalized
+        new_seen = markers[new] in normalized
+        states[group] = (
+            "BOTH" if old_seen and new_seen
+            else "OLD" if old_seen
+            else "PATCHED" if new_seen
+            else "ABSENT"
+        )
+    old_refresh = any(
+        markers[key] in normalized
+        for key in ("normalized_refresh_marker", "base_refresh_marker")
+    )
+    new_refresh = any(
+        markers[key] in normalized
+        for key in ("normalized_refresh_replacement", "base_refresh_replacement")
+    )
+    states["REFRESH"] = (
+        "BOTH" if old_refresh and new_refresh
+        else "OLD" if old_refresh
+        else "PATCHED" if new_refresh
+        else "ABSENT"
+    )
+    return states
 
 
 def inspect_candidate(path_input: Path) -> int:
@@ -88,6 +154,7 @@ def inspect_candidate(path_input: Path) -> int:
         except RuntimeError:
             pass  # Existing module is not compatible; never modify it.
 
+        marker_states = classify_installer_markers(source)
         patchable = patched is not None
         changed = patchable and canonical_source(patched) != canonical_source(source)
         # Match the canonical installer's prerequisite without installing it.
@@ -96,6 +163,8 @@ def inspect_candidate(path_input: Path) -> int:
         print("MACROS_DISABLED=YES")
         print("LEDGER_HEADERS_MODERN_A_L=" + ("YES" if headers_match else "NO"))
         print("DAILY_INPUT_MODULE_PRESENT=YES")
+        for stage, state in marker_states.items():
+            print("DAILY_INPUT_MARKER_" + stage + "=" + state)
         print("DAILY_INPUT_PATCH_MARKERS_COMPATIBLE=" + ("YES" if patchable else "NO"))
         print("DAILY_INPUT_PATCH_WOULD_CHANGE_MODULE=" + ("YES" if changed else "NO"))
         print("WORKBOOK_SAVED=NO")
