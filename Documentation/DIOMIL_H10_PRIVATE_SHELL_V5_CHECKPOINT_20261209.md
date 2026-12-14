@@ -222,3 +222,18 @@ For test commit `d8d97920e11683cee09d527764eb5c375c6d4b9d`, GitHub Actions run `
 - Ubuntu synthetic safety: 233 passed.
 
 The revised read-only classifier correctly normalizes actual LF, CRLF and CR source endings in synthetic tests. This is **NOT** a pass for the private V5 patchability gate. Next bounded PC action is a one-time macro-disabled/read-only classifier of V5 against the corrected source, with the five stage statuses returned. Preserve V5 and do not install VBA.
+
+
+### 2026-12-14 — All five V5 DAILY_INPUT ledger integration anchors are ALREADY PATCHED
+
+The operator completed the corrected, read-only native inspection with `GIT_SYNC=GREEN`, `WORKBOOK_OPEN_READONLY=YES`, `MACROS_DISABLED=YES`, `LEDGER_HEADERS_MODERN_A_L=YES`, `DAILY_INPUT_MODULE_PRESENT=YES`. Every exact production post-patch marker is present:
+
+- `DAILY_INPUT_MARKER_PREFLIGHT=PATCHED`
+- `DAILY_INPUT_MARKER_APPLY=PATCHED`
+- `DAILY_INPUT_MARKER_ROLLBACK_FILTER=PATCHED`
+- `DAILY_INPUT_MARKER_ROLLBACK_RECOVERY=PATCHED`
+- `DAILY_INPUT_MARKER_REFRESH=PATCHED`
+
+The old-marker-to-new-marker installer transformation still returns `DAILY_INPUT_PATCH_MARKERS_COMPATIBLE=NO`, `DAILY_INPUT_PATCH_WOULD_CHANGE_MODULE=NO`, `H10_V5_DAILY_INPUT_PATCH_PREFLIGHT=MISMATCH`, exit 3, because it requires the ORIGINAL anchors for a first-time patch. This is **NOT evidence that the five integrations are missing**. Rather, they are already present in the V5 VBA source. The result does not prove complete module body identity, successful VBA compilation, runtime behavior, ledger compatibility or overall demo acceptance. The V5's embedded `modDailyChangeLedger` remains distinct from the currently reviewed modern installer payload (prior read-only mismatch, 459 vs 577 raw-template logical lines), and still needs an isolated reconciliation.
+
+**Decision:** do not call `patch_daily_input_for_ledger` again on V5; do not make that existing source patcher idempotent based on five markers alone. Do not repair V5 in place. Next engineering milestone is to design/implement an **explicit fresh-private-copy upgrade path** which preserves the already patched `modDailyInputAction` byte-for-byte, verifies modern A:L ledger identity and exact intended source for the new ledger module, and replaces ONLY `modDailyChangeLedger` in a uniquely named private disposable candidate, subject to all unrelated VBA/component and privacy guards. Ensure this path remains closed until its preconditions are independently verified. Synthetic five-adapter Restore acceptance stays GREEN, live production Restore/Apply stays CLOSED; do not repeat already accepted native tests.
