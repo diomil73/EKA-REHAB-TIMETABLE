@@ -915,3 +915,52 @@ def test_restore_cell_sets_border_line_style_after_weight_and_color():
             (prefix, "Color", 0),
             (prefix, "LineStyle", -4142),
         ]
+
+
+def test_therapist_panel_rollback_uses_same_strict_visual_match_as_patch_cells():
+    import inspect
+    from dataclasses import replace
+    from rehab_excel.daily_restore_sheet_adapters import (
+        CellVisualSnapshot,
+        TherapistDailyRestoreAdapter,
+    )
+
+    original = CellVisualSnapshot(
+        formula=None, has_formula=False, value="Αλλαγές ημέρας",
+        number_format="General", wrap_text=False,
+        horizontal_alignment=1, vertical_alignment=-4107, orientation=0,
+        shrink_to_fit=False, indent_level=0, reading_order=0,
+        locked=True, formula_hidden=False, font_name="Aptos Narrow",
+        font_size=11, font_bold=False, font_underline=-4142,
+        font_strikethrough=False, font_italic=False,
+        font_color=0, font_color_index=1,
+        interior_pattern=-4142, interior_color=16777215,
+        interior_pattern_color=0,
+        borders=((7, -4142, 2, 0), (8, -4142, 2, 0)),
+        character_fonts=((False, False, 0, False),),
+    )
+    matcher = TherapistDailyRestoreAdapter._snapshots_match
+    automatic_index = replace(original, font_color_index=-4105)
+    assert matcher(automatic_index, original)
+    assert matcher(original, automatic_index)
+    assert not matcher(replace(automatic_index, font_color=255), original)
+    assert not matcher(replace(automatic_index, value="WRONG"), original)
+    assert not matcher(
+        replace(automatic_index, borders=((7, 1, 2, 0), (8, -4142, 2, 0))),
+        original,
+    )
+    assert not matcher(
+        replace(automatic_index, character_fonts=((False, True, 0, False),)),
+        original,
+    )
+    no_resolved_color = replace(original, font_color=None)
+    assert not matcher(
+        replace(no_resolved_color, font_color_index=-4105),
+        no_resolved_color,
+    )
+
+    code = inspect.getsource(TherapistDailyRestoreAdapter.verify_restored_snapshot)
+    assert "len(current_panel.panel_cells) != len(snapshot.panel.panel_cells)" in code
+    assert "(row, column) != (expected_row, expected_column)" in code
+    assert "self._snapshots_match(current_cell, expected_cell)" in code
+    assert "current_panel.panel_cells != snapshot.panel.panel_cells" not in code
