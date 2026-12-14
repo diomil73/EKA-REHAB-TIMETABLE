@@ -109,3 +109,29 @@ def test_v5_daily_input_diagnostic_reports_marker_states_without_vba_text():
     assert 'print("DAILY_INPUT_MARKER_" + stage + "=" + state)' in source
     assert "print(source)" not in source
     assert "print(patched)" not in source
+
+
+def test_v5_daily_input_marker_classifier_handles_real_windows_crlf_and_cr():
+    markers = diagnostic._installer_marker_literals()
+    old_lf = "\n".join(
+        markers[key] for key in (
+            "old_preflight", "old_apply", "rollback_marker",
+            "error_marker", "base_refresh_marker",
+        )
+    )
+    expected = {
+        "PREFLIGHT": "OLD",
+        "APPLY": "OLD",
+        "ROLLBACK_FILTER": "OLD",
+        "ROLLBACK_RECOVERY": "OLD",
+        "REFRESH": "OLD",
+    }
+    assert diagnostic.classify_installer_markers(old_lf) == expected
+    assert diagnostic.classify_installer_markers(old_lf.replace("\n", "\r\n")) == expected
+    assert diagnostic.classify_installer_markers(old_lf.replace("\n", "\r")) == expected
+
+
+def test_v5_marker_classifier_normalizes_real_line_endings_not_literal_escapes():
+    source = inspect.getsource(diagnostic.classify_installer_markers)
+    assert 'source.replace("\\r\\n", "\\n").replace("\\r", "\\n")' in source
+    assert 'source.replace("\\\\r\\\\n", "\\\\n")' not in source
