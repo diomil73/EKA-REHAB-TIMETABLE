@@ -717,12 +717,29 @@ def _assert_state(workbook, *, restored: bool) -> None:
         row_button = daily.Shapes.Item("ekaLedger_Restore_2")
         if _macro_action_name(row_button.OnAction) != "RestoreDailyChangeRow":
             raise RuntimeError("Reopened THERAPIST_DAILY row Restore action mismatch")
-        if int(row_button.TopLeftCell.Row) != 17:
-            raise RuntimeError("Reopened THERAPIST_DAILY row Restore control position mismatch")
+        actual_restore_row = int(row_button.TopLeftCell.Row)
+        if actual_restore_row != display_row:
+            raise RuntimeError(
+                "Reopened THERAPIST_DAILY row Restore control position mismatch: "
+                + json.dumps({
+                    "expected_row": display_row,
+                    "actual_row": actual_restore_row,
+                    "address": str(row_button.TopLeftCell.Address),
+                }, ensure_ascii=False, sort_keys=True)
+            )
         if "ekaLedger_Select_2" not in names:
             raise RuntimeError("Rollback did not restore the active row checkbox")
-        if int(daily.Shapes.Item("ekaLedger_Select_2").TopLeftCell.Row) != 17:
-            raise RuntimeError("Reopened THERAPIST_DAILY row checkbox position mismatch")
+        checkbox = daily.Shapes.Item("ekaLedger_Select_2")
+        actual_checkbox_row = int(checkbox.TopLeftCell.Row)
+        if actual_checkbox_row != display_row:
+            raise RuntimeError(
+                "Reopened THERAPIST_DAILY row checkbox position mismatch: "
+                + json.dumps({
+                    "expected_row": display_row,
+                    "actual_row": actual_checkbox_row,
+                    "address": str(checkbox.TopLeftCell.Address),
+                }, ensure_ascii=False, sort_keys=True)
+            )
     if not bool(workbook.HasVBProject):
         raise RuntimeError("Synthetic workbook VBA project did not persist")
 
