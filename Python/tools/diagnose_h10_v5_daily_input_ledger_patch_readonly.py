@@ -56,7 +56,7 @@ def _installer_marker_literals() -> dict[str, str]:
 def classify_installer_markers(source: str) -> dict[str, str]:
     """Classify exact source anchors, without emitting workbook VBA or values."""
     markers = _installer_marker_literals()
-    normalized = source.replace("\\r\\n", "\\n").replace("\\r", "\\n")
+    normalized = source.replace("\r\n", "\n").replace("\r", "\n")
     groups = {
         "PREFLIGHT": ("old_preflight", "new_preflight"),
         "APPLY": ("old_apply", "new_apply"),
