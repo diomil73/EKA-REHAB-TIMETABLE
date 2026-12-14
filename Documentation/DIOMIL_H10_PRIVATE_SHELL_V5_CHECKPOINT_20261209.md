@@ -253,3 +253,12 @@ New, separate tool `Python/tools/build_h10_v5_ledger_private_candidate.py` prepa
 Code commit `be1e1bde712200f2aff00c98ef0595a0382812d0`, tests commit `72206aa5e9c3792fade3bcfb31af89dd9ff0f8b0`; CI verification pending.
 
 **Boundaries:** This is the first concrete code for the **new private candidate creation path**, not a completed native Excel proof, not an actual workbook, not a fully validated UI, privacy or clinical demo. No operator PC action until CI gate green and code/safety review. If the private source's current SHA differs from the earlier V5 inventory, stop rather than substituting another workbook. Do not touch the private V5 source or original patient workbook. Operational Restore/Apply stays closed and existing five-adapter synthetic native acceptance remains GREEN without rerun.
+
+
+### Candidate builder final safety hardening and CI
+
+Initial builder test commit `72206aa5e9c3792fade3bcfb31af89dd9ff0f8b0` passed GitHub Actions `49402431907` all four jobs: Windows full regression 3,807 passed; Ubuntu 3,806 passed, 1 skipped; synthetic safety 233 passed on each platform.
+
+Added post-save `assert_clean_native_demo_shell(output)` on newly persisted candidate before read-only VBA reopen, and precise tracking of exclusive output creation even if the copy fails midstream. Code `2c7872ac5300d663879925e96a11003fe01f43df`; tests `2aa2bd35c2cb794c0e4015e68ff52eacd482ea6e`. CI for this final safety enhancement must be checked before invoking it on PC. No existing private workbook or source patient data has been opened/changed by ChatGPT and no private candidate has been built yet.
+
+Strict scope: only synthetic CI and code review of the new isolated-copy tool. Native VBA readback and UI smoke, full workbook metadata/drawing validation, patient-data privacy, clinical and operational approval remain PENDING.
