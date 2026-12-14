@@ -19,6 +19,7 @@ from tools.build_h10_v5_ledger_private_candidate import (
     _assert_headers,
     _file_sha256,
     _snapshot_components,
+    _component_source,
     _vba_sha256,
 )
 from rehab_excel.daily_change_ledger_in_place_vba import (
@@ -28,6 +29,7 @@ from rehab_excel.daily_change_ledger_in_place_vba import (
 from rehab_excel.daily_restore_in_session_vba import build_in_session_modern_ledger_vba
 from rehab_excel.trial_demo_native_seed import assert_clean_native_demo_shell
 from tools.inspect_patient_program_vba_readback import canonical_source
+from tools.diagnose_h10_v5_ledger_module_readonly import _module_literal_audit
 
 REPORT_FIELDS = (
     "SOURCE_SHA256_UNCHANGED",
@@ -40,6 +42,13 @@ REPORT_FIELDS = (
     "CANDIDATE_LEDGER_ORIGINAL_MATCH",
     "CANDIDATE_LEDGER_EXPECTED_MATCH",
     "CANDIDATE_LEDGER_MODULE_STANDARD",
+    "CANDIDATE_LEDGER_CASEFOLD_MATCH",
+    "CANDIDATE_LEDGER_EXPECTED_LINES",
+    "CANDIDATE_LEDGER_ACTUAL_LINES",
+    "CANDIDATE_LEDGER_CHANGED_LINES",
+    "CANDIDATE_LEDGER_CHANGED_LITERAL_LINES",
+    "CANDIDATE_LEDGER_LITERALS_EXACT",
+    "CANDIDATE_LEDGER_FIRST_DIFFERENCE_LINE",
     "CANDIDATE_HEADERS_MODERN_A_L",
 )
 
@@ -141,9 +150,36 @@ def inspect(source_input: Path, candidate_input: Path, source_sha256: str) -> in
             } else "NO"
         )
         ledger_type, ledger_hash = candidate_components.get(MODULE_NAME, (None, None))
-        expected_sha = _vba_sha256(
-            canonical_source(build_in_session_modern_ledger_vba(VBA_CODE))
+        expected_code = canonical_source(build_in_session_modern_ledger_vba(VBA_CODE))
+        expected_sha = _vba_sha256(expected_code)
+        ledger_component = preserved.VBProject.VBComponents.Item(MODULE_NAME)
+        actual_code = canonical_source(_component_source(ledger_component))
+        expected_lines = expected_code.splitlines()
+        actual_lines = actual_code.splitlines()
+        values["CANDIDATE_LEDGER_EXPECTED_LINES"] = str(len(expected_lines))
+        values["CANDIDATE_LEDGER_ACTUAL_LINES"] = str(len(actual_lines))
+        values["CANDIDATE_LEDGER_CASEFOLD_MATCH"] = (
+            "YES" if [line.casefold() for line in expected_lines]
+            == [line.casefold() for line in actual_lines] else "NO"
         )
+        changed_lines, changed_literal_lines, literals_exact = _module_literal_audit(
+            expected_code, actual_code
+        )
+        values["CANDIDATE_LEDGER_CHANGED_LINES"] = str(changed_lines)
+        values["CANDIDATE_LEDGER_CHANGED_LITERAL_LINES"] = str(changed_literal_lines)
+        values["CANDIDATE_LEDGER_LITERALS_EXACT"] = (
+            "YES" if literals_exact else "NO"
+        )
+        first_difference = next(
+            (
+                index + 1
+                for index in range(max(len(expected_lines), len(actual_lines)))
+                if (expected_lines[index] if index < len(expected_lines) else None)
+                != (actual_lines[index] if index < len(actual_lines) else None)
+            ),
+            0,
+        )
+        values["CANDIDATE_LEDGER_FIRST_DIFFERENCE_LINE"] = str(first_difference)
         values["CANDIDATE_LEDGER_ORIGINAL_MATCH"] = (
             "YES" if ledger_hash == ORIGINAL_LEDGER_SHA256 else "NO"
         )
