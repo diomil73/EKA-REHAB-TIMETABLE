@@ -148,6 +148,19 @@ def test_ensure_creates_protected_veryhidden_empty_sheet_and_saves():
     assert tuple(ws.Cells(1, col).Value2 for col in range(1, 6)) == JOURNAL_HEADERS
 
 
+def test_ensure_can_defer_save_to_staging_owner_without_changing_protection():
+    wb = FakeWorkbook()
+    ws = ensure_daily_input_journal_sheet(wb, save_after_create=False)
+    assert ws.Name == JOURNAL_SHEET
+    assert ws.Visible == 2
+    assert ws.ProtectContents
+    assert tuple(ws.Cells(1, col).Value2 for col in range(1, 6)) == JOURNAL_HEADERS
+    assert wb.saved == 0
+    # The provisioning caller, not the helper, owns the sole durable Save.
+    wb.Save()
+    assert wb.saved == 1
+
+
 def test_existing_journal_is_validated_without_clearing_or_saving():
     wb = FakeWorkbook()
     ws = FakeSheet()
