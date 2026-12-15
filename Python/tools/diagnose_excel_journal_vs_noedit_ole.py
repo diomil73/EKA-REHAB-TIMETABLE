@@ -200,7 +200,7 @@ def _save_copy(
     copy: Path, *, add_journal: bool, excel_factory,
     designer_readback=False, trial_fictional_revisions=False,
     trial_sequential_operations=False, trial_prepared_handoff=False,
-    single_save_journal=False, resource_export_readback=False,
+    single_save_journal=False,
 ):
     app = None
     book = None
