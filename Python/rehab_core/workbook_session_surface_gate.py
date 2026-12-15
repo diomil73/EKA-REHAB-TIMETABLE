@@ -15,6 +15,15 @@ from rehab_core.workbook_access_surfaces import (
     MACRO_READ_RESOURCES, SHEET_READ_RESOURCES,
 )
 
+# Explicit source-reviewed persistent/export side effects. These VBA entry
+# points may NOT be approved by a logical read entitlement. In particular,
+# ExportManagementOnlyWorkbook calls ThisWorkbook.Save and an external
+# process to create another file. A distinct authorized transaction boundary
+# with identity, export policy, privacy validation and audit is required.
+NON_READ_ONLY_MACROS = frozenset({
+    "ExportManagementOnlyWorkbook",
+})
+
 
 class WorkbookSessionSurfaceGate:
     """Only registered report/navigation reads and the common Master print."""
@@ -40,6 +49,8 @@ class WorkbookSessionSurfaceGate:
         # No splitting at "!": VBA OnAction qualifiers and workbook ownership
         # belong to a separate native validation boundary.
         # Unknown macros are DENIED even to Superuser: they may write.
+        if macro_name in NON_READ_ONLY_MACROS:
+            return False
         resource = MACRO_READ_RESOURCES.get(macro_name)
         if type(resource) is not ReadResource:
             return False
