@@ -46,6 +46,77 @@ class SaveComparisonError(RuntimeError):
     pass
 
 
+def compare_form_export_evidence(control, journal, expected_form_names):
+    """Count source/export/.frx changes without returning names or hashes.
+
+    Independently compares native VBE exports after read-only reopen.
+    Differences are findings, never normalized away or auto-approved.
+    """
+    required = {name.casefold() for name in expected_form_names}
+    if not required or len(required) != len(expected_form_names):
+        raise SaveComparisonError("Invalid expected UserForm inventory")
+    def index(entries):
+        forms = {}
+        for item in entries:
+            if item.component_type != FORM_TYPE:
+                continue
+            key = item.name.casefold()
+            if key in forms:
+                raise SaveComparisonError("Ambiguous UserForm export identity")
+            forms[key] = item
+        if set(forms) != required:
+            raise SaveComparisonError("UserForm export inventory changed")
+        return forms
+
+    left = index(control)
+    right = index(journal)
+    return {
+        "form_code_changed": sum(left[k].code_digest != right[k].code_digest for k in required),
+        "form_export_changed": sum(left[k].export_digest != right[k].export_digest for k in required),
+        "form_frx_changed": sum(
+            left[k].companion_digest != right[k].companion_digest for k in required
+        ),
+        "form_frx_missing": sum(
+            left[k].companion_digest is None or right[k].companion_digest is None
+            for k in required
+        ),
+    }
+
+
+def _read_only_form_exports(path: Path, excel_factory):
+    """Reopen only a disposable copy with macros force-disabled, never Save."""
+    app = None
+    book = None
+    try:
+        app = excel_factory()
+        app.AutomationSecurity = 3
+        app.Visible = False
+        app.DisplayAlerts = False
+        app.EnableEvents = False
+        app.ScreenUpdating = False
+        app.AskToUpdateLinks = False
+        book = app.Workbooks.Open(
+            str(path), UpdateLinks=0, ReadOnly=True,
+            AddToMru=False, IgnoreReadOnlyRecommended=True,
+        )
+        if not bool(book.ReadOnly):
+            raise SaveComparisonError("Resource audit reopen not read-only")
+        return audit_vba_components(book)
+    finally:
+        if book is not None:
+            try:
+                book.Close(SaveChanges=False)
+            except Exception:
+                pass
+        if app is not None:
+            try:
+                app.Quit()
+            except Exception:
+                pass
+
+
+
+
 def _create_fictional_prepared_handoff(copy: Path) -> dict[str, object]:
     """Bind a wholly fictional payload receipt to a disposable saved workbook."""
     from openpyxl import load_workbook
@@ -129,7 +200,7 @@ def _save_copy(
     copy: Path, *, add_journal: bool, excel_factory,
     designer_readback=False, trial_fictional_revisions=False,
     trial_sequential_operations=False, trial_prepared_handoff=False,
-    single_save_journal=False,
+    single_save_journal=False, resource_export_readback=False,
 ):
     app = None
     book = None
@@ -260,7 +331,7 @@ def compare_noedit_and_journal_saves(
     source_path: Path, *, excel_factory=None, control_only=False,
     designer_readback=False, trial_fictional_revisions=False,
     trial_sequential_operations=False, trial_prepared_handoff=False,
-    single_save_journal=False,
+    single_save_journal=False, resource_export_readback=False,
 ):
     if single_save_journal and (
         control_only or trial_fictional_revisions
@@ -323,6 +394,14 @@ def compare_noedit_and_journal_saves(
                 assert_userform_designers_preserved(
                     control_designers, journal_designers,
                 )
+            resource_differences = None
+            if resource_export_readback:
+                stage = "compare native UserForm exports on isolated read-only reopens"
+                control_exports = _read_only_form_exports(noedit, excel_factory)
+                journal_exports = _read_only_form_exports(journal, excel_factory)
+                resource_differences = compare_form_export_evidence(
+                    control_exports, journal_exports, control_forms,
+                )
             stage = "compare embedded OLE streams"
             source_ole = form_storage_evidence(source, control_forms)
             control_ole = form_storage_evidence(noedit, control_forms)
@@ -340,6 +419,7 @@ def compare_noedit_and_journal_saves(
                 "designer_forms_verified": len(control_designers) if designer_readback else None,
                 "comparison": "NO-EDIT vs NO-EDIT" if control_only else "NO-EDIT vs JOURNAL",
                 "source_relative_footprint_streams": matching_changed_streams,
+                "resource_export_differences": resource_differences,
                 "fictional_revisions_verified": verified_trial_rows,
                 "prepared_handoff_verified": prepared_handoff_verified,
                 "prepared_journal_rows": prepared_journal_rows}
@@ -353,6 +433,8 @@ def main(argv=None) -> int:
     parser.add_argument("--source", type=Path, required=True)
     parser.add_argument("--control-only", action="store_true",
                         help="Compare two independent no-edit saves; never install journal")
+    parser.add_argument("--resource-export-readback", action="store_true",
+                        help="Independently reopen both copies read-only and compare exported UserForm code/.frm/.frx digests")
     parser.add_argument("--single-save-journal", action="store_true",
                         help="On disposable Journal trial, explicitly defer helper Save and persist exactly once")
     parser.add_argument("--designer-readback", action="store_true",
@@ -372,6 +454,7 @@ def main(argv=None) -> int:
             trial_sequential_operations=args.trial_sequential_operations,
             trial_prepared_handoff=args.trial_prepared_handoff,
             single_save_journal=args.single_save_journal,
+            resource_export_readback=args.resource_export_readback,
         )
     except Exception as exc:
         print("SAFETY STOP: NO-EDIT / JOURNAL COMPARISON FAILED")
@@ -390,6 +473,10 @@ def main(argv=None) -> int:
         print(f"{name}={count}")
     print("Source-relative OLE change footprint matched: YES")
     print(f"Source-relative changed stream identities matched: {result['source_relative_footprint_streams']}")
+    if result["resource_export_differences"] is not None:
+        for name, count in result["resource_export_differences"].items():
+            print("RESOURCE_" + name.upper() + "=" + str(count))
+        print("Resource digest differences are NOT ignored or approved")
     print("Not binary/resource preservation approval")
     if result["fictional_revisions_verified"]:
         print(f"Fictional journal revisions saved/reopened: {result['fictional_revisions_verified']}")
