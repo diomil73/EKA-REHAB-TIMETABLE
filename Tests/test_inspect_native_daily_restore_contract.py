@@ -8,6 +8,10 @@ from types import SimpleNamespace
 import pytest
 
 from Python.tools import inspect_native_daily_restore_contract as tool
+from rehab_excel.daily_change_ledger_in_place_vba import VBA_CODE as APPROVED_LEDGER_VBA
+from rehab_excel.daily_restore_in_session_vba import build_in_session_modern_ledger_vba
+
+APPROVED_IN_SESSION_LEDGER = build_in_session_modern_ledger_vba(APPROVED_LEDGER_VBA)
 
 
 DAILY = """
@@ -20,13 +24,7 @@ NormalizeMasterPatientStatusPresentation master
 ApplyCharacterStrike master.Cells(row, statusCol), False
 End Sub
 """
-LEDGER = """
-Sub Commit()
-ApplyValidatedDailyInputPayload(patchPath)
-wsDaily.Cells.Find(What:="*"
-Dim changeId As String
-End Sub
-"""
+LEDGER = APPROVED_IN_SESSION_LEDGER
 
 
 class Module:
@@ -90,7 +88,7 @@ def test_native_contract_is_read_only_macro_disabled_and_source_unchanged(tmp_pa
     original = source.read_bytes()
     app = App()
     checks = tool.inspect_workbook(source, excel_factory=lambda: app)
-    assert len(checks) == 9
+    assert len(checks) == 10
     assert all(checks.values())
     assert source.read_bytes() == original
     assert app.book.close_calls == [{"SaveChanges": False}]
@@ -101,7 +99,7 @@ def test_native_contract_is_read_only_macro_disabled_and_source_unchanged(tmp_pa
 
 def test_missing_vba_contract_returns_failure_facts_without_writing(tmp_path):
     source = demo(tmp_path)
-    app = App(ledger=LEDGER.replace("ApplyValidatedDailyInputPayload(patchPath)", "REMOVED"))
+    app = App(ledger=LEDGER.replace("DailyRestoreNativeAccepted = False", "DailyRestoreNativeAccepted = True", 1))
     checks = tool.inspect_workbook(source, excel_factory=lambda: app)
     assert checks["ledger.canonical_apply"] is False
     assert not all(checks.values())
@@ -179,3 +177,38 @@ def test_log_status_checks_only_existence_and_never_reads_file(tmp_path, monkeyp
                         ))
     assert tool._log_status(secret_log.name) == "PRESENT"
     assert tool._log_status("no-file.log") == "MISSING"
+
+
+def test_approved_base_and_in_session_sources_pass_all_ledger_contract_checks():
+    for source in (APPROVED_LEDGER_VBA, APPROVED_IN_SESSION_LEDGER):
+        checks = tool.inspect_ledger_contract(source)
+        assert len(checks) == 6
+        assert all(checks.values())
+
+
+def test_ledger_contract_approves_identifier_recasing_but_rejects_literal_changes():
+    approved = APPROVED_IN_SESSION_LEDGER.replace(
+        "Private Function", "PRIVATE FUNCTION"
+    )
+    assert all(tool.inspect_ledger_contract(approved).values())
+    mutated = APPROVED_IN_SESSION_LEDGER.replace(
+        "DailyRestoreNativeAccepted = False",
+        "DailyRestoreNativeAccepted = True", 1,
+    )
+    assert mutated != APPROVED_IN_SESSION_LEDGER
+    bad = tool.inspect_ledger_contract(mutated)
+    assert bad["ledger.approved_source_identity"] is False
+    assert bad["ledger.canonical_apply"] is False
+    assert bad["ledger.change_id_declared"] is False
+
+
+def test_unapproved_ledger_with_legacy_text_fragments_does_not_pass():
+    source = (
+        'ApplyValidatedDailyInputPayload(patchPath)\n'
+        'Dim changeId As String\n'
+        'wsDaily.Cells.Find(What:="*"\n'
+    )
+    checks = tool.inspect_ledger_contract(source)
+    assert not checks["ledger.approved_source_identity"]
+    assert not checks["ledger.canonical_apply"]
+    assert not checks["ledger.change_id_declared"]
