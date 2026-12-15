@@ -837,3 +837,74 @@ remains unexplained, NEVER silently accepted. The strict
 Source/test CI and native operator result are pending; no fresh PC run
 until source CI completes GREEN. No production workbook touched, no
 journal module installed, no operational approval.
+
+
+### 2026-12-15 — Native UserForm export resource audit: SOURCE/FRM GREEN, FRX DIFFERENT
+
+Operator executed the new `--resource-export-readback` option on the
+existing verified Ledger-only private candidate, with
+`--single-save-journal --designer-readback`, after Git synchronization.
+The two freshly created trial copies were independently reopened read-only;
+original private source was not modified.
+
+Actual output:
+```text
+GIT_SYNC=GREEN
+EXCEL INDEPENDENT SAVE COMPARISON COMPLETED
+Comparison: NO-EDIT vs JOURNAL
+Journal Save boundary: ONE_EXPLICIT_SAVE
+UserForms compared: 10
+Designer structural readback: 10 forms matched
+forms_missing=0
+forms_added=0
+streams_missing=0
+streams_added=0
+streams_changed=20
+forms_with_changed_streams=10
+form_f_changed=10
+form_o_changed=10
+other_streams_changed=0
+Source-relative OLE change footprint matched: YES
+Source-relative changed stream identities matched: 20
+RESOURCE_FORM_CODE_CHANGED=0
+RESOURCE_FORM_EXPORT_CHANGED=0
+RESOURCE_FORM_FRX_CHANGED=10
+RESOURCE_FORM_FRX_MISSING=0
+USERFORM_RESOURCE_TEST_EXIT_CODE=0
+CANDIDATE_SHA256_UNCHANGED=True
+USERFORM_RESOURCE_DIAGNOSTIC=COMPLETE
+USERFORM_INTEGRITY_APPROVAL=NO
+OPERATIONAL_ACCEPTANCE=NO
+```
+
+Interpretation: All 10 UserForm **code digests** and **textual exported
+.frm digests** matched across the no-edit and Journal disposable copies;
+all 10 exported **binary .frx digests differed**. No `.frx` went missing.
+The designer-readback structure/properties matched on all 10 forms.
+Twenty internal f/o stream digests differ across copies, although the
+source-relative changed-stream identity footprint matches. This is a
+**completed diagnostic**, not a resource-integrity pass. Byte-sensitive
+`assert_form_storage_preserved` still correctly rejects the changed
+UserForm streams. `vba_semantic_audit` explicitly allows differences in
+exported FRX *only after independently verifying embedded OLE streams*
+as identical, a condition not met here. Do not waive that condition.
+
+Do NOT repeat the single-save, FRX export, XML/UID, or no-edit controls
+without a materially different validation hypothesis. No more aggregate
+difference-count tests solve the fundamental integrity question.
+
+Next engineering gate should be **a preservation strategy**, not a
+third comparison on the same candidate: establish a safe, documented
+method either to preserve the original UserForm binary resources exactly
+while adding the new Journal module/sheet (with VBA-project/project-stream
+coherence independently validated), or to prove equivalent resources via
+a sufficiently complete MSForms/OLE parser plus controlled runtime
+behavior checks on wholly fictional workbooks. Do not attempt raw
+vbaProject.bin/OLE manipulation on the private candidate, or assume
+VBE exports cover picture/list resources and event wiring. The first
+approach is technically challenging and needs an independent reversible
+synthetic proof before any private candidate build.
+
+The new Journal module is still missing, full Application Contract is
+still NOT PASSED, the current Ledger-only candidate remains intact,
+8/72 accepted scope unchanged, privacy/operational acceptance NO.
