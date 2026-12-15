@@ -244,3 +244,34 @@ Excel/VBA or treat returned tokens as clinical permissions. Never
 install/start a Windows service or enroll real PINs based on this code.
 CI and operator focused tests must pass separately. D08 and overall
 operational/privacy acceptance remain open (8/72).
+
+
+### 2026-12-15 — Operator in-memory PIN session test GREEN; failed-switch stale-session fix
+
+The operator ran the focused session tests at
+`64053d0a61a5c31db2d05c34b3a72e8794402515`:
+`8 passed in 18.98s`, `PIN_SESSION_TEST_EXIT_CODE=0`,
+`DIOMIL_PIN_SESSION_PROTOTYPE=GREEN`; no real PINs, Windows service,
+private workbook or macros. The result closes those eight initial
+synthetic tests, NOT production identity enforcement.
+
+A follow-up security review found a **stale session issue** in the
+prototype: `login` previously revoked the old role only *after*
+successfully validating the new PIN. A failed, invalid or rate-limited
+staff switch could leave the previous writer token active on the
+shared Windows account. Corrected `pin_session_prototype.py` so
+**every login attempt invalidates the previous capability first**,
+before clock, role, PIN or throttle verification. Negative tests cover
+wrong specialty PIN, bad Administrator PIN in the Observer field,
+invalid role selector and rate-limited switch; all require the prior
+writer capability to become invalid. Code `e193d38b`, focused tests
+`445a48c2`. CI and operator evidence for this corrected variant
+remain separate; do not describe the old eight-test run as evidence
+for the new fix.
+
+The safe boundary remains unchanged: an isolated in-memory model, not
+an installed/verified local service or effective Excel/VBA enforcement.
+It lacks durable throttle state, secure storage, audit, IPC/peer auth
+and actual session lifecycle integration with Excel. No privileged
+action, service install, real PIN or workbook write permitted.
+D08 and operational/privacy acceptance remain open (8/72).
