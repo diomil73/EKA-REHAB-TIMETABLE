@@ -95,3 +95,14 @@ def test_native_provisioner_requires_raw_form_stream_proof_before_allowing_frx_v
         'independently_verified_form_storages=bool(form_names)'
     )
     assert 'audit_vba_components(workbook)' in code
+
+
+def test_provisioner_defers_helper_save_and_owns_single_explicit_save():
+    import inspect
+    from tools.provision_daily_input_journal_native import provision_daily_input_journal
+
+    source = inspect.getsource(provision_daily_input_journal)
+    assert "ensure_daily_input_journal_sheet(workbook, save_after_create=False)" in source
+    assert source.count("workbook.Save()") == 1
+    assert source.index("ensure_daily_input_journal_sheet(workbook, save_after_create=False)") < source.index("workbook.Save()")
+    assert source.index("workbook.Save()") < source.index("assert_form_storage_preserved(")
