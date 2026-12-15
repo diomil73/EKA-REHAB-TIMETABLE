@@ -62,7 +62,12 @@ def test_superuser_allowed_only_registered_known_read_macros_not_unknown_writers
     sessions, gate, _ = setup()
     token = sessions.login(AccessRole.SUPERUSER, "fictional superuser")
     assert all(gate.may_view_sheet(token, name) for name in SHEET_READ_RESOURCES)
-    assert all(gate.may_invoke_read_macro(token, name) for name in MACRO_READ_RESOURCES)
+    assert all(
+        gate.may_invoke_read_macro(token, name)
+        for name in MACRO_READ_RESOURCES
+        if name != "ExportManagementOnlyWorkbook"
+    )
+    assert not gate.may_invoke_read_macro(token, "ExportManagementOnlyWorkbook")
     assert not gate.may_invoke_read_macro(token, "ApplyDailyInputPreview")
     assert not gate.may_invoke_read_macro(token, "UnreviewedMacro")
     assert not gate.may_view_sheet(token, "UNREVIEWED_SHEET")
@@ -113,3 +118,25 @@ def test_rejects_untrusted_request_gate():
         WorkbookSessionSurfaceGate(None)
     with pytest.raises(TypeError):
         WorkbookSessionSurfaceGate(object())
+
+
+def test_effectful_management_export_is_never_an_ordinary_read_permission():
+    from rehab_excel.therapist_history_report_vba import THERAPIST_HISTORY_MODULE_CODE
+    from rehab_core.workbook_session_surface_gate import NON_READ_ONLY_MACROS
+
+    assert "ExportManagementOnlyWorkbook" in NON_READ_ONLY_MACROS
+    export_code = THERAPIST_HISTORY_MODULE_CODE.split(
+        "Public Sub ExportManagementOnlyWorkbook()", 1
+    )[1].split("End Sub", 1)[0]
+    assert "ThisWorkbook.Save" in export_code
+    assert 'CreateObject("WScript.Shell").Run' in export_code
+
+    sessions, gate, _ = setup()
+    superuser = sessions.login(AccessRole.SUPERUSER, "fictional superuser")
+    assert not gate.may_invoke_read_macro(
+        superuser, "ExportManagementOnlyWorkbook"
+    )
+    observer = sessions.login(AccessRole.OBSERVER, "")
+    assert not gate.may_invoke_read_macro(
+        observer, "ExportManagementOnlyWorkbook"
+    )
