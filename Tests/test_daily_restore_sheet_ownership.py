@@ -19,9 +19,9 @@ def test_inventory_contains_exactly_the_five_restore_sheets():
 
 
 @pytest.mark.parametrize("sheet_name", RESTORE_SHEET_NAMES)
-def test_every_restore_sheet_remains_fail_closed_until_native_integrated_acceptance(sheet_name):
+def test_every_restore_sheet_remains_fail_closed_after_synthetic_native_success(sheet_name):
     contract = get_restore_sheet_ownership(sheet_name)
-    assert contract.write_status == "BLOCKED_PENDING_NATIVE_FIVE_ADAPTER_ACCEPTANCE"
+    assert contract.write_status == "BLOCKED_PENDING_PRIVATE_INTEGRATION_AND_OPERATIONAL_ACCEPTANCE"
     assert restore_sheet_write_authorized(sheet_name) is False
     assert contract.evidence_required
 
@@ -31,7 +31,8 @@ def test_daily_replacement_facts_adapter_scope_is_selected_status_only():
     assert contract.schema_status == "NATIVE_GREEN_A_J"
     assert "write only J/Status for selected unique ReplacementId rows" in contract.evidence_required
     assert "adapter is implemented and wired" in contract.notes
-    assert "native transaction acceptance remains pending" in contract.notes
+    assert "synthetic native transaction/rollback GREEN (2026-12-14)" in contract.notes
+    assert "operational acceptance pending" in contract.notes
 
 
 def test_ledger_contract_keeps_both_schema_mappings_and_modern_bridge_gate():
@@ -62,7 +63,19 @@ def test_statistics_contract_is_limited_to_report_columns_a_to_c():
     contract = get_restore_sheet_ownership("DAILY_STATISTICS")
     assert "retain report-title identity guard and bounded A:C-only rebuild" in contract.evidence_required
     assert "preserve D onward values, formulas, formats and shapes" in contract.evidence_required
-    assert "integrated native transaction acceptance remains pending" in contract.notes
+    assert "synthetic integrated five-adapter native rollback GREEN (2026-12-14)" in contract.notes
+    assert "operational acceptance pending" in contract.notes
+
+
+def test_all_five_ownership_notes_reconcile_completed_synthetic_native_gate():
+    for contract in RESTORE_SHEET_OWNERSHIP:
+        assert "2026-12-14" in contract.notes
+        assert "GREEN" in contract.notes
+        assert "operational acceptance pending" in contract.notes
+        assert contract.write_status == (
+            "BLOCKED_PENDING_PRIVATE_INTEGRATION_AND_OPERATIONAL_ACCEPTANCE"
+        )
+        assert restore_sheet_write_authorized(contract.sheet_name) is False
 
 
 def test_unknown_sheet_is_rejected_closed():
