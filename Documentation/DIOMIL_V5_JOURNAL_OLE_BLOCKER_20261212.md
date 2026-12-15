@@ -908,3 +908,46 @@ synthetic proof before any private candidate build.
 The new Journal module is still missing, full Application Contract is
 still NOT PASSED, the current Ledger-only candidate remains intact,
 8/72 accepted scope unchanged, privacy/operational acceptance NO.
+
+
+### 2026-12-15 — Alternative binary restoration strategy examined; not suitable for Journal insertion
+
+A previously implemented **`Python/tools/restore_disposable_vba_binary.py`**
+was located and reviewed against the current Journal barrier. It has a
+deliberately strict contract: the donor and candidate must have **identical
+ZIP member inventories** and its output replaces the **entire**
+`xl/vbaProject.bin` with the donor's original one. Its existing three
+synthetic tests cover only replacing a VBA binary in an unchanged-package
+topology; it does not merge VBA components or verify project code-name
+mapping for a new sheet.
+
+Therefore, **do not use that binary restoration helper as a shortcut to
+preserve UserForms while adding Journal**. It would also replace the newly
+added `modDailyInputJournal` with the donor's VBA project and could leave
+new Journal worksheet/document-component identities inconsistent. The
+existing exact-topology guard is correct and must not be weakened.
+
+Confirmed constraints for a real integration method:
+1. Keep the newly added protected VeryHidden Journal worksheet, its
+   correct VBA document-component/code-name ownership and approved
+   `modDailyInputJournal` source in the **same coherent VBA project**.
+2. Preserve all original UserForm binary resource payloads/relationships,
+   control bindings and component code, including resources not exposed
+   via the designer and FRM textual export.
+3. Prove a synthetic one-save staged artifact through independent
+   binary/resource checks and native Excel reopen, compile and
+   form-behavior checks without invoking production Apply/Restore.
+4. Only then consider a new private candidate from the untouched source,
+   subject to the existing strict privacy and operational gates.
+
+Until there is a *real integration implementation satisfying these
+conditions*, the Journal builder remains blocked. No experiments using
+unverified direct OLE stream surgery or whole-project binary replacement
+on the private XLSM. The previous native result is preserved:
+`RESOURCE_FORM_CODE_CHANGED=0`,
+`RESOURCE_FORM_EXPORT_CHANGED=0`,
+`RESOURCE_FORM_FRX_CHANGED=10`, strict UserForm-byte preservation NOT passed.
+
+This records a concrete excluded route; it is **not another native
+diagnostic request** and does not change acceptance (8/72, privacy NO,
+operational NO).
