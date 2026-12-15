@@ -319,3 +319,46 @@ declarations and inserted lines. A new unique disposable candidate is required
 to demonstrate native acceptance; previous forensic remains MISMATCH and was not
 retroactively reclassified. CI and operator-PC outcomes after this correction
 are separate, pending proof; operational and privacy acceptance remain NO.
+
+
+### 2026-12-15 19:56 — Native private Ledger candidate built GREEN
+
+The operator safely fast-forwarded the local branch to exact HEAD
+`d4bfa7c83af628a41fe1885be74ad9d1ff8b2d38` (`GIT_SYNC=GREEN`).
+A first local pytest attempt displayed twenty passing dots but exited 1
+during pytest's Windows temporary-symlink cleanup (`WinError 5` on
+`pytest-current`), so the production guard correctly stopped before
+the build. The operator reran those two focused test files using an
+isolated unique pytest `--basetemp`: **20 passed in 2.80s**, actual
+`FOCUSED_TEST_EXIT_CODE=0`, `FOCUSED_TESTS=GREEN`.
+The original failed pytest invocation is not itself a complete pass.
+
+The corrected builder then created a **new exclusive private output**:
+`%USERPROFILE%\\Documents\\DIOMIL_PRIVATE\\DIOMIL_H10_LEDGER_PRIVATE_CANDIDATE_20261215_195616_020.xlsm`.
+Operator's native Windows Excel result:
+```text
+V5_LEDGER_NEW_PRIVATE_CANDIDATE=GREEN
+SOURCE_SHA256_UNCHANGED=YES
+LEDGER_MODERN_A_L=YES
+DAILY_INPUT_MODULE_UNCHANGED=YES
+OTHER_VBA_MODULES_UNCHANGED=YES
+LEDGER_MODULE_READBACK=CASE_INSENSITIVE_WITH_EXACT_LITERALS
+NEW_CANDIDATE_CREATED=YES
+MACROS_EXECUTED=NO
+PRODUCTION_RESTORE_APPLY=NOT_INVOKED
+OPERATIONAL_DEMO_ACCEPTANCE=NO
+BUILD_EXIT_CODE=0
+LEDGER_PRIVATE_CANDIDATE=GREEN
+```
+The exact native proof is for the private **clean shell and installed Ledger**
+with unchanged other VBA components. The previous preserved failed candidate
+remains unchanged and is not retrospectively GREEN. CI for source correction:
+GitHub Actions `49606434417` at `d4bfa7c8`, **4/4 SUCCESS**.
+No patient-data seed, runtime macros, buttons, Restore/Apply, grouped Save,
+comprehensive privacy scan or operational acceptance was performed.
+
+**Next scoped gate:** independently inspect the newly created private candidate
+read-only and macro-disabled for full shell/privacy/controls/worksheet ownership
+before any executable UI smoke. Any workbook execution or use of real patient
+data remains a separate authorization and native acceptance gate. D01.1 remains
+IN_PROGRESS, acceptance 8/72 unchanged, privacy acceptance NO.
