@@ -100,6 +100,34 @@ def test_candidate_builder_requires_exact_old_ledger_identity_and_preserves_ever
     assert "candidate_before != before" in source
     assert "set(after) != set(before)" in source
     assert "if name != MODULE_NAME" in source
-    assert "after[MODULE_NAME] != (1, _vba_sha256(expected_ledger))" in source
+    assert "after[MODULE_NAME][0] != 1" in source
+    assert "_persisted_ledger_matches(" in source
     assert "SOURCE_SHA256_UNCHANGED=YES" in source
     assert "PRESERVE_CREATED_OUTPUT=" in source
+
+
+
+def test_native_vba_readback_accepts_identifier_recasing_only():
+    expected = 'Option Explicit\nDim myVariable As String\nmyVariable = "ClinicalCase"'
+    recased = 'Option Explicit\nDim MyVariable As String\nMYVARIABLE = "ClinicalCase"'
+    assert builder._persisted_ledger_matches(expected, expected)
+    assert builder._persisted_ledger_matches(expected, recased)
+
+
+@pytest.mark.parametrize("actual", [
+    'Option Explicit\nDim myVariable As String\nmyVariable = "clinicalcase"',
+    'Option Explicit\nDim myVariable As Integer\nmyVariable = "ClinicalCase"',
+    'Option Explicit\nDim myVariable As String\nmyVariable = "ClinicalCase"\n',
+    'Option Explicit\nDim myVariable As String\nmyVariable = "ClinicalCase"\nExit Sub',
+    'Option Explicit\nDim myVariable As String\nmyVariable = "ClinicalCase"\nAnotherInstruction',
+])
+def test_native_vba_readback_rejects_literal_type_and_structure_changes(actual):
+    expected = 'Option Explicit\nDim myVariable As String\nmyVariable = "ClinicalCase"'
+    assert not builder._persisted_ledger_matches(expected, actual)
+
+
+def test_native_vba_readback_does_not_log_private_code():
+    source = inspect.getsource(builder.build_candidate)
+    assert "print(expected_ledger)" not in source
+    assert "print(_component_source(" not in source
+    assert "PRODUCTION_RESTORE_APPLY=NOT_INVOKED" in source
