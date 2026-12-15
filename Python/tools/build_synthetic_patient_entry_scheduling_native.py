@@ -85,6 +85,10 @@ def create_fictional_xlsx(path: Path) -> None:
         "ΕΦΑ", "ΨΥΧΟΛΟΓΟΙ", "ΑΠΟΓΕΥΜΑ", "Κατάσταση",
     ])
     wb.create_sheet("THERAPIST_DAILY")
+    provenance = wb.create_sheet("_DIOMIL_SYNTHETIC_PROVENANCE")
+    provenance["A1"] = "DIOMIL_FICTIONAL_PATIENT_ENTRY_TEST_ONLY"
+    provenance["B1"] = "NO_CLINICAL_SOURCE"
+    provenance.sheet_state = "veryHidden"
     wb.save(path)
     wb.close()
 
