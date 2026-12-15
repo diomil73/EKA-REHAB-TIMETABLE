@@ -29,6 +29,7 @@ from tools.diagnose_h10_v5_daily_input_ledger_patch_readonly import (
     classify_installer_markers,
 )
 from tools.inspect_patient_program_vba_readback import canonical_source
+from tools.diagnose_h10_v5_ledger_module_readonly import _module_literal_audit
 
 V5_BASENAME = "DIOMIL_H10_CLEAN_SHELL_V5.xlsm"
 ORIGINAL_LEDGER_SHA256 = "9f068e05eb6d9173e939157cada1a1fe9584c91ecd72b0275d925e8bd3c38826"
@@ -44,6 +45,27 @@ def _file_sha256(path: Path) -> str:
 
 def _vba_sha256(source: str) -> str:
     return hashlib.sha256(canonical_source(source).encode("utf-8")).hexdigest()
+
+
+
+def _persisted_ledger_matches(expected: str, actual: str) -> bool:
+    """Accept Excel's VBA identifier recasing, never changed string literals.
+
+    The native VBA editor may rewrite identifier capitalization when a module
+    is imported. Same ordered lines, case-insensitive text, and exact quoted
+    literals are all required. Any non-case-only change fails closed.
+    """
+    expected_lines = canonical_source(expected).splitlines()
+    actual_lines = canonical_source(actual).splitlines()
+    if len(expected_lines) != len(actual_lines):
+        return False
+    if any(left.casefold() != right.casefold()
+           for left, right in zip(expected_lines, actual_lines)):
+        return False
+    _, changed_literal_lines, literals_exact = _module_literal_audit(
+        expected, actual
+    )
+    return changed_literal_lines == 0 and literals_exact
 
 
 def _component_source(component) -> str:
@@ -219,8 +241,10 @@ def build_candidate(source_input: Path, output_input: Path, expected_source_sha2
             raise RuntimeError("VBA component identities changed")
         if any(after[name] != signature for name, signature in before.items() if name != MODULE_NAME):
             raise RuntimeError("Non-ledger VBA component changed")
-        if after[MODULE_NAME] != (1, _vba_sha256(expected_ledger)):
-            raise RuntimeError("New ledger source did not persist")
+        if after[MODULE_NAME][0] != 1 or not _persisted_ledger_matches(
+            expected_ledger, _component_source(reopened.VBProject.VBComponents.Item(MODULE_NAME))
+        ):
+            raise RuntimeError("New ledger source did not persist semantically")
         if _file_sha256(source) != expected_source_sha256.lower():
             raise RuntimeError("Original source changed")
         result = 0
@@ -229,7 +253,7 @@ def build_candidate(source_input: Path, output_input: Path, expected_source_sha2
         print("LEDGER_MODERN_A_L=YES")
         print("DAILY_INPUT_MODULE_UNCHANGED=YES")
         print("OTHER_VBA_MODULES_UNCHANGED=YES")
-        print("LEDGER_MODULE_READBACK=EXACT")
+        print("LEDGER_MODULE_READBACK=CASE_INSENSITIVE_WITH_EXACT_LITERALS")
         print("NEW_CANDIDATE_CREATED=YES")
         print("MACROS_EXECUTED=NO")
         print("PRODUCTION_RESTORE_APPLY=NOT_INVOKED")
