@@ -951,3 +951,28 @@ on the private XLSM. The previous native result is preserved:
 This records a concrete excluded route; it is **not another native
 diagnostic request** and does not change acceptance (8/72, privacy NO,
 operational NO).
+
+
+### 2026-12-15 — Journal installer destructive-replacement safety tightened
+
+CI run `49614548668` for the preceding Application Contract Journal
+module/sheet identity hardening finished **4/4 SUCCESS**. No private
+workbook was opened. Inspection of `daily_input_journal_vba.py` found
+that its standalone `install_daily_input_journal` helper previously
+removed any existing component called `modDailyInputJournal` before
+installing approved source. That was unsafe as an idempotency strategy:
+it could silently delete unknown preexisting code or falsely treat a
+VBE inspection/access failure as an absent component.
+
+The helper now inventories VBComponents by indexed name first; it
+**refuses to modify** a project with an existing Journal component
+(case-insensitive), duplicate identities or inaccessible inventory.
+It adds approved source only if the inventory proves the module absent.
+No module removal is possible through this helper. Focused source tests
+assert no Add/Remove on existing/duplicate/failing inventories and error
+text redaction. Source/test commits `01b2d979`, `91ce0dcc`.
+These changes do **not** solve the OLE/FRX integration blocker, do not
+alter the staged native builder (which already checks absence before
+`VBComponents.Add(1)`) and authorize no production/real workbook write.
+Current change requires its own CI result. Native acceptance remains
+NO, private Ledger candidate unchanged, accepted count 8/72.
