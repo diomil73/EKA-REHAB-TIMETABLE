@@ -142,3 +142,36 @@ No startup UI, PIN system, Windows service, sheet visibility, worksheet protecti
 ### 2026-12-03 — pure role-policy contract CI verification
 
 Code/test commit: `944833a526a8890a5f9b40aaffc07177a85a6c74`. Exact-head GitHub Actions run `47202409928`: **4/4 jobs SUCCESS**. Windows full regression: **3,415 passed, 30 warnings**. Ubuntu full regression: **3,414 passed, 1 skipped, 30 warnings**. Synthetic safety: **233 passed** on Windows and Ubuntu. This verifies the pure logical policy contract only. It does not provide PIN authentication, Windows service identity, service-side enforcement, workbook cell mapping, sheet protection, or Excel/VBA integration.
+
+
+### 2026-12-15 — Operator Windows Service prerequisites, read-only local result
+
+The operator executed the existing non-mutating
+`Python/tools/diagnose_shared_slot_service_prerequisites.py` from exact
+local Git HEAD `dd1675345f60dee2beda6ebe806c669884cfcdb2`
+(exit 0). Actual PC report:
+```json
+{
+  "elevated_admin_token": false,
+  "is_windows": true,
+  "program_data_available": true,
+  "pywin32_service_module_available": true,
+  "read_only": true,
+  "service_control_executable_available": true,
+  "service_create_access": false,
+  "status": "PREFLIGHT_ONLY"
+}
+```
+`WORKBOOKS_OPENED=NO`, `SERVICES_INSTALLED=NO`,
+`SERVICES_MODIFIED=NO`, `OPERATIONAL_ACCEPTANCE=NO`.
+Interpretation: Windows environment, `ProgramData`, service-control
+executable and pywin32 service module are available; the **current
+unelevated PowerShell token cannot create a Windows service**.
+This is expected for a standard operator session, **not an
+authentication or deployment failure**. Do not request or transmit
+administrator credentials. Service installation, privileged PIN
+enrollment and session authorization remain unimplemented and would
+require separately reviewed elevation only when the real service
+package and trust boundary are ready. Neither UI-selected roles nor
+pure Python policy confer an authenticated Windows service identity.
+No workbook authorization, operational or privacy approval is gained.
