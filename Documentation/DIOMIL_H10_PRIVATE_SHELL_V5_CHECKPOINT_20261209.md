@@ -617,3 +617,32 @@ or verify end-to-end UI behavior. Do NOT repeat this GREEN scope unless
 the workbook/buttons are changed. This does not add a numbered D15/D16
 operational acceptance or clear the outstanding Journal/UserForm OLE
 resource blocker. Acceptance stays 8/72, privacy and operational NO.
+
+
+### 2026-12-15 — New private patient-history six-button read-only audit prepared
+
+The therapist-history back/Master navigation shape binding audit is
+already **native GREEN** and is **not repeated**. A distinct audit is
+now available for the six buttons defined in the canonical
+`patient_history_report_vba.py::EnsurePatientButtons`:
+`Daily`, `Weekly`, `Monthly`, `Overall`, `Back` and
+`PersonChart`, with exactly their canonical macro `OnAction`
+values. The new `Python/tools/audit_private_v5_patient_history_controls_readonly.py`
+uses the previously verified 2026-12-15 Ledger-only private candidate
+SHA pin from `audit_private_v5_ui_navigation_readonly.py`; it checks
+that each shape exists, is visible, and is bound to the exact expected
+macro **in the same workbook**, rejecting external workbook
+qualifications. It sets `AutomationSecurity=3`, events disabled,
+opens read-only, closes `SaveChanges=False`, and compares the SHA
+before and after without printing workbook contents, patient data,
+or shape/macro values other than the six known static labels.
+
+Synthetic tests include canonical source mapping, external-workbook
+refusal, missing/hidden shape rejection, unapproved candidate SHA
+refusal before launching Excel, a synthetic read-only Excel fixture,
+and unexpected writable-open refusal. Source `cf9572a2`, tests
+`9c04eb79`. CI and **real PC native output pending** at this
+checkpoint. This is a new V5 UI binding diagnostic, **not** click-to-disk
+functional acceptance, UserForm preservation, role authorization or
+permission to run the blocked Journal. Preserve 8/72, privacy and
+operational NO.
