@@ -110,3 +110,26 @@ D01.1 remains IN_PROGRESS / NOT PASSED; acceptance remains 8/72; privacy and ope
 ### Follow-on change — MASTER formatting fail-closed (2026-12-13)
 
 During the same read-only D01.1 review, `_RestoreOutputBackend._apply_master_projection` was found to suppress exceptions from two `PasteSpecial(Paste=-4122)` template-formatting operations and continue clearing/rebuilding the MASTER projection. This could let a staged Restore continue after a required format-copy failure. Removed those two silent exception handlers so a formatting failure now aborts the staged write path; added a focused source-contract test. Commit `9f6751e821daa4c16f45a9f81cc3d013295855c1` (implementation) and `9292afb516a5069ba62d90556ca656a4f6c5bda7` (test). CI run `49093399752`: Ubuntu regression 3,674 passed / 1 skipped / 26 warnings; both synthetic safety jobs SUCCESS; Windows regression still running at checkpoint. This is a fail-closed source change only, not native Excel formatting acceptance. D01.1 remains IN_PROGRESS / NOT PASSED; accepted count 8/72.
+
+
+### 2026-12-15 — Ownership inventory corrected to reflect completed 2026-12-14 synthetic native gate
+
+The source-level `daily_restore_sheet_ownership.py` inventory still
+claimed `BLOCKED_PENDING_NATIVE_FIVE_ADAPTER_ACCEPTANCE` after the
+operator had already completed the synthetic five-adapter success and all
+five injected-failure rollback/reopen cases GREEN on 2026-12-14.
+Corrected **the stale status explanation only**: the inventory now
+says `BLOCKED_PENDING_PRIVATE_INTEGRATION_AND_OPERATIONAL_ACCEPTANCE`.
+Every one of the five sheet records explicitly notes the 2026-12-14
+synthetic acceptance and that full private workbook/operational acceptance
+is still pending. Added source-contract tests that require the date,
+GREEN scoped evidence, and that `restore_sheet_write_authorized` stays
+False for every sheet. Changes: `51c2c457`, `6c64ee0e`.
+
+No adapter write methods, Restore VBA, coordinator, workbook, UserForms,
+or production gate changed. Nothing was re-run in Excel. The isolated
+five-adapter native test MUST NOT be repeated solely because the inventory
+label changed; its synthetic acceptance remains valid. D01.1, the final
+private demo and application journal are still NOT PASSED; acceptance 8/72,
+privacy NO, operational NO. New CI result for the status/test edit is
+separate and not yet established at this checkpoint.
