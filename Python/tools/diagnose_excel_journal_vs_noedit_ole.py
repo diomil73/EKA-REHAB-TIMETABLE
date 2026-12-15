@@ -129,6 +129,7 @@ def _save_copy(
     copy: Path, *, add_journal: bool, excel_factory,
     designer_readback=False, trial_fictional_revisions=False,
     trial_sequential_operations=False, trial_prepared_handoff=False,
+    single_save_journal=False,
 ):
     app = None
     book = None
@@ -164,7 +165,15 @@ def _save_copy(
             if any(str(book.Worksheets(i).Name) == JOURNAL_SHEET
                    for i in range(1, int(book.Worksheets.Count) + 1)):
                 raise SaveComparisonError("Journal already present in source")
-            journal_sheet = ensure_daily_input_journal_sheet(book)
+            # Match the revised provisioning Save ownership exactly when
+            # explicitly requested; old diagnostic mode remains unchanged.
+            if single_save_journal:
+                journal_sheet = ensure_daily_input_journal_sheet(
+                    book, save_after_create=False,
+                )
+                book.Save()
+            else:
+                journal_sheet = ensure_daily_input_journal_sheet(book)
             if trial_fictional_revisions:
                 for operation in _fictional_journal_states(
                     sequential=trial_sequential_operations,
@@ -251,7 +260,15 @@ def compare_noedit_and_journal_saves(
     source_path: Path, *, excel_factory=None, control_only=False,
     designer_readback=False, trial_fictional_revisions=False,
     trial_sequential_operations=False, trial_prepared_handoff=False,
+    single_save_journal=False,
 ):
+    if single_save_journal and (
+        control_only or trial_fictional_revisions
+        or trial_sequential_operations or trial_prepared_handoff
+    ):
+        raise SaveComparisonError(
+            "Single-save Journal OLE probe requires empty Journal trial only"
+        )
     if trial_prepared_handoff and (
         control_only or not designer_readback
         or not trial_fictional_revisions or not trial_sequential_operations
@@ -297,6 +314,7 @@ def compare_noedit_and_journal_saves(
                 trial_fictional_revisions=trial_fictional_revisions,
                 trial_sequential_operations=trial_sequential_operations,
                 trial_prepared_handoff=trial_prepared_handoff,
+                single_save_journal=single_save_journal,
             )
             if sorted(x.casefold() for x in control_forms) != sorted(x.casefold() for x in journal_forms):
                 raise SaveComparisonError("UserForm inventory differs between controls")
@@ -335,6 +353,8 @@ def main(argv=None) -> int:
     parser.add_argument("--source", type=Path, required=True)
     parser.add_argument("--control-only", action="store_true",
                         help="Compare two independent no-edit saves; never install journal")
+    parser.add_argument("--single-save-journal", action="store_true",
+                        help="On disposable Journal trial, explicitly defer helper Save and persist exactly once")
     parser.add_argument("--designer-readback", action="store_true",
                         help="Verify both disposable UserForm designer trees; diagnostic only")
     parser.add_argument("--trial-fictional-revisions", action="store_true",
@@ -351,6 +371,7 @@ def main(argv=None) -> int:
             trial_fictional_revisions=args.trial_fictional_revisions,
             trial_sequential_operations=args.trial_sequential_operations,
             trial_prepared_handoff=args.trial_prepared_handoff,
+            single_save_journal=args.single_save_journal,
         )
     except Exception as exc:
         print("SAFETY STOP: NO-EDIT / JOURNAL COMPARISON FAILED")
@@ -358,6 +379,7 @@ def main(argv=None) -> int:
         return 2
     print("EXCEL INDEPENDENT SAVE COMPARISON COMPLETED")
     print("Comparison: " + result["comparison"])
+    print("Journal Save boundary: " + ("ONE_EXPLICIT_SAVE" if args.single_save_journal else "LEGACY_HELPER_SAVE"))
     print(f"UserForms compared: {result['form_count']}")
     if result["designer_forms_verified"] is not None:
         print(f"Designer structural readback: {result['designer_forms_verified']} forms matched")
