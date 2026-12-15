@@ -489,3 +489,45 @@ FRX/OLE integration blocker is unchanged; do not use a stub to clear it.
 Native application acceptance remains NOT PASSED. Accepted count 8/72,
 privacy NO, operational NO. CI on this new source/test change is
 separate and not yet established at the time of this note.
+
+
+### 2026-12-15 20:41 Athens — Native read-only Restore inspector: stale-text FAIL, candidate intact
+
+Operator ran `Python/tools/inspect_native_daily_restore_contract.py` against
+the correctly identified new Ledger-only candidate
+`DIOMIL_H10_LEDGER_PRIVATE_CANDIDATE_20261215_195616_020.xlsm`,
+SHA256 `AF92DDD0AC10118385C48E8AB40D9241C3A664F35D269040B10C7EDC17B04B44`.
+The previous incorrectly assumed SHA `fa1318c6...` belongs to the older
+candidate and must **never** be used to pin this file.
+
+Native output: all four `daily.*` checks PASS; ledger
+`old_apply_absent`, `safe_anchor`, `old_broad_clear_absent` PASS;
+`ledger.canonical_apply=FAIL`, `ledger.change_id_declared=FAIL`.
+`RESTORE_CONTRACT_DIAGNOSTIC_EXIT_CODE=3`,
+`CANDIDATE_SHA256_UNCHANGED=True`, no Save, no VBA execution,
+Apply/Restore not invoked. Local temporary error logs MISSING. This
+was a fail-closed **static marker inspection**, NOT evidence that the
+native Restore or real transaction executed or failed.
+
+Source cause: the existing inspector only searched for the literal
+`ApplyValidatedDailyInputPayload(patchPath)` from the replaced old
+Restore executor and the standalone line `Dim changeId As String`.
+The currently approved 820-line in-session modern A:L ledger replaces
+the old executor with guarded `RunAuthoritativeRestore` while declaring
+`changeId` in at least one compound Dim declaration. Thus both old
+string checks can be stale for the approved variant. The already GREEN
+Ledger module identity evidence remains scoped and authoritative;
+this inspector's old two FAILs must not be mischaracterized as corruption.
+
+Correction in source `5482f8a4`, `9ae44f41` now requires literal-safe
+full approved VBA identity (base or guarded in-session variant), evaluates
+the corresponding guarded path and recognizes `changeId As String`
+within a compound declaration. The adjusted focused tests
+`14a9f36e` cover approved variants, VBE identifier recasing, mutated
+guard literals and rejected fake marker-only sources. The contract now
+reports ten booleans including `ledger.approved_source_identity`.
+This is a **strictness improvement**, not a relaxation of the gate.
+
+Do not re-run the native inspector until the exact new-head CI is GREEN.
+The candidate stays unchanged and Journal is still absent/blocked due
+to UserForm OLE. Acceptance remains 8/72, privacy and operational NO.
