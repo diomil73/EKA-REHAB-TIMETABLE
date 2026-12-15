@@ -421,3 +421,26 @@ No change to the actual VBA, Excel reports, data, authorization service
 or workbook has been made. CI/PC evidence for these new changes is
 independent. No role authentication is operational; D08 and overall
 privacy/operational acceptance remain NO, accepted 8/72.
+
+
+### 2026-12-15 21:49 Athens — Local report effects gate GREEN
+
+Operator synced `d565ec6edd024fe19cc9e6438326f0a01b1aadeb` and ran
+the focused report-side-effect classification tests on the Windows PC:
+```text
+2 passed, 8 deselected in 6.42s
+REPORT_EFFECTS_GATE_EXIT_CODE=0
+HEAD=d565ec6edd024fe19cc9e6438326f0a01b1aadeb
+PRIVATE_WORKBOOKS_OPENED=NO
+MACROS_EXECUTED=NO
+WINDOWS_SERVICE_INSTALLED=NO
+OPERATIONAL_ACCEPTANCE=NO
+DIOMIL_REPORT_EFFECTS_GATE=GREEN
+```
+Closes only the two new synthetic report-effect read-gate checks.
+No native macro execution, worksheet permission enforcement, service
+identity or privacy acceptance has been demonstrated. Do not re-run
+these focused tests absent a code change. Next work should classify
+effectful report operations separately from read entitlement while
+retaining fail-closed execution: policy eligibility is never permission
+to run VBA or export data. D08 and 8/72 unchanged.
