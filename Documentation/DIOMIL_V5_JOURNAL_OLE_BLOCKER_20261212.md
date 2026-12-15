@@ -650,3 +650,44 @@ Updated synthetic tests cover both exact signatures, the correct column mappings
 Code/test/native-diagnostic commits: `f4f02da75e3d7fb3691bd9986f3f88a9cdc8ee08`, `e2f27f57bd4c866ff5091e6da81430ca64b6ac07`, `8ed56b8acf8ffe99db156a09a921d6eb4bee29bc`, `60c1bfce802d343d813608ce48dbe01ce90ceecf`, `bbe164842ebaab16740f00b3f948664d4309b013`, `a2b03f98b2520eb3ce5fce4456184f076a291199`, `fb0e2d5795458e7c8a17b09265e764c487c78dad`, `ac346aba1c317fbc3634b6c841bd598754f9a388`, `b5dfc81712ca8d4c307fbc50a41575a4586e8e17`. Final CI run `49092534884` completed 4/4 SUCCESS: Windows full regression **3,674 passed / 29 warnings**; Ubuntu **3,673 passed / 1 skipped / 26 warnings**; both synthetic safety jobs SUCCESS. No workbook was opened, no macros executed, and no Save/Restore/Apply performed by this source/CI work.
 
 **Next PC step:** fast-forward to the current branch tip, verify tracked worktree is clean while preserving untracked files, then run only `Python/tools/diagnose_daily_restore_ledger_schema_native.py --output-dir Excel/previews/DIOMIL_LEDGER_SCHEMA_DISPATCH_NATIVE_<timestamp>` with a new unused output directory. Expected aggregate outputs: `LEGACY_A_S_ACCEPTED_AND_MAPPED=YES`, `MODERN_A_L_ACCEPTED_AND_MAPPED=YES`, `MALFORMED_SCHEMA_REJECTED=YES`, `OWNED_COLUMNS_ONLY=YES`, `SAVE_CLOSE_READONLY_REOPEN=YES`. This is synthetic Excel COM only. Do not run any real workbook Restore/Apply or re-run the older legacy-only diagnostic. D01.1 remains IN_PROGRESS / NOT PASSED; acceptance remains 8/72; privacy and operational acceptance NO.
+
+
+## 2026-12-15 — Source-level Journal Save-boundary finding (no further native retry)
+
+Following the confirmed **missing `modDailyInputJournal`** Application Contract
+on the new 2026-12-15 Ledger-only private XLSM, reviewed the actual provisioning
+call chain, not just the old high-level checkpoint:
+
+1. `build_private_v5_journal_completed_candidate_native.py::build` calls
+   `provision_daily_input_journal(source, staged)` before importing the
+   Journal standard module.
+2. `provision_daily_input_journal` calls
+   `ensure_daily_input_journal_sheet(workbook)` and **later** explicitly
+   `workbook.Save()` before OLE/Designer verification.
+3. `ensure_daily_input_journal_sheet` itself calls **`workbook.Save()`
+   immediately after creating the new protected veryHidden worksheet**.
+   Thus the provisioning path for a previously absent Journal worksheet
+   contains **two native Excel Save boundaries before any new Journal
+   standard-module import**. It is not a single-save comparison.
+4. Any native Save can rewrite UserForm f/o streams even with no editing,
+   already proven by the 2026-12-12 no-edit/no-edit control. The prior
+   no-edit-vs-journal footprint mismatch remains valid and blocking.
+
+**Bounded hypothesis, not proof:** multiple Save boundaries and worksheet
+addition may contribute to the unequal source-relative OLE footprints.
+The current comparison does not isolate first Save, second Save, new sheet
+creation, and later standard-module installation. Do **not** infer these
+revisions are harmless or that eliminating a Save makes the builder safe.
+Removing the early Save without checking callers and crash durability would
+be an unreviewed behavior change. Do not retry the old native Journal
+installer or weaken `assert_form_storage_preserved`.
+
+**Next engineering action, source-only:** inventory all
+`ensure_daily_input_journal_sheet` callers and its save-dependent contracts;
+design a staged one-save provisional pathway *only if* it preserves existing
+callers' behavior and independent pre/post UserForm structural and OLE
+acceptance, and maintain explicit no-production-apply guard. Any future
+Windows native experiment must use newly created fictional private copies
+and an independently approved diagnostic; the existing failed artifact is
+preserved. The source finding alone does not close Journal, Application
+Contract, privacy, or operational acceptance.
