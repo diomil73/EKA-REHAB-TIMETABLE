@@ -580,3 +580,40 @@ the **obsolete candidate SHA** `fa1318c6...`; update only that pin
 to the independently observed actual candidate SHA above before use.
 No macros/buttons to be clicked and no source workbook modifications.
 Overall acceptance 8/72, privacy NO, operational NO.
+
+
+### 2026-12-15 — Native private therapist-history navigation bindings GREEN (read-only)
+
+Operator fast-forwarded to `b1f3940fec2c60a17f48985825a0640903d5892b`
+(CI `49619493430` **4/4 SUCCESS**) and executed
+`Python/tools/audit_private_v5_ui_navigation_readonly.py` against the
+correctly pinned private Ledger-only candidate
+`DIOMIL_H10_LEDGER_PRIVATE_CANDIDATE_20261215_195616_020.xlsm`,
+SHA256 `AF92DDD0AC10118385C48E8AB40D9241C3A664F35D269040B10C7EDC17B04B44`.
+
+Actual operator readback:
+```text
+DIOMIL_GIT_SYNC=GREEN
+V5_PRIVATE_NAVIGATION_READONLY=COMPLETE
+EKAHISTORY_BACK_BINDING=GREEN
+EKAHISTORY_MASTER_BINDING=GREEN
+SOURCE_HASH_UNCHANGED=YES
+WORKBOOK_SAVED=NO
+MACROS_EXECUTED=NO
+JOURNAL_INTEGRATION_ATTEMPTED=NO
+OPERATIONAL_ACCEPTANCE=NO
+PRIVACY_ACCEPTANCE=NO
+V5_PRIVATE_NAVIGATION=GREEN
+NAVIGATION_AUDIT_EXIT_CODE=0
+CANDIDATE_SHA256_UNCHANGED=True
+PRIVATE_NAVIGATION_READONLY=GREEN
+```
+
+This closes the **two known THERAPIST_HISTORY_REPORT navigation shape
+OnAction/visibility bindings** (back to therapist daily and Master) on
+the actual private Ledger-only candidate. The check inspected shapes
+read-only and did not click them, instantiate forms, run macros, save,
+or verify end-to-end UI behavior. Do NOT repeat this GREEN scope unless
+the workbook/buttons are changed. This does not add a numbered D15/D16
+operational acceptance or clear the outstanding Journal/UserForm OLE
+resource blocker. Acceptance stays 8/72, privacy and operational NO.
