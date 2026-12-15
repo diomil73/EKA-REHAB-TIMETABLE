@@ -112,3 +112,62 @@ PATIENT_ENTRY_INSPECTION_EXIT_CODE=3
 The first version of the inspector collapsed four possible causes into one `NOT_WIRED`: missing registration→scheduling call, missing `frmPatientScheduling`/save handler, missing `PatientProgramRuntime` entrypoint or missing `PatientProgramMasterRender`. Source change `019facc1` extends the **same diagnostic** to emit fixed classifications for each individual link, tests `c94e8ff7`. This is a one-time **new-information** triage of the failed predicate, not a repeat of GREEN tests. Only after exact-head CI GREEN consider this upgraded ReadOnly PC inspection. Then repair precisely the missing component(s) via the already implemented scheduling composition on an independently verified fictional disposable workbook. Do not copy/replace UserForms in the private candidate, bypass OLE checks or perform a clinical registration without safety/rollback/identity acceptance.
 
 Accepted count remains 8/72, privacy and operational NO.
+
+
+## 15/12 — Operator's precise native finding: 4 missing scheduling links
+
+Operator ran upgraded read-only source inspection on exact
+`HEAD=6868cecbd069bb609bcab8b6db4947a18b08abe1`:
+```
+DIOMIL_GIT_SYNC=GREEN
+PATIENT_FORM=PRESENT
+PATIENT_REGISTRATION=WIRED_SOURCE_ONLY
+REGISTRATION_BRIDGE=PRESENT_EFFECTFUL
+REGISTRATION_TO_SCHEDULING=MISSING
+SCHEDULING_FORM_COMPONENT=MISSING
+SCHEDULING_RUNTIME_COMPONENT=MISSING
+MASTER_RENDER_COMPONENT=MISSING
+PATIENT_SCHEDULING=NOT_WIRED
+INTEGRATED_SOURCE_MARKERS=INCOMPLETE
+SOURCE_HASH_UNCHANGED=YES
+WORKBOOK_SAVED=NO
+MACROS_EXECUTED=NO
+PATIENTS_REGISTERED=NO
+PATIENT_ENTRY_COMPONENT_EXIT_CODE=3
+```
+The bridge and existing patient form are **already present**, but
+the post-registration scheduling call and all three scheduling
+components are absent. These are four confirmed source-level gaps
+on the private Ledger-only V5. No further read-only inventory of
+these same four identities is needed.
+
+**Concrete implementation following result:** Created
+`Python/tools/build_synthetic_patient_entry_scheduling_native.py`
+(commit `22cf19de`) to assemble the **existing approved source**
+`_scheduling_form_code`, `_vertical_module_code`,
+`install_patient_program_ui` and
+`install_patient_program_master_render_module` into a
+**newly created fictional workbook** (no --source argument).
+It saves an XLSM once, closes/reopens read-only and validates
+the existing component-classification predicate and key
+form controls. It enforces an absent, prefixed output within
+`Excel/previews`, does not read or open ANY private XLSM,
+uses macros-disabled Excel with no VBA execution, and prints
+only fixed outcomes. Synthetic tests in
+`Tests/test_build_synthetic_patient_entry_scheduling_native.py`
+(commit `03857bea`) verify source composition, fresh fictional
+patient-free fixture, pathname and collision protection.
+**Native execution and operator acceptance are pending**, and
+this artifact is an installation/source assembly test, **NOT**
+a patient-registration execution, rollback, access authorization
+or Grouped Save proof. Do not copy its VBA components into the
+operator's private V5 on a shortcut: UserForm/OLE resources
+remain blocked there.
+
+Next: first get exact-head CI 4/4 GREEN, then one
+**new** synthetic native Windows assembly attempt (not a
+repeat read-only inspection) in repo previews. Inspect the
+result, fix synthetic installer defects as needed, and build
+a separate fully end-to-end patient registration→weekly
+program→daily therapist readback fixture before considering
+real-data gating. Accepted count 8/72 unchanged.
