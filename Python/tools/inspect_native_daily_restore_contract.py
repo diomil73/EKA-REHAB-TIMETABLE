@@ -13,6 +13,10 @@ import sys
 import tempfile
 import re
 
+PYTHON_ROOT = Path(__file__).resolve().parents[1]
+if str(PYTHON_ROOT) not in sys.path:
+    sys.path.insert(0, str(PYTHON_ROOT))
+
 from rehab_excel.daily_change_ledger_in_place_vba import VBA_CODE as APPROVED_LEDGER_VBA
 from rehab_excel.daily_restore_in_session_vba import build_in_session_modern_ledger_vba
 from rehab_excel.vba_source_equivalence import equivalent_vba_readback
