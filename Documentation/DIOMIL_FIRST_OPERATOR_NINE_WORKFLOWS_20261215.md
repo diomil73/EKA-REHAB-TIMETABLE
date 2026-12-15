@@ -171,3 +171,47 @@ result, fix synthetic installer defects as needed, and build
 a separate fully end-to-end patient registration→weekly
 program→daily therapist readback fixture before considering
 real-data gating. Accepted count 8/72 unchanged.
+
+
+## 15/12 — Operator GREEN synthetic component assembly; next fictional registration transaction
+
+Operator synchronized exact HEAD `c58c9a0ab6528cbff8304a8548a0d94a054d26a9` and ran the from-scratch fictional native installer:
+```
+DIOMIL_GIT_SYNC=GREEN
+SYNTHETIC_PATIENT_ENTRY_SCHEDULING_ASSEMBLY=GREEN
+FRESH_FICTIONAL_WORKBOOK=YES
+COMPONENT_SOURCE_AND_DESIGNER_READBACK=GREEN
+NATIVE_SAVE_CLOSE_REOPEN=GREEN
+EXISTING_PRIVATE_WORKBOOKS_OPENED=NO
+CLINICAL_PATIENTS_REGISTERED=NO
+MACROS_EXECUTED=NO
+OPERATIONAL_ACCEPTANCE=NO
+SYNTHETIC_PATIENT_ENTRY_EXIT_CODE=0
+SYNTHETIC_PATIENT_ENTRY_BUILD=GREEN
+```
+**Closed for this synthetic scope:** all five existing code/designer components assemble, save and independently reopen in a newly created fictional workbook. **Do not rerun this assembly in isolation.** It does not imply a patient was written.
+
+After this GREEN, prepared next **new** vertical test:
+`Python/tools/diagnose_synthetic_patient_registration_native.py`
+(one auto-generated fictional inpatient, exact fixed fake MRN/doctor),
+with test suite `Tests/test_diagnose_synthetic_patient_registration_native.py`.
+It accepts **only a fresh output path under repo `Excel/previews`**
+and creates its own completely fictional XLSX/XLSM from scratch using
+the already passed assembler (NO private source argument).
+A hidden in-workbook fictional-provenance marker, empty patient
+registry and native Excel preflight are enforced before invoking
+`RegisterPatientInWorkbook` **only on that fictional file**.
+The real existing VBA worker may Save the fictional workbook;
+the runner then closes it and performs independent disk readback of
+the new PATIENTS row, PATIENT_PLANNER formula links and MASTER
+patient/doctor display. Native registration execution is **NOT
+YET OPERATOR GREEN**; no form-click, weekly schedule save,
+THERAPIST_DAILY write or clinical release has been proved.
+Fixture now retains the existing A:E planner identity and
+13-column Master schema rather than the earlier abbreviated
+synthetic placeholders.
+
+No clinical workbook is accepted or opened. No genuine patient
+entry is allowed. Existing private UserForms are still untouched;
+V5 Journal/OLE and trusted authorization remain blocked.
+Count 8/72 unchanged, privacy/operational NO.
