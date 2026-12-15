@@ -713,3 +713,42 @@ preservation strategy first. Do not retry known failed Journal
 integration, FRX repeatability, single-save OLE comparative audits,
 five-adapter tests or closed read-only navigation checks. D01.1/D08
 open, privacy and operational NO, 8/72.
+
+
+### 2026-12-15 — Visual demo prioritization: operator-visible read-only walkthrough added
+
+Following operator feedback that `8/72` has remained static despite
+numerous synthetic CI tests, **stop treating more isolated auth/report
+prototypes as the next delivery milestone**. The official 72 acceptance
+criteria are for a private real-data *operational* demo. A read-only
+visual presentation does NOT satisfy them, but can reveal immediately
+which screens can actually be seen by the operator.
+
+A new **interactive but non-mutating Windows Excel presentation**
+`Python/tools/walkthrough_private_v5_readonly_demo.py` opens only
+the already hash-pinned private Ledger-only candidate using the
+existing `validate_private_candidate` identity check, with
+`AutomationSecurity=3`, events disabled, links disabled and
+`ReadOnly=True`. A separate visible Excel instance shows the existing
+MASTER, PATIENT_HISTORY and THERAPIST_HISTORY sheets sequentially and
+pauses at each for user visual inspection. It never clicks buttons,
+invokes VBA, edits cells, changes protection/visibility or saves.
+A hidden/protected sheet that cannot be activated is reported
+`UNAVAILABLE` and the presentation stops safely without trying
+to bypass workbook protection. The instance closes with
+`SaveChanges=False` and independently confirms the source SHA
+unchanged. No clinical values or file paths are printed.
+
+Source `9fcd52d4`, fake-COM safety tests `c5112a83`.
+**The Windows native visual walkthrough has NOT yet been run and
+must not be described as a working functional demo.** It is a
+high-visibility inspection tool to help choose achievable screens,
+with no Apply/Restore, no Journal insertion, no role authorization,
+no real macro execution. If all visible screens can be inspected,
+manual feedback can guide which fully wired feature to finish next;
+no formal D15/D16/D18 increment is claimed. Native operator run only
+after CI GREEN and with explicit conservative no-Save boundaries.
+
+Main Journal/OLE blocker and trusted identity gates persist. Keep
+the original private candidate unmodified, acceptance 8/72, privacy/
+operational NO.
