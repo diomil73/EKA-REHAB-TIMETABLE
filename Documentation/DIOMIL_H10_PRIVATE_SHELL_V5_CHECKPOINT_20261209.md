@@ -455,3 +455,37 @@ integration/preservation route or conduct distinct read-only functional
 UI/privacy checks on the private ledger-only candidate, NOT rerun the
 accepted five-adapter native transaction or restart schema research.
 Operational/privacy acceptance NO; numbered acceptance baseline remains 8/72.
+
+
+### 2026-12-15 — Application Contract Journal integrity is now fail-closed in source
+
+A distinct source safety gap was identified: the full
+`assert_application_contract` previously required only the **name**
+`modDailyInputJournal` among VBA components, but did not check its
+actual code or the real protected append-only worksheet. A fake empty
+module with the required name could therefore satisfy that single
+component-presence subcheck without implementing the approved Journal
+gate. This was **not** a bypass of the existing actual private candidate,
+which still lacks the module and fails correctly.
+
+Hardened contract (`c75db0e9`):
+- Require the exact approved `JOURNAL_MODULE_CODE` in a VBA **standard
+  module**, allowing only harmless Excel identifier recasing through the
+  existing literal-sensitive `equivalent_vba_readback`.
+- Check a genuine `DAILY_INPUT_JOURNAL` worksheet with exact five
+  headers, no header formulas, `Visible=2` (VeryHidden), and protected
+  contents.
+- Reject missing/uninspectable/tampered modules and sheets without
+  exposing COM exception text or workbook contents.
+- Add narrow tests (`8ef842ef`) for approved source, disabled Apply
+  guard tampering, stub, wrong component type, header/protection
+  violations and COM error redaction.
+
+This is a **strictness increase**, not a Journal installer or an
+operational enablement. The private Ledger-only candidate remains
+unchanged and will continue to fail the full contract because Journal
+is missing; do not rerun that known failing PC check. The UserForm
+FRX/OLE integration blocker is unchanged; do not use a stub to clear it.
+Native application acceptance remains NOT PASSED. Accepted count 8/72,
+privacy NO, operational NO. CI on this new source/test change is
+separate and not yet established at the time of this note.
