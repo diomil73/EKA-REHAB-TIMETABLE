@@ -58,8 +58,13 @@ def read_native_journal_rows(ws) -> tuple[tuple, ...]:
     return tuple(rows)
 
 
-def ensure_daily_input_journal_sheet(workbook):
-    """Create an empty protected/veryHidden sheet, or validate without mutation."""
+def ensure_daily_input_journal_sheet(workbook, *, save_after_create: bool = True):
+    """Create a protected/veryHidden sheet; caller may own the final Save.
+
+    Default remains immediate Save for existing callers. The native journal
+    provisioner defers Save until after structural validation, ensuring one
+    intentional Excel Save boundary for its new-sheet-only staging path.
+    """
     # Enumerate explicitly instead of treating every COM lookup error as
     # "sheet missing". A disconnected/invalid Excel session must fail closed.
     ws = None
@@ -78,7 +83,8 @@ def ensure_daily_input_journal_sheet(workbook):
         ws.Protect(DrawingObjects=True, Contents=True, Scenarios=True)
         ws.EnableSelection = -4142  # xlNoSelection
         ws.Visible = 2  # xlSheetVeryHidden
-        workbook.Save()
+        if save_after_create:
+            workbook.Save()
 
     if str(ws.Name) != JOURNAL_SHEET:
         raise DailyInputJournalSheetError("Journal worksheet name mismatch")
