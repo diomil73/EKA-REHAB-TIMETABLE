@@ -7,6 +7,10 @@ import sys
 from rehab_excel.daily_change_ledger_in_place_vba import VBA_CODE as APPROVED_LEDGER_VBA_CODE
 from rehab_excel.daily_restore_in_session_vba import build_in_session_modern_ledger_vba
 from rehab_excel.vba_source_equivalence import equivalent_vba_readback
+from rehab_excel.daily_input_journal import JOURNAL_HEADERS, JOURNAL_SHEET
+from rehab_excel.daily_input_journal_vba import (
+    JOURNAL_MODULE_CODE, JOURNAL_MODULE_NAME,
+)
 
 
 REQUIRED_APP_COMPONENTS: tuple[str, ...] = (
@@ -113,6 +117,52 @@ def _assert_ledger_module_identity(vbproject) -> None:
         raise ApplicationContractError("Embedded DAILY_CHANGE_LEDGER VBA source identity mismatch")
 
 
+def _assert_journal_module_identity(vbproject) -> None:
+    """Reject missing, empty, modified or stubbed Daily Input Journal VBA."""
+    try:
+        component = vbproject.VBComponents.Item(JOURNAL_MODULE_NAME)
+        if int(component.Type) != 1:  # vbext_ct_StdModule
+            raise ApplicationContractError("Journal VBA component is not a standard module")
+        module = component.CodeModule
+        count = int(module.CountOfLines)
+        actual = str(module.Lines(1, count)) if count else ""
+    except ApplicationContractError:
+        raise
+    except Exception:
+        # COM exception data may reveal private paths/source; fail closed.
+        raise ApplicationContractError(
+            "Could not verify embedded Journal VBA identity"
+        ) from None
+    if not equivalent_vba_readback(JOURNAL_MODULE_CODE, actual):
+        raise ApplicationContractError(
+            "Embedded DAILY_INPUT_JOURNAL VBA source identity mismatch"
+        )
+
+
+def _assert_journal_sheet_contract(workbook) -> None:
+    """Require the actual append-only worksheet, not merely a named VBA stub."""
+    try:
+        sheet = workbook.Worksheets(JOURNAL_SHEET)
+        visible = int(sheet.Visible)
+        protected = bool(sheet.ProtectContents)
+        headers = tuple(
+            sheet.Cells(1, column).Value2
+            for column in range(1, len(JOURNAL_HEADERS) + 1)
+        )
+        formula_header = any(
+            bool(sheet.Cells(1, column).HasFormula)
+            for column in range(1, len(JOURNAL_HEADERS) + 1)
+        )
+    except Exception:
+        raise ApplicationContractError(
+            "Could not verify protected DAILY_INPUT_JOURNAL worksheet"
+        ) from None
+    if visible != 2 or not protected or formula_header or headers != JOURNAL_HEADERS:
+        raise ApplicationContractError(
+            "DAILY_INPUT_JOURNAL worksheet protection/visibility/schema mismatch"
+        )
+
+
 def assert_application_contract(workbook_path: str | Path) -> ApplicationContractReport:
     """Require the workbook to contain the established canonical application stack."""
 
@@ -167,6 +217,8 @@ def assert_application_contract(workbook_path: str | Path) -> ApplicationContrac
             )
 
         _assert_ledger_module_identity(vbproject)
+        _assert_journal_module_identity(vbproject)
+        _assert_journal_sheet_contract(workbook)
 
         sheet_names = {
             str(workbook.Worksheets.Item(index).Name)
