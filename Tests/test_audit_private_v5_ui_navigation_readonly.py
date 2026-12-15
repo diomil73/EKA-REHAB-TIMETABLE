@@ -35,6 +35,12 @@ def test_missing_hidden_and_miswired_buttons_are_rejected():
     assert not all(d.inspect_navigation_shapes(SimpleNamespace(Shapes=Shapes({}))).values())
 
 
+def test_readonly_navigation_audit_uses_verified_2026_12_15_private_candidate_hash():
+    assert d.EXPECTED_LEDGER_CANDIDATE_SHA == (
+        "af92ddd0ac10118385c48e8ab40d9241c3a664f35d269040b10c7edc17b04b44"
+    )
+
+
 def test_private_candidate_guard_rejects_nonmatching_source(tmp_path):
     root = tmp_path / "DIOMIL_PRIVATE"
     root.mkdir()
