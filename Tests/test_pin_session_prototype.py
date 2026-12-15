@@ -111,3 +111,50 @@ def test_no_credentials_or_missing_privileged_role_fail_closed():
     with pytest.raises(SessionDenied):
         sessions.login(AccessRole.OBSERVER, "admin-fictional")
     assert sessions.role_for("anything") is None
+
+
+def test_failed_staff_switch_revokes_previously_authenticated_writer():
+    sessions, _ = fixture()
+    prior = sessions.login(AccessRole.PHYSIOTHERAPIST, "1234")
+    assert sessions.can_write(prior, WriteScope.ROBOTICS)
+    with pytest.raises(SessionDenied, match="authentication_denied"):
+        sessions.login(AccessRole.PSYCHOLOGIST, "invalid")
+    assert sessions.role_for(prior) is None
+    assert not sessions.can_write(prior, WriteScope.ROBOTICS)
+    new = sessions.login(AccessRole.PSYCHOLOGIST, "5678")
+    assert sessions.role_for(new) is AccessRole.PSYCHOLOGIST
+    assert not sessions.can_write(new, WriteScope.ROBOTICS)
+
+
+def test_failed_admin_observer_switch_revokes_old_writer():
+    sessions, _ = fixture()
+    old = sessions.login(AccessRole.PHYSIOTHERAPIST, "1234")
+    with pytest.raises(SessionDenied):
+        sessions.login(AccessRole.OBSERVER, "wrong-administrator-pin")
+    assert sessions.role_for(old) is None
+    assert not sessions.can_write(old, WriteScope.PHYSIOTHERAPY)
+
+
+def test_invalid_role_selection_revokes_old_writer():
+    sessions, _ = fixture()
+    old = sessions.login(AccessRole.PHYSIOTHERAPIST, "1234")
+    with pytest.raises(SessionDenied):
+        sessions.login("physiotherapist", "1234")
+    assert sessions.role_for(old) is None
+    assert not sessions.can_write(old, WriteScope.PHYSIOTHERAPY)
+
+
+def test_throttled_switch_never_retains_an_existing_role():
+    sessions, ticks = fixture()
+    old = sessions.login(AccessRole.PHYSIOTHERAPIST, "1234")
+    for _ in range(3):
+        with pytest.raises(SessionDenied):
+            sessions.login(AccessRole.PSYCHOLOGIST, "wrong")
+    assert sessions.role_for(old) is None
+    fallback = sessions.login(AccessRole.OBSERVER, "")
+    with pytest.raises(SessionDenied):
+        sessions.login(AccessRole.PSYCHOLOGIST, "5678")
+    assert sessions.role_for(fallback) is None
+    ticks[0] += 60
+    next_token = sessions.login(AccessRole.PSYCHOLOGIST, "5678")
+    assert sessions.can_write(next_token, WriteScope.PSYCHOLOGY)
