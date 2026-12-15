@@ -976,3 +976,48 @@ alter the staged native builder (which already checks absence before
 `VBComponents.Add(1)`) and authorize no production/real workbook write.
 Current change requires its own CI result. Native acceptance remains
 NO, private Ledger candidate unchanged, accepted count 8/72.
+
+
+### 2026-12-15 — Crucial native control: FRX exports differ with ZERO saves
+
+Operator ran the existing independent
+`Python/tools/diagnose_vba_export_repeatability.py` against the pinned
+private Ledger-only candidate. It made **one disposable byte-copy**, opened
+that copy **read-only**, and exported **the same 66 VBA components twice
+from the same open, unmodified Excel instance**. There were no workbook
+saves, no Journal, no macro invocation, and source SHA was unchanged.
+
+Native result:
+```text
+VBA READ-ONLY REPEATABILITY PROBE COMPLETED
+Components audited: 66
+Two exports without saving identical: NO
+Export comparison: Preexisting VBA component mismatch: missing=0 identity=0 code=0 export=0 resource=10
+Source untouched: YES
+No journal installed; no workbook saved; disposable copy deleted
+VBA_REPEATABILITY_EXIT_CODE=3
+CANDIDATE_SHA256_UNCHANGED=True
+APPLY_RESTORE_INVOKED=NO
+OPERATIONAL_ACCEPTANCE=NO
+SAFETY STOP: Preserve diagnostic result
+```
+
+**Interpretation corrected:** The VBE-exported `.frx` binary byte output
+is **non-repeatable on this same unchanged workbook without any Save**.
+All 10 .frx export digests differed even in this controlled no-edit
+condition, while VBA code and exported .frm text stayed identical.
+Thus the earlier `RESOURCE_FORM_FRX_CHANGED=10` between no-edit and
+Journal *does not establish* that Journal caused a resource change.
+The exported FRX digest is not a trustworthy binary-preservation oracle
+for this environment. It also does NOT establish that all resources
+are safe, or explain the underlying OLE `f/o` differences.
+
+`VBA_REPEATABILITY_EXIT_CODE=3` is the diagnostic's intentional
+non-repeatable result, **not an accidental integration/test failure**.
+Preserve this as a completed, informative negative control; do not
+rerun or attempt to normalize arbitrary FRX bytes to force success.
+The native source and temporary copy were preserved/deleted as intended.
+Continue to require independent stable resource assurance before any
+Journal module installation into a private workbook; leave
+`assert_form_storage_preserved` strict. No accepted-count or privacy /
+operational state change (8/72, NO/NO).
