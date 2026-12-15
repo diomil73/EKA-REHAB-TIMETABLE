@@ -531,3 +531,52 @@ This is a **strictness improvement**, not a relaxation of the gate.
 Do not re-run the native inspector until the exact new-head CI is GREEN.
 The candidate stays unchanged and Journal is still absent/blocked due
 to UserForm OLE. Acceptance remains 8/72, privacy and operational NO.
+
+
+### 2026-12-15 20:41 Athens — Actual candidate Restore source contract: 10/10 PASS (native read-only)
+
+Operator fast-forwarded to `8235c07b85adf353073d9f91ad3072077763165f` (CI run
+`49618365995` 4/4 SUCCESS) and executed the **corrected** inspector
+on the private Ledger-only candidate with verified SHA256
+`AF92DDD0AC10118385C48E8AB40D9241C3A664F35D269040B10C7EDC17B04B44`.
+
+Actual native report:
+```text
+DIOMIL_GIT_SYNC=GREEN
+NATIVE APPLY/RESTORE CONTRACT INSPECTION
+daily.character_apply=PASS
+daily.character_verify=PASS
+daily.status_normalizer=PASS
+daily.status_character_clear=PASS
+ledger.approved_source_identity=PASS
+ledger.canonical_apply=PASS
+ledger.old_apply_absent=PASS
+ledger.safe_anchor=PASS
+ledger.old_broad_clear_absent=PASS
+ledger.change_id_declared=PASS
+Local DAILY INPUT log: MISSING
+Local RESTORE log: MISSING
+Source unchanged: YES; no macros executed, no workbook saved.
+RESTORE_CONTRACT_EXIT_CODE=0
+CANDIDATE_SHA256_UNCHANGED=True
+WORKBOOK_SAVED=NO
+MACROS_EXECUTED=NO
+APPLY_RESTORE_INVOKED=NO
+OPERATIONAL_ACCEPTANCE=NO
+RESTORE_STATIC_CONTRACT=GREEN
+```
+
+This **closes** the exact ten-marker static VBA/source-identity readback
+gate in the private candidate. The earlier stale-text mismatch is
+resolved, and this scoped native check MUST NOT be repeated solely
+to reconfirm it. It does not prove execution, compilation, write
+durability, UserForm resource preservation, Journal install, or real
+patient operational acceptance.
+
+The distinct next private read-only task is inspecting the two actual
+therapist history navigation shape OnAction/visibility bindings. The
+existing `audit_private_v5_ui_navigation_readonly.py` was pinned to
+the **obsolete candidate SHA** `fa1318c6...`; update only that pin
+to the independently observed actual candidate SHA above before use.
+No macros/buttons to be clicked and no source workbook modifications.
+Overall acceptance 8/72, privacy NO, operational NO.
