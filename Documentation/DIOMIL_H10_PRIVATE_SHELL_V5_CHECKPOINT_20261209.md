@@ -779,3 +779,35 @@ even while visual polish is deferred.
 
 Official 72-gate criteria and baseline 8/72 unchanged until
 specific evidence supports acceptance.
+
+
+### 2026-12-15 — Nine-step REAL operator acceptance sequence, patient Save NOT READY
+
+The operator ordered the next practical tests as:
+(1) register patients and add to their schedule, (2) register students,
+(3) retire/remove a therapist while preserving history,
+(4) produce therapist daily schedule,
+(5) change patient weekdays, times and assigned therapists,
+(6) manage therapist absence under historical operator rules,
+(7) return from absence and reconcile replacements,
+(8) manage patient absence with reasons and full/partial daily omission,
+(9) effective discharge. These nine are the overriding **immediate**
+daily-workflow priorities; only after them resume other stages.
+
+Source-verified critical finding: the currently defined
+`frmNewPatient::cmdSave_Click` is **a preview MsgBox only**, not a
+real registration commit; sending patients into it could mislead the
+operator into believing they were persisted. Student/therapist
+registration forms contain effectful backend+close/save workflows
+but are not verified on the private V5. No removal/retirement of a
+therapist is authorized, and history must not be deleted.
+
+The full stepwise code evidence, existing modules and test gaps are
+in `Documentation/DIOMIL_FIRST_OPERATOR_NINE_WORKFLOWS_20261215.md`
+(commit `a9f03e2b`). First action is **complete one safe
+fictional end-to-end patient registration→weekly program→therapist
+daily Save/reopen** by reusing existing bridges/adapters, with
+existing UserForm/JOURNAL/security gates enforced. No genuine
+patient input, no therapist deletion and no live VBA until native
+integration is independently cleared. Native walkthrough was visual,
+not proof of data persistence. Demo 8/72, privacy and operational NO.
