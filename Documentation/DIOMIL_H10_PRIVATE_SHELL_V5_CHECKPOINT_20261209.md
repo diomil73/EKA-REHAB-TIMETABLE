@@ -686,3 +686,30 @@ is closed and must not be re-run without an actual workbook/code change.**
 It did not click buttons, compile VBA, render patient figures, inspect
 clinical records, validate authenticated roles, or authorize Apply,
 Restore or Journal integration. Keep 8/72 and privacy/operational NO.
+
+
+### 2026-12-15 — Report eligibility GREEN; return to main Journal/OLE integration gate
+
+Native PC focused prototype result:
+`7 passed in 14.00s`,
+`REPORT_SESSION_ELIGIBILITY_EXIT_CODE=0`,
+`HEAD=9ef20acd0d3fad6bce668135ba4e309d8443411c`,
+`DIOMIL_REPORT_SESSION_ELIGIBILITY=GREEN`.
+No real PIN, Excel, Windows service or macros; this isolated gate is
+closed and does **not** improve 8/72 demo operational acceptance.
+
+The next primary engineering track is the **original V5 Journal OLE
+UserForm resource preservation blocker**, NOT another series of
+pure-role-policy tests. Detailed source-checked preservation-first
+strategy and obsolete old-builder SHA warning are documented in
+`Documentation/DIOMIL_V5_JOURNAL_OLE_BLOCKER_20261212.md`
+(2026-12-15 demo-critical section). Current verified Ledger-only
+private candidate remains unchanged, SHA256
+`AF92DDD0AC10118385C48E8AB40D9241C3A664F35D269040B10C7EDC17B04B44`.
+The historical builder pins a different earlier candidate, and cannot
+be made safe merely by updating its hash or suppressing the form OLE
+assertion. Build and verify an independent **fully fictional** UserForm
+preservation strategy first. Do not retry known failed Journal
+integration, FRX repeatability, single-save OLE comparative audits,
+five-adapter tests or closed read-only navigation checks. D01.1/D08
+open, privacy and operational NO, 8/72.
