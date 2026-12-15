@@ -748,3 +748,63 @@ A positive footprint comparison is still **not UserForm byte preservation or
 operational acceptance**, and would not authorize reinstalling the Journal
 into the private working demo. Never call the old Journal completion builder
 against the existing candidate based on this evidence alone.
+
+
+### 2026-12-15 — SINGLE-SAVE JOURNAL OLE CONTROL NATIVE GREEN (operator evidence)
+
+On the new private Ledger-only candidate
+`DIOMIL_H10_LEDGER_PRIVATE_CANDIDATE_20261215_195616_020.xlsm`,
+operator pulled source with `GIT_SYNC=GREEN` and ran
+`diagnose_excel_journal_vs_noedit_ole.py --single-save-journal
+--designer-readback`. Actual native result:
+
+```text
+EXCEL INDEPENDENT SAVE COMPARISON COMPLETED
+Comparison: NO-EDIT vs JOURNAL
+Journal Save boundary: ONE_EXPLICIT_SAVE
+UserForms compared: 10
+Designer structural readback: 10 forms matched
+Designer comparisons: baseline-to-reopen each copy + cross-save matched
+forms_missing=0
+forms_added=0
+streams_missing=0
+streams_added=0
+streams_changed=20
+forms_with_changed_streams=10
+form_f_changed=10
+form_o_changed=10
+other_streams_changed=0
+Source-relative OLE change footprint matched: YES
+Source-relative changed stream identities matched: 20
+Not binary/resource preservation approval
+Source untouched: YES
+Both temporary copies removed; no operational workbook created
+OLE_DIAGNOSTIC_EXIT_CODE=0
+CANDIDATE_SHA256_UNCHANGED=True
+SINGLE_SAVE_OLE_COMPARISON=COMPLETE
+USERFORM_INTEGRITY_APPROVAL=NO
+OPERATIONAL_ACCEPTANCE=NO
+```
+
+**What changed:** Previously, the two-Save Journal setup changed 17
+streams relative to control's 20, and strict source-relative footprint
+matching failed. With exactly one Journal Save, both copies change the
+same twenty `f`/`o` UserForm streams and the cross-save designer
+property trees are equal. This closes the **single-save comparative
+footprint diagnostic** GREEN, not the original byte preservation gate.
+
+**What did NOT change:** There are still 20 **byte-different streams
+between the no-edit and journal copies**. Both may also be byte-different
+from the unsaved original. `assert_form_storage_preserved` explicitly
+requires exact original-stream digests and would still fail on a Save
+that changes those streams. Do not equate equal changed-stream identities
+with equal stream bytes, do not bypass the guard, and do not install
+`modDailyInputJournal` in the operator private candidate. The builder's
+full native AppContract remains blocked.
+
+**Next engineering action:** investigate deterministic *semantic* and
+resource-preservation assurance beyond VBE designer property trees and
+opaque raw stream hashes, or a staged package strategy with independently
+verified exact UserForm resource preservation. Avoid rerunning the
+already GREEN single-save diagnostic; preserve privacy/operational
+acceptance NO and 8/72.
