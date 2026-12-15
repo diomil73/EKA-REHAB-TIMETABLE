@@ -208,3 +208,145 @@ def test_ledger_identity_rejects_modified_guard_literal():
 
     with pytest.raises(ApplicationContractError, match="identity mismatch"):
         _assert_ledger_module_identity(Project())
+
+
+def _fake_journal_project(source, *, kind=1):
+    class Module:
+        CountOfLines = len(source.splitlines())
+
+        def Lines(self, first, count):
+            assert (first, count) == (1, self.CountOfLines)
+            return source
+
+    class Component:
+        Type = kind
+        CodeModule = Module()
+
+    class Components:
+        def Item(self, name):
+            from rehab_excel.daily_input_journal_vba import JOURNAL_MODULE_NAME
+            assert name == JOURNAL_MODULE_NAME
+            return Component()
+
+    class Project:
+        VBComponents = Components()
+
+    return Project()
+
+
+def test_journal_identity_accepts_approved_code_with_excel_identifier_recasing():
+    from rehab_excel.application_contract import _assert_journal_module_identity
+    from rehab_excel.daily_input_journal_vba import JOURNAL_MODULE_CODE
+
+    actual = JOURNAL_MODULE_CODE.replace("Private Function", "PRIVATE FUNCTION")
+    _assert_journal_module_identity(_fake_journal_project(actual))
+
+
+def test_journal_identity_rejects_empty_and_tampered_stubs():
+    import pytest
+    from rehab_excel.application_contract import (
+        ApplicationContractError, _assert_journal_module_identity,
+    )
+    from rehab_excel.daily_input_journal_vba import JOURNAL_MODULE_CODE
+
+    for source in ("", "Option Explicit", JOURNAL_MODULE_CODE.replace(
+        "DailyInputJournalApplyEnabled = False",
+        "DailyInputJournalApplyEnabled = True",
+        1,
+    )):
+        with pytest.raises(ApplicationContractError, match="identity mismatch"):
+            _assert_journal_module_identity(_fake_journal_project(source))
+
+
+def test_journal_identity_rejects_wrong_module_type_and_redacts_com_error():
+    import pytest
+    from rehab_excel.application_contract import (
+        ApplicationContractError, _assert_journal_module_identity,
+    )
+    from rehab_excel.daily_input_journal_vba import JOURNAL_MODULE_CODE
+
+    with pytest.raises(ApplicationContractError, match="not a standard module"):
+        _assert_journal_module_identity(_fake_journal_project(JOURNAL_MODULE_CODE, kind=3))
+
+    class Components:
+        def Item(self, name):
+            raise RuntimeError("PRIVATE_JOURNAL_SOURCE_AND_PATH")
+
+    class Project:
+        VBComponents = Components()
+
+    with pytest.raises(ApplicationContractError, match="Could not verify") as caught:
+        _assert_journal_module_identity(Project())
+    assert "PRIVATE_JOURNAL_SOURCE_AND_PATH" not in str(caught.value)
+
+
+def test_journal_sheet_contract_requires_protected_veryhidden_exact_headers():
+    import pytest
+    from types import SimpleNamespace
+    from rehab_excel.application_contract import (
+        ApplicationContractError, _assert_journal_sheet_contract,
+    )
+    from rehab_excel.daily_input_journal import JOURNAL_HEADERS, JOURNAL_SHEET
+
+    class Sheet:
+        Visible = 2
+        ProtectContents = True
+
+        def Cells(self, row, column):
+            assert row == 1
+            return SimpleNamespace(
+                Value2=JOURNAL_HEADERS[column - 1], HasFormula=False
+            )
+
+    class Sheets:
+        def __call__(self, name):
+            assert name == JOURNAL_SHEET
+            return sheet
+
+    class Workbook:
+        Worksheets = Sheets()
+
+    sheet = Sheet()
+    _assert_journal_sheet_contract(Workbook())
+    sheet.Visible = -1
+    with pytest.raises(ApplicationContractError, match="schema mismatch"):
+        _assert_journal_sheet_contract(Workbook())
+    sheet.Visible = 2
+    sheet.ProtectContents = False
+    with pytest.raises(ApplicationContractError, match="schema mismatch"):
+        _assert_journal_sheet_contract(Workbook())
+
+
+def test_journal_sheet_contract_rejects_formula_header_and_missing_sheet():
+    import pytest
+    from types import SimpleNamespace
+    from rehab_excel.application_contract import (
+        ApplicationContractError, _assert_journal_sheet_contract,
+    )
+    from rehab_excel.daily_input_journal import JOURNAL_HEADERS
+
+    class Sheet:
+        Visible = 2
+        ProtectContents = True
+
+        def Cells(self, row, column):
+            return SimpleNamespace(
+                Value2=JOURNAL_HEADERS[column - 1],
+                HasFormula=column == 1,
+            )
+
+    class Workbook:
+        def __init__(self, sheet):
+            self.Worksheets = lambda name: sheet
+
+    with pytest.raises(ApplicationContractError, match="schema mismatch"):
+        _assert_journal_sheet_contract(Workbook(Sheet()))
+
+    def missing(name):
+        raise RuntimeError("PRIVATE_PATIENT_DETAILS")
+
+    wb = Workbook(None)
+    wb.Worksheets = missing
+    with pytest.raises(ApplicationContractError, match="Could not verify") as caught:
+        _assert_journal_sheet_contract(wb)
+    assert "PRIVATE_PATIENT_DETAILS" not in str(caught.value)
