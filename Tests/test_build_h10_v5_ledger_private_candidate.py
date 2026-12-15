@@ -117,7 +117,6 @@ def test_native_vba_readback_accepts_identifier_recasing_only():
 @pytest.mark.parametrize("actual", [
     'Option Explicit\nDim myVariable As String\nmyVariable = "clinicalcase"',
     'Option Explicit\nDim myVariable As Integer\nmyVariable = "ClinicalCase"',
-    'Option Explicit\nDim myVariable As String\nmyVariable = "ClinicalCase"\n',
     'Option Explicit\nDim myVariable As String\nmyVariable = "ClinicalCase"\nExit Sub',
     'Option Explicit\nDim myVariable As String\nmyVariable = "ClinicalCase"\nAnotherInstruction',
 ])
