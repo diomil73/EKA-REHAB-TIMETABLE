@@ -1021,3 +1021,92 @@ Continue to require independent stable resource assurance before any
 Journal module installation into a private workbook; leave
 `assert_form_storage_preserved` strict. No accepted-count or privacy /
 operational state change (8/72, NO/NO).
+
+
+### 2026-12-15 — Demo-critical Journal integration decision after PIN prototypes
+
+**Independent operator evidence received:** on exact HEAD
+`9ef20acd0d3fad6bce668135ba4e309d8443411c`,
+`Tests/test_report_operation_session_gate.py` completed
+`7 passed in 14.00s`, `REPORT_SESSION_ELIGIBILITY_EXIT_CODE=0`,
+`DIOMIL_REPORT_SESSION_ELIGIBILITY=GREEN`.
+No XLSM, real PINs, macros or Windows service used. This closes
+only the *synthetic report eligibility* gate and is not Journal or
+operational acceptance.
+
+**Delivery priority reset:** stop proliferating disconnected
+role/PIN/report eligibility prototypes and repeated local synthetic
+tests as a substitute for an integrated workbook demo. The actual
+V5 demo blocker is still loss of strict UserForm binary identity during
+native Excel Save. Existing read-only navigation controls, ledger
+static-contract and five-adapter synthetic/native tests have already
+passed in their stated scopes; do not repeat them.
+
+**Existing code path checked:**
+- `Python/tools/build_private_v5_journal_completed_candidate_native.py`
+  still pins the **obsolete** `EXPECTED_INPUT_SHA`
+  `fa1318c6be93669bbcb3c7e16a21ff0598483bb6b8d2840f7a6a0e0e2e87569a`,
+  which belongs to an older V5 input, NOT the current private
+  Ledger-only candidate `AF92DDD0AC10118385C48E8AB40D9241C3A664F35D269040B10C7EDC17B04B44`.
+  Even ignoring that identity stop would not make the builder safe.
+  **Do not edit the pin merely to make the builder runnable.**
+- The builder provisions a VeryHidden protected Journal sheet,
+  imports a standard module, Saves/Reopens, then invokes strict
+  native Application Contract. Provisioner's embedded OLE gate
+  already fails against changed form streams. The existing
+  `vba_form_storage.assert_form_storage_preserved` compares
+  **complete UserForm stream sets and actual SHA-256 digests**, not
+  superficial component names or designer controls.
+- No-edit Saves rewrite form f/o streams. Native FRX exports differ
+  even with ZERO Saves, thus exported FRX is unusable as a
+  preservation oracle. Designer geometry/control equality does not
+  verify pictures, embedded binary payloads, event bindings or all
+  underlying UserForm resources. A matching change-footprint is
+  diagnostic evidence only. The whole `xl/vbaProject.bin` donor
+  restoration helper would discard the added Journal component
+  and risk new-sheet VBA project inconsistency.
+
+**Specific preservation-first integration strategy, in order:**
+
+1. Build an **entirely fictional, newly created workbook fixture**
+   with multiple nontrivial UserForms, nested controls, embedded
+   pictures/resources and event-linked controls, then capture both
+   original OLE storage inventory and behavioral expectations.
+   This fixture must contain no real patient or staff facts and
+   must be generated outside the real private candidate.
+2. On disposable synthetic copies only, investigate an
+   independently reviewed **component-aware VBA-project
+   transformation** or another supported integration mechanism
+   that adds both the exact Journal standard module AND the
+   corresponding worksheet/document module coherently while
+   preserving every baseline UserForm OLE stream byte-for-byte.
+   No whole-project donor overwrite, direct unreviewed OLE
+   surgery, or copying just form f/o streams is acceptable.
+3. Accept the transformation strategy **only if** it passes:
+   (a) exact original UserForm stream digests and complete stream
+   inventory, (b) full VBA project/document-module and sheet
+   code-name coherence, (c) approved Journal source/headers/
+   VeryHidden/protected state, (d) native Save/Close/reopen,
+   (e) isolated compile and form/control/resource/runtime
+   behavioral checks with fictional data, (f) no unintended
+   VBA/worksheet changes, no macros in the private candidate,
+   (g) rollback/crash evidence. No single form-readback test
+   substitutes for this independent bundle.
+4. Only after an independently accepted synthetic method exists,
+   design a **new**, hash-pinned private candidate workflow
+   and obtain separate native read-only attestation. Keep the
+   existing strict `assert_form_storage_preserved` enabled
+   throughout. Do not retry the old builder or repeat prior
+   NO-EDIT/OLE/FRX diagnostics without genuinely changed method.
+5. The separate Windows service/PIN trust root is another
+   necessary operational security gate, but passing its abstract
+   role tests **cannot clear** the Journal preservation blocker.
+
+**Present disposition:** no currently approved method can produce
+a safely Journal-complete V5 XLSM under the established strict OLE
+contract. Maintain the existing private Ledger-only candidate
+unchanged. No real Apply/Restore/Grouped Save or Journal install.
+D01.1 and D08 remain OPEN; acceptance **8/72**, privacy and
+operational acceptance both **NO**. This decision is a documented
+execution plan, not an accepted implementation or promise of
+Journal readiness.
