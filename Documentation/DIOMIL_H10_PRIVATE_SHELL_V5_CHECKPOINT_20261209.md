@@ -421,3 +421,37 @@ functional design checks. Any future Journal integration needs a
 *different independently validated preservation approach*, not a rerun
 or a relaxed check. Privacy acceptance NO, operational acceptance NO,
 accepted numbered count stays 8/72.
+
+
+### 2026-12-15 — D01.1 prior native evidence reconciled; do not repeat synthetic five-adapter tests
+
+Follow-on source review after the Journal identity stop confirms the production
+five-sheet Restore has **already** advanced beyond the early December
+rectangular-copy source audit. `daily_restore_in_session_vba.py::SyncRestoreSheetSet`
+now calls the dedicated `sync_daily_restore_transaction_in_session.py` bridge.
+`daily_restore_sheet_adapters.py` implements five sheet-specific adapters
+with owned boundaries and snapshot/rollback paths. The detailed
+`Documentation/DIOMIL_RESTORE_FIVE_ADAPTER_NATIVE_GATE_20261213.md` records
+the actual **2026-12-14 FIVE_ADAPTER_NATIVE_ACCEPTANCE=GREEN** from the
+operator on disposable synthetic Windows Excel files: the success case,
+all five injected adapter failures, rollback, save/close/read-only-reopen
+and full state assertions passed, with no existing workbook opened.
+This gate is **closed GREEN in its limited synthetic scope**, and the
+native diagnostic must NOT be repeated solely because older D01.1 notes
+still call it pending.
+
+The `daily_restore_sheet_ownership.py` inventory retains
+`BLOCKED_PENDING_NATIVE_FIVE_ADAPTER_ACCEPTANCE` on all five despite
+the successful synthetic proof. That conservative write lock is still
+correct because **synthetic native success is insufficient to authorize
+real operations**. Its diagnostic label can be stale, but do not change
+it to `NATIVE_ACCEPTED` or enable `DailyRestoreNativeAccepted` before
+independent operational approval.
+
+Newly observed application contract missing `modDailyInputJournal`
+remains the previously documented OLE/UserForm blocker, not D01.1
+regression. Next high-value work is to find an independently safe Journal
+integration/preservation route or conduct distinct read-only functional
+UI/privacy checks on the private ledger-only candidate, NOT rerun the
+accepted five-adapter native transaction or restart schema research.
+Operational/privacy acceptance NO; numbered acceptance baseline remains 8/72.
