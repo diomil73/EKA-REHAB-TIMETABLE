@@ -555,3 +555,78 @@ def test_single_save_journal_rejects_other_experiment_modes(tmp_path, options):
         probe.compare_noedit_and_journal_saves(
             tmp_path / "not-opened.xlsm", single_save_journal=True, **options,
         )
+
+
+def test_form_export_comparison_reports_code_frm_frx_changes_without_names():
+    form = lambda name, code, export, frx: VbaComponentEvidence(
+        name, 3, code, export, frx,
+    )
+    left = (form("frmSynthetic", "code", "original-frm", "original-frx"),)
+    right = (form("frmSynthetic", "code", "changed-frm", "changed-frx"),)
+    result = probe.compare_form_export_evidence(
+        left, right, ("frmSynthetic",),
+    )
+    assert result == {
+        "form_code_changed": 0,
+        "form_export_changed": 1,
+        "form_frx_changed": 1,
+        "form_frx_missing": 0,
+    }
+    assert "frmSynthetic" not in repr(result)
+
+
+@pytest.mark.parametrize("right", [
+    (),
+    (VbaComponentEvidence("frmOther", 3, "a", "b", "c"),),
+    (VbaComponentEvidence("frmSynthetic", 3, "a", "b", "c"),
+     VbaComponentEvidence("frmSynthetic", 3, "a", "b", "c")),
+])
+def test_form_export_comparison_rejects_missing_or_ambiguous_forms(right):
+    left = (VbaComponentEvidence("frmSynthetic", 3, "a", "b", "c"),)
+    with pytest.raises(probe.SaveComparisonError):
+        probe.compare_form_export_evidence(left, right, ("frmSynthetic",))
+
+
+def test_optional_native_userform_resource_export_readback_on_disposable_copies(
+    tmp_path, monkeypatch,
+):
+    source = tmp_path / "demo.xlsm"
+    make_xlsm(source)
+    original = source.read_bytes()
+    apps = []
+    opened = []
+
+    def factory():
+        app = FakeApp()
+        apps.append(app)
+        return app
+
+    monkeypatch.setattr(probe, "audit_vba_components", lambda wb: evidence())
+    monkeypatch.setattr(
+        probe, "ensure_daily_input_journal_sheet",
+        lambda wb, *, save_after_create=True: None,
+    )
+    monkeypatch.setattr(
+        probe, "form_storage_evidence",
+        lambda path, forms: (("frmsynthetic", (("f", "same"), ("o", "same"))),),
+    )
+
+    def independent_exports(path, excel_factory):
+        opened.append(path.name)
+        return evidence()
+
+    monkeypatch.setattr(probe, "_read_only_form_exports", independent_exports)
+    result = probe.compare_noedit_and_journal_saves(
+        source, excel_factory=factory,
+        single_save_journal=True, resource_export_readback=True,
+    )
+    assert opened == ["noedit.xlsm", "journal.xlsm"]
+    assert result["resource_export_differences"] == {
+        "form_code_changed": 0,
+        "form_export_changed": 0,
+        "form_frx_changed": 0,
+        "form_frx_missing": 0,
+    }
+    assert [app.book.saves for app in apps] == [1, 1]
+    assert source.read_bytes() == original
+    assert list(tmp_path.iterdir()) == [source]
