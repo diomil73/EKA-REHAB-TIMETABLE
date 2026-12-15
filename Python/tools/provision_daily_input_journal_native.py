@@ -167,7 +167,9 @@ def provision_daily_input_journal(
             # Existing journal is validated by ensure(); do not replace or clear it.
             pass
         stage = "create or validate protected journal sheet"
-        journal_sheet = ensure_daily_input_journal_sheet(workbook)
+        # Only the provisioner owns this staged workbook; defer the helper's
+        # default immediate Save and persist exactly once below after preflight.
+        journal_sheet = ensure_daily_input_journal_sheet(workbook, save_after_create=False)
         journal_codename = str(journal_sheet.CodeName)
         new_journal = not any(name == JOURNAL_SHEET for name, _ in baseline_sheets)
         expected_journal_rows = read_native_journal_rows(journal_sheet)
