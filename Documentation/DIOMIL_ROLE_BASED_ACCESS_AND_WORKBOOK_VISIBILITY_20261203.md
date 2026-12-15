@@ -207,3 +207,40 @@ The previously observed standard (unelevated) Windows account is not
 eligible to install a service without separately reviewed elevation.
 Operational acceptance, privacy acceptance and the 8/72 demo scope
 remain unchanged. CI on the newly added source/tests is independent.
+
+
+### 2026-12-15 — Local pure-Python PIN/session transition prototype prepared
+
+The operator confirmed the *previous*, isolated credential/policy tests
+on the real PC: `30 passed in 18.95s`,
+`PIN_POLICY_TEST_EXIT_CODE=0`, HEAD
+`becef711ea8c2bfb84ddd7d21e17582d0f9a530e`,
+real PINs NO, services installed NO and private workbooks opened NO.
+This closes the **cryptographic PIN-primitives-focused operator test**
+only, not login/role enforcement.
+
+A next **isolated disposable, in-memory** prototype now exists at
+`Python/rehab_core/pin_session_prototype.py` with fictional tests
+`Tests/test_pin_session_prototype.py` (commits `2590e2d5`,
+`5acbd283`). It models empty-PIN Observer; dedicated Administrator
+PIN in the Observer field yielding *read-only* Administrator Observer;
+role-specific specialty verification; one active capability on a
+shared PC; fixed session TTL, workstation lock and role-switch
+invalidation; per-role limited consecutive attempts and temporary
+lockout; specialty PIN rotation with current PIN or scoped Superuser
+recovery; complete capability revocation after PIN rotation. Role
+read/write predicates use the already approved `application_access_policy`.
+Tests use only synthetic credentials.
+
+**Non-operational status:** The prototype uses an in-memory Python
+object, not durable protected credential storage, service-owned
+authorization or a real authentication boundary. Its throttling state
+is memory-only and can be reset by process restart. It has no durable
+audit, independent process identity, IPC peer authentication, session
+locking across service instances, service lifecycle, PIN uniqueness
+checks across roles, secure PIN recovery workflow or native Excel/VBA
+write/read entrypoint enforcement. Do **not** connect it directly to
+Excel/VBA or treat returned tokens as clinical permissions. Never
+install/start a Windows service or enroll real PINs based on this code.
+CI and operator focused tests must pass separately. D08 and overall
+operational/privacy acceptance remain open (8/72).
