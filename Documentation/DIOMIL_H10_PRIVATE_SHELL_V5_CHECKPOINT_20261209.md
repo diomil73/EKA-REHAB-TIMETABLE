@@ -752,3 +752,30 @@ after CI GREEN and with explicit conservative no-Save boundaries.
 Main Journal/OLE blocker and trusted identity gates persist. Keep
 the original private candidate unmodified, acceptance 8/72, privacy/
 operational NO.
+
+
+### 2026-12-15 — ΝΕΑ ΡΗΤΗ ΣΕΙΡΑ ΕΡΓΑΣΙΩΝ ΧΕΙΡΙΣΤΗ (ΑΝΤΙΚΑΘΙΣΤΑ ΠΡΟΤΕΡΑΙΟΤΗΤΑ ΟΠΤΙΚΩΝ ΕΛΕΓΧΩΝ)
+
+The operator explicitly prioritizes: **(1) everyday operational mechanisms,
+therapist program, replacements and registrations; (2) reliable statistics,
+records and day close; (3) visual formatting/colours; (4) user definitions
+for safe pilot distribution; (5) administrator sheet; (6) 15-day individual
+patient progress as previously specified**. Full verbatim-priority operating
+plan and safety boundaries:
+`Documentation/DIOMIL_OPERATOR_DELIVERY_PRIORITY_20261215.md`
+(commit `d6ee58b3`). This supersedes any earlier suggestion that visual
+walkthroughs, isolated PIN/report prototypes, or arbitrary new audits
+are next. Do not silently change the approved functional requirements.
+
+**Immediate technical focus:** trace and complete the existing
+registration→therapist schedule→replacement→persist/reopen
+operator workflow, reusing already implemented modules and native
+evidence. Find the first real missing bridge or broken endpoint
+before generating another isolated synthetic subsystem. No
+operational Excel write is permitted until its independent safety
+gates pass. High-priority clinical-signaling correctness, such
+as unfounded infectious yellow highlights, is a safety issue
+even while visual polish is deferred.
+
+Official 72-gate criteria and baseline 8/72 unchanged until
+specific evidence supports acceptance.
