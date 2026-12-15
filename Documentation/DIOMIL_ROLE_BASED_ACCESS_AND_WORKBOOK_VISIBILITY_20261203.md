@@ -175,3 +175,35 @@ require separately reviewed elevation only when the real service
 package and trust boundary are ready. Neither UI-selected roles nor
 pure Python policy confer an authenticated Windows service identity.
 No workbook authorization, operational or privacy approval is gained.
+
+
+### 2026-12-15 — First independent PIN cryptographic primitives (not a service)
+
+Following the local read-only service prerequisites, implemented a small
+**non-operational** `Python/rehab_core/pin_credential_primitives.py`:
+- Five specialty roles accept **exactly four ASCII digits** and store only
+  independently salted, 600,000-iteration PBKDF2-HMAC-SHA256 verifiers.
+- The Superuser and Administrator Observer have independent credential
+  roles; ordinary Observer cannot enroll a PIN.
+- An explicit `rotate_specialty_pin` flow accepts the current specialty
+  PIN or the real Superuser credential *only for changing a specialty PIN*;
+  it verifies new PIN confirmation and blocks reusing the current PIN.
+  A Superuser PIN does not authenticate a specialty session.
+- It returns a fresh immutable verifier, never edits a workbook, never
+  updates a stored credential and never creates/authenticates a session.
+- Synthetic unit tests use fictional codes only; no real user PINs are
+  collected or saved. Code commit `d82cda82`, tests `67b2cbb0`.
+
+**Critical missing trust boundaries:** this is NOT the local Windows
+service or an enabled PIN/login implementation. Enrollment and storage
+remain absent; unique-PIN checks across all enrolled roles are not yet
+implemented; all requests still require online attempt throttling,
+auditing, atomic durable replacement, session expiration/revocation and
+service-side authorization for every privileged read and workbook write.
+No invocation path from Excel/VBA or operator UI has been added. Never
+treat `PinCredential.verify` alone as sufficient authentication on
+a shared PC and never enable the PIN menu based on these primitives.
+The previously observed standard (unelevated) Windows account is not
+eligible to install a service without separately reviewed elevation.
+Operational acceptance, privacy acceptance and the 8/72 demo scope
+remain unchanged. CI on the newly added source/tests is independent.
