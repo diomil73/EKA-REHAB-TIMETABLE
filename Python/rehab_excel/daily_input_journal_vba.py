@@ -310,17 +310,34 @@ End Function
 '''
 
 
-def _remove_component_if_present(vbproject, name: str) -> None:
-    try:
-        component = vbproject.VBComponents(name)
-    except Exception:
-        return
-    vbproject.VBComponents.Remove(component)
+class DailyInputJournalInstallError(RuntimeError):
+    """The isolated Journal bridge cannot be installed without preservation proof."""
 
 
 def install_daily_input_journal(vbproject) -> None:
-    """Install the isolated PREPARED bridge; Apply remains deliberately locked."""
-    _remove_component_if_present(vbproject, JOURNAL_MODULE_NAME)
-    module = vbproject.VBComponents.Add(1)
+    """Add the approved PREPARED bridge only if no component already owns its name.
+
+    Never delete or overwrite a preexisting component. Unexpected VBProject
+    inspection errors fail closed rather than being interpreted as absence.
+    Callers must stage and independently validate disposable workbooks.
+    """
+    try:
+        components = vbproject.VBComponents
+        count = int(components.Count)
+        names = tuple(
+            str(components.Item(index).Name).casefold()
+            for index in range(1, count + 1)
+        )
+    except Exception:
+        raise DailyInputJournalInstallError(
+            "Cannot inventory VBA components before Journal installation"
+        ) from None
+    if count < 0 or len(set(names)) != len(names):
+        raise DailyInputJournalInstallError("Ambiguous VBA component inventory")
+    if JOURNAL_MODULE_NAME.casefold() in names:
+        raise DailyInputJournalInstallError(
+            "Journal module already exists; refusing destructive replacement"
+        )
+    module = components.Add(1)
     module.Name = JOURNAL_MODULE_NAME
     module.CodeModule.AddFromString(JOURNAL_MODULE_CODE)
