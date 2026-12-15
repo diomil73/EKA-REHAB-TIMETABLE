@@ -808,3 +808,32 @@ opaque raw stream hashes, or a staged package strategy with independently
 verified exact UserForm resource preservation. Avoid rerunning the
 already GREEN single-save diagnostic; preserve privacy/operational
 acceptance NO and 8/72.
+
+
+### 2026-12-15 — Independent UserForm .frm/.frx export readback prepared (NOT YET NATIVE)
+
+Beyond the already GREEN single-save OLE stream-identity comparison, the
+native diagnostic now supports **`--resource-export-readback`** (opt-in).
+After both independent disposable copies are saved and closed, it opens
+each one separately **ReadOnly** with macros disabled, exports native
+VBA components through the existing trusted `audit_vba_components`,
+and counts cross-copy changes in original UserForms only:
+`RESOURCE_FORM_CODE_CHANGED`, `RESOURCE_FORM_EXPORT_CHANGED`,
+`RESOURCE_FORM_FRX_CHANGED`, and `RESOURCE_FORM_FRX_MISSING`.
+UserForm names, actual source, export bytes, digest values, file paths,
+or patient facts are never included in these counts. Form inventory must
+match exactly; duplicate or missing forms stop the diagnostic.
+The existing independent OLE footprint and designer verification remain
+unchanged and strict. New implementation and scoped tests:
+`7773d9ae`, `1ac3f3f5`.
+
+**Important limitation:** VBE `.frm` and `.frx` export digests themselves
+may vary because of Office serialization, exactly why prior native
+`vba_semantic_audit` required a separate OLE preservation gate.
+An identical export digest strengthens the evidence but does NOT prove
+all runtime resources, OLE byte identity or clinical safety; a mismatch
+remains unexplained, NEVER silently accepted. The strict
+`assert_form_storage_preserved` guard remains unchanged.
+Source/test CI and native operator result are pending; no fresh PC run
+until source CI completes GREEN. No production workbook touched, no
+journal module installed, no operational approval.
