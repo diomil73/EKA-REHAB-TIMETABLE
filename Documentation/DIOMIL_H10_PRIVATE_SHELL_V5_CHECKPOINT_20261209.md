@@ -362,3 +362,22 @@ read-only and macro-disabled for full shell/privacy/controls/worksheet ownership
 before any executable UI smoke. Any workbook execution or use of real patient
 data remains a separate authorization and native acceptance gate. D01.1 remains
 IN_PROGRESS, acceptance 8/72 unchanged, privacy acceptance NO.
+
+
+### 2026-12-15 — Application-contract identity seam aligned to new native candidate
+
+After the operator's confirmed new private Ledger candidate GREEN, a source-only
+review found the app-level `assert_application_contract` identity gate still
+compared `modDailyChangeLedger` **only** to base `VBA_CODE`, even though the
+approved private Ledger builder installs
+`build_in_session_modern_ledger_vba(VBA_CODE)` (820-line guarded variant).
+This would falsely block subsequent app-contract validation of the new demo
+candidate despite its native Builder GREEN. Source change `62c1e331` makes
+the application identity verifier accept **only** the two explicitly approved
+modules (base and guarded in-session variant), via the existing literal-safe
+`equivalent_vba_readback`. Test change `ecd26614` covers the guarded
+module with identifier recasing and rejects a modified Restore guard. Existing
+base-module tests are retained. The change does not install VBA, write an
+XLSM, enable Restore/Apply or assert operational acceptance. The new source
+change requires its own CI and operator-PC gate; the previous 4/4 CI on
+`d4bfa7c8` does **not** cover this later delta.
