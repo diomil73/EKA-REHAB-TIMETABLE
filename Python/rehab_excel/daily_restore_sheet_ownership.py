@@ -2,8 +2,9 @@
 
 The five production-specific adapters and their coordinator wiring now exist.
 This inventory remains descriptive and does not authorize workbook writes:
-integrated native Excel commit/rollback acceptance is still required before
-any sheet can be marked NATIVE_ACCEPTED.
+the 2026-12-14 isolated synthetic native five-adapter transaction/rollback
+acceptance is GREEN. Full private application integration and operational
+acceptance remain unproven; no sheet may be marked NATIVE_ACCEPTED.
 """
 from __future__ import annotations
 
@@ -19,7 +20,7 @@ class RestoreSheetOwnership:
     notes: str
 
 
-_BLOCKED = "BLOCKED_PENDING_NATIVE_FIVE_ADAPTER_ACCEPTANCE"
+_BLOCKED = "BLOCKED_PENDING_PRIVATE_INTEGRATION_AND_OPERATIONAL_ACCEPTANCE"
 
 RESTORE_SHEET_OWNERSHIP: tuple[RestoreSheetOwnership, ...] = (
     RestoreSheetOwnership(
@@ -32,7 +33,7 @@ RESTORE_SHEET_OWNERSHIP: tuple[RestoreSheetOwnership, ...] = (
             "snapshot and verify status cells plus VeryHidden visibility",
             "native integrated commit/rollback and Save/Close/ReadOnly-Reopen proof",
         ),
-        notes="Production-specific adapter is implemented and wired; isolated A:J native proof is GREEN; five-adapter native transaction acceptance remains pending.",
+        notes="Production-specific adapter is implemented and wired; isolated A:J native proof is GREEN; five-adapter synthetic native transaction/rollback GREEN (2026-12-14); private integration and operational acceptance pending.",
     ),
     RestoreSheetOwnership(
         sheet_name="DAILY_CHANGE_LEDGER",
@@ -45,7 +46,7 @@ RESTORE_SHEET_OWNERSHIP: tuple[RestoreSheetOwnership, ...] = (
             "modern A:L in-session bridge module must match exact transformed source in preview and target",
             "native integrated ledger/panel commit and rollback proof",
         ),
-        notes="Dual-schema adapter and modern A:L bridge transformer are implemented; prior native marker proof covered the base renderer only, so transformed-module native readback remains pending. In-session transaction currently requires MODERN_A_L.",
+        notes="Dual-schema adapter and modern A:L bridge transformer are implemented; prior native marker proof covered the base renderer only, so transformed-module readback in the final integrated private application remains unproven. Synthetic five-adapter rollback GREEN (2026-12-14); in-session transaction currently requires MODERN_A_L; operational acceptance pending.",
     ),
     RestoreSheetOwnership(
         sheet_name="THERAPIST_DAILY",
@@ -60,7 +61,7 @@ RESTORE_SHEET_OWNERSHIP: tuple[RestoreSheetOwnership, ...] = (
             "verify panel, controls and patched cells after commit and rollback",
             "native integrated Save/Close/ReadOnly-Reopen proof",
         ),
-        notes="Adapter implementation now binds patches to the preview and verifies exact module source in both workbooks; isolated renderer/control native proof is GREEN for the base module; transformed bridge and five-sheet transaction acceptance remain pending.",
+        notes="Adapter implementation now binds patches to the preview and verifies exact module source in both workbooks; isolated renderer/control native proof is GREEN for the base module; final integrated private transformed bridge remains unaccepted; synthetic five-adapter transaction/rollback GREEN (2026-12-14); operational acceptance pending.",
     ),
     RestoreSheetOwnership(
         sheet_name="MASTER_SCHEDULE",
@@ -74,7 +75,7 @@ RESTORE_SHEET_OWNERSHIP: tuple[RestoreSheetOwnership, ...] = (
             "snapshot and verify tables, names, protection and drawings",
             "native integrated commit/rollback and reopen proof",
         ),
-        notes="Production-specific adapter is implemented and checks planner identity for both supported schemas; isolated 11/13-column ownership probes are GREEN; integrated native acceptance remains pending.",
+        notes="Production-specific adapter is implemented and checks planner identity for both supported schemas; isolated 11/13-column ownership probes are GREEN; synthetic integrated five-adapter native rollback GREEN (2026-12-14); private workbook integration and operational acceptance pending.",
     ),
     RestoreSheetOwnership(
         sheet_name="DAILY_STATISTICS",
@@ -87,7 +88,7 @@ RESTORE_SHEET_OWNERSHIP: tuple[RestoreSheetOwnership, ...] = (
             "verify column widths and report extent after commit and rollback",
             "native integrated Save/Close/ReadOnly-Reopen proof",
         ),
-        notes="Production-specific A:C adapter is implemented and wired; isolated report ownership probe is GREEN; integrated native transaction acceptance remains pending.",
+        notes="Production-specific A:C adapter is implemented and wired; isolated report ownership probe is GREEN; synthetic integrated five-adapter native rollback GREEN (2026-12-14); private workbook integration and operational acceptance pending.",
     ),
 )
 
@@ -103,5 +104,5 @@ def get_restore_sheet_ownership(sheet_name: str) -> RestoreSheetOwnership:
 
 
 def restore_sheet_write_authorized(sheet_name: str) -> bool:
-    """No sheet is writable until independent integrated native acceptance."""
+    """No sheet is writable until independent private integration and operational acceptance."""
     return get_restore_sheet_ownership(sheet_name).write_status == "NATIVE_ACCEPTED"
