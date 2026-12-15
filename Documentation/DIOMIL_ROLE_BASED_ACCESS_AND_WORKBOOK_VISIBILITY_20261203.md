@@ -348,3 +348,38 @@ service-enforced clinical authorization, role-specific VBA patch,
 native demo acceptance or safe enablement of a writer. CI and operator
 tests are independent. Workbooks unchanged; D08, 8/72 and privacy /
 operational acceptance remain unchanged.
+
+
+### 2026-12-15 — Workbook session mapping local GREEN; persistent export separated from reads
+
+The operator ran the eight *new* workbook/session-surface tests at
+`d41adfc20f43a068fce98ed05acc609a85b64944`:
+`8 passed in 18.72s`,
+`WORKBOOK_SESSION_GATE_TEST_EXIT_CODE=0`,
+`DIOMIL_WORKBOOK_SESSION_SURFACES=GREEN`; no real PINs, service,
+private XLSM or macro execution. This closes only the pure in-memory
+session-to-known-sheet/macro scope.
+
+A targeted source review of the canonical
+`therapist_history_report_vba.py::ExportManagementOnlyWorkbook`
+revealed it is **NOT a read-only macro**: it calls
+`ThisWorkbook.Save` and runs the standalone Python exporter through
+`WScript.Shell` to create an output XLSX. It was still listed in the
+previous generic `MACRO_READ_RESOURCES` inventory. New targeted
+hardening `Python/rehab_core/workbook_session_surface_gate.py`
+(implementation `ed8d8cc6`) adds a fail-closed effectful-macro
+exclusion: the pure read-session gate now **refuses**
+`ExportManagementOnlyWorkbook` even for Superuser, despite the old
+information-only registry entry. Distinct authorization, workbook
+persistence ownership, privacy review, audit and export validation
+will be necessary for this operation. Focused source-anchored
+negative tests `ad32e553` ensure the exclusion remains attached
+to the actual VBA Save/external-process behavior.
+
+Other report render/chart entrypoints can also mutate report-sheet
+projections and must undergo separate precise side-effect classification
+before a future service executable macro dispatcher is considered.
+This model does not invoke any macro and is NOT a deployed security
+control. Do not equate role read entitlements to write-safe VBA
+execution. D08 remains pending, no clinical permissions are enabled
+and overall acceptance stays 8/72 (privacy/operational NO).
