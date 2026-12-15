@@ -62,10 +62,15 @@ def test_superuser_allowed_only_registered_known_read_macros_not_unknown_writers
     sessions, gate, _ = setup()
     token = sessions.login(AccessRole.SUPERUSER, "fictional superuser")
     assert all(gate.may_view_sheet(token, name) for name in SHEET_READ_RESOURCES)
+    from rehab_core.workbook_session_surface_gate import NON_READ_ONLY_MACROS
     assert all(
         gate.may_invoke_read_macro(token, name)
         for name in MACRO_READ_RESOURCES
-        if name != "ExportManagementOnlyWorkbook"
+        if name not in NON_READ_ONLY_MACROS
+    )
+    assert all(
+        not gate.may_invoke_read_macro(token, name)
+        for name in NON_READ_ONLY_MACROS
     )
     assert not gate.may_invoke_read_macro(token, "ExportManagementOnlyWorkbook")
     assert not gate.may_invoke_read_macro(token, "ApplyDailyInputPreview")
@@ -140,3 +145,33 @@ def test_effectful_management_export_is_never_an_ordinary_read_permission():
     assert not gate.may_invoke_read_macro(
         observer, "ExportManagementOnlyWorkbook"
     )
+
+
+def test_all_known_report_render_chart_export_macros_are_effectful_not_read():
+    from rehab_core.workbook_session_surface_gate import NON_READ_ONLY_MACROS
+    from rehab_excel.patient_history_report_vba import PATIENT_REPORT_VBA
+    from rehab_excel.therapist_history_report_vba import THERAPIST_HISTORY_MODULE_CODE
+
+    assert {
+        "OpenPatientHistoryReport",
+        "ShowPatientHistoryDaily",
+        "ShowPatientHistoryOverall",
+        "ShowSelectedPatientChart",
+        "OpenTherapistHistoryReport",
+        "ShowTherapistHistoryToday",
+        "ShowSelectedTherapistChart",
+        "HighlightSelectedTherapistRow",
+        "OpenManagementSummary",
+        "ShowManagementSummaryDaily",
+        "ExportManagementOnlyWorkbook",
+    } <= NON_READ_ONLY_MACROS
+    assert "RenderPatientHistory" in PATIENT_REPORT_VBA
+    assert "ws.Unprotect" in PATIENT_REPORT_VBA
+    assert "RenderTherapistHistoryReport" in THERAPIST_HISTORY_MODULE_CODE
+    assert "ws.Unprotect" in THERAPIST_HISTORY_MODULE_CODE
+    assert NON_READ_ONLY_MACROS <= MACRO_READ_RESOURCES.keys()
+
+    sessions, gate, _ = setup()
+    superuser = sessions.login(AccessRole.SUPERUSER, "fictional superuser")
+    for macro in NON_READ_ONLY_MACROS:
+        assert not gate.may_invoke_read_macro(superuser, macro)
