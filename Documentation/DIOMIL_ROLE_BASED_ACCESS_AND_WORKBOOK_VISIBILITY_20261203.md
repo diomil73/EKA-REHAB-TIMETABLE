@@ -444,3 +444,29 @@ these focused tests absent a code change. Next work should classify
 effectful report operations separately from read entitlement while
 retaining fail-closed execution: policy eligibility is never permission
 to run VBA or export data. D08 and 8/72 unchanged.
+
+
+### 2026-12-15 — Explicit effectful report VBA inventory, execution disabled
+
+Added source-reviewed report-effect contract
+`Python/rehab_core/report_effect_operation_contract.py`
+(commit `6a66a497`) with synthetic tests
+`Tests/test_report_effect_operation_contract.py` (commit
+`e673a747`). This classifies **every** macro already excluded by
+`NON_READ_ONLY_MACROS` as one of report rendering, chart mutation,
+selection-cell mutation, or workbook-save/external-file export. A
+module import consistency check fails closed if a macro is missing,
+duplicated or drifted from the current report-macro inventory.
+Each operation preserves the existing `ReadResource` identity but
+`executable=False` for all roles, including Superuser.
+The only exposed functions inspect effect metadata or return a
+hard-disabled execution flag; there is no action executor, Excel
+handler, security service or privileged operation path.
+
+This is inventory/classification, not a way to turn VBA report
+commands on. Actual authorization still requires a trusted local
+service, role-session verification, report projection ownership,
+controlled transaction boundaries, export privacy, audit and native
+acceptance. The original workbook and macro handlers are unchanged.
+Synthetic CI and operator tests for the new contract remain separate.
+D08 and operational/privacy acceptance remain open (8/72).
