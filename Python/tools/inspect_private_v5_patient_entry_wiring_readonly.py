@@ -64,6 +64,29 @@ def classify_patient_path(components: dict[str, tuple[int, str]]) -> dict[str, s
             ):
                 statuses["PATIENT_SCHEDULING"] = "WIRED_SOURCE_ONLY"
 
+    # Expose only fixed, non-private causes of the incomplete connection.
+    # This is still a static readback, not native execution or permission to write.
+    statuses["REGISTRATION_TO_SCHEDULING"] = (
+        "PRESENT" if form is not None and form[0] == 3
+        and "OpenPatientScheduling patientId" in form[1] else "MISSING"
+    )
+    statuses["SCHEDULING_FORM_COMPONENT"] = (
+        "MISSING" if schedule is None else
+        "WRONG_COMPONENT_TYPE" if schedule[0] != 3 else
+        "SAVE_HANDLER_PRESENT" if "SavePatientProgramAtomic" in schedule[1]
+        else "SAVE_HANDLER_MISSING"
+    )
+    statuses["SCHEDULING_RUNTIME_COMPONENT"] = (
+        "MISSING" if runtime is None else
+        "WRONG_COMPONENT_TYPE" if runtime[0] != 1 else
+        "ENTRYPOINT_PRESENT" if "Public Sub OpenPatientScheduling" in runtime[1]
+        else "ENTRYPOINT_MISSING"
+    )
+    statuses["MASTER_RENDER_COMPONENT"] = (
+        "MISSING" if master is None else
+        "PRESENT" if master[0] == 1 else "WRONG_COMPONENT_TYPE"
+    )
+
     if bridge is not None:
         component_type, source = bridge
         if component_type != 1:
