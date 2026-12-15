@@ -215,3 +215,53 @@ No clinical workbook is accepted or opened. No genuine patient
 entry is allowed. Existing private UserForms are still untouched;
 V5 Journal/OLE and trusted authorization remain blocked.
 Count 8/72 unchanged, privacy/operational NO.
+
+
+## 15/12 — Operator GREEN: first real VBA fictional patient registration; next weekly-therapy persistence
+
+Operator reported the **first actual VBA execution** only on a newly
+created fictional workbook, following previous assembly GREEN:
+```
+DIOMIL_GIT_SYNC=GREEN
+SYNTHETIC_PATIENT_ENTRY_SCHEDULING_ASSEMBLY=GREEN
+NATIVE_SAVE_CLOSE_REOPEN=GREEN
+SYNTHETIC_PATIENT_REGISTRATION_NATIVE=GREEN
+FICTIONAL_PATIENT_REGISTERED=YES
+FICTIONAL_REGISTRY_PLANNER_MASTER_DISK_READBACK=GREEN
+PRIVATE_WORKBOOKS_OPENED=NO
+REAL_PATIENTS_REGISTERED=NO
+OPERATIONAL_ACCEPTANCE=NO
+SYNTHETIC_REGISTRATION_EXIT_CODE=0
+SYNTHETIC_REGISTRATION=GREEN
+```
+Two nonfatal Python 3.14 `ZipFile.__del__` finalizer warnings
+(`ValueError: I/O operation on closed file`) occurred, **without
+reversing the verified VBA Save/readback or changing exit 0**.
+Do not declare the ZipFile warning globally harmless without separate
+reproduction; preserve full log if it develops into correctness
+or cleanup failures. **Do not rerun this passed registration test**.
+
+The next vertical continuation is the distinct
+`Python/tools/diagnose_synthetic_patient_registration_program_native.py`
+(commit `940b03b7`) and focused tests
+`Tests/test_diagnose_synthetic_patient_registration_program_native.py`
+(commit `8ec1a793`). It creates a new, empty fictional workbook
+through the already GREEN assembler; performs the same one-patient
+registration and disk readback; then installs and executes the
+**existing** `PatientProgramTransaction.PersistGroupedPatientProgram`
+on this specific workbook, saving two ΦΘ sessions (ΔΕ and ΤΕ at
+09:00 for `Fictional Therapist`, source `F2`). After reopen it
+checks the precise PROGRAM_WEEKLY_SLOTS rows, PATIENT_PLANNER
+time/days/provider and MASTER_SCHEDULE display **from disk**.
+All identifiers are predefined fictional literals, no source-workbook
+argument is accepted, and existing/private XLSM files are blocked by
+output-path preflight. It does NOT click the UserForm Save button
+and does NOT update/accept THERAPIST_DAILY. Requires operator
+native Excel evidence; cloud CI source tests do not count as that
+proof.
+
+**Next** after that succeeds: finish the same fictional
+patient→daily therapist projection/readback (do not claim a
+therapist daily schedule from weekly slots alone); then address
+actual form click and final private VBA/JOURNAL/OLE/security gates
+before any clinical operation. Official 8/72 unchanged.
