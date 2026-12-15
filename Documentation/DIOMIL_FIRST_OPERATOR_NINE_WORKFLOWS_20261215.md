@@ -1,0 +1,39 @@
+# DIOMIL — Πρώτες εννέα επιχειρησιακές δοκιμές που όρισε ο χειριστής
+
+**Εντολή χειριστή, 15/12/2026.** Πρόκειται για την πρώτη πραγματική διαδρομή προς λειτουργικό demo. Δεν αλλάζει ο κατάλογος 72 κριτηρίων αποδοχής. Η καταχώριση πραγματικών ασθενών στο τρέχον ιδιωτικό V5 και οποιαδήποτε ενέργεια διαγραφής/αποχώρησης θεραπευτή **ΔΕΝ εγκρίνεται ακόμη**.
+
+## Ρητή σειρά, χωρίς αυθαίρετες προσθήκες
+
+| Βήμα | Πραγματική λειτουργία χειριστή | Σχετικά D IDs | Τρέχουσα τεκμηρίωση / κενό |
+|---|---|---|---|
+| 1 | Καταχώριση ασθενών και τοποθέτηση σε πρόγραμμα | D13.1, D06.1–D06.4, D05.1 | Το υφιστάμενο `patient_registration_form_vba.py::cmdSave_Click` κάνει validation και `MsgBox` μόνο. **Δεν κάνει write/commit**. Υπάρχει διακριτό `patient_registration_bridge_vba.py` με workbook write, αλλά δεν αποδεικνύεται ότι η φόρμα καλεί ασφαλώς το bridge στο ιδιωτικό V5. `frmPatientScheduling::cmdSaveProgram_Click` καλεί `SavePatientProgramAtomic`, όμως η πλήρης native click→disk ροή παραμένει μη αποδεκτή. |
+| 2 | Καταχώριση φοιτητών | D13.3–D13.4 | `student_registration_form_vba.py::cmdSave_Click` καλεί εξωτερικό registration backend, κάνει authoritative commit flow και `ThisWorkbook.Close SaveChanges:=True`. Αυτό είναι **effectful**, όχι δοκιμή σε read-only walkthrough. Δεν έχει επιβεβαιωθεί V5-native συνδεδεμένη φόρμα/οριστική εγγραφή/επανέναρξη. |
+| 3 | Αποχώρηση συνταξιοδοτημένου θεραπευτή | D13.3–D13.4, D11 | Η παρούσα ροή `therapist_registration.py` είναι append/new-therapist και όχι καταγεγραμμένη ασφαλής retirement operation. **Δεν διαγράφεται η εγγραφή από SETTINGS** προτού αποδειχθεί αποχώρηση με effective date, διατήρηση ιστορικού και χειρισμό ασθενών/εκκρεμών συνεδριών. |
+| 4 | Παραγωγή ημερήσιου προγράμματος θεραπευτών | D18.1, D10.3, D11.1 | Υπάρχουν `THERAPIST_DAILY` projection/adapters και scoped readback GREEN, όχι αποδοχή ολόκληρης γραμμής εισαγωγής ασθενών→πρόγραμμα. |
+| 5 | Αλλαγή ημερών/ωρών/θεραπευτών ανά ασθενή | D03.1–D03.4, D05–D06 | Υπάρχουν weekly slots, conflict gates και Patient Program atomic transaction, αλλά όχι αποδεδειγμένη επί του V5 πλήρης UI/commit ροή. |
+| 6 | Απουσίες θεραπευτών, με τις ιστορικά εγκεκριμένες οδηγίες | D10.2, D11.1–D11.4 | Υπάρχουν daily input/replacement engines. Κανένα πραγματικό Apply/Restore/Journal write δεν είναι εγκεκριμένο. Απαιτείται cross-check με τις ήδη γραπτές οδηγίες χειριστή, όχι επινόηση νέων κανόνων. |
+| 7 | Επιστροφή θεραπευτή μετά από απουσία | D11.3–D11.4, D12 | Ελεγχόμενη παύση/λήξη αναπληρώσεων και επαναφορά κανονικών αναθέσεων. Πρέπει να αποδειχθεί χωρίς orphan facts και χωρίς απώλεια ιστορικού. |
+| 8 | Απουσίες ασθενών με λόγο και ολική/μερική ημερήσια αφαίρεση | D10.1–D10.4 | Η διάκριση λόγων και η επίδρασή τους στο πρόγραμμα πρέπει να εφαρμοσθούν όπως έχουν οριστεί. Καμία ολική διαγραφή θεραπείας/ατόμου επειδή λείπει για μία ημέρα. Το Journal παραμένει blocked στο native V5. |
+| 9 | Εξιτήριο ασθενούς | D13.2, D18.2 | Υπάρχει `patient_exit_source.py` με ημερομηνία τελευταίας ενεργής ημέρας, διατήρηση ιστορικού και μελλοντική εξαίρεση από πρόγραμμα. `trial_demo_patient_exit_vba.py` είναι demo-only και απαιτεί ειδικό όνομα `_DEMO_`; δεν έχει αποδειχθεί εγκατάσταση και V5 click→disk. |
+
+## Κρίσιμα τεκμηριωμένα ευρήματα κώδικα
+
+- `Python/rehab_excel/registration_menu_vba.py`: τα κουμπιά `cmdPatient`, `cmdTherapist`, `cmdStudent` ανοίγουν αντίστοιχες φόρμες. Το ότι υπάρχει φόρμα **δεν αποδεικνύει write** ή εγκατάσταση στο συγκεκριμένο V5.
+- `Python/rehab_excel/patient_registration_form_vba.py`:
+  `cmdSave_Click` καλεί `ValidateForm`, συναρμολογεί ενημερωτικό μήνυμα και `MsgBox` «έτοιμα για αποστολή στο ασφαλές registration backend». **Δεν καλεί backend, bridge, αρχείο ή `RegisterPatientInWorkbook`**. Αυτό είναι το πρώτο ορατό gap του πρώτου βήματος.
+- `Python/rehab_excel/patient_registration_bridge_vba.py` περιέχει `RegisterPatientInWorkbook`, που επεμβαίνει σε `PATIENTS`/`PATIENT_PLANNER`, αλλά δεν επιτρέπεται η ανεξέλεγκτη απευθείας σύνδεσή του με κλινικό Excel χωρίς τα απαιτούμενα readback/rollback/auth gates.
+- `Python/rehab_excel/student_registration_form_vba.py` και `therapist_registration_form_vba.py` έχουν εσωτερικές commit/close/reopen διαδρομές. Δεν αποτελούν read-only/αβλαβές UI. Χρειάζεται evidence για το συγκεκριμένο candidate πριν από χρήση με πραγματικά στοιχεία.
+- Ο τρέχων ιδιωτικός Ledger-only V5 candidate παραμένει SHA256 `AF92DDD0AC10118385C48E8AB40D9241C3A664F35D269040B10C7EDC17B04B44`. Η περιήγηση των τριών οθονών εκτελέστηκε με απενεργοποιημένα macros και χωρίς αποθήκευση, άρα **δεν** αποδεικνύει καμία από τις εννέα εγγραφές/ενέργειες.
+- Full application contract still blocked on missing Journal module and UserForm/OLE resource preservation. Service identity/permissions also remain prototype-only; never declare ready for clinical operational use.
+
+## Αμέσως επόμενο τεχνικό έργο
+
+**Όχι νέο PIN prototype, όχι άλλο visual walkthrough, όχι εγγραφή πραγματικών ασθενών.**
+
+1. Εντοπισμός της **ακριβούς εγκατεστημένης** διαδρομής `frmNewPatient` → `patient_registration_bridge` → `PATIENTS/PATIENT_PLANNER` → `frmPatientScheduling` → `THERAPIST_DAILY` στον κώδικα και στο ασφαλές δοκιμαστικό workbook. Χρησιμοποίηση της υφιστάμενης registration/transaction υποδομής, όχι δεύτερη παράλληλη.
+2. Μόνο σε ολοκαίνουργιο fictional disposable workbook, ολοκληρωμένη δοκιμή **μία εγγραφή ασθενούς, δύο θεραπευτικές εβδομαδιαίες ομάδες, commit, save/reopen, Master και therapist daily readback**. Πριν από true VBA integration απαιτείται ασφαλής UserForm preservation strategy και ολοκλήρωση της αντίστοιχης άδειας write.
+3. Παράλληλη στοχευμένη χαρτογράφηση student registration και retired-therapist effective-status ώστε ιστορικό και αναθέσεις να διατηρούνται. Αποφυγή φυσικής διαγραφής θεραπευτή.
+4. Έπειτα διαδοχικά βήματα 4–9 ακριβώς με την παραπάνω σειρά. Για κάθε ένα PASS απαιτείται native operator evidence, όχι συνθετικό pytest.
+5. Απαγορεύεται χρήση κλινικών ονομάτων, πραγματικών PIN, φωτογραφιών ή workbook στο δημόσιο GitHub. Κανένα μη εγκεκριμένο macro, save, apply, restore, grouped save σε ιδιωτικό source.
+
+**Status:** FIRST_REAL_PATIENT_ENTRY=NOT_READY. FIRST_FULL_DAILY_WORKFLOW=NOT_ACCEPTED. Count 8/72 unchanged, privacy NO, operational acceptance NO. Documented defects are not proof that all underlying mechanisms are missing, only that end-to-end usable integration is not evidenced.
