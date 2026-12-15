@@ -37,3 +37,52 @@
 5. Απαγορεύεται χρήση κλινικών ονομάτων, πραγματικών PIN, φωτογραφιών ή workbook στο δημόσιο GitHub. Κανένα μη εγκεκριμένο macro, save, apply, restore, grouped save σε ιδιωτικό source.
 
 **Status:** FIRST_REAL_PATIENT_ENTRY=NOT_READY. FIRST_FULL_DAILY_WORKFLOW=NOT_ACCEPTED. Count 8/72 unchanged, privacy NO, operational acceptance NO. Documented defects are not proof that all underlying mechanisms are missing, only that end-to-end usable integration is not evidenced.
+
+
+## ΣΗΜΑΝΤΙΚΗ ΔΙΟΡΘΩΣΗ SOURCE PROVENANCE — 15/12, μετά την αρχική απογραφή
+
+Η πρώτη απογραφή εντόπισε σωστά ότι το **βασικό**
+`patient_registration_form_vba.PATIENT_FORM_CODE` είναι μόνο
+MsgBox/preview, αλλά θα ήταν **λανθασμένο** να συμπεράνουμε ότι
+*όλες* οι διαθέσιμες φόρμες ασθενούς είναι preview-only.
+
+Επαληθεύτηκε στον ίδιο κλάδο η ήδη υλοποιημένη αλυσίδα:
+`patient_registration_bridge_diagnostics._patched_form_code`
+→ `patient_registration_vertical_slice._vertical_form_code`
+→ `patient_registration_scheduling_slice._scheduling_form_code`.
+Η δεύτερη έκδοση καλεί το πραγματικό
+`RegisterPatientInWorkbook` μέσω ενσωματωμένου VBA bridge,
+περνά τον υποχρεωτικό υπεύθυνο γιατρό και προσθέτει
+`OpenPatientScheduling patientId` μετά την επιτυχή εγγραφή.
+Το `patient_registration_scheduling_slice` εγκαθιστά επίσης
+`frmPatientScheduling`, `PatientProgramRuntime`,
+`PatientProgramMasterRender` και σχετικά UI modules.
+Υπάρχουν ήδη regression tests
+`Tests/test_patient_registration_vertical_slice.py` και
+`Tests/test_patient_registration_scheduling_slice.py`.
+
+**Άρα το πραγματικό πρώτο blocker είναι η ταυτότητα της
+εγκατεστημένης έκδοσης στο συγκεκριμένο V5**, όχι απόδειξη
+ότι λείπει όλος ο πραγματικός κώδικας εγγραφής.
+Δεν έχει γίνει ακόμη καμία έγκυρη native σύγκριση του
+`frmNewPatient`, bridge και scheduling modules στον
+hash-pinned Ledger-only candidate με τα source-approved
+variant contracts. Επιπλέον, ο παλαιότερος in-session VBA
+bridge κάνει `ThisWorkbook.Save` και δεν δικαιούται αυτόματη
+έγκριση με πραγματικά κλινικά στοιχεία. Η αποδοχή D13/D06
+παραμένει ανοικτή.
+
+**Επόμενο διακριτό βήμα:** μικρή *read-only / macro-disabled*
+native component-identity διερεύνηση στο ήδη γνωστό V5,
+με επιστροφή μόνο σταθερών status ανά variant και χωρίς
+εκτύπωση VBA/data. Αν αποδειχθεί παλιά preview-only φόρμα,
+αξιοποιούμε τον υπάρχοντα integrated scheduling installer
+σε νέο *fictional disposable* workbook αντί να γράψουμε
+από την αρχή φόρμα. Αν η νεότερη έκδοση ήδη υπάρχει,
+μετακινούμαστε κατευθείαν στο συγκεκριμένο κενό
+ασφάλειας/αποθήκευσης. Δεν εγκαθιστούμε UserForms
+στο ιδιωτικό V5 ούτε παρακάμπτουμε OLE/resource gate.
+
+Το «FIRST_REAL_PATIENT_ENTRY=NOT_READY» παραμένει σωστό
+ως **κατάσταση αποδοχής** και όχι ως δήλωση ανυπαρξίας
+backend. Καμία αλλαγή 8/72.
