@@ -311,3 +311,40 @@ is wired into Excel, VBA, service endpoints or any live file. The
 new checks require independent CI and focused PC validation, not
 reuse of the earlier green PIN tests as evidence. PIN rollout and D08
 remain NOT OPERATIONALLY ACCEPTED; total 8/72.
+
+
+### 2026-12-15 — Operator typed request tests GREEN; session-to-workbook read-surface map added
+
+Operator confirmed the new isolated request authorization tests on Windows
+for exact HEAD `eec498efd2c86fb2fa36c0abfad02bcd1e143889`:
+`8 passed in 15.78s`, `REQUEST_AUTHORIZATION_TEST_EXIT_CODE=0`,
+`DIOMIL_SESSION_REQUEST_GATE=GREEN`, real PINs/workbooks/service/macros
+all NO. This proves only the pure typed request authorization fixtures,
+not any real Excel enforcement.
+
+Next, `Python/rehab_core/workbook_session_surface_gate.py` (commit
+`ab4df036`) binds the existing documented
+`workbook_access_surfaces.SHEET_READ_RESOURCES` and
+`MACRO_READ_RESOURCES` classifications to a live, already-verified
+`SessionRequestGate`. It also models Master-only printing. Exact
+registered sheet and macro names are required. Unlike the older
+Superuser-oriented informational access map, this **new exposed-surface
+design gate deliberately denies unclassified macro identifiers even
+for Superuser**, because an unregistered public VBA procedure might
+write clinical data or alter files. It does NOT split macro names at
+`!`: workbook-qualified OnAction ownership remains a separate native
+workbook control contract. No sheet/macro contents or user data are
+read. Tests at `Tests/test_workbook_session_surface_gate.py`
+(commit `fd729aab`) cover Observer, Physiotherapy, Administrator
+Observer, Superuser, unknown macro, forged/qualified macro, stale
+session, failed role switch, expired session, lock and PIN rotation.
+
+**Crucial limit:** Some preclassified 'report' VBA macros may render
+sheets or export a new workbook; the registry is an abstract access
+policy, not proof that such VBA effects are harmless. No macro
+execution, Excel renderer or native authorizer was added. This
+remains a standalone Python in-memory model, NOT a secure endpoint,
+service-enforced clinical authorization, role-specific VBA patch,
+native demo acceptance or safe enablement of a writer. CI and operator
+tests are independent. Workbooks unchanged; D08, 8/72 and privacy /
+operational acceptance remain unchanged.
