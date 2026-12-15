@@ -811,3 +811,42 @@ existing UserForm/JOURNAL/security gates enforced. No genuine
 patient input, no therapist deletion and no live VBA until native
 integration is independently cleared. Native walkthrough was visual,
 not proof of data persistence. Demo 8/72, privacy and operational NO.
+
+
+### 2026-12-15 22:56 Athens — First nine-workflow step: inspect installed patient entry source
+
+Operator confirmed the nine-stage daily-first workflow priority
+and authorized forward progress without using real patient records.
+Source review corrected a critical distinction: the *base*
+`PATIENT_FORM_CODE` has only a preview MsgBox, but existing
+`patient_registration_scheduling_slice._scheduling_form_code`
+already composes a real registration call, responsible doctor
+and `OpenPatientScheduling patientId`, plus installed scheduling
+form and runtime on **its preview build path**. We must not
+reinvent these existing modules or assume that variant exists
+inside the current private V5.
+
+Added a targeted native **macro-disabled ReadOnly source inspection**
+`Python/tools/inspect_private_v5_patient_entry_wiring_readonly.py`
+(commit `690d77cb`) plus synthetic COM tests
+`Tests/test_inspect_private_v5_patient_entry_wiring_readonly.py`
+(commit `078c3a20`). It opens only the hash-pinned current
+Ledger-only candidate, reads five fixed VBA components,
+reports only presence and simple source-marker classifications,
+and closes unsaved. Source marker presence is **not**
+compile/runtime/authorization/transaction acceptance. The tool
+returns exit 3 for missing/preview-only/unrecognized wiring and
+exit 2 for safety failures. No patient values, VBA text, paths
+or SHA are logged. It does NOT install the newer form, call
+RegisterPatientInWorkbook, save, apply or access patient cells.
+
+**First next PC task:** ONLY after source CI success, run the
+inspector on the known private Ledger-only candidate using
+the already vetted private root/hash. If `PREVIEW_ONLY`,
+the next developer task is to reuse the existing composed
+registration+scheduling installer solely on disposable
+fictional workbooks, with strict UserForm/OLE preservation
+and service authorization unresolved. If already wired, find
+the next write/readback gate rather than duplicate UI.
+
+No real entry approved. 8/72 unchanged, privacy/operational NO.
