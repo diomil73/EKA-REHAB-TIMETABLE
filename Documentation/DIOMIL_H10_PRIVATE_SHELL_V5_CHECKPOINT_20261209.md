@@ -381,3 +381,43 @@ base-module tests are retained. The change does not install VBA, write an
 XLSM, enable Restore/Apply or assert operational acceptance. The new source
 change requires its own CI and operator-PC gate; the previous 4/4 CI on
 `d4bfa7c8` does **not** cover this later delta.
+
+
+### 2026-12-15 20:?? — Private native application contract: known Journal OLE blocker confirmed, NOT a new failure
+
+Operator fast-forwarded to `3dc741142fb7c58deb138935fe96be58815085b8`
+and ran the 11 focused application-contract tests: **11 passed**,
+`APP_CONTRACT_TEST_EXIT_CODE=0`. The real macro-disabled/read-only
+`assert_application_contract` on
+`DIOMIL_H10_LEDGER_PRIVATE_CANDIDATE_20261215_195616_020.xlsm`
+failed closed with the exact missing required VBA component
+`modDailyInputJournal` (`APPLICATION_CONTRACT_EXIT_CODE=1`).
+`CANDIDATE_SHA256_UNCHANGED=True`. This was a real, correctly rejected
+integration contract, not a Ledger source-readback regression.
+
+**Historical reconciliation, crucial:** The *same* missing journal
+component had already been recorded on the 2026-12-12 ledger-only private
+candidate in `Documentation/DIOMIL_V5_JOURNAL_OLE_BLOCKER_20261212.md`.
+The older journal completion builder reached
+`VERIFY_SAVED_EMBEDDED_USERFORM_OLE_STREAMS` and stopped with
+`VbaFormStorageError`: 10 forms, 17 changed OLE streams, not proven safe.
+A no-edit/no-edit control showed even plain Excel Save can change
+20 UserForm f/o streams reproducibly, **but** no-edit-vs-journal footprints
+differed. Hence the journal insertion was already explicitly BLOCKED.
+Do not retry that journal installer or bypass strict UserForm/OLE checks.
+The new ledger-only builder changes ONLY the Ledger module and rightly
+does not add the Journal. Do not remove `modDailyInputJournal` from
+`REQUIRED_APP_COMPONENTS`, add a stub, or claim full application acceptance.
+
+The `application_contract.py` change to recognize the approved bridged
+Ledger variant remains valid and is CI GREEN at `3dc74114` run
+`49609289739` (4/4 jobs). Its **whole-workbook native contract remains
+NOT PASSED** due to the preexisting blocked Journal, not due to that new
+source change. The new private ledger candidate is preserved intact.
+
+**Next work priority:** no duplicate Journal OLE diagnostic; resume
+source-side D01.1 five-sheet ownership/preflight and distinct read-only
+functional design checks. Any future Journal integration needs a
+*different independently validated preservation approach*, not a rerun
+or a relaxed check. Privacy acceptance NO, operational acceptance NO,
+accepted numbered count stays 8/72.
