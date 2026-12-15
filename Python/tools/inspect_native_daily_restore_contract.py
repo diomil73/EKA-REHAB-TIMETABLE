@@ -70,7 +70,7 @@ def inspect_ledger_contract(ledger: str) -> dict[str, bool]:
         "ledger.safe_anchor": 'wsDaily.Cells.Find(What:="*"' in ledger,
         "ledger.old_broad_clear_absent": 'startRow + 200).ClearContents' not in ledger,
         "ledger.change_id_declared": approved and bool(
-            re.search(r"\\bchangeId\\s+As\\s+String\\b", ledger, re.IGNORECASE)
+            re.search(r"\bchangeId\s+As\s+String\b", ledger, re.IGNORECASE)
         ),
     }
 
