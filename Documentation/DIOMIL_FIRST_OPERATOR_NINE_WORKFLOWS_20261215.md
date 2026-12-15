@@ -86,3 +86,29 @@ native component-identity διερεύνηση στο ήδη γνωστό V5,
 Το «FIRST_REAL_PATIENT_ENTRY=NOT_READY» παραμένει σωστό
 ως **κατάσταση αποδοχής** και όχι ως δήλωση ανυπαρξίας
 backend. Καμία αλλαγή 8/72.
+
+
+## 15/12 — Operator's first actual V5 candidate patient-entry native result
+
+Operator synchronized exact HEAD `47b67ac2f8d1705af4ae5dd1bb05a7f530f506f1`, ran the macro-disabled, ReadOnly source-identity inspector against the pinned private Ledger-only V5 and reported:
+```
+DIOMIL_GIT_SYNC=GREEN
+V5_PATIENT_ENTRY_SOURCE_INSPECTION=COMPLETE
+PATIENT_FORM=PRESENT
+PATIENT_REGISTRATION=WIRED_SOURCE_ONLY
+PATIENT_SCHEDULING=NOT_WIRED
+REGISTRATION_BRIDGE=PRESENT_EFFECTFUL
+INTEGRATED_SOURCE_MARKERS=INCOMPLETE
+SOURCE_HASH_UNCHANGED=YES
+WORKBOOK_SAVED=NO
+MACROS_EXECUTED=NO
+PATIENTS_REGISTERED=NO
+OPERATIONAL_ACCEPTANCE=NO
+PRIVACY_ACCEPTANCE=NO
+PATIENT_ENTRY_INSPECTION_EXIT_CODE=3
+```
+**Interpretation:** Actual V5 already has a UserForm with a VBA call to `RegisterPatientInWorkbook` and an effectful bridge; it **does not satisfy the full scheduling continuation predicate**. Exit 3 is the intentional incomplete-state classification, NOT a failed patient write. This scope should not be re-audited with the same coarse output. **Do not use the installed registration form with real patients**, because the existing backend may Save yet the subsequent program may not open or complete. No workbook was changed.
+
+The first version of the inspector collapsed four possible causes into one `NOT_WIRED`: missing registration→scheduling call, missing `frmPatientScheduling`/save handler, missing `PatientProgramRuntime` entrypoint or missing `PatientProgramMasterRender`. Source change `019facc1` extends the **same diagnostic** to emit fixed classifications for each individual link, tests `c94e8ff7`. This is a one-time **new-information** triage of the failed predicate, not a repeat of GREEN tests. Only after exact-head CI GREEN consider this upgraded ReadOnly PC inspection. Then repair precisely the missing component(s) via the already implemented scheduling composition on an independently verified fictional disposable workbook. Do not copy/replace UserForms in the private candidate, bypass OLE checks or perform a clinical registration without safety/rollback/identity acceptance.
+
+Accepted count remains 8/72, privacy and operational NO.
