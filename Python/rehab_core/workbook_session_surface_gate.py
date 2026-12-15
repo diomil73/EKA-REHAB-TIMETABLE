@@ -20,9 +20,19 @@ from rehab_core.workbook_access_surfaces import (
 # ExportManagementOnlyWorkbook calls ThisWorkbook.Save and an external
 # process to create another file. A distinct authorized transaction boundary
 # with identity, export policy, privacy validation and audit is required.
-NON_READ_ONLY_MACROS = frozenset({
-    "ExportManagementOnlyWorkbook",
-})
+# These public procedures perform rendering, report-sheet edits, chart
+# changes or external export. They need a separately designed, reviewed
+# effectful-operation authorization boundary, not a pure read entitlement.
+# All known report entry points are closed until that gate exists.
+NON_READ_ONLY_MACROS = frozenset(
+    name for name in MACRO_READ_RESOURCES
+    if name not in {
+        "GoToMaster",
+        "ToolbarTherapistDaily",
+        "ToolbarAbsences",
+        "ToolbarRegistryManagement",
+    }
+)
 
 
 class WorkbookSessionSurfaceGate:
