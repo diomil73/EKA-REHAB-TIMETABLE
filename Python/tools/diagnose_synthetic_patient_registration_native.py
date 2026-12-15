@@ -77,10 +77,9 @@ def assert_fictional_registered(path: Path) -> None:
             if not isinstance(value, str) or not value.startswith("=IF(PATIENTS!"):
                 raise SyntheticAssemblyStop("registered_planner_formula_missing")
         master = wb["MASTER_SCHEDULE"]
-        if master["C2"].value != f"{TEST_PATIENT}\n✚ {TEST_DOCTOR}":
-            # Depending on existing designer, clinic banner may occupy row 2.
-            if master["C3"].value != f"{TEST_PATIENT}\n✚ {TEST_DOCTOR}":
-                raise SyntheticAssemblyStop("registered_master_identity_missing")
+        identity = TEST_PATIENT + "\\n" + ("─" * 24) + "\\n" + TEST_DOCTOR
+        if master["C2"].value != identity and master["C3"].value != identity:
+            raise SyntheticAssemblyStop("registered_master_identity_missing")
     finally:
         wb.close()
 
