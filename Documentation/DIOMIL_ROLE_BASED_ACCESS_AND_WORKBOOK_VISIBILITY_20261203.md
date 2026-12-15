@@ -470,3 +470,35 @@ controlled transaction boundaries, export privacy, audit and native
 acceptance. The original workbook and macro handlers are unchanged.
 Synthetic CI and operator tests for the new contract remain separate.
 D08 and operational/privacy acceptance remain open (8/72).
+
+
+### 2026-12-15 — Operator report operation inventory 14/14 GREEN; separate eligibility contract
+
+The operator ran the focused synthetic report effect inventory tests at
+`b184b8989bf82b2fc756e4d4ebdd461d5612c497`:
+`14 passed in 2.68s`, `REPORT_OPERATION_CONTRACT_EXIT_CODE=0`,
+`DIOMIL_REPORT_OPERATION_CONTRACT=GREEN`.
+Private workbooks NO, real PINs NO, VBA macros NO, Windows service NO,
+operational acceptance NO. This closes the isolated inventory gate
+without re-running the same 14 tests.
+
+Next added a distinct `Python/rehab_core/report_operation_session_gate.py`
+(implementation `20f06fcf`) and fictional unit tests
+`Tests/test_report_operation_session_gate.py` (commit
+`1769d324`). Given an exact named effectful report operation, it
+checks whether the active, authenticated **in-memory** role has the
+underlying report READ entitlement, then independently returns
+`executable=False` for **every** operation, including Superuser.
+Observer and physiotherapy roles cannot request the private statistics
+work; Administrator Observer patient-progress view is not patient
+statistics. Bad, stale, forged, expired and switched sessions fail
+closed. Classification is a policy prototype only, not a way to invoke
+VBA, generate an XLSX, render reports or request execution.
+
+**No trusted dispatcher is implemented**: service identity, protected
+PINs, durable throttling, audit, secure IPC, native workbook transaction
+and export privacy gates remain absent. A positive
+`eligible_to_request` must never be treated as execution authority,
+a UI-enable signal or permission to write clinical data. This stage
+does not modify the XLSM or raise demo acceptance; 8/72, D08 open.
+CI/PC evidence for this new file remains independently required.
