@@ -5,6 +5,7 @@ from pathlib import Path
 import sys
 
 from rehab_excel.daily_change_ledger_in_place_vba import VBA_CODE as APPROVED_LEDGER_VBA_CODE
+from rehab_excel.daily_restore_in_session_vba import build_in_session_modern_ledger_vba
 from rehab_excel.vba_source_equivalence import equivalent_vba_readback
 
 
@@ -99,7 +100,16 @@ def _assert_ledger_module_identity(vbproject) -> None:
     except Exception as exc:
         # COM exception messages may contain private source or local paths.
         raise ApplicationContractError("Could not verify embedded ledger VBA identity") from None
-    if not equivalent_vba_readback(APPROVED_LEDGER_VBA_CODE, actual):
+    # Both canonical installation pathways are reviewed. The private
+    # integrated demo installs the in-session Restore-guard variant; older
+    # isolated previews may legitimately contain the pre-bridge base module.
+    # No arbitrary case-insensitive match or unknown third variant is allowed.
+    approved_variants = (
+        APPROVED_LEDGER_VBA_CODE,
+        build_in_session_modern_ledger_vba(APPROVED_LEDGER_VBA_CODE),
+    )
+    if not any(equivalent_vba_readback(expected, actual)
+               for expected in approved_variants):
         raise ApplicationContractError("Embedded DAILY_CHANGE_LEDGER VBA source identity mismatch")
 
 
