@@ -30,6 +30,10 @@ def test_full_path_source_markers_present_does_not_authorize_execution():
         "PATIENT_REGISTRATION": "WIRED_SOURCE_ONLY",
         "PATIENT_SCHEDULING": "WIRED_SOURCE_ONLY",
         "REGISTRATION_BRIDGE": "PRESENT_EFFECTFUL",
+        "REGISTRATION_TO_SCHEDULING": "PRESENT",
+        "SCHEDULING_FORM_COMPONENT": "SAVE_HANDLER_PRESENT",
+        "SCHEDULING_RUNTIME_COMPONENT": "ENTRYPOINT_PRESENT",
+        "MASTER_RENDER_COMPONENT": "PRESENT",
     }
 
 
@@ -122,3 +126,21 @@ def test_wrong_candidate_hash_stops_before_excel_creation(monkeypatch):
     with pytest.raises(tool.NavigationSafetyStop):
         tool.inspect(Path("bad.xlsm"), Path("root"), excel_factory=lambda: used.append(1))
     assert not used
+
+
+def test_exact_missing_scheduling_link_is_reported_without_patient_data():
+    c = complete()
+    c[tool.FORM_NAME] = (3, FORM.replace("OpenPatientScheduling patientId", ""))
+    s = tool.classify_patient_path(c)
+    assert s["PATIENT_REGISTRATION"] == "WIRED_SOURCE_ONLY"
+    assert s["REGISTRATION_TO_SCHEDULING"] == "MISSING"
+    assert s["PATIENT_SCHEDULING"] == "NOT_WIRED"
+
+def test_missing_scheduling_component_is_distinguished_from_missing_handler():
+    c = complete()
+    del c[tool.SCHEDULE_FORM]
+    assert tool.classify_patient_path(c)["SCHEDULING_FORM_COMPONENT"] == "MISSING"
+    c[tool.SCHEDULE_FORM] = (3, "Private Sub cmdSaveProgram_Click()\nEnd Sub")
+    s = tool.classify_patient_path(c)
+    assert s["SCHEDULING_FORM_COMPONENT"] == "SAVE_HANDLER_MISSING"
+    assert s["PATIENT_SCHEDULING"] == "NOT_WIRED"
