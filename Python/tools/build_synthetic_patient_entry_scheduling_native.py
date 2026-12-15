@@ -64,11 +64,26 @@ def create_fictional_xlsx(path: Path) -> None:
     patients.append(["PatientID", "Room", "Name", "Μολυσματικός", "Status",
                      "PatientType", "HospitalMRN", "ResponsibleDoctor"])
     planner = wb.create_sheet("PATIENT_PLANNER")
-    planner.append(["PatientID", "ΦΘ_Ώρα", "ΦΘ_Ημέρες", "ΦΘ_Θεραπευτής"])
+    planner.append([
+        "PatientID", "Room", "Name", "Μολυσματικός", "Status",
+        "ΦΘ_Ώρα", "ΦΘ_Ημέρες", "ΦΘ_Θεραπευτής",
+        "Ρομποτικό_Ώρα", "Ρομποτικό_Ημέρες", "Ρομποτικό_Θεραπευτής",
+        "Ανακλινόμενο_Ώρα", "Ανακλινόμενο_Ημέρες",
+        "Πισίνα_Ώρα", "Πισίνα_Ημέρες",
+        "Εργο_Ώρα", "Εργο_Ημέρες", "Εργο_Θεραπευτής",
+        "Λογο_Ώρα", "Λογο_Ημέρες", "Λογο_Θεραπευτής",
+        "ΕΦΑ_Ώρα", "ΕΦΑ_Ημέρες", "Ψυχ_Ώρα",
+        "Ψυχ_Ημέρες", "Ψυχ_Ψυχολόγος",
+    ])
     weekly = wb.create_sheet("PROGRAM_WEEKLY_SLOTS")
     weekly.append(["PatientID", "Treatment", "Weekday", "StartTime", "Therapist", "SourceCell"])
     master = wb.create_sheet("MASTER_SCHEDULE")
-    master.append(["", "Θάλαμος", "Ασθενής", "ΦΥΣΙΚΟΘΕΡΑΠΕΙΑ"])
+    master.append([
+        None, "Θάλαμος", "Ασθενής", "ΦΥΣΙΚΟΘΕΡΑΠΕΙΑ",
+        "ΡΟΜΠΟΤΙΚΟ", "ΠΙΣΙΝΑ", "ΑΝΑΚΛΙΝΟΜΕΝΟ",
+        "ΕΡΓΟΘΕΡΑΠΕΙΑ", "ΛΟΓΟΘΕΡΑΠΕΙΑ",
+        "ΕΦΑ", "ΨΥΧΟΛΟΓΟΙ", "ΑΠΟΓΕΥΜΑ", "Κατάσταση",
+    ])
     wb.create_sheet("THERAPIST_DAILY")
     wb.save(path)
     wb.close()
