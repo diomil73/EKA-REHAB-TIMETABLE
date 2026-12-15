@@ -506,3 +506,52 @@ def test_prepared_handoff_trial_cannot_skip_prior_terminal_and_designer_gates(tm
         )
     assert source.read_bytes() == before
     assert list(tmp_path.iterdir()) == [source]
+
+
+def test_single_save_journal_diagnostic_matches_provisioner_and_preserves_source(
+    tmp_path, monkeypatch,
+):
+    source = tmp_path / "demo.xlsm"
+    make_xlsm(source)
+    original = source.read_bytes()
+    apps = []
+    calls = []
+
+    def factory():
+        app = FakeApp()
+        apps.append(app)
+        return app
+
+    monkeypatch.setattr(probe, "audit_vba_components", lambda wb: evidence())
+
+    def stage(book, *, save_after_create=True):
+        calls.append(save_after_create)
+        assert not save_after_create
+        return None
+
+    monkeypatch.setattr(probe, "ensure_daily_input_journal_sheet", stage)
+    monkeypatch.setattr(
+        probe, "form_storage_evidence",
+        lambda path, forms: (("frmsynthetic", (("f", "same"), ("o", "same"))),),
+    )
+    result = probe.compare_noedit_and_journal_saves(
+        source, excel_factory=factory, single_save_journal=True,
+    )
+    assert result["comparison"] == "NO-EDIT vs JOURNAL"
+    assert calls == [False]
+    assert [app.book.saves for app in apps] == [1, 1]
+    assert source.read_bytes() == original
+    assert list(tmp_path.iterdir()) == [source]
+
+
+@pytest.mark.parametrize("options", [
+    {"control_only": True},
+    {"trial_fictional_revisions": True, "designer_readback": True},
+    {"trial_sequential_operations": True},
+    {"trial_prepared_handoff": True},
+])
+def test_single_save_journal_rejects_other_experiment_modes(tmp_path, options):
+    with pytest.raises(probe.SaveComparisonError, match="empty Journal trial only"):
+        probe.compare_noedit_and_journal_saves(
+            tmp_path / "not-opened.xlsm", single_save_journal=True, **options,
+        )
