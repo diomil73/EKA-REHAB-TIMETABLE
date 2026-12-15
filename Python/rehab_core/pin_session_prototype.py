@@ -106,6 +106,11 @@ class PinSessionPrototype:
         entered through Observer selection yields administrator Observer,
         never a Superuser or clinical-writing specialty role.
         """
+        # The role picker is a log-out boundary, even if the new
+        # credential is invalid, throttled or the clock is unavailable.
+        # Never leave previous staff permissions active after an attempted
+        # staff switch on the shared Windows workstation.
+        self.logout()
         now = self._time()
         if type(selected) is not AccessRole or not isinstance(pin, str):
             raise SessionDenied("authentication_denied")
@@ -126,8 +131,6 @@ class PinSessionPrototype:
                 self._failed(role, now)
             self._failures.pop(role, None)
 
-        # One shared Windows session: a new role always closes the old one.
-        self._sessions.clear()
         token = token_urlsafe(32)
         self._sessions[token] = _Lease(
             role=role, issued=now, deadline=now + self._ttl,
