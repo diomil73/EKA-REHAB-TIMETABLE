@@ -144,3 +144,63 @@ def test_ledger_identity_rejects_uninspectable_vba_without_leaking_com_error():
     with pytest.raises(ApplicationContractError, match="Could not verify embedded ledger VBA identity") as error:
         _assert_ledger_module_identity(Project())
     assert "PRIVATE_PATH_OR_SOURCE_MUST_NOT_LEAK" not in str(error.value)
+
+
+def test_ledger_identity_accepts_approved_in_session_restore_guard_variant():
+    from rehab_excel.application_contract import _assert_ledger_module_identity
+    from rehab_excel.daily_change_ledger_in_place_vba import VBA_CODE
+    from rehab_excel.daily_restore_in_session_vba import build_in_session_modern_ledger_vba
+
+    approved = build_in_session_modern_ledger_vba(VBA_CODE)
+    # Excel's VBA editor is permitted to recase identifiers, not literals.
+    class CodeModule:
+        CountOfLines = len(approved.splitlines())
+
+        def Lines(self, first, count):
+            assert (first, count) == (1, self.CountOfLines)
+            return approved.replace("Private Function", "PRIVATE FUNCTION")
+
+    class Component:
+        CodeModule = CodeModule()
+
+    class Components:
+        def Item(self, name):
+            assert name == "modDailyChangeLedger"
+            return Component()
+
+    class Project:
+        VBComponents = Components()
+
+    _assert_ledger_module_identity(Project())
+
+
+def test_ledger_identity_rejects_modified_guard_literal():
+    import pytest
+    from rehab_excel.application_contract import (
+        ApplicationContractError, _assert_ledger_module_identity,
+    )
+    from rehab_excel.daily_change_ledger_in_place_vba import VBA_CODE
+    from rehab_excel.daily_restore_in_session_vba import build_in_session_modern_ledger_vba
+
+    approved = build_in_session_modern_ledger_vba(VBA_CODE)
+    assert "vbObjectError + 2912" in approved
+    tampered = approved.replace("vbObjectError + 2912", "vbObjectError + 2913", 1)
+
+    class CodeModule:
+        CountOfLines = len(tampered.splitlines())
+
+        def Lines(self, first, count):
+            return tampered
+
+    class Component:
+        CodeModule = CodeModule()
+
+    class Components:
+        def Item(self, name):
+            return Component()
+
+    class Project:
+        VBComponents = Components()
+
+    with pytest.raises(ApplicationContractError, match="identity mismatch"):
+        _assert_ledger_module_identity(Project())
