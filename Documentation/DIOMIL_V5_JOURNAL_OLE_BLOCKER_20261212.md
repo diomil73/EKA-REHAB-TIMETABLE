@@ -715,3 +715,36 @@ based on this fix alone. CI result, native synthetic independent control and
 source-relative OLE proof are each separate gates. Never change or waive
 `assert_form_storage_preserved`; Apply/Restore remain locked. Privacy and
 operational acceptance remain NO.
+
+
+### 2026-12-15 — Independent single-save OLE comparative diagnostic prepared
+
+The narrowed deferred-save source correction on the Journal provisioner
+(`e850f6ad`, `84b9fdac`, `541909c3`, `ce1cf95a`) completed
+GitHub Actions `49610851471` at commit `b2fbc6fd`: **4/4 SUCCESS**.
+This is source/test validation only, not a native OLE clearance.
+
+To isolate the previously untested single-save boundary, extended the existing
+`Python/tools/diagnose_excel_journal_vs_noedit_ole.py` with explicit opt-in
+`--single-save-journal`:
+- Use **two fresh temporary copies** of the same workbook; first native
+  control saves without edits, second creates an empty protected/veryHidden
+  Journal with `save_after_create=False` then explicitly calls **one**
+  `book.Save()`, following the updated provisioner.
+- Existing legacy/default diagnostic behavior and all other fictional
+  revision/handoff modes stay unchanged. The new flag rejects
+  `--control-only`, fictional revisions, sequential and handoff options
+  to avoid conflating Save counts.
+- With `--designer-readback`, compare designer property trees before/after
+  both saves and between copies. Continue strict source-relative OLE stream
+  identity/footprint checking, no tolerance bypass and no patient data output.
+- Added deterministic synthetic tests for one Save in each copy and
+  rejection of incompatible diagnostic options.
+
+Code `03b7c721`, tests `d0ec70e6`; **new exact-head CI and PC-native
+result are still pending**. Only after CI GREEN may a **distinctly approved
+disposable Windows native** experiment with the new flag be considered.
+A positive footprint comparison is still **not UserForm byte preservation or
+operational acceptance**, and would not authorize reinstalling the Journal
+into the private working demo. Never call the old Journal completion builder
+against the existing candidate based on this evidence alone.
