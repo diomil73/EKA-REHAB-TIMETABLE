@@ -691,3 +691,27 @@ Windows native experiment must use newly created fictional private copies
 and an independently approved diagnostic; the existing failed artifact is
 preserved. The source finding alone does not close Journal, Application
 Contract, privacy, or operational acceptance.
+
+
+### 2026-12-15 — Deferred provisioning Save source fix (CI/native verification distinct)
+
+Implemented the narrow source-side Save-ownership correction identified above:
+- `daily_input_journal_sheet.ensure_daily_input_journal_sheet(workbook, *, save_after_create=True)`
+  retains the prior **save-on-create default** for existing users.
+- `provision_daily_input_journal_native.provision_daily_input_journal`
+  supplies `save_after_create=False` and owns the one subsequent explicit
+  `workbook.Save()` after the journal structural preflight. Existing
+  journal rows are not cleared and missing/new journal keeps exact headers,
+  protection and VeryHidden invariants.
+- Focused tests added for deferred helper Save, retained legacy default,
+  schema/protection, and single explicit Save within the provisioner.
+
+Commits: `e850f6ad`, `84b9fdac`, `541909c3`, `ce1cf95a`.
+This removes a redundant Save boundary **in source**, but does NOT establish
+UserForm resource preservation, native success, or safe Journal integration.
+The earlier OLE failure still applies to its original binary artifacts.
+**DO NOT retry the Journal builder on the operator's private clinical XLSM**
+based on this fix alone. CI result, native synthetic independent control and
+source-relative OLE proof are each separate gates. Never change or waive
+`assert_form_storage_preserved`; Apply/Restore remain locked. Privacy and
+operational acceptance remain NO.
