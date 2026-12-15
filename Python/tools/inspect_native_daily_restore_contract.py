@@ -11,6 +11,11 @@ from hashlib import sha256
 from pathlib import Path
 import sys
 import tempfile
+import re
+
+from rehab_excel.daily_change_ledger_in_place_vba import VBA_CODE as APPROVED_LEDGER_VBA
+from rehab_excel.daily_restore_in_session_vba import build_in_session_modern_ledger_vba
+from rehab_excel.vba_source_equivalence import equivalent_vba_readback
 
 FORCE_DISABLE_MACROS = 3
 
@@ -39,6 +44,35 @@ def _log_status(name: str) -> str:
     """Never open patient-bearing diagnostic logs or echo their contents."""
     path = Path(tempfile.gettempdir()) / name
     return "PRESENT" if path.is_file() else "MISSING"
+
+
+def inspect_ledger_contract(ledger: str) -> dict[str, bool]:
+    """Accept only approved exact base or guarded in-session source variants.
+
+    The old inspector used two textual fragments unique to the legacy
+    executor. The approved in-session bridge replaces that executor, and
+    the modern writer declares changeId within a compound Dim statement.
+    Only the literal-sensitive approved-source match can authorize PASS.
+    """
+    base = equivalent_vba_readback(APPROVED_LEDGER_VBA, ledger)
+    in_session = equivalent_vba_readback(
+        build_in_session_modern_ledger_vba(APPROVED_LEDGER_VBA), ledger,
+    )
+    approved = base or in_session
+    return {
+        "ledger.approved_source_identity": approved,
+        "ledger.canonical_apply": approved and (
+            (base and "ApplyValidatedDailyInputPayload(patchPath)" in ledger)
+            or (in_session and "RunAuthoritativeRestore" in ledger
+                and "DailyRestoreNativeAccepted = False" in ledger)
+        ),
+        "ledger.old_apply_absent": "ApplyPayloadFileInPlace" not in ledger,
+        "ledger.safe_anchor": 'wsDaily.Cells.Find(What:="*"' in ledger,
+        "ledger.old_broad_clear_absent": 'startRow + 200).ClearContents' not in ledger,
+        "ledger.change_id_declared": approved and bool(
+            re.search(r"\\bchangeId\\s+As\\s+String\\b", ledger, re.IGNORECASE)
+        ),
+    }
 
 
 def inspect_workbook(path: Path, *, excel_factory=None) -> dict[str, bool]:
@@ -81,11 +115,7 @@ def inspect_workbook(path: Path, *, excel_factory=None) -> dict[str, bool]:
             "daily.character_verify": "Private Function VerifyCharacterStrike" in daily,
             "daily.status_normalizer": "NormalizeMasterPatientStatusPresentation master" in daily,
             "daily.status_character_clear": "ApplyCharacterStrike master.Cells(row, statusCol), False" in daily,
-            "ledger.canonical_apply": "ApplyValidatedDailyInputPayload(patchPath)" in ledger,
-            "ledger.old_apply_absent": "ApplyPayloadFileInPlace" not in ledger,
-            "ledger.safe_anchor": 'wsDaily.Cells.Find(What:="*"' in ledger,
-            "ledger.old_broad_clear_absent": 'startRow + 200).ClearContents' not in ledger,
-            "ledger.change_id_declared": "Dim changeId As String" in ledger,
+            **inspect_ledger_contract(ledger),
         }
         return checks
     except NativeContractInspectionError:
