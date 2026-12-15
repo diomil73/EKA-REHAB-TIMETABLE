@@ -293,3 +293,29 @@ The operator completed the independent read-only forensic after syncing git GREE
 **Evidence interpretation:** the preserved new candidate is a structurally clean private shell with unchanged unrelated VBA components and a replaced ledger standard module, but that module does NOT match the exact transformed modern installer source. The generated module is distinct from BOTH the old V5 source and the expected new source. No proof of semantic equivalence, VBA compile, correct runtime behavior, or valid demo. No rebuild or patch of the preserved artifact.
 
 Audited `canonical_source`: it only normalizes line endings/trailing newlines, so a change in identifier case, VBA editor rewrite, unexpected omitted lines or altered literals will fail the SHA gate. To discriminate without disclosing any private VBA text, enriched the *same* read-only forensic inspector to report actual/expected line counts, count of differing lines, changed quoted-literal lines, case-insensitive match, and first divergent line **number only**, plus existing module/hash/structural flags. The reporter exposes no source snippets or patient data and does not write the workbook. Code commit `e005165b9bb1cf87694437ad5003d50f1e2644cb`; regression test `28582852c15f1a39b39de6d06c049f42deca0458`. Verify CI first, then one bounded read-only forensic inspection of the SAME preserved candidate. **Do not relax strict source-readback requirement** based solely on casefold/literal similarity; only use metrics to diagnose exact root cause. Real-data demo and Restore/Apply stay closed.
+
+
+### 2026-12-15 — Preserved private candidate forensic result and source correction
+
+Operator's macro-disabled read-only forensic (after exact branch sync) completed with
+`FORENSIC_RESULT=MISMATCH`, exit 3. Source hash, empty-shell preflight, component
+identities, all non-ledger components, original-source Ledger identity, A:L headers
+and standard-module type all passed. Candidate Ledger has 820/820 expected lines;
+55 lines differ by casing only. `CANDIDATE_LEDGER_CASEFOLD_MATCH=YES`,
+`CANDIDATE_LEDGER_CHANGED_LITERAL_LINES=0`, and
+`CANDIDATE_LEDGER_LITERALS_EXACT=YES`. No workbook saved or macros executed.
+
+Root cause narrowed to Excel/VBA identifier recasing during AddFromString/Save.
+The builder's previous exact canonical SHA readback gate rejected this otherwise
+case-equivalent module. Do not edit the preserved failed candidate or original V5.
+
+Source correction committed on the active branch: builder now checks exact ordered
+canonical line count, full per-line casefold equivalence, exact VBA quoted literals,
+standard module type, all other VBA component identities, intact source SHA and
+the existing clean-shell contract before reporting the new
+`LEDGER_MODULE_READBACK=CASE_INSENSITIVE_WITH_EXACT_LITERALS` gate.
+Tests cover harmless identifier recasing and rejection of changed literals,
+declarations and inserted lines. A new unique disposable candidate is required
+to demonstrate native acceptance; previous forensic remains MISMATCH and was not
+retroactively reclassified. CI and operator-PC outcomes after this correction
+are separate, pending proof; operational and privacy acceptance remain NO.
