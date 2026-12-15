@@ -161,7 +161,9 @@ def test_ledger_identity_accepts_approved_in_session_restore_guard_variant():
             return approved.replace("Private Function", "PRIVATE FUNCTION")
 
     class Component:
-        CodeModule = CodeModule()
+        pass
+
+    Component.CodeModule = CodeModule()
 
     class Components:
         def Item(self, name):
@@ -193,7 +195,9 @@ def test_ledger_identity_rejects_modified_guard_literal():
             return tampered
 
     class Component:
-        CodeModule = CodeModule()
+        pass
+
+    Component.CodeModule = CodeModule()
 
     class Components:
         def Item(self, name):
