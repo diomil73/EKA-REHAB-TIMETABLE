@@ -646,3 +646,43 @@ checkpoint. This is a new V5 UI binding diagnostic, **not** click-to-disk
 functional acceptance, UserForm preservation, role authorization or
 permission to run the blocked Journal. Preserve 8/72, privacy and
 operational NO.
+
+
+### 2026-12-15 — Native private patient-history six-button read-only bindings GREEN
+
+Operator synced `dd1675345f60dee2beda6ebe806c669884cfcdb2`
+and ran the newly CI-verified
+`Python/tools/audit_private_v5_patient_history_controls_readonly.py`
+against the exact SHA-pinned private Ledger-only candidate
+`DIOMIL_H10_LEDGER_PRIVATE_CANDIDATE_20261215_195616_020.xlsm`
+(`AF92DDD0AC10118385C48E8AB40D9241C3A664F35D269040B10C7EDC17B04B44`).
+
+Actual private Windows Excel read-only results:
+```text
+DIOMIL_GIT_SYNC=GREEN
+V5_PATIENT_HISTORY_CONTROLS_READONLY=COMPLETE
+PATIENT_HISTORY_DAILY_BINDING=GREEN
+PATIENT_HISTORY_WEEKLY_BINDING=GREEN
+PATIENT_HISTORY_MONTHLY_BINDING=GREEN
+PATIENT_HISTORY_OVERALL_BINDING=GREEN
+PATIENT_HISTORY_BACK_BINDING=GREEN
+PATIENT_HISTORY_PERSONCHART_BINDING=GREEN
+CANDIDATE_SHA256_UNCHANGED=YES
+WORKBOOK_SAVED=NO
+MACROS_EXECUTED=NO
+JOURNAL_INTEGRATION_ATTEMPTED=NO
+PRIVACY_ACCEPTANCE=NO
+OPERATIONAL_ACCEPTANCE=NO
+V5_PATIENT_HISTORY_CONTROLS=GREEN
+PATIENT_HISTORY_AUDIT_EXIT_CODE=0
+APPLY_RESTORE_INVOKED=NO
+PATIENT_HISTORY_CONTROLS_READONLY=GREEN
+```
+
+All **six** native `PATIENT_HISTORY_REPORT` shape visibility/OnAction
+bindings are confirmed in the actual private candidate, including the
+internal-workbook qualification guard. **This specific read-only gate
+is closed and must not be re-run without an actual workbook/code change.**
+It did not click buttons, compile VBA, render patient figures, inspect
+clinical records, validate authenticated roles, or authorize Apply,
+Restore or Journal integration. Keep 8/72 and privacy/operational NO.
