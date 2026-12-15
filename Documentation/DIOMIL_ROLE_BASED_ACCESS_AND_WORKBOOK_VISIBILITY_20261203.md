@@ -275,3 +275,39 @@ It lacks durable throttle state, secure storage, audit, IPC/peer auth
 and actual session lifecycle integration with Excel. No privileged
 action, service install, real PIN or workbook write permitted.
 D08 and operational/privacy acceptance remain open (8/72).
+
+
+### 2026-12-15 — Operator stale-session fix GREEN and typed authorization request prototype
+
+The operator confirmed the four *new* failed-switch negative tests at
+`46e5ef5f9d55a25bf67c06db0b8167c176293ac8`:
+`4 passed, 8 deselected in 11.65s`,
+`STALE_SESSION_SECURITY_TEST_EXIT_CODE=0`,
+`DIOMIL_STALE_SESSION_PROTECTION=GREEN`; no real PINs, workbook,
+Windows service, macros or operational authorization. This closes
+only the specific stale-capability-switch regression scope.
+
+Added a *distinct*, isolated logical request authorization model:
+`Python/rehab_core/session_request_gate_prototype.py` (source
+`57c0ba44`) and fictional focused tests
+`Tests/test_session_request_gate_prototype.py` (commit
+`8a992b6f`). It accepts only typed enum `RequestKind.READ`,
+`WRITE`, `PRINT`, paired with exact approved `ReadResource` or
+`WriteScope` enums. Permission always comes from a live session
+capability managed by `PinSessionPrototype`, never the UI-selected
+role or string/mapping. It denies missing, forged, expired, switched,
+workstation-locked and PIN-rotated tokens, unrecognized scope names,
+mixed request types, non-Master print requests and unauthorized
+specialty scopes. Observer Master print and Administrator-Observer
+progress *read-only* follow the already documented access matrix;
+Superuser broad READ/WRITE remains limited to explicit typed logical
+resources and all roles print the **common Master only**.
+
+**Important boundary:** no trusted Windows service, IPC endpoint,
+credentials store, durable PIN throttle/audit or execution dispatcher
+exists yet. Even a `permits=True` result is a pure synthetic predicate,
+not permission for clinical operations. No role policy or privilege
+is wired into Excel, VBA, service endpoints or any live file. The
+new checks require independent CI and focused PC validation, not
+reuse of the earlier green PIN tests as evidence. PIN rollout and D08
+remain NOT OPERATIONALLY ACCEPTED; total 8/72.
