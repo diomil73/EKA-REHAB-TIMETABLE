@@ -383,3 +383,41 @@ This model does not invoke any macro and is NOT a deployed security
 control. Do not equate role read entitlements to write-safe VBA
 execution. D08 remains pending, no clinical permissions are enabled
 and overall acceptance stays 8/72 (privacy/operational NO).
+
+
+### 2026-12-15 — Management export focused test GREEN; report render/chart side-effects segregated
+
+The operator executed the focused, previously untested export-read guard
+at exact local HEAD `01cbfdd7d74684f2be1ed71b5bb5db484758479b`:
+`1 passed, 8 deselected in 5.39s`,
+`MANAGEMENT_EXPORT_GUARD_TEST_EXIT_CODE=0`,
+`DIOMIL_MANAGEMENT_EXPORT_READ_GUARD=GREEN`.
+No real PIN, workbook, service, VBA execution or clinical authorization.
+
+Further direct inspection of the canonical VBA sources found that
+`OpenPatientHistoryReport` and `ShowPatientHistory...` invoke the
+report-rendering worker; `ShowSelectedPatientChart` temporarily
+unprotects/updates a report chart; therapist-history and management
+`Show...` macros invoke `RenderTherapistHistoryReport`, which also
+materializes reports; `HighlightSelectedTherapistRow` unprotects
+and writes a report control cell; and
+`ExportManagementOnlyWorkbook` saves the source workbook and launches
+an external exporter. **These are effectful actions**, not inherently
+safe pure read requests, even if they require report-view entitlement.
+
+Accordingly the isolated `WorkbookSessionSurfaceGate` now excludes
+all known report render/chart/export macros from its **pure read macro**
+authorization path (source `a7f96191`, regression tests
+`de857ec4`). That does not revoke the Superuser's intended functional
+report privileges: they must be implemented later through a separately
+reviewed service-owned operation gate that covers rendering,
+persistence, export privacy and audit. The pre-existing informational
+`MACRO_READ_RESOURCES` remains unchanged; only the new session-aware
+*read-only execution predicate* is narrowed. Existing navigation to
+Master / Daily Therapist remains modeled as a separate limited group,
+but its shell/view side effects require native functional review too.
+
+No change to the actual VBA, Excel reports, data, authorization service
+or workbook has been made. CI/PC evidence for these new changes is
+independent. No role authentication is operational; D08 and overall
+privacy/operational acceptance remain NO, accepted 8/72.
