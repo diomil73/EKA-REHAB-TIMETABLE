@@ -363,3 +363,24 @@ def test_excel_numeric_time_serials_are_validated_and_coerced_as_clock_times():
     assert "If Not IsDate(planner.Cells(plannerRow, timeCol).Value)" not in CODE
     assert "If Not TxIsValidTimeValue(planner.Cells(plannerRow, timeCol).Value) Or _" in CODE
     assert 'Format$(TxCoerceTimeValue(planner.Cells(plannerRow, timeCol).Value), "hh:mm")' in CODE
+
+
+def test_master_lookup_skips_empty_clinic_separator_before_split():
+    start = CODE.index("Private Function TxFindMasterRow")
+    end = CODE.index("End Function", start)
+    block = CODE[start:end]
+
+    guard = "If Len(Trim$(txMasterPatientDisplayLine)) > 0 Then"
+    split = "parts = Split(txMasterPatientDisplayLine, vbLf)"
+
+    assert guard in block
+    assert block.index(guard) < block.index(split)
+
+    assert "And StrComp(Trim$(parts(0))" not in block
+    assert (
+        "If StrComp(Trim$(parts(0)), patientName, vbTextCompare) = 0 Then"
+        in block
+    )
+
+    assert "Duplicate patient row in MASTER" in block
+    assert "Patient row missing from MASTER" in block

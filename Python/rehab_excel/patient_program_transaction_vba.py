@@ -540,12 +540,19 @@ Private Function TxFindMasterRow(ByVal patients As Worksheet, ByVal master As Wo
                               master.Cells(master.Rows.Count, 3).End(xlUp).Row)
     For rowIndex = headerRow + 1 To lastRow
         txMasterPatientDisplayLine = TxNormalizeCellText(CStr(master.Cells(rowIndex, 3).Value))
-        parts = Split(txMasterPatientDisplayLine, vbLf)
-        If StrComp(Trim$(CStr(master.Cells(rowIndex, 2).Value)), roomValue, vbTextCompare) = 0 _
-           And StrComp(Trim$(parts(0)), patientName, vbTextCompare) = 0 Then
-            If TxFindMasterRow > 0 Then _
-                Err.Raise vbObjectError + 2979, "TxFindMasterRow", "Duplicate patient row in MASTER"
-            TxFindMasterRow = rowIndex
+
+        ' Clinical separator rows have no patient display.
+        ' Never call Split on an empty string and index its result.
+        If Len(Trim$(txMasterPatientDisplayLine)) > 0 Then
+            parts = Split(txMasterPatientDisplayLine, vbLf)
+
+            If StrComp(Trim$(CStr(master.Cells(rowIndex, 2).Value)), roomValue, vbTextCompare) = 0 Then
+                If StrComp(Trim$(parts(0)), patientName, vbTextCompare) = 0 Then
+                    If TxFindMasterRow > 0 Then _
+                        Err.Raise vbObjectError + 2979, "TxFindMasterRow", "Duplicate patient row in MASTER"
+                    TxFindMasterRow = rowIndex
+                End If
+            End If
         End If
     Next rowIndex
     If TxFindMasterRow = 0 Then _
