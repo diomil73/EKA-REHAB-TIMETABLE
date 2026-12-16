@@ -80,3 +80,36 @@ def test_rejects_nonfictional_registered_registry_before_any_vba(tmp_path):
     wb.close()
     with pytest.raises(assembly.SyntheticAssemblyStop, match="registered_patient_fact_mismatch"):
         diag.save_fictional_therapy(p, excel_factory=lambda: pytest.fail("Excel must not be used"))
+
+
+@pytest.mark.parametrize("value", [1, 1.0, "1", "1.0", " 1 "])
+def test_excel_numeric_patient_id_normalization(value):
+    assert diag._is_expected_fictional_patient_id(value)
+
+
+@pytest.mark.parametrize(
+    "value", [None, True, False, 0, 2, "", "P-1"]
+)
+def test_excel_patient_id_normalization_rejects_wrong_identity(value):
+    assert not diag._is_expected_fictional_patient_id(value)
+
+
+def test_readonly_vba_archive_is_closed():
+    class Archive:
+        closed = False
+        def close(self):
+            self.closed = True
+
+    class Workbook:
+        def __init__(self):
+            self.vba_archive = Archive()
+            self.closed = False
+
+        def close(self):
+            self.closed = True
+
+    wb = Workbook()
+    diag._close_readonly_workbook(wb)
+
+    assert wb.closed
+    assert wb.vba_archive.closed

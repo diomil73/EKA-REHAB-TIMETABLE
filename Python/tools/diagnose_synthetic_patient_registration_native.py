@@ -27,6 +27,25 @@ TEST_PATIENT = "Fictional Test Patient"
 TEST_DOCTOR = "Fictional Doctor"
 
 
+def _is_expected_fictional_patient_id(value) -> bool:
+    if isinstance(value, bool) or value is None:
+        return False
+    try:
+        return float(value) == 1.0
+    except (TypeError, ValueError, OverflowError):
+        return False
+
+
+def _close_readonly_workbook(wb) -> None:
+    archive = getattr(wb, "vba_archive", None)
+    try:
+        wb.close()
+    finally:
+        if archive is not None:
+            archive.close()
+
+
+
 def assert_fictional_empty(path: Path) -> None:
     wb = load_workbook(path, read_only=True, keep_vba=True, data_only=False)
     try:
@@ -42,7 +61,7 @@ def assert_fictional_empty(path: Path) -> None:
         if wb["PATIENTS"].max_row != 1 or wb["PATIENT_PLANNER"].max_row != 1:
             raise SyntheticAssemblyStop("nonempty_fictional_patient_registry")
     finally:
-        wb.close()
+        _close_readonly_workbook(wb)
 
 
 def assert_fictional_registered(path: Path) -> None:
@@ -81,7 +100,7 @@ def assert_fictional_registered(path: Path) -> None:
         if master["C2"].value != identity and master["C3"].value != identity:
             raise SyntheticAssemblyStop("registered_master_identity_missing")
     finally:
-        wb.close()
+        _close_readonly_workbook(wb)
 
 
 def execute_one_registration(path: Path, *, excel_factory=None) -> None:

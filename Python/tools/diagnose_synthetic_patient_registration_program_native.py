@@ -26,6 +26,8 @@ from tools.build_synthetic_patient_entry_scheduling_native import (
 from tools.diagnose_synthetic_patient_registration_native import (
     run as register_fictional_patient, assert_fictional_registered,
     TEST_PATIENT, TEST_DOCTOR, TOKEN,
+    _is_expected_fictional_patient_id,
+    _close_readonly_workbook,
 )
 from rehab_excel.patient_program_transaction_vba import (
     install_patient_program_transaction_module,
@@ -87,7 +89,7 @@ def assert_fictional_weekly_saved(path: Path) -> None:
         if master["C3"].value != TEST_PATIENT + "\n" + ("─" * 24) + "\n" + TEST_DOCTOR:
             raise SyntheticAssemblyStop("fictional_master_identity_changed")
     finally:
-        wb.close()
+        _close_readonly_workbook(wb)
 
 
 def save_fictional_therapy(path: Path, *, excel_factory=None) -> None:
@@ -119,7 +121,10 @@ def save_fictional_therapy(path: Path, *, excel_factory=None) -> None:
         if str(marker.Range("A1").Value2) != TOKEN:
             raise SyntheticAssemblyStop("fictional_native_provenance_invalid")
         patient = book.Worksheets("PATIENTS")
-        if str(patient.Range("A2").Value2).strip() != "1":
+        native_patient_id = patient.Range("A2").Value2
+        print("NATIVE_PATIENT_ID_VALUE2=" + repr(native_patient_id))
+        print("NATIVE_PATIENT_ID_TYPE=" + type(native_patient_id).__name__)
+        if not _is_expected_fictional_patient_id(native_patient_id):
             raise SyntheticAssemblyStop("fictional_native_patient_missing")
         if str(patient.Range("C2").Value2).strip() != TEST_PATIENT:
             raise SyntheticAssemblyStop("fictional_native_patient_wrong")
