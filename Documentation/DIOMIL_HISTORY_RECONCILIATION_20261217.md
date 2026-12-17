@@ -64,7 +64,9 @@ In September, daily timetable requirements include per-patient/per-day treatment
 
 **Reported in conversation export:** operator's local PowerShell / native Excel outcomes. Treat those as dated operator evidence, not fresh local execution in this session.
 
-**Not verified here:** native operation-level rollback, complete Journal lifecycle, newest exact-SHA full CI, real-data demo, live clinical operator acceptance.
+**Not verified here:** native operation-level rollback, complete Journal lifecycle, real-data demo, live clinical operator acceptance.
+
+**CI follow-up (17 Dec 2026):** Exact code/test commit `d97ff8cb899be0477b5abc785ed4e00cfdf28a25` completed GitHub Actions run `50135941995` with **4/4 SUCCESS**: Windows and Ubuntu full Python regression, plus both synthetic safety jobs. This confirms the malformed-phase-evidence regression at that commit, **not** native Excel/operation acceptance. Later documentation-only commits do not change these Python test files.
 
 ## Next safe work
 
