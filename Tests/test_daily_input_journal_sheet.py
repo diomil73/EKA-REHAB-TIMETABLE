@@ -9,6 +9,7 @@ from rehab_excel.daily_input_journal_sheet import (
     read_native_journal_rows,
     append_native_operation_revision,
     stage_native_operation_revision_with_prefix,
+    verify_reopened_native_journal_revision,
 )
 from rehab_excel.daily_input_operation import (
     DailyInputOperation, DailyInputOperationPhase, advance_daily_input_operation,
@@ -211,6 +212,66 @@ def _workbook_with_empty_journal():
     wb.sheets[JOURNAL_SHEET] = ws
     return wb, ws
 
+
+
+
+def test_readonly_reopened_journal_requires_exact_full_history_and_last_state():
+    wb, ws = _workbook_with_empty_journal()
+    prepared = _prepared_operation()
+    committed = advance_daily_input_operation(
+        prepared, DailyInputOperationPhase.INPUT_AND_LEDGER_COMMITTED
+    )
+    assert append_native_operation_revision(wb, prepared)
+    first = read_native_journal_rows(ws)
+    assert append_native_operation_revision(wb, committed)
+    full = read_native_journal_rows(ws)
+    wb.ReadOnly = True
+    assert verify_reopened_native_journal_revision(
+        wb, expected_rows=full, expected_operation=committed
+    ) == (prepared, committed)
+    assert wb.saved == 0
+    with pytest.raises(DailyInputJournalSheetError, match="readback"):
+        verify_reopened_native_journal_revision(
+            wb, expected_rows=first, expected_operation=prepared
+        )
+    with pytest.raises(DailyInputJournalSheetError, match="operation mismatch"):
+        verify_reopened_native_journal_revision(
+            wb, expected_rows=full, expected_operation=prepared
+        )
+
+
+def test_reopened_journal_verifier_rejects_writable_or_unprotected_workbook():
+    wb, ws = _workbook_with_empty_journal()
+    prepared = _prepared_operation()
+    assert append_native_operation_revision(wb, prepared)
+    full = read_native_journal_rows(ws)
+    with pytest.raises(DailyInputJournalSheetError, match="read-only"):
+        verify_reopened_native_journal_revision(
+            wb, expected_rows=full, expected_operation=prepared
+        )
+    wb.ReadOnly = True
+    ws.ProtectContents = False
+    with pytest.raises(DailyInputJournalSheetError, match="protection"):
+        verify_reopened_native_journal_revision(
+            wb, expected_rows=full, expected_operation=prepared
+        )
+    ws.ProtectContents = True
+    ws.Visible = -1
+    with pytest.raises(DailyInputJournalSheetError, match="protection"):
+        verify_reopened_native_journal_revision(
+            wb, expected_rows=full, expected_operation=prepared
+        )
+
+
+def test_reopened_journal_verifier_rejects_invalid_expected_history():
+    wb, ws = _workbook_with_empty_journal()
+    prepared = _prepared_operation()
+    assert append_native_operation_revision(wb, prepared)
+    wb.ReadOnly = True
+    with pytest.raises(DailyInputJournalSheetError, match="history"):
+        verify_reopened_native_journal_revision(
+            wb, expected_rows=(("forged",),), expected_operation=prepared
+        )
 
 
 def test_prefix_guard_stages_only_exact_expected_history_without_saving():

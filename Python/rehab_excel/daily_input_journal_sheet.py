@@ -12,6 +12,7 @@ from .daily_input_journal import (
     DailyInputJournalError,
     decode_operation_journal,
     append_operation_journal,
+    verify_operation_journal_readback,
 )
 from .daily_input_operation import DailyInputOperation
 
@@ -101,6 +102,43 @@ def ensure_daily_input_journal_sheet(workbook, *, save_after_create: bool = True
             raise DailyInputJournalSheetError("New journal header readback mismatch")
     return ws
 
+
+
+
+def verify_reopened_native_journal_revision(
+    reopened_workbook, *, expected_rows, expected_operation: DailyInputOperation
+) -> tuple[DailyInputOperation, ...]:
+    """Compare a caller-supplied read-only reopened workbook with expected history.
+
+    An independent native Excel read-only reopen is a PRECONDITION established
+    by the caller, not something this function can attest. This function only
+    checks the exact row history, sheet protection and last operation identity.
+    It cannot authorize Apply, COMPLETE, ROLLED_BACK or an attestation.
+    """
+    if type(expected_operation) is not DailyInputOperation:
+        raise DailyInputJournalSheetError("Invalid expected operation")
+    try:
+        frozen_expected = tuple(tuple(row) for row in expected_rows)
+        decode_operation_journal(frozen_expected)
+    except (TypeError, ValueError, DailyInputJournalError):
+        raise DailyInputJournalSheetError("Invalid expected journal history") from None
+    if not frozen_expected:
+        raise DailyInputJournalSheetError("Expected journal history is empty")
+    try:
+        if not bool(reopened_workbook.ReadOnly):
+            raise DailyInputJournalSheetError("Journal readback requires read-only workbook")
+        ws = reopened_workbook.Worksheets(JOURNAL_SHEET)
+        if str(ws.Name) != JOURNAL_SHEET or int(ws.Visible) != 2 or not bool(ws.ProtectContents):
+            raise DailyInputJournalSheetError("Reopened journal protection mismatch")
+        actual_rows = read_native_journal_rows(ws)
+        history = verify_operation_journal_readback(actual_rows, frozen_expected)
+    except DailyInputJournalSheetError:
+        raise
+    except (DailyInputJournalError, Exception):
+        raise DailyInputJournalSheetError("Reopened journal readback failed") from None
+    if history[-1] != expected_operation:
+        raise DailyInputJournalSheetError("Reopened journal operation mismatch")
+    return history
 
 
 def stage_native_operation_revision_with_prefix(
