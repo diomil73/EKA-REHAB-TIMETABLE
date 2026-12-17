@@ -73,8 +73,14 @@ Public Function ResolveDailyReplacementsInPlace() As Boolean
         Application.Run "ShowDoubleBookingReview"
         On Error GoTo ActionError
         afterReview = ActiveReplacementCount()
+        ' A guided review can persist facts, but it does not close the parent
+        ' DAILY_INPUT operation. Re-entering Apply here starts another operation
+        ' with its own backup/Save boundaries before the first one completes.
+        ' Fail closed until the journaled orchestrator resumes this exact ID.
         If afterReview > beforeReview Then
-            Application.Run "ApplyDailyInputPreview"
+            MsgBox "Οι χειροκίνητες επιλογές καταγράφηκαν, αλλά η ημερήσια συναλλαγή παραμένει εκκρεμής." & vbCrLf & _
+                   "Μην επανεκκινήσετε την εφαρμογή. Απαιτείται επαληθευμένη ολοκλήρωση της συναλλαγής.", _
+                   vbExclamation, "Αναπληρώσεις"
         Else
             MsgBox "Υπάρχουν συνεδρίες που χρειάζονται απόφαση πριν ολοκληρωθεί η ημέρα.", _
                    vbInformation, "Αναπληρώσεις"
@@ -377,6 +383,9 @@ Private Sub RestoreReplacementTransaction( _
 
     Dim backup As Workbook, parts As Variant, item As Variant
     Dim ws As Worksheet, oldAlerts As Boolean
+    Dim sourceCell As Range, targetCell As Range
+    Dim sourceSuspension As Range, targetSuspension As Range
+    Dim columnIndex As Long
 
     oldAlerts = Application.DisplayAlerts
     Application.DisplayAlerts = False
@@ -385,12 +394,22 @@ Private Sub RestoreReplacementTransaction( _
 
     For Each item In patchLines
         parts = Split(CStr(item), vbTab)
-        backup.Worksheets(PayloadValue(parts(1))).Range(PayloadValue(parts(2))).Copy _
-            Destination:=ThisWorkbook.Worksheets(PayloadValue(parts(1))).Range(PayloadValue(parts(2)))
+        Set sourceCell = backup.Worksheets(PayloadValue(parts(1))).Range(PayloadValue(parts(2)))
+        Set targetCell = ThisWorkbook.Worksheets(PayloadValue(parts(1))).Range(PayloadValue(parts(2)))
+        sourceCell.Copy Destination:=targetCell
+        ' Restore the literal internal formula after cross-workbook Copy.
+        ' Copy alone can insert unwanted [workbook] external references.
+        If sourceCell.HasFormula Then targetCell.Formula = sourceCell.Formula
     Next item
     For Each item In suspensionRows
-        backup.Worksheets("DAILY_INPUT").Range("A" & CStr(item) & ":E" & CStr(item)).Copy _
-            Destination:=ThisWorkbook.Worksheets("DAILY_INPUT").Range("A" & CStr(item) & ":E" & CStr(item))
+        Set sourceSuspension = backup.Worksheets("DAILY_INPUT").Range("A" & CStr(item) & ":E" & CStr(item))
+        Set targetSuspension = ThisWorkbook.Worksheets("DAILY_INPUT").Range("A" & CStr(item) & ":E" & CStr(item))
+        sourceSuspension.Copy Destination:=targetSuspension
+        For columnIndex = 1 To 5
+            If sourceSuspension.Cells(1, columnIndex).HasFormula Then
+                targetSuspension.Cells(1, columnIndex).Formula = sourceSuspension.Cells(1, columnIndex).Formula
+            End If
+        Next columnIndex
     Next item
 
     On Error Resume Next

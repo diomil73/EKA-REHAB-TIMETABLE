@@ -136,8 +136,14 @@ CleanUp:
     If transactionStarted And transactionComplete Then
         If Len(transactionRollbackPath) > 0 And Dir$(transactionRollbackPath) <> "" Then Kill transactionRollbackPath
     End If
-    If Len(payloadPath) > 0 And Dir$(payloadPath) <> "" Then Kill payloadPath
-    If Len(responsePath) > 0 And Dir$(responsePath) <> "" Then Kill responsePath
+    ' An incomplete operation needs the exact input and preparation response
+    ' alongside its full-workbook recovery snapshot for independent recovery.
+    ' Delete transient files only before the transaction starts or after it
+    ' completes. Neither a copy-back nor an inner Save proves completion.
+    If Not transactionStarted Or transactionComplete Then
+        If Len(payloadPath) > 0 And Dir$(payloadPath) <> "" Then Kill payloadPath
+        If Len(responsePath) > 0 And Dir$(responsePath) <> "" Then Kill responsePath
+    End If
     On Error GoTo 0
     Exit Sub
 
@@ -288,7 +294,8 @@ Private Function RefreshOperationalViews() As Boolean
 
     Set master = ThisWorkbook.Worksheets("MASTER_SCHEDULE")
     Set daily = ThisWorkbook.Worksheets("THERAPIST_DAILY")
-    RenderTherapistWorkloadStrip
+    ' The installed workload module exposes backend calculations only.
+    ' Workload UI belongs to therapist cards, not the daily Apply refresh.
     ApplyMasterView
     RefreshOperationalViews = True
     Exit Function

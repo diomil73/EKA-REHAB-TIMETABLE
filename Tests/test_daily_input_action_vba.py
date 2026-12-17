@@ -101,7 +101,9 @@ def test_daily_input_success_refreshes_operational_views_without_retired_master_
     source = DAILY_INPUT_MODULE_CODE
 
     assert "RefreshOperationalViews" in source
-    assert "RenderTherapistWorkloadStrip" in source
+    # Active workload module is calculation-only; the retired rendering entrypoint
+    # must not be referenced by this VBA module.
+    assert "RenderTherapistWorkloadStrip" not in source
     assert 'master.Shapes("ekaWorkload_Refresh")' not in source
     assert "ApplyMasterView" in source
     assert 'Worksheets("THERAPIST_DAILY")' in source
