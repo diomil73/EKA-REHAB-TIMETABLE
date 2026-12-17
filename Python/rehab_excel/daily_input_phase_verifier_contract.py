@@ -3,9 +3,9 @@
 This module is NOT a native Excel verifier. It defines the pinned evidence
 contract for each EvidenceKind and validates the shape/binding of a report.
 PREPARED_SNAPSHOT, INPUT_AND_LEDGER_REOPEN, PROJECTIONS_REOPEN and
-PENDING_DECISION_INVENTORY and REPLACEMENTS_REOPEN have report-producing
-adapters over native readback, but all five remain
-non-authorizing until trusted verifier attestation is integrated. The other
+PENDING_DECISION_INVENTORY, REPLACEMENTS_REOPEN and APPLIED_ARCHIVE_REOPEN have report-producing
+adapters over native readback, but all remain
+non-authorizing until trusted verifier attestation is integrated. Other
 evidence kinds remain NOT_IMPLEMENTED until independent adapters inspect the
 required saved workbook/artifact scope.
 It cannot authenticate a report, authorize a journal append, or enable Apply.
@@ -143,6 +143,7 @@ _CONTRACTS = {
         EvidenceKind.APPLIED_ARCHIVE_REOPEN, "diomil.applied-archive-native-reopen",
         "contract-v1", "native_excel_readonly_reopen",
         ("applied_archive", "operation_identity", "saved_workbook_sha256"), True,
+        implementation_status=VerifierImplementationStatus.REPORT_ADAPTER_ONLY,
     ),
     EvidenceKind.FINAL_WORKBOOK_REOPEN: PhaseVerifierContract(
         EvidenceKind.FINAL_WORKBOOK_REOPEN, "diomil.final-workbook-native-reopen",
