@@ -60,3 +60,20 @@
 ## Boundaries
 
 This is a technical implementation contract, **not** an acceptance certificate. It uses uploaded source snapshot and the latest user-reported Git/native results; it does not assert inspection of commit `22f22ea...` from remote. No workbooks were accessed and no Git files were changed to create this document.
+
+## 17 Dec: Native journal persistence acceptance and direct source call graph
+
+**Operator PC source-evidence upgrade:** Both disposable native journal traces returned exit code **0**, `SYNTHETIC_JOURNAL_NATIVE_PERSISTENCE=GREEN`, `PRODUCTION_APPLY_INVOKED=NO`. NORMAL: PREPARED → INPUT_AND_LEDGER_COMMITTED → PROJECTIONS_VERIFIED → REPLACEMENTS_RESOLVED. PENDING: same sequence with PENDING_OPERATOR_DECISION before REPLACEMENTS_RESOLVED. This closes **only** the fictional journal Save/Close/read-only-reopen storage subgate, not the full lifecycle with real phase effects, COMPLETE, FAILED/ROLLED_BACK, or native rollback. Exact reusable code/test CI run `50139029627`: 4/4 SUCCESS. Do not repeat the two passing PC tests.
+
+**Source-level transactional ownership map (verified on active GitHub branch):**
+
+| Direct caller or definition | Current source | Consequence before refactor |
+| --- | --- | --- |
+| `ApplyDailyInputPreview` → `ApplyValidatedDailyInputPayload` → `RefreshOperationalViews` → `ResolveDailyReplacementsInPlace` → `RefreshOperationalViews` | `daily_input_action_vba.py`, VBA lines 86–111 | Outer `SaveCopyAs` snapshot at 91, then final `Save` at 111. Inner methods may already persist. |
+| `ApplyValidatedDailyInputPayload` | `daily_input_action_vba.py`, lines 166–275 | Independently takes patch backup, writes and saves; rollback is local to patch rows, not full-operation. |
+| `ResolveDailyReplacementsInPlace` → `PersistReplacementPayload` → `ApplyValidatedDailyInputPayload` (when final patches) | `global_replacement_action_vba.py`, lines 12–43, 130–242 | Nested `Save` at 35/208, nested `SaveCopyAs` at 175, patch re-entry at 200. |
+| `PersistReplacementPayload` → `RestoreReplacementTransaction` | `global_replacement_action_vba.py`, lines 221–239 and 375–432 | Local copy-back then `Save`; deliberately enters `RecoveryUnverified`, not operation-level verified rollback. |
+| `RefreshOperationalViews` → `ApplyMasterView` | `daily_input_action_vba.py`, lines 291–307; `master_toolbar_vba.py`, line 65 | Actual source contains no `RenderTherapistWorkloadStrip` call here; historical 16 Dec handoff suspected one. Confirmed current refresh only invokes `ApplyMasterView`, and does not establish independent disk readback of therapist projection. |
+| `DailyInputJournalApplyEnabled()` | `daily_input_journal_vba.py`, lines 82–86 | Returns `False`; must stay that way throughout source/native diagnostics. |
+
+**Required next engineering boundary:** Before functional demo Apply, remove the competing inner durable save/rollback ownership from an outer transaction path while keeping the legacy gate locked. Create explicit internal adapter results and one outer durable decision/recovery coordinator; ensure no phase is proclaimed successful before independent workbook business-effect verification. Do not confuse the fictional phase labels in the journal COM diagnostic with actual business-effect receipt evidence. This call graph covers the direct active Python-embedded VBA modules inspected above; it is not an exhaustive audit of every exported form or installed VBA component.
