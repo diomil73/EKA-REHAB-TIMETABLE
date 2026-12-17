@@ -2,7 +2,7 @@
 
 ## Purpose and exact scope
 
-Source: `Python/tools/diagnose_daily_input_journal_revisions_native.py`. This is a Windows Excel COM diagnostic that creates **one new fictional .xlsx workbook**, with a protected, veryHidden `DAILY_INPUT_JOURNAL`. It stages PREPARED -> INPUT_AND_LEDGER_COMMITTED -> PROJECTIONS_VERIFIED -> REPLACEMENTS_RESOLVED using only fictional metadata. Following each stage it performs Save / Close / independent macro-disabled read-only Excel reopen, compares the full journal and checks unchanged file bytes during the independent readback. The writer is a separately created Excel instance and the current journal prefix is rechecked before a subsequent append.
+Source: `Python/tools/diagnose_daily_input_journal_revisions_native.py`. This is a Windows Excel COM diagnostic that creates **one new fictional .xlsx workbook**, with a protected, veryHidden `DAILY_INPUT_JOURNAL`. By default it stages PREPARED -> INPUT_AND_LEDGER_COMMITTED -> PROJECTIONS_VERIFIED -> REPLACEMENTS_RESOLVED using only fictional metadata. The optional `--pending-decision` path stages PENDING_OPERATOR_DECISION between projections and replacements, then records fictional `manual_completed` resolution. Following each stage it performs Save / Close / independent macro-disabled read-only Excel reopen, compares the full journal and checks unchanged file bytes during the independent readback. The writer is a separately created Excel instance and the current journal prefix is rechecked before a subsequent append.
 
 **IMPORTANT:** The names of these stages are test data only. No actual DAILY_INPUT, ledger, MASTER, therapist, replacement, archive or patient data are changed. This does **not** prove the phase requirements, authorize a verifier attestation, provide COMPLETE/ROLLED_BACK, verify full-operation rollback, or make the H10 demo functional. The production Apply gate remains locked.
 
@@ -37,6 +37,13 @@ $nativeCode = $LASTEXITCODE
 "JOURNAL_SYNTHETIC_NATIVE_EXIT_CODE=$nativeCode"
 "OUTPUT=$output"
 if ($nativeCode -ne 0) { throw 'SAFETY STOP: Preserve native diagnostic output' }
+$pendingOutput = Join-Path $dir ('DIOMIL_SYNTHETIC_JOURNAL_PENDING_' + (Get-Date -Format 'yyyyMMdd_HHmmss_fff') + '.xlsx')
+if (Test-Path -LiteralPath $pendingOutput) { throw 'SAFETY STOP: Pending output already exists' }
+python $script --output $pendingOutput --pending-decision
+$pendingCode = $LASTEXITCODE
+"JOURNAL_SYNTHETIC_PENDING_EXIT_CODE=$pendingCode"
+"PENDING_OUTPUT=$pendingOutput"
+if ($pendingCode -ne 0) { throw 'SAFETY STOP: Preserve pending diagnostic output' }
 ```
 
 ## Interpretation
