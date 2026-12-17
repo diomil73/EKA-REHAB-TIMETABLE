@@ -1,10 +1,13 @@
 """Fictional orchestration test: per-phase Save/Close/reopen boundaries."""
 from types import SimpleNamespace
 
+import pytest
+
 from tools import diagnose_daily_input_journal_revisions_native as harness
 
 
-def test_synthetic_journal_checks_each_durable_revision(monkeypatch, tmp_path):
+@pytest.mark.parametrize("pending_decision", [False, True])
+def test_synthetic_journal_checks_each_durable_revision(monkeypatch, tmp_path, pending_decision):
     saved = {"rows": (), "save_count": 0}
     apps = []
 
@@ -71,11 +74,17 @@ def test_synthetic_journal_checks_each_durable_revision(monkeypatch, tmp_path):
     monkeypatch.setattr(harness, "_verify_independently", independent_verify)
 
     output = tmp_path / "synthetic.xlsx"
-    result = harness.run_disposable_native_journal_check(output, excel_factory=factory)
-    assert result == (
-        "PREPARED", "INPUT_AND_LEDGER_COMMITTED",
-        "PROJECTIONS_VERIFIED", "REPLACEMENTS_RESOLVED",
+    result = harness.run_disposable_native_journal_check(
+        output, excel_factory=factory, pending_decision=pending_decision,
     )
-    assert [count for _, count in seen] == [1, 2, 3, 4]
-    assert len(apps) == 4 and all(app.quit_calls == 1 for app in apps)
+    expected_phases = (
+        "PREPARED", "INPUT_AND_LEDGER_COMMITTED", "PROJECTIONS_VERIFIED",
+    )
+    if pending_decision:
+        expected_phases += ("PENDING_OPERATOR_DECISION",)
+    expected_phases += ("REPLACEMENTS_RESOLVED",)
+    assert result == expected_phases
+    assert [count for _, count in seen] == list(range(1, len(expected_phases) + 1))
+    assert len(apps) == len(expected_phases)
+    assert all(app.quit_calls == 1 for app in apps)
     assert output.read_bytes() == b"synthetic-only"
