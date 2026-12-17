@@ -89,7 +89,7 @@ def test_registry_covers_every_evidence_kind_exactly_once():
     assert len({item.verifier_id for item in contracts}) == len(EvidenceKind)
 
 
-def test_first_five_phase_kinds_have_report_adapters_only_and_no_authorizing_verifier():
+def test_report_adapter_kinds_remain_non_authorizing():
     assert VERIFIER_CONTRACTS[EvidenceKind.PREPARED_SNAPSHOT].implementation_status == (
         VerifierImplementationStatus.REPORT_ADAPTER_ONLY
     )
@@ -97,6 +97,9 @@ def test_first_five_phase_kinds_have_report_adapters_only_and_no_authorizing_ver
         VerifierImplementationStatus.REPORT_ADAPTER_ONLY
     )
     assert VERIFIER_CONTRACTS[EvidenceKind.PROJECTIONS_REOPEN].implementation_status == (
+        VerifierImplementationStatus.REPORT_ADAPTER_ONLY
+    )
+    assert VERIFIER_CONTRACTS[EvidenceKind.APPLIED_ARCHIVE_REOPEN].implementation_status == (
         VerifierImplementationStatus.REPORT_ADAPTER_ONLY
     )
     assert all(
@@ -108,6 +111,7 @@ def test_first_five_phase_kinds_have_report_adapters_only_and_no_authorizing_ver
             EvidenceKind.PROJECTIONS_REOPEN,
             EvidenceKind.PENDING_DECISION_INVENTORY,
             EvidenceKind.REPLACEMENTS_REOPEN,
+            EvidenceKind.APPLIED_ARCHIVE_REOPEN,
         }
     )
     assert all(
