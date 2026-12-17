@@ -13,6 +13,21 @@ from rehab_excel.operator_visibility_patch_vba import (
 from tools import build_registration_menu_preview
 
 
+
+def test_workload_visibility_patch_is_idempotent_for_current_canonical_source():
+    first = patch_daily_input_workload_visibility(DAILY_INPUT_MODULE_CODE)
+    second = patch_daily_input_workload_visibility(first)
+    assert first == second
+    assert "RenderTherapistWorkloadStrip" not in second
+    assert "ApplyMasterView" in second
+
+
+def test_workload_visibility_patch_rejects_missing_refresh_procedure():
+    import pytest
+    with pytest.raises(RuntimeError, match="workload refresh marker"):
+        patch_daily_input_workload_visibility("Option Explicit\\n")
+
+
 def test_daily_input_refresh_stops_auto_rendering_workload_badges():
     patched = patch_daily_input_workload_visibility(DAILY_INPUT_MODULE_CODE)
     refresh_start = patched.index("Private Function RefreshOperationalViews() As Boolean")
