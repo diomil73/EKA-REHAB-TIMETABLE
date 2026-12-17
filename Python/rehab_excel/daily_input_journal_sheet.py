@@ -202,7 +202,7 @@ def stage_evidence_bound_native_operation_revision(
             require_trusted_verifier_attestation(report, claim)
     except DailyInputJournalSheetError:
         raise
-    except (TypeError, ValueError, PhaseEvidenceContractError,
+    except (TypeError, ValueError, AttributeError, PhaseEvidenceContractError,
             PhaseVerifierContractError, VerifierAttestationError):
         raise DailyInputJournalSheetError("Phase evidence authorization unavailable or invalid") from None
     return stage_native_operation_revision_with_prefix(
