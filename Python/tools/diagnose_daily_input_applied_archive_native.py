@@ -1,6 +1,6 @@
 """Self-contained fictional native DAILY_INPUT_APPLIED readback diagnostic.
 
-Creates only a NEW macro-free synthetic .xlsm, with macros forcibly disabled
+Creates only a NEW macro-free synthetic .xlsx, with macros forcibly disabled
 when independently reopened. Never reads or modifies an existing workbook.
 """
 from __future__ import annotations
@@ -32,10 +32,10 @@ class SyntheticArchiveNativeError(RuntimeError):
 def run_synthetic_applied_archive(output_path: str | Path, *, excel_factory=None):
     """Build fictional isolated bytes, compare OOXML + independent Excel COM."""
     path = Path(output_path).resolve()
-    if (path.suffix.casefold() != ".xlsm" or path.exists()
+    if (path.suffix.casefold() != ".xlsx" or path.exists()
             or not path.parent.is_dir()
             or not path.name.startswith("DIOMIL_SYNTHETIC_APPLIED_ARCHIVE_")):
-        raise SyntheticArchiveNativeError("Unused fictional .xlsm output required")
+        raise SyntheticArchiveNativeError("Unused fictional .xlsx output required")
     planned = AppliedArchiveUpdate(
         (),
         (DailyInputDayDraft(
