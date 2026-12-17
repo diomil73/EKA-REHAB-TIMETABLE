@@ -45,19 +45,22 @@ def patch_daily_input_workload_visibility(code: str) -> str:
     if target in normalized:
         return normalized.replace(target, replacement, 1)
 
-    # The canonical source intentionally omits the legacy renderer.
-    # Require the known refresh structure to distinguish it from source drift.
-    current_refresh = '    Set master = ThisWorkbook.Worksheets("MASTER_SCHEDULE")\n    Set daily = ThisWorkbook.Worksheets("THERAPIST_DAILY")\n    ApplyMasterView'
+    # A canonical source may already omit the old renderer and include
+    # explanatory comments. Accept only the known complete refresh procedure.
+    canonical_refresh = '''    Set master = ThisWorkbook.Worksheets("MASTER_SCHEDULE")
+    Set daily = ThisWorkbook.Worksheets("THERAPIST_DAILY")
+    ' The installed workload module exposes backend calculations only.
+    ' Workload UI belongs to therapist cards, not the daily Apply refresh.
+    ApplyMasterView'''
     if (
-        current_refresh in normalized
-        and normalized.count("Private Function RefreshOperationalViews() As Boolean") == 1
+        normalized.count("Private Function RefreshOperationalViews() As Boolean") == 1
+        and canonical_refresh in normalized
         and "RenderTherapistWorkloadStrip" not in normalized
     ):
-        return normalized.replace(current_refresh, replacement, 1)
+        return normalized.replace(canonical_refresh, replacement, 1)
     if replacement in normalized and "RenderTherapistWorkloadStrip" not in normalized:
         return normalized
     raise RuntimeError("DAILY_INPUT workload refresh marker not found")
-
 
 def patch_daily_input_rich_text_strike_contract(code: str) -> str:
     """Apply and verify MASTER strike state at character level.
