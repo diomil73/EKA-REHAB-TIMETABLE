@@ -96,3 +96,12 @@ def test_synthetic_journal_checks_each_durable_revision(
     assert len(apps) == len(expected_phases)
     assert all(app.quit_calls == 1 for app in apps)
     assert output.read_bytes() == b"synthetic-only"
+
+
+def test_fictional_failure_mode_cannot_overlap_pending_mode(tmp_path):
+    with pytest.raises(harness.SyntheticNativeJournalError, match="cannot overlap"):
+        harness.run_disposable_native_journal_check(
+            tmp_path / "overlap.xlsx", pending_decision=True,
+            fictional_failure=True, excel_factory=lambda: pytest.fail("Excel started"),
+        )
+    assert not (tmp_path / "overlap.xlsx").exists()
