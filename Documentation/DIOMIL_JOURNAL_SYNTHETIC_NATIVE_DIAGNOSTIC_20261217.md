@@ -56,6 +56,8 @@ Expected success markers: `SYNTHETIC_JOURNAL_NATIVE_PERSISTENCE=GREEN`, `PRODUCT
 
 Independently verify the full business effects of each durable phase, trust the phase evidence through a truly separate verifier/root, maintain one operation-level snapshot/recovery owner, and run injected-failure rollback acceptance. Only then authorize integration into a disposable H10 candidate, with separately approved real-data operator evaluation.
 
+> **17 Dec applied archive source/test gate: 4/4 GREEN.** Exact executable test commit `4f44754480c182325c4ffdcf73337f0acf76ba70`, Actions run `50141939131`: full regression Windows/Ubuntu and synthetic safety Windows/Ubuntu all SUCCESS. This qualifies the fictional `.xlsx` diagnostic for operator PC execution, **not** operational Apply or archive-phase acceptance.
+
 ## Next isolated native check: fictional Applied Archive (not Apply)
 
 New source-only tool: `Python/tools/diagnose_daily_input_applied_archive_native.py`. It creates a **new fictional macro-free .xlsx** with a single `DAILY_INPUT_APPLIED` chunk and an empty fictional DAILY_INPUT grid encoded in the applied archive. An independent native Excel instance opens it read-only with macros disabled. The verifier compares OOXML plus native exact chunk history and confirms unchanged workbook bytes. **No real patient file, H10, VBA Apply, rollback or clinical finalization is opened or executed.** Run it only if the latest code/test commit for the tool has 4/4 SUCCESS CI.
