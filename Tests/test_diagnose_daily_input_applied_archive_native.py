@@ -17,7 +17,7 @@ def test_applied_archive_probe_refuses_existing_file_before_excel(tmp_path):
 def test_applied_archive_probe_refuses_wrong_name_or_extension(tmp_path):
     paths = (
         tmp_path / "patient-source.xlsx",
-        tmp_path / "DIOMIL_SYNTHETIC_APPLIED_ARCHIVE_BAD.xlsx",
+        tmp_path / "DIOMIL_SYNTHETIC_APPLIED_ARCHIVE_BAD.xlsm",
         tmp_path / "missing" / "DIOMIL_SYNTHETIC_APPLIED_ARCHIVE_BAD.xlsx",
     )
     for path in paths:
