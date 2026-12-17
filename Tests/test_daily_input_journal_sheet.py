@@ -561,3 +561,14 @@ def test_new_journal_header_readback_failure_never_saves_invalid_sheet():
     with pytest.raises(DailyInputJournalSheetError, match="headers"):
         ensure_daily_input_journal_sheet(wb)
     assert wb.saved == 0
+
+
+def test_prefix_guard_rejects_non_operation_before_journal_mutation():
+    wb, ws = _workbook_with_empty_journal()
+    for malformed in (None, True, object(), {"phase": "PREPARED"}):
+        with pytest.raises(DailyInputJournalSheetError, match="Invalid candidate operation"):
+            stage_native_operation_revision_with_prefix(
+                wb, malformed, expected_prior_rows=()
+            )
+    assert read_native_journal_rows(ws) == ()
+    assert ws.ProtectContents and ws.Visible == 2 and wb.saved == 0
