@@ -222,6 +222,8 @@ def stage_native_operation_revision_with_prefix(
     independently reopen a workbook, or unlock production Apply. The caller
     owns durable readback and operation-level recovery.
     """
+    if type(operation) is not DailyInputOperation:
+        raise DailyInputJournalSheetError("Invalid candidate operation")
     try:
         frozen_prior = tuple(tuple(row) for row in expected_prior_rows)
         decode_operation_journal(frozen_prior)
