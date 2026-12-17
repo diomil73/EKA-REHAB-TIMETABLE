@@ -1,3 +1,5 @@
+> **2026-12-17 SYNTHETIC JOURNAL NATIVE DIAGNOSTIC:** `Python/tools/diagnose_daily_input_journal_revisions_native.py` now tests four fictional journal revisions with per-revision native Excel Save/Close/independent macro-disabled read-only reopen. It is **storage-only evidence**, not a phase/clinical verifier or operation rollback acceptance. See [DIOMIL_JOURNAL_SYNTHETIC_NATIVE_DIAGNOSTIC_20261217.md](DIOMIL_JOURNAL_SYNTHETIC_NATIVE_DIAGNOSTIC_20261217.md) for precise gated PC execution. Production Apply remains locked.
+
 > **2026-12-17 LIVE HISTORY RECONCILIATION:** Consult [`DIOMIL_HISTORY_RECONCILIATION_20261217.md`](DIOMIL_HISTORY_RECONCILIATION_20261217.md) for the 50-conversation export map, dated evidence boundaries and newest Journal safety commits. The central guide remains authoritative; historical CI/native milestones are not automatically current acceptance. Confirm live branch/CI before continuing. Production Apply remains locked.
 
 # DIOMIL | ΕΝΙΑΙΟΣ ΟΔΗΓΟΣ ΑΚΡΙΒΟΥΣ ΣΥΝΕΧΕΙΑΣ
