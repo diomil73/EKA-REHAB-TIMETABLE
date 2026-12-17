@@ -102,6 +102,9 @@ def test_report_adapter_kinds_remain_non_authorizing():
     assert VERIFIER_CONTRACTS[EvidenceKind.APPLIED_ARCHIVE_REOPEN].implementation_status == (
         VerifierImplementationStatus.REPORT_ADAPTER_ONLY
     )
+    assert VERIFIER_CONTRACTS[EvidenceKind.FULL_WORKBOOK_ROLLBACK].implementation_status == (
+        VerifierImplementationStatus.REPORT_ADAPTER_ONLY
+    )
     assert all(
         item.implementation_status == VerifierImplementationStatus.NOT_IMPLEMENTED
         for kind, item in VERIFIER_CONTRACTS.items()
@@ -112,6 +115,7 @@ def test_report_adapter_kinds_remain_non_authorizing():
             EvidenceKind.PENDING_DECISION_INVENTORY,
             EvidenceKind.REPLACEMENTS_REOPEN,
             EvidenceKind.APPLIED_ARCHIVE_REOPEN,
+            EvidenceKind.FULL_WORKBOOK_ROLLBACK,
         }
     )
     assert all(
