@@ -1,5 +1,7 @@
 # DIOMIL | Disposable Journal Persistence Native Diagnostic
 
+> **CI GREEN (17 Dec 2026):** Exact executable test commit `1dc4f177e553620cdb12e7aa882165bf2c2b53f6` passed GitHub Actions run `50139029627`: 4/4 SUCCESS (full regression on Windows and Ubuntu, synthetic safety on both). The two-variant native COM diagnostic is now ready for the **operator PC test** using the disposable-only PowerShell block below. Native Excel results remain NOT_TESTED until the operator supplies actual exit codes.
+
 ## Purpose and exact scope
 
 Source: `Python/tools/diagnose_daily_input_journal_revisions_native.py`. This is a Windows Excel COM diagnostic that creates **one new fictional .xlsx workbook**, with a protected, veryHidden `DAILY_INPUT_JOURNAL`. By default it stages PREPARED -> INPUT_AND_LEDGER_COMMITTED -> PROJECTIONS_VERIFIED -> REPLACEMENTS_RESOLVED using only fictional metadata. The optional `--pending-decision` path stages PENDING_OPERATOR_DECISION between projections and replacements, then records fictional `manual_completed` resolution. Following each stage it performs Save / Close / independent macro-disabled read-only Excel reopen, compares the full journal and checks unchanged file bytes during the independent readback. The writer is a separately created Excel instance and the current journal prefix is rechecked before a subsequent append.
