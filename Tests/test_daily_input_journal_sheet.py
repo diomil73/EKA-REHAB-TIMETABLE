@@ -511,3 +511,16 @@ def test_native_journal_appends_second_operation_only_after_verified_terminal():
         original, failed, rolled, next_op, second_failed,
     )
     assert ws.Visible == 2 and ws.ProtectContents and wb.saved == 0
+
+
+def test_authorized_phase_writer_rejects_malformed_report_object_without_mutation():
+    wb, ws = _workbook_with_empty_journal()
+    prepared = _prepared_operation()
+    # Untrusted caller data must never leak AttributeError from evidence validation.
+    with pytest.raises(DailyInputJournalSheetError, match="authorization"):
+        stage_evidence_bound_native_operation_revision(
+            wb, prepared, expected_prior_rows=(),
+            reports=(object(),), claims=(object(),),
+        )
+    assert read_native_journal_rows(ws) == ()
+    assert ws.ProtectContents and ws.Visible == 2 and wb.saved == 0
