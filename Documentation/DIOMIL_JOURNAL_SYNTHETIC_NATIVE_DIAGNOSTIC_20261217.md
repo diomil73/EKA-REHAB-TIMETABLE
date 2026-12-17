@@ -55,3 +55,33 @@ Expected success markers: `SYNTHETIC_JOURNAL_NATIVE_PERSISTENCE=GREEN`, `PRODUCT
 ## Next real functional work
 
 Independently verify the full business effects of each durable phase, trust the phase evidence through a truly separate verifier/root, maintain one operation-level snapshot/recovery owner, and run injected-failure rollback acceptance. Only then authorize integration into a disposable H10 candidate, with separately approved real-data operator evaluation.
+
+## Next isolated native check: fictional Applied Archive (not Apply)
+
+New source-only tool: `Python/tools/diagnose_daily_input_applied_archive_native.py`. It creates a **new fictional macro-free .xlsm** with a single `DAILY_INPUT_APPLIED` chunk and an empty fictional DAILY_INPUT grid encoded in the applied archive. An independent native Excel instance opens it read-only with macros disabled. The verifier compares OOXML plus native exact chunk history and confirms unchanged workbook bytes. **No real patient file, H10, VBA Apply, rollback or clinical finalization is opened or executed.** Run it only if the latest code/test commit for the tool has 4/4 SUCCESS CI.
+
+```powershell
+$repo = Join-Path $HOME 'Documents\GitHub\EKA-REHAB-TIMETABLE'
+$branch = 'work/afternoon-medical-scope-20261115'
+if (!(Test-Path -LiteralPath $repo -PathType Container)) { throw 'SAFETY STOP: Repo missing' }
+if ((git -C $repo branch --show-current) -ne $branch) { throw 'SAFETY STOP: Wrong branch' }
+if (git -C $repo diff --name-only) { throw 'SAFETY STOP: Tracked edits present' }
+if (git -C $repo diff --cached --name-only) { throw 'SAFETY STOP: Staged edits present' }
+git -C $repo fetch origin $branch
+if ($LASTEXITCODE -ne 0) { throw 'SAFETY STOP: Fetch failed' }
+git -C $repo merge --ff-only "origin/$branch"
+if ($LASTEXITCODE -ne 0) { throw 'SAFETY STOP: Fast-forward failed, preserve files' }
+$script = Join-Path $repo 'Python\tools\diagnose_daily_input_applied_archive_native.py'
+$dir = Join-Path $repo 'Excel\previews'
+if (!(Test-Path -LiteralPath $script -PathType Leaf)) { throw 'SAFETY STOP: Tool absent' }
+if (!(Test-Path -LiteralPath $dir -PathType Container)) { throw 'SAFETY STOP: Preview folder absent' }
+$output = Join-Path $dir ('DIOMIL_SYNTHETIC_APPLIED_ARCHIVE_' + (Get-Date -Format 'yyyyMMdd_HHmmss_fff') + '.xlsm')
+if (Test-Path -LiteralPath $output) { throw 'SAFETY STOP: Output collision' }
+python $script --output $output
+$code = $LASTEXITCODE
+"APPLIED_ARCHIVE_SYNTHETIC_NATIVE_EXIT_CODE=$code"
+"OUTPUT=$output"
+if ($code -ne 0) { throw 'SAFETY STOP: Preserve fictional output for forensics' }
+```
+
+Expected success marker: `SYNTHETIC_APPLIED_ARCHIVE_NATIVE=GREEN` with `PHASE_ATTESTATION=NOT_AUTHORIZED`, `PRODUCTION_APPLY_INVOKED=NO`, and `OPERATION_LEVEL_ROLLBACK=NOT_TESTED`. This is **another technical subgate**, not a claim that the operational `APPLIED_ARCHIVE_VERIFIED` phase has passed.
