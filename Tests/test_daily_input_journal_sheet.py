@@ -524,3 +524,40 @@ def test_authorized_phase_writer_rejects_malformed_report_object_without_mutatio
         )
     assert read_native_journal_rows(ws) == ()
     assert ws.ProtectContents and ws.Visible == 2 and wb.saved == 0
+
+
+def test_new_journal_structural_failure_never_saves_invalid_sheet():
+    wb = FakeWorkbook()
+    original_add = wb.Worksheets.Add
+
+    def add_unprotectable(After=None):
+        ws = original_add(After=After)
+        ws.Protect = lambda **kwargs: None
+        ws.ProtectContents = False
+        return ws
+
+    wb.Worksheets.Add = add_unprotectable
+    with pytest.raises(DailyInputJournalSheetError, match="protected"):
+        ensure_daily_input_journal_sheet(wb)
+    assert wb.saved == 0
+
+
+def test_new_journal_header_readback_failure_never_saves_invalid_sheet():
+    wb = FakeWorkbook()
+    original_add = wb.Worksheets.Add
+
+    def add_with_corrupt_header(After=None):
+        ws = original_add(After=After)
+        original_protect = ws.Protect
+
+        def protect_with_corruption(**kwargs):
+            original_protect(**kwargs)
+            ws.Cells(1, 2).Value2 = "CORRUPTED"
+
+        ws.Protect = protect_with_corruption
+        return ws
+
+    wb.Worksheets.Add = add_with_corrupt_header
+    with pytest.raises(DailyInputJournalSheetError, match="headers"):
+        ensure_daily_input_journal_sheet(wb)
+    assert wb.saved == 0
