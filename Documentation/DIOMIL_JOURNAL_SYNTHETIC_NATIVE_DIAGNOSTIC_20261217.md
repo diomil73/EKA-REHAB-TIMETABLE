@@ -58,7 +58,7 @@ Independently verify the full business effects of each durable phase, trust the 
 
 ## Next isolated native check: fictional Applied Archive (not Apply)
 
-New source-only tool: `Python/tools/diagnose_daily_input_applied_archive_native.py`. It creates a **new fictional macro-free .xlsm** with a single `DAILY_INPUT_APPLIED` chunk and an empty fictional DAILY_INPUT grid encoded in the applied archive. An independent native Excel instance opens it read-only with macros disabled. The verifier compares OOXML plus native exact chunk history and confirms unchanged workbook bytes. **No real patient file, H10, VBA Apply, rollback or clinical finalization is opened or executed.** Run it only if the latest code/test commit for the tool has 4/4 SUCCESS CI.
+New source-only tool: `Python/tools/diagnose_daily_input_applied_archive_native.py`. It creates a **new fictional macro-free .xlsx** with a single `DAILY_INPUT_APPLIED` chunk and an empty fictional DAILY_INPUT grid encoded in the applied archive. An independent native Excel instance opens it read-only with macros disabled. The verifier compares OOXML plus native exact chunk history and confirms unchanged workbook bytes. **No real patient file, H10, VBA Apply, rollback or clinical finalization is opened or executed.** Run it only if the latest code/test commit for the tool has 4/4 SUCCESS CI.
 
 ```powershell
 $repo = Join-Path $HOME 'Documents\GitHub\EKA-REHAB-TIMETABLE'
@@ -75,7 +75,7 @@ $script = Join-Path $repo 'Python\tools\diagnose_daily_input_applied_archive_nat
 $dir = Join-Path $repo 'Excel\previews'
 if (!(Test-Path -LiteralPath $script -PathType Leaf)) { throw 'SAFETY STOP: Tool absent' }
 if (!(Test-Path -LiteralPath $dir -PathType Container)) { throw 'SAFETY STOP: Preview folder absent' }
-$output = Join-Path $dir ('DIOMIL_SYNTHETIC_APPLIED_ARCHIVE_' + (Get-Date -Format 'yyyyMMdd_HHmmss_fff') + '.xlsm')
+$output = Join-Path $dir ('DIOMIL_SYNTHETIC_APPLIED_ARCHIVE_' + (Get-Date -Format 'yyyyMMdd_HHmmss_fff') + '.xlsx')
 if (Test-Path -LiteralPath $output) { throw 'SAFETY STOP: Output collision' }
 python $script --output $output
 $code = $LASTEXITCODE
