@@ -81,7 +81,7 @@ def _verify_independently(path, expected, operation, factory):
                 excel.Quit()
 
 
-def run_disposable_native_journal_check(output_path, *, excel_factory=None):
+def run_disposable_native_journal_check(output_path, *, excel_factory=None, pending_decision=False):
     """Test journal persistence only, never actual phase/business verification."""
     path = Path(output_path).resolve()
     if path.suffix.casefold() != ".xlsx" or path.exists():
@@ -107,10 +107,22 @@ def run_disposable_native_journal_check(output_path, *, excel_factory=None):
         projected = advance_daily_input_operation(
             committed, Phase.PROJECTIONS_VERIFIED,
         )
-        replacements = advance_daily_input_operation(
-            projected, Phase.REPLACEMENTS_RESOLVED,
-        )
-        steps = (operation, committed, projected, replacements)
+        if type(pending_decision) is not bool:
+            raise SyntheticNativeJournalError("Pending mode must be Boolean")
+        if pending_decision:
+            pending = advance_daily_input_operation(
+                projected, Phase.PENDING_OPERATOR_DECISION,
+            )
+            replacements = advance_daily_input_operation(
+                pending, Phase.REPLACEMENTS_RESOLVED,
+                operator_resolution="manual_completed",
+            )
+            steps = (operation, committed, projected, pending, replacements)
+        else:
+            replacements = advance_daily_input_operation(
+                projected, Phase.REPLACEMENTS_RESOLVED,
+            )
+            steps = (operation, committed, projected, replacements)
         expected = ()
         for index, step in enumerate(steps):
             if not stage_native_operation_revision_with_prefix(
@@ -152,9 +164,12 @@ def run_disposable_native_journal_check(output_path, *, excel_factory=None):
 def main(argv=None):
     parser = argparse.ArgumentParser(description="Disposable native journal persistence test")
     parser.add_argument("--output", type=Path, required=True)
+    parser.add_argument("--pending-decision", action="store_true")
     args = parser.parse_args(argv)
     try:
-        phases = run_disposable_native_journal_check(args.output)
+        phases = run_disposable_native_journal_check(
+            args.output, pending_decision=args.pending_decision,
+        )
     except Exception:
         print("SAFETY STOP: SYNTHETIC JOURNAL NATIVE PERSISTENCE FAILED")
         print("PRESERVE_CREATED_OUTPUT=YES")
