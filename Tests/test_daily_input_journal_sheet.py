@@ -10,6 +10,7 @@ from rehab_excel.daily_input_journal_sheet import (
     append_native_operation_revision,
     stage_native_operation_revision_with_prefix,
     verify_reopened_native_journal_revision,
+    stage_evidence_bound_native_operation_revision,
 )
 from rehab_excel.daily_input_operation import (
     DailyInputOperation, DailyInputOperationPhase, advance_daily_input_operation,
@@ -212,6 +213,47 @@ def _workbook_with_empty_journal():
     wb.sheets[JOURNAL_SHEET] = ws
     return wb, ws
 
+
+
+
+
+def test_authorized_phase_writer_rejects_missing_proof_before_journal_write():
+    wb, ws = _workbook_with_empty_journal()
+    prepared = _prepared_operation()
+    with pytest.raises(DailyInputJournalSheetError, match="Missing or duplicate"):
+        stage_evidence_bound_native_operation_revision(
+            wb, prepared, expected_prior_rows=(), reports=(), claims=()
+        )
+    assert read_native_journal_rows(ws) == ()
+    assert ws.ProtectContents and ws.Visible == 2 and wb.saved == 0
+
+
+def test_authorized_phase_writer_never_accepts_caller_supplied_flags():
+    wb, ws = _workbook_with_empty_journal()
+    prepared = _prepared_operation()
+    with pytest.raises(DailyInputJournalSheetError, match="exact tuples"):
+        stage_evidence_bound_native_operation_revision(
+            wb, prepared, expected_prior_rows=(),
+            reports=True, claims=True,
+        )
+    assert read_native_journal_rows(ws) == () and wb.saved == 0
+
+
+def test_authorized_phase_writer_rejects_skipped_phase_without_mutation():
+    wb, ws = _workbook_with_empty_journal()
+    prepared = _prepared_operation()
+    assert append_native_operation_revision(wb, prepared)
+    prior = read_native_journal_rows(ws)
+    illegal = advance_daily_input_operation(
+        prepared, DailyInputOperationPhase.INPUT_AND_LEDGER_COMMITTED
+    )
+    from dataclasses import replace
+    illegal = replace(illegal, phase=DailyInputOperationPhase.COMPLETE)
+    with pytest.raises(DailyInputJournalSheetError, match="authorization"):
+        stage_evidence_bound_native_operation_revision(
+            wb, illegal, expected_prior_rows=prior, reports=(), claims=()
+        )
+    assert read_native_journal_rows(ws) == prior and wb.saved == 0
 
 
 

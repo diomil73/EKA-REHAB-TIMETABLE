@@ -14,7 +14,18 @@ from .daily_input_journal import (
     append_operation_journal,
     verify_operation_journal_readback,
 )
-from .daily_input_operation import DailyInputOperation
+from .daily_input_operation import DailyInputOperation, DailyInputOperationPhase
+from .daily_input_phase_evidence import (
+    EvidenceKind, PhaseEvidenceContractError, required_evidence_for_transition,
+)
+from .daily_input_phase_verifier_contract import (
+    DailyInputPhaseVerifierReport, PhaseVerifierContractError,
+    validate_phase_verifier_report,
+)
+from .daily_input_verifier_attestation import (
+    UntrustedVerifierAttestationClaim, VerifierAttestationError,
+    require_trusted_verifier_attestation,
+)
 
 
 class DailyInputJournalSheetError(RuntimeError):
@@ -139,6 +150,64 @@ def verify_reopened_native_journal_revision(
     if history[-1] != expected_operation:
         raise DailyInputJournalSheetError("Reopened journal operation mismatch")
     return history
+
+
+
+def stage_evidence_bound_native_operation_revision(
+    workbook, operation: DailyInputOperation, *, expected_prior_rows,
+    reports: tuple[DailyInputPhaseVerifierReport, ...],
+    claims: tuple[UntrustedVerifierAttestationClaim, ...],
+) -> bool:
+    """Fail-closed future phase writer: evidence before any journal mutation.
+
+    The legacy low-level staging primitive has no authority to claim a
+    verified phase. This entry point requires each independent proof obligation
+    to be individually validated and authenticated before it calls that
+    primitive. No trusted external attestation root is installed today, so a
+    positive phase must fail without modifying workbook state.
+    """
+    if type(operation) is not DailyInputOperation:
+        raise DailyInputJournalSheetError("Invalid candidate operation")
+    if type(reports) is not tuple or type(claims) is not tuple:
+        raise DailyInputJournalSheetError("Evidence and claims must be exact tuples")
+    try:
+        frozen_prior = tuple(tuple(row) for row in expected_prior_rows)
+        previous = decode_operation_journal(frozen_prior)
+        # Exact replay is intentionally blocked at this authorization boundary;
+        # idempotent readback is offered by the lower-level staging primitive.
+        if previous and previous[-1] == operation:
+            raise DailyInputJournalSheetError("Existing phase cannot be reauthorized")
+        if not previous:
+            if (operation.phase != DailyInputOperationPhase.PREPARED
+                    or operation.revision != 0):
+                raise DailyInputJournalSheetError("First revision must be PREPARED")
+            required = (EvidenceKind.PREPARED_SNAPSHOT,)
+            prior = None
+        else:
+            prior = previous[-1]
+            required = required_evidence_for_transition(prior, operation)
+        if len(reports) != len(required) or len(claims) != len(required):
+            raise DailyInputJournalSheetError("Missing or duplicate phase proof")
+        if set(item.evidence_kind for item in reports) != {kind.value for kind in required}:
+            raise DailyInputJournalSheetError("Phase proof kinds do not match obligation")
+        if len(set(item.report_id for item in reports)) != len(reports):
+            raise DailyInputJournalSheetError("Duplicate phase report identity")
+        for kind in required:
+            index = next(i for i, item in enumerate(reports) if item.evidence_kind == kind.value)
+            report, claim = reports[index], claims[index]
+            # Checks binding to operation, source, phase/revision and contract.
+            validate_phase_verifier_report(report, operation, previous_operation=prior)
+            # Even an internally consistent report is untrusted until independent
+            # cryptographic attestation is available.
+            require_trusted_verifier_attestation(report, claim)
+    except DailyInputJournalSheetError:
+        raise
+    except (TypeError, ValueError, PhaseEvidenceContractError,
+            PhaseVerifierContractError, VerifierAttestationError):
+        raise DailyInputJournalSheetError("Phase evidence authorization unavailable or invalid") from None
+    return stage_native_operation_revision_with_prefix(
+        workbook, operation, expected_prior_rows=frozen_prior
+    )
 
 
 def stage_native_operation_revision_with_prefix(
