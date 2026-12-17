@@ -1,0 +1,48 @@
+# DIOMIL | Disposable Journal Persistence Native Diagnostic
+
+## Purpose and exact scope
+
+Source: `Python/tools/diagnose_daily_input_journal_revisions_native.py`. This is a Windows Excel COM diagnostic that creates **one new fictional .xlsx workbook**, with a protected, veryHidden `DAILY_INPUT_JOURNAL`. It stages PREPARED -> INPUT_AND_LEDGER_COMMITTED -> PROJECTIONS_VERIFIED -> REPLACEMENTS_RESOLVED using only fictional metadata. Following each stage it performs Save / Close / independent macro-disabled read-only Excel reopen, compares the full journal and checks unchanged file bytes during the independent readback. The writer is a separately created Excel instance and the current journal prefix is rechecked before a subsequent append.
+
+**IMPORTANT:** The names of these stages are test data only. No actual DAILY_INPUT, ledger, MASTER, therapist, replacement, archive or patient data are changed. This does **not** prove the phase requirements, authorize a verifier attestation, provide COMPLETE/ROLLED_BACK, verify full-operation rollback, or make the H10 demo functional. The production Apply gate remains locked.
+
+## CI / execution gates
+
+- Run repository CI at the exact test commit `daaf9d32d9a61c09b9d1e661da1246f55d23fec3` before operator native use.
+- Execute on **Windows with native Microsoft Excel and pywin32**, only when the operator PC is available.
+- Use an unused path under `Excel/previews`; the script **refuses an existing file** and never overwrites it.
+- Never point the script at `Rehab_Center_System_v27_1.xlsm`, H10, a production .xlsm, or any real patient file.
+- No macros are executed. Leave generated outputs intact on any failure.
+
+## Safe operator PowerShell command (when CI green)
+
+```powershell
+$repo = Join-Path $HOME 'Documents\GitHub\EKA-REHAB-TIMETABLE'
+if (!(Test-Path -LiteralPath $repo -PathType Container)) { throw 'SAFETY STOP: Repo missing' }
+$branch = 'work/afternoon-medical-scope-20261115'
+if ((git -C $repo branch --show-current) -ne $branch) { throw 'SAFETY STOP: Unexpected branch' }
+if (git -C $repo status --porcelain) { throw 'SAFETY STOP: Preserve nonclean worktree' }
+git -C $repo fetch origin $branch
+if ($LASTEXITCODE -ne 0) { throw 'SAFETY STOP: Fetch failed' }
+git -C $repo merge --ff-only ('origin/' + $branch)
+if ($LASTEXITCODE -ne 0) { throw 'SAFETY STOP: Fast-forward failed' }
+$script = Join-Path $repo 'Python\tools\diagnose_daily_input_journal_revisions_native.py'
+$dir = Join-Path $repo 'Excel\previews'
+if (!(Test-Path -LiteralPath $script -PathType Leaf)) { throw 'SAFETY STOP: Native diagnostic missing' }
+if (!(Test-Path -LiteralPath $dir -PathType Container)) { throw 'SAFETY STOP: Preview directory missing' }
+$output = Join-Path $dir ('DIOMIL_SYNTHETIC_JOURNAL_REVISIONS_' + (Get-Date -Format 'yyyyMMdd_HHmmss_fff') + '.xlsx')
+if (Test-Path -LiteralPath $output) { throw 'SAFETY STOP: Output already exists' }
+python $script --output $output
+$nativeCode = $LASTEXITCODE
+"JOURNAL_SYNTHETIC_NATIVE_EXIT_CODE=$nativeCode"
+"OUTPUT=$output"
+if ($nativeCode -ne 0) { throw 'SAFETY STOP: Preserve native diagnostic output' }
+```
+
+## Interpretation
+
+Expected success markers: `SYNTHETIC_JOURNAL_NATIVE_PERSISTENCE=GREEN`, `PRODUCTION_APPLY_INVOKED=NO`, `OPERATION_LEVEL_ROLLBACK=NOT_TESTED` and `REAL_BUSINESS_PHASE_EVIDENCE=NOT_TESTED`. Record the actual exit code. This is a journal-persistence engineering gate only, **not** the final functional demo gate. If any step fails, preserve the synthetic .xlsx and the sanitized diagnostic output; no attempt to claim rollback.
+
+## Next real functional work
+
+Independently verify the full business effects of each durable phase, trust the phase evidence through a truly separate verifier/root, maintain one operation-level snapshot/recovery owner, and run injected-failure rollback acceptance. Only then authorize integration into a disposable H10 candidate, with separately approved real-data operator evaluation.
