@@ -95,9 +95,9 @@ def ensure_daily_input_journal_sheet(workbook, *, save_after_create: bool = True
         ws.Protect(DrawingObjects=True, Contents=True, Scenarios=True)
         ws.EnableSelection = -4142  # xlNoSelection
         ws.Visible = 2  # xlSheetVeryHidden
-        if save_after_create:
-            workbook.Save()
 
+    # A newly provisioned journal is not durable until every structural
+    # invariant and the empty-history readback have been checked.
     if str(ws.Name) != JOURNAL_SHEET:
         raise DailyInputJournalSheetError("Journal worksheet name mismatch")
     if int(ws.Visible) != 2:
@@ -111,6 +111,8 @@ def ensure_daily_input_journal_sheet(workbook, *, save_after_create: bool = True
             raise DailyInputJournalSheetError("New DAILY_INPUT_JOURNAL must start empty")
         if tuple(_cell_value(ws, 1, col) for col in range(1, 6)) != JOURNAL_HEADERS:
             raise DailyInputJournalSheetError("New journal header readback mismatch")
+        if save_after_create:
+            workbook.Save()
     return ws
 
 
