@@ -81,7 +81,9 @@ def _verify_independently(path, expected, operation, factory):
                 excel.Quit()
 
 
-def run_disposable_native_journal_check(output_path, *, excel_factory=None, pending_decision=False):
+def run_disposable_native_journal_check(
+    output_path, *, excel_factory=None, pending_decision=False, fictional_failure=False,
+):
     """Test journal persistence only, never actual phase/business verification."""
     path = Path(output_path).resolve()
     if path.suffix.casefold() != ".xlsx" or path.exists():
@@ -107,9 +109,18 @@ def run_disposable_native_journal_check(output_path, *, excel_factory=None, pend
         projected = advance_daily_input_operation(
             committed, Phase.PROJECTIONS_VERIFIED,
         )
-        if type(pending_decision) is not bool:
-            raise SyntheticNativeJournalError("Pending mode must be Boolean")
-        if pending_decision:
+        if type(pending_decision) is not bool or type(fictional_failure) is not bool:
+            raise SyntheticNativeJournalError("Diagnostic mode must be Boolean")
+        if pending_decision and fictional_failure:
+            raise SyntheticNativeJournalError("Failure and pending modes cannot overlap")
+        if fictional_failure:
+            failed = advance_daily_input_operation(
+                committed, Phase.FAILED, failure_code="FICTIONAL_INJECTED_FAILURE",
+            )
+            # No ROLLED_BACK marker without a separate, verified whole-workbook
+            # recovery. This test proves persistent FAILED history only.
+            steps = (operation, committed, failed)
+        elif pending_decision:
             pending = advance_daily_input_operation(
                 projected, Phase.PENDING_OPERATOR_DECISION,
             )
@@ -164,11 +175,14 @@ def run_disposable_native_journal_check(output_path, *, excel_factory=None, pend
 def main(argv=None):
     parser = argparse.ArgumentParser(description="Disposable native journal persistence test")
     parser.add_argument("--output", type=Path, required=True)
-    parser.add_argument("--pending-decision", action="store_true")
+    modes = parser.add_mutually_exclusive_group()
+    modes.add_argument("--pending-decision", action="store_true")
+    modes.add_argument("--fictional-failure", action="store_true")
     args = parser.parse_args(argv)
     try:
         phases = run_disposable_native_journal_check(
             args.output, pending_decision=args.pending_decision,
+            fictional_failure=args.fictional_failure,
         )
     except Exception:
         print("SAFETY STOP: SYNTHETIC JOURNAL NATIVE PERSISTENCE FAILED")
