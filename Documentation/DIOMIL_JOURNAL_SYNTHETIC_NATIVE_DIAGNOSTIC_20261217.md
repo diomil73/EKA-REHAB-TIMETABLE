@@ -89,3 +89,35 @@ if ($code -ne 0) { throw 'SAFETY STOP: Preserve fictional output for forensics' 
 Expected success marker: `SYNTHETIC_APPLIED_ARCHIVE_NATIVE=GREEN` with `PHASE_ATTESTATION=NOT_AUTHORIZED`, `PRODUCTION_APPLY_INVOKED=NO`, and `OPERATION_LEVEL_ROLLBACK=NOT_TESTED`. This is **another technical subgate**, not a claim that the operational `APPLIED_ARCHIVE_VERIFIED` phase has passed.
 
 > **OPERATOR NATIVE APPLIED ARCHIVE GREEN (17 Dec 2026):** The operator ran the isolated synthetic `.xlsx` diagnostic after fast-forward to `204e874b` and reported `SYNTHETIC_APPLIED_ARCHIVE_NATIVE=GREEN`, `ARCHIVE_DATES=1`, `ARCHIVE_ROWS=1`, `WORKBOOK_READONLY_VERIFICATION=GREEN`, `APPLIED_ARCHIVE_SYNTHETIC_NATIVE_EXIT_CODE=0`. The output is `Excel/previews/DIOMIL_SYNTHETIC_APPLIED_ARCHIVE_20261217_214842_720.xlsx` on the operator PC. `PRODUCTION_APPLY_INVOKED=NO`, `OPERATION_LEVEL_ROLLBACK=NOT_TESTED`, `PHASE_ATTESTATION=NOT_AUTHORIZED`. **This native subgate is now accepted; do not rerun without a material source change.** No real H10 workbook has been opened by this diagnostic.
+
+## Subsequent isolated fictional FAILED journal branch
+
+The existing `diagnose_daily_input_journal_revisions_native.py` now accepts `--fictional-failure`, mutually exclusive with `--pending-decision`. This intentionally creates a **fresh separate** fictional `.xlsx` and verifies PREPARED → INPUT_AND_LEDGER_COMMITTED → FAILED with a saved, reopened journal at each transition. It must **not** create a `ROLLED_BACK` marker because independent recovery of the whole workbook has not happened. It cannot authorize production Apply or full rollback. The previously passing NORMAL/PENDING test outputs remain GREEN and need no retest.
+
+When its exact commit has 4/4 CI SUCCESS, a Windows operator may execute only:
+
+```powershell
+$repo = Join-Path $HOME 'Documents\GitHub\EKA-REHAB-TIMETABLE'
+$branch = 'work/afternoon-medical-scope-20261115'
+if (!(Test-Path -LiteralPath $repo -PathType Container)) { throw 'SAFETY STOP: Repo missing' }
+if ((git -C $repo branch --show-current) -ne $branch) { throw 'SAFETY STOP: Wrong branch' }
+if (git -C $repo diff --name-only) { throw 'SAFETY STOP: Tracked worktree modified' }
+if (git -C $repo diff --cached --name-only) { throw 'SAFETY STOP: Staged changes exist' }
+git -C $repo fetch origin $branch
+if ($LASTEXITCODE -ne 0) { throw 'SAFETY STOP: Fetch failed' }
+git -C $repo merge --ff-only "origin/$branch"
+if ($LASTEXITCODE -ne 0) { throw 'SAFETY STOP: Fast-forward failed' }
+$script = Join-Path $repo 'Python\tools\diagnose_daily_input_journal_revisions_native.py'
+$dir = Join-Path $repo 'Excel\previews'
+if (!(Test-Path -LiteralPath $script -PathType Leaf)) { throw 'SAFETY STOP: Tool absent' }
+if (!(Test-Path -LiteralPath $dir -PathType Container)) { throw 'SAFETY STOP: Preview directory absent' }
+$output = Join-Path $dir ('DIOMIL_SYNTHETIC_JOURNAL_FAILED_' + (Get-Date -Format 'yyyyMMdd_HHmmss_fff') + '.xlsx')
+if (Test-Path -LiteralPath $output) { throw 'SAFETY STOP: Output collision' }
+python $script --output $output --fictional-failure
+$code = $LASTEXITCODE
+"JOURNAL_FAILED_NATIVE_EXIT_CODE=$code"
+"OUTPUT=$output"
+if ($code -ne 0) { throw 'SAFETY STOP: Preserve fictional output for forensics' }
+```
+
+This branch is another journal persistence subtest, **not** an operation rollback test. Keep its saved bytes if a failure occurs.
