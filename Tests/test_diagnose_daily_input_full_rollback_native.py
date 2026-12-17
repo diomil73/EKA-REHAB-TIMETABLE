@@ -16,7 +16,10 @@ def test_nonwindows_probe_refuses_before_reading_or_touching_source(tmp_path, mo
 
 def test_native_diagnostic_touches_only_disposable_copies_and_never_invokes_apply():
     source = Path(probe.__file__).read_text(encoding="utf-8")
-    assert "TemporaryDirectory(" in source
+    assert "with _preserve_failed_synthetic_artifacts(source.parent) as folder:" in source
+    assert "except BaseException:" in source
+    assert "shutil.rmtree(folder)" in source
+    assert "PRESERVE_CREATED_OUTPUT=YES" in source
     assert "create_probe_copy(source, working)" in source
     assert "create_probe_copy(working, snapshot)" in source
     assert "create_probe_copy(working, failed)" in source
