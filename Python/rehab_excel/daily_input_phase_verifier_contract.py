@@ -160,6 +160,7 @@ _CONTRACTS = {
         "contract-v1", "native_excel_readonly_reopen_plus_package_audit",
         ("restored_workbook", "non_journal_package_comparison", "journal_prefix",
          "prepared_snapshot_identity", "saved_workbook_sha256"), True, True, True,
+        VerifierImplementationStatus.REPORT_ADAPTER_ONLY,
     ),
 }
 VERIFIER_CONTRACTS: Mapping[EvidenceKind, PhaseVerifierContract] = MappingProxyType(_CONTRACTS)
