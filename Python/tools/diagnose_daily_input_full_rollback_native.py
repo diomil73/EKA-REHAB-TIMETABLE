@@ -16,8 +16,10 @@ from __future__ import annotations
 import argparse
 from pathlib import Path
 import sys
-from tempfile import TemporaryDirectory
+from contextlib import contextmanager
+from tempfile import mkdtemp
 from zipfile import ZipFile
+import shutil
 
 REPO_ROOT = Path(__file__).resolve().parents[2]
 PYTHON_ROOT = REPO_ROOT / "Python"
@@ -69,6 +71,23 @@ from tools.diagnose_daily_input_prepared_vba_hook import (  # noqa: E402
 
 class NativeRollbackDiagnosticError(RuntimeError):
     """A synthetic native Excel rollback gate failed closed."""
+
+
+@contextmanager
+def _preserve_failed_synthetic_artifacts(parent: Path):
+    """Discard only successful scratch runs; retain all artifacts on failure.
+
+    This is a diagnostic ownership boundary, not a transaction rollback.
+    Caller must provide an existing disposable source directory.
+    """
+    folder = Path(mkdtemp(prefix="diomil_rollback_native_", dir=parent))
+    try:
+        yield folder
+    except BaseException:
+        # Never destroy the only copies of failure evidence, even on interrupts.
+        raise
+    else:
+        shutil.rmtree(folder)
 
 
 def _source_forms(path: Path, *, excel_factory) -> tuple[str, ...]:
@@ -208,8 +227,7 @@ def diagnose_native_rollback(
         excel_factory = _excel_factory
     source_sha = file_sha256(source)
     forms = _source_forms(source, excel_factory=excel_factory)
-    with TemporaryDirectory(prefix="diomil_rollback_native_", dir=source.parent) as folder_name:
-        folder = Path(folder_name)
+    with _preserve_failed_synthetic_artifacts(source.parent) as folder:
         working = folder / "vba-prepared.xlsm"
         create_probe_copy(source, working)
         working_forms, baseline_designers, original_rows = _provision_copy(
@@ -296,6 +314,7 @@ def main(argv: list[str] | None = None) -> int:
     except Exception:
         # Do not disclose patient/file paths, workbook data, or private codes.
         print("SAFETY STOP: DAILY_INPUT NATIVE ROLLBACK CANDIDATE FAILED")
+        print("PRESERVE_CREATED_OUTPUT=YES")
         return 2
     print("DAILY_INPUT NATIVE ROLLBACK CANDIDATE DIAGNOSTIC GREEN")
     print("UserForms checked in native Excel: " + str(result["forms"]))
