@@ -81,8 +81,8 @@ def verify_applied_archive_native_readonly(
         raise AppliedArchiveNativeReadbackError("Invalid archive read limit")
     try:
         path = Path(workbook_path).resolve(strict=True)
-        if path.suffix.casefold() != ".xlsm" or not path.is_file():
-            raise AppliedArchiveNativeReadbackError("Saved XLSM required")
+        if path.suffix.casefold() not in {".xlsm", ".xlsx"} or not path.is_file():
+            raise AppliedArchiveNativeReadbackError("Saved Excel workbook required")
         expected_rows = expected_update.expected_rows
         # Independently validate canonical archive chunks before any COM use.
         if applied_archive_rows(decode_applied_rows(expected_rows)) != expected_rows:
