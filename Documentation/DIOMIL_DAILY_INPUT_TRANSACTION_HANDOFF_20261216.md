@@ -1,0 +1,153 @@
+﻿<!-- DIOMIL_DAILY_INPUT_TRANSACTION_HANDOFF_20261216 -->
+
+# DIOMIL | Ημερήσια συναλλαγή, Journal, Apply και Rollback
+**Checkpoint ημερομηνίας:** 16/12/2026  
+**Branch:** `work/afternoon-medical-scope-20261115`  
+**Τελευταίο επιβεβαιωμένο τοπικό HEAD:** `518725e4664865967ac78b5d76fde6f8c9081355`
+
+> Το HEAD παραπάνω είναι το τελευταίο που έδωσε ο χρήστης. Δεν αποτελεί απόδειξη ότι το remote είναι συγχρονισμένο. Ο συγχρονισμός remote πρέπει να ελεγχθεί ξεχωριστά πριν από οποιοδήποτε pull ή push.
+
+## 1. Τρέχουσα κατάσταση repository και ασφάλειας
+
+- Στο τελευταίο safety check: `git diff --name-only` κενό και `git diff --cached --name-only` κενό.
+- Στο τελευταίο inventory: **407 untracked αρχεία**. Περιλαμβάνουν παλιά logs, forensic backups, previews και synthetic workbooks.
+- Τα untracked αρχεία είναι στοιχεία εργασίας και πρέπει να διατηρηθούν. **Απαγορεύονται `git clean`, μαζικές διαγραφές, μετακινήσεις, reset ή stash ως τρόπος «καθαρισμού».**
+- Οι τελευταίες επιθεωρήσεις πηγαίου κώδικα ήταν read-only: `SOURCE_MODIFIED=NO`, `WORKBOOKS_OPENED=NO`, `MACROS_EXECUTED=NO`.
+- Δεν έχει δοθεί operational acceptance για την ημερήσια λειτουργία.
+
+## 2. Επιχειρησιακή προτεραιότητα του έργου
+
+Η σειρά που έχει ορίσει ο χρήστης παραμένει:
+
+1. Να λειτουργούν σωστά οι καθημερινοί μηχανισμοί: εγγραφές ασθενών, τοποθέτηση στο πρόγραμμα, φοιτητές, αφαίρεση συνταξιοδοτημένου θεραπευτή, ημερήσιο πρόγραμμα θεραπευτών, αλλαγές ημερών/ωρών/θεραπευτών, απουσίες θεραπευτών και επιστροφή τους, απουσίες ασθενών με λόγους και μερική/ολική αφαίρεση συνεδριών, εξιτήριο.
+2. Έπειτα σωστά στατιστικά, ημερήσιες εγγραφές και κλείσιμο ημέρας.
+3. Έπειτα χρώματα και εικαστικό μέρος.
+4. Έπειτα ορισμοί χρηστών και PIN για δοκιμαστική διανομή.
+5. Έπειτα φύλλο Διοικητή.
+6. Τέλος ατομική πρόοδος ασθενούς ανά 15ήμερο, σύμφωνα με τις ήδη δοθείσες απαιτήσεις.
+
+Μην αλλάξεις αυτή τη σειρά χωρίς ρητή νέα οδηγία.
+
+## 3. Επιβεβαιωμένα ευρήματα για Daily Input / Journal
+
+### 3.1 Apply gate
+
+Στο `Python/rehab_excel/daily_input_journal_vba.py`:
+
+- `DailyInputJournalApplyEnabled()` επιστρέφει `False`.
+- Υπάρχει ρητό σχόλιο ότι η πλήρης μηχανή Apply/Restore δεν έχει ενεργοποιηθεί.
+- Υπάρχουν τεχνικές είσοδοι PREPARED (`ProbeDailyInputPreparedJournal`, `RunPreparedDailyInputJournalProbe`, `PersistPreparedDailyInputJournal`).
+- Η γέφυρα αυτή δεν αποδεικνύει ολοκληρωμένη παραγωγική αλυσίδα Apply/Restore.
+
+Στο `Python/rehab_excel/daily_input_action_vba.py` οι `ApplyDailyInputPreview()` και `ApplyValidatedDailyInputPayload()` προστατεύονται από το ίδιο gate. **Το gate πρέπει να παραμείνει False** μέχρι να περάσει ολόκληρη η συνθετική αποδοχή.
+
+### 3.2 Lifecycle model
+
+Στο `Python/rehab_excel/daily_input_operation.py` υπάρχει ήδη:
+
+- `DailyInputOperationPhase`
+- `DailyInputOperation`
+- `advance_daily_input_operation()`
+- `may_report_success`, το οποίο επιτρέπει αναφορά επιτυχίας μόνο στην κατάσταση `COMPLETE`.
+
+Δεν έχει αποδειχθεί ότι αυτό το μοντέλο είναι συνδεδεμένο end-to-end με το VBA Apply, το Journal και την ανάκαμψη. Μην κατασκευάσεις δεύτερο lifecycle model.
+
+### 3.3 Replacement transaction
+
+Στο `Python/rehab_excel/global_replacement_action_vba.py`, η `PersistReplacementPayload()`:
+
+1. Ελέγχει το `DailyInputJournalApplyEnabled()`.
+2. Διαβάζει και διαχωρίζει `REPLACEMENT`, `SUSPENSION` και `PATCH` payload rows.
+3. Δημιουργεί πλήρες αντίγραφο με `ThisWorkbook.SaveCopyAs rollbackPath`.
+4. Γράφει replacement facts και suspensions.
+5. Όταν `applyFinalPatches=True`, δημιουργεί patch payload και καλεί `ApplyValidatedDailyInputPayload(patchPath)`.
+6. Αποθηκεύει ξανά με `ThisWorkbook.Save`.
+7. Σε αποτυχία καλεί `RestoreReplacementTransaction(...)` και `ThisWorkbook.Save`.
+8. Καταλήγει ρητά σε `RecoveryUnverified`, επειδή το copy-back δεν έχει ανεξάρτητη επαλήθευση.
+9. Διατηρεί το rollback evidence όταν το replacement commit αποτυγχάνει.
+
+Αυτό αποδεικνύει ότι υπάρχει ξεχωριστή replacement transaction με δικό της backup/save/recovery και εσωτερική κλήση Apply. Δεν αποδεικνύει ότι η replacement transaction έχει ενσωματωθεί σε μία ενιαία ημερήσια συναλλαγή. Πρέπει να εξεταστεί προσεκτικά η πιθανότητα εμφωλευμένου Apply και πολλαπλών ενδιάμεσων saves.
+
+### 3.4 Operational views
+
+Στο `Python/rehab_excel/daily_input_action_vba.py`, η `RefreshOperationalViews()`:
+
+- Αποκτά `MASTER_SCHEDULE` και `THERAPIST_DAILY`.
+- Καλεί `RenderTherapistWorkloadStrip`.
+- Καλεί `ApplyMasterView`.
+- Σε error γράφει diagnostic και εμφανίζει μήνυμα ότι οι αλλαγές έχουν αποθηκευτεί αλλά η κεντρική εικόνα δεν ενημερώθηκε.
+
+Δεν εκτελεί συνολικό rollback σε αυτή τη διαδρομή.
+
+Στο `Python/rehab_excel/master_toolbar_vba.py`, η `ApplyMasterView()` χρησιμοποιεί `On Error Resume Next`. Αυτό μπορεί να καταπιεί σφάλματα και πρέπει να αξιολογηθεί πριν θεωρηθεί αξιόπιστο το αποτέλεσμα της `RefreshOperationalViews()`.
+
+Η `RenderTherapistWorkloadStrip` δεν βρέθηκε στην αναζήτηση των Python source files που έγινε. Αυτό **δεν αποδεικνύει ότι λείπει**: πρέπει να αναζητηθεί και σε embedded VBA components, exported `.bas/.cls/.frm`, generated component sources και designer code.
+
+### 3.5 Double-booking review
+
+Η `ShowDoubleBookingReview()` στο `double_booking_review_vba.py` προετοιμάζει review JSON/TSV και εμφανίζει modal review form. Η ύπαρξή της δεν αποδεικνύει ότι η απόφαση διπλοκράτησης συνδέεται ήδη με την ενιαία ημερήσια συναλλαγή.
+
+## 4. Τι έχει ήδη περάσει και δεν πρέπει να επαναληφθεί χωρίς λόγο
+
+- Η συνθετική κατασκευή patient-entry/scheduling workbook είχε `SYNTHETIC_PATIENT_ENTRY_SCHEDULING_ASSEMBLY=GREEN`, component source/designer readback GREEN και native save-close-reopen GREEN.
+- Η συνθετική εγγραφή ενός fictional patient και το registry/planner/master disk readback είχαν GREEN.
+- Η συνθετική αποθήκευση grouped patient program είχε `SYNTHETIC_PATIENT_PROGRAM_NATIVE=GREEN`, `FICTIONAL_WEEKLY_ROWS=2` και planner/master disk readback GREEN.
+- Αυτά δεν αποτελούν operational acceptance: δεν έγινε εγγραφή πραγματικών ασθενών, δεν επιβεβαιώθηκε το click της πραγματικής φόρμας Save και δεν επαληθεύτηκε η ημερήσια προβολή θεραπευτών.
+- Τα ήδη επιτυχημένα tests δεν επαναλαμβάνονται χωρίς συγκεκριμένη τεχνική αιτία ή αλλαγή που απαιτεί regression.
+
+## 5. Ακριβώς τι απομένει
+
+### Πρώτο επόμενο βήμα: κλείσιμο της χαρτογράφησης κλήσεων
+
+Να εντοπιστούν οι **ορισμοί και όλοι οι callers** των:
+
+- `RestoreReplacementTransaction`
+- `ApplyValidatedDailyInputPayload`
+- `RenderTherapistWorkloadStrip`
+
+Η αναζήτηση πρέπει να καλύψει όλο το repository και όχι μόνο `Python/**/*.py`: embedded VBA source strings, exported `.bas`, `.cls`, `.frm`, form/designer code και component manifests. Να καταγραφούν file/module, γραμμή, caller και αν η κλήση προκαλεί Save, SaveCopyAs, Restore ή άλλη εγγραφή.
+
+### Δεύτερο βήμα: ενιαίο transaction design
+
+Με βάση τον πραγματικό call graph, να αποφασιστεί πώς θα επαναχρησιμοποιηθούν οι υπάρχοντες μηχανισμοί ώστε να υπάρχει ένας transaction coordinator, όχι παράλληλο δεύτερο σύστημα.
+
+Η αποδεκτή λογική πρέπει να καλύπτει:
+
+1. PREPARED journal με επαληθευμένη αρχική κατάσταση.
+2. APPLY_STARTED πριν από την πρώτη workbook mutation.
+3. Όλες τις ημερήσιες αλλαγές, replacement facts και suspensions μέσα στο ίδιο ελεγχόμενο όριο.
+4. Ενημέρωση MASTER και THERAPIST_DAILY και όλων των απαιτούμενων operational projections.
+5. Διαχείριση εκκρεμών αποφάσεων/αναπληρώσεων χωρίς ανεξάρτητο nested Apply ή ανεξέλεγκτο ενδιάμεσο Save.
+6. Commit μόνο αφού ολοκληρωθούν οι εγγραφές και τα readbacks.
+7. Save, Close και ανεξάρτητο read-only reopen.
+8. Σε οποιαδήποτε αποτυχία, πλήρη επαναφορά όλων των επηρεασμένων workbook parts και ανεξάρτητη επαλήθευση.
+9. `ROLLED_BACK` μόνο όταν η επαναφορά έχει αποδειχθεί. Διαφορετικά fail-closed κατάσταση αβεβαιότητας, διατήρηση όλων των evidence/backup artifacts και ρητή απαγόρευση συνέχισης εγγραφών.
+10. `COMPLETE` μόνο όταν το lifecycle και όλα τα ανεξάρτητα readbacks συμφωνούν.
+
+### Τρίτο βήμα: tests πριν από gate change
+
+- Source-level regression tests για το call graph και τις απαγορευμένες nested saves.
+- Synthetic native Excel success case.
+- Synthetic failure injection σε κάθε ουσιώδες στάδιο: PREPARED, facts, suspensions, patches, MASTER projection, THERAPIST_DAILY projection, save, reopen, rollback και rollback readback.
+- Επιβεβαίωση όλων των affected sheets/rows/values πριν και μετά.
+- Επιβεβαίωση ότι τα πραγματικά/ιδιωτικά workbooks δεν ανοίχτηκαν και ότι δεν χρησιμοποιήθηκαν πραγματικά PIN ή δεδομένα ασθενών.
+- Το Apply gate μένει κλειστό σε όλα αυτά τα στάδια. Αλλαγή του gate μόνο μετά από ρητή τεχνική αποδοχή του πλήρους synthetic lifecycle.
+
+## 6. Safety και συνεργασία
+
+- Μην ανοίγεις πραγματικά ιδιωτικά workbooks για αυτά τα διαγνωστικά.
+- Μην εκτελείς macros σε ιδιωτικά βιβλία.
+- Μην ενεργοποιείς `DailyInputJournalApplyEnabled`.
+- Μην κάνεις `git clean`, `reset`, μαζικό delete, stash ή μετακίνηση των 407 untracked αρχείων.
+- Μην υποθέτεις ότι local HEAD και remote HEAD ταυτίζονται. Έλεγξε remote μόνο με ασφαλές fetch/fast-forward preflight και χωρίς να συγκρουστεί με untracked files.
+- Μην επαναλαμβάνεις ήδη GREEN tests χωρίς λόγο.
+- Να ξεχωρίζεις πάντα source tests, CI, synthetic native Excel acceptance, private read-only inspection και operational acceptance. Είναι διαφορετικά επίπεδα απόδειξης.
+- Όταν υπάρχει αποτυχία, διατήρησε ακριβώς το output και τα generated files. Μην κάνεις αυτόματο retry αν η κατάσταση μπορεί να είναι αβέβαιη.
+
+## 7. Οδηγία εκκίνησης για νέα συνομιλία
+
+Ξεκίνα διαβάζοντας αυτό το checkpoint και τους τέσσερις οδηγούς συνέχειας. Έπειτα ζήτησε/έλεγξε μόνο την τρέχουσα κατάσταση του τοπικού repository (branch, HEAD, tracked status, staged status, untracked count). Μην επαναλάβεις τις προηγούμενες απογραφές.
+
+Συνέχισε από το πρώτο επόμενο βήμα της §5: πλήρης εντοπισμός definitions και callers των `RestoreReplacementTransaction`, `ApplyValidatedDailyInputPayload` και `RenderTherapistWorkloadStrip` σε όλες τις μορφές VBA/source. Μετά παράδωσε συγκεκριμένο call graph και gaps, και προχώρησε στην υλοποίηση χωρίς να περιμένεις έγκριση για read-only εργασία. Σταμάτα μόνο όταν απαιτείται ενέργεια του χρήστη στον υπολογιστή ή ρητή επιχειρησιακή απόφαση.
+
+**Τρέχουσα τελική θέση:** Η ημερήσια Apply/Restore αλυσίδα δεν έχει αποδειχθεί end-to-end. Το Apply gate παραμένει `False`. Δεν υπάρχει operational acceptance.

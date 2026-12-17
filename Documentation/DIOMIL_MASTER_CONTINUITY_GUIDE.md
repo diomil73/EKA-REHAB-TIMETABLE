@@ -5741,3 +5741,14 @@ Harness source/CI checkpoint: code/test HEAD 74a54e6910edd3b441ed34839010872f6c2
 The native diagnostic previously failed before adapter execution because synthetic VBA renderer instrumentation preceded the real production preflight. Corrected harness now preflights all five adapters and verifies identity/order first, instruments only the disposable writable target workbook, never the read-only preview/source, suppresses only redundant preflight calls during transaction execution, and restores original preflight methods in finally. This is diagnostic harness behavior only.
 
 Native Excel COM acceptance remains PENDING. Production Restore/Apply and operational VBA Restore remain CLOSED. Next PC action: follow the guarded, dynamically fetched fast-forward and native execution procedure in DIOMIL_RESTORE_FIVE_ADAPTER_NATIVE_GATE_20261213.md. Preserve all local and untracked artifacts; no reset, clean, stash, checkout, or bulk-add. Run one fresh timestamped native diagnostic only after branch/worktree/collision preflight passes.
+
+<!-- DIOMIL_DAILY_INPUT_TRANSACTION_HANDOFF_20261216 -->
+## Νεότερο checkpoint: Ημερήσια συναλλαγή / Journal / Apply / Rollback
+
+Η αναλυτική κατάσταση, τα επιβεβαιωμένα ευρήματα, οι safety κανόνες και το ακριβές επόμενο βήμα βρίσκονται στο:
+
+`Documentation/DIOMIL_DAILY_INPUT_TRANSACTION_HANDOFF_20261216.md`
+
+**Σημείο συνέχειας:** local HEAD `518725e4664865967ac78b5d76fde6f8c9081355` (τελευταία επιβεβαίωση χρήστη, όχι απόδειξη remote sync). Το `DailyInputJournalApplyEnabled()` παραμένει `False`. Υπάρχουν 407 untracked αρχεία που πρέπει να διατηρηθούν. Δεν έχει επιτευχθεί operational acceptance.
+
+**Επόμενη εργασία:** εντοπισμός definitions και όλων των callers των `RestoreReplacementTransaction`, `ApplyValidatedDailyInputPayload` και `RenderTherapistWorkloadStrip` σε όλο το repository, συμπεριλαμβανομένων embedded/exported VBA components. Κατόπιν call graph, ενιαίο transaction design και synthetic success/failure acceptance. Δεν επαναλαμβάνονται GREEN tests χωρίς αιτία.

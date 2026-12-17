@@ -4060,3 +4060,14 @@ Extended the same read-only forensic inspector to print bounded actual/expected 
 ## 2026-12-15 00:14 — Enhanced private ledger-readback forensic CI GREEN
 
 Exact test commit `28582852c15f1a39b39de6d06c049f42deca0458`; GitHub Actions `49406000035`, all 4 jobs SUCCESS: Windows full regression 3,815 passed; Ubuntu 3,814 passed + 1 skipped; Windows synthetic safety 233 passed; Ubuntu synthetic safety 233 passed. The forensic `Python/tools/inspect_h10_v5_failed_ledger_candidate_readonly.py` now prints bounded ledger source mismatch metadata (casefold line equality, counts of actual/expected lines, modified lines/quoted literals and first difference LINE NUMBER) without disclosing any VBA or patient content. The original source SHA check, all non-ledger component readbacks, macro-disabled/read-only and no-save guarantees remain in place. Next only one PC read-only inspection of the SAME preserved candidate. No new builder run, no modifying either XLSM, no demo acceptance.
+
+<!-- DIOMIL_DAILY_INPUT_TRANSACTION_HANDOFF_20261216 -->
+## Νεότερο checkpoint: Ημερήσια συναλλαγή / Journal / Apply / Rollback
+
+Η αναλυτική κατάσταση, τα επιβεβαιωμένα ευρήματα, οι safety κανόνες και το ακριβές επόμενο βήμα βρίσκονται στο:
+
+`Documentation/DIOMIL_DAILY_INPUT_TRANSACTION_HANDOFF_20261216.md`
+
+**Σημείο συνέχειας:** local HEAD `518725e4664865967ac78b5d76fde6f8c9081355` (τελευταία επιβεβαίωση χρήστη, όχι απόδειξη remote sync). Το `DailyInputJournalApplyEnabled()` παραμένει `False`. Υπάρχουν 407 untracked αρχεία που πρέπει να διατηρηθούν. Δεν έχει επιτευχθεί operational acceptance.
+
+**Επόμενη εργασία:** εντοπισμός definitions και όλων των callers των `RestoreReplacementTransaction`, `ApplyValidatedDailyInputPayload` και `RenderTherapistWorkloadStrip` σε όλο το repository, συμπεριλαμβανομένων embedded/exported VBA components. Κατόπιν call graph, ενιαίο transaction design και synthetic success/failure acceptance. Δεν επαναλαμβάνονται GREEN tests χωρίς αιτία.

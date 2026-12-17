@@ -921,3 +921,14 @@ The first CI run for the new read-only module diagnostic exposed 17 failures in 
 - The macro-disabled, read-only V5 ledger module identity diagnostic and its four source-level tests are now CI-covered. The diagnostic sets `AutomationSecurity=3` and disables events before opening the candidate with `ReadOnly=True`, checks exact modern A:L headers and compares embedded `modDailyChangeLedger` source to the approved Python VBA source, then closes with `SaveChanges=False`. This is source/CI validation only, **not proof about the private V5 workbook**.
 - **Next step is PC-only and remains unperformed:** after local Git sync, run `Python/tools/diagnose_h10_v5_ledger_module_readonly.py` against `%USERPROFILE%\Documents\DIOMIL_PRIVATE\DIOMIL_H10_CLEAN_SHELL_V5.xlsm`. Expected: `H10_V5_LEDGER_MODULE_STATUS=GREEN`, `WORKBOOK_OPEN_READONLY=YES`, `MACROS_DISABLED=YES`, `WORKBOOK_SAVED=NO`, `MACROS_EXECUTED=NO`. Requires native Windows Excel and Trust access to VBA project object model. A mismatch/access denial is a fail-closed diagnostic only; do not install/replace modules or save the workbook.
 - Status unchanged: acceptance **8/72**, D01.1 **IN_PROGRESS / NOT PASSED**, privacy acceptance NO, operational acceptance NO. No live Restore/Apply/Grouped Save. Keep private XLSM and clinical data off GitHub.
+
+<!-- DIOMIL_DAILY_INPUT_TRANSACTION_HANDOFF_20261216 -->
+## Νεότερο checkpoint: Ημερήσια συναλλαγή / Journal / Apply / Rollback
+
+Η αναλυτική κατάσταση, τα επιβεβαιωμένα ευρήματα, οι safety κανόνες και το ακριβές επόμενο βήμα βρίσκονται στο:
+
+`Documentation/DIOMIL_DAILY_INPUT_TRANSACTION_HANDOFF_20261216.md`
+
+**Σημείο συνέχειας:** local HEAD `518725e4664865967ac78b5d76fde6f8c9081355` (τελευταία επιβεβαίωση χρήστη, όχι απόδειξη remote sync). Το `DailyInputJournalApplyEnabled()` παραμένει `False`. Υπάρχουν 407 untracked αρχεία που πρέπει να διατηρηθούν. Δεν έχει επιτευχθεί operational acceptance.
+
+**Επόμενη εργασία:** εντοπισμός definitions και όλων των callers των `RestoreReplacementTransaction`, `ApplyValidatedDailyInputPayload` και `RenderTherapistWorkloadStrip` σε όλο το repository, συμπεριλαμβανομένων embedded/exported VBA components. Κατόπιν call graph, ενιαίο transaction design και synthetic success/failure acceptance. Δεν επαναλαμβάνονται GREEN tests χωρίς αιτία.

@@ -2094,3 +2094,14 @@ Exact HEAD `f7004024a6984ce179ac5939b98e4e5f5d4308da`, Actions run `49133722401`
 At PC HEAD `2754b9a0dba37bd58777653b5799774d3bacf78b`, 40 focused tests passed and native execution reached read-only reopen before failing because diagnostic expected DisplayRow L to equal 17. VBA renderer source shows DisplayRow is rewritten to the actual panel row. Diagnostic now validates it as a positive numeric pointer to the synthetic patient row and derives panel row checks dynamically. Production adapter unchanged; no immutable assertion weakened.
 
 Exact code HEAD `bf857e12e7924f2f5dd2ac0039ca50f398b7f9d2`, Actions `49135288442`: 4/4 green. Windows regression 3,781 passed, 30 warnings; Ubuntu 3,780 passed, 1 skipped, 27 warnings; synthetic safety 233 passed on each OS. Next PC: guarded sync to current HEAD, focused tests, native rerun in a new output directory. Preserve all prior outputs. Production Restore/Apply remains closed.
+
+<!-- DIOMIL_DAILY_INPUT_TRANSACTION_HANDOFF_20261216 -->
+## Νεότερο checkpoint: Ημερήσια συναλλαγή / Journal / Apply / Rollback
+
+Η αναλυτική κατάσταση, τα επιβεβαιωμένα ευρήματα, οι safety κανόνες και το ακριβές επόμενο βήμα βρίσκονται στο:
+
+`Documentation/DIOMIL_DAILY_INPUT_TRANSACTION_HANDOFF_20261216.md`
+
+**Σημείο συνέχειας:** local HEAD `518725e4664865967ac78b5d76fde6f8c9081355` (τελευταία επιβεβαίωση χρήστη, όχι απόδειξη remote sync). Το `DailyInputJournalApplyEnabled()` παραμένει `False`. Υπάρχουν 407 untracked αρχεία που πρέπει να διατηρηθούν. Δεν έχει επιτευχθεί operational acceptance.
+
+**Επόμενη εργασία:** εντοπισμός definitions και όλων των callers των `RestoreReplacementTransaction`, `ApplyValidatedDailyInputPayload` και `RenderTherapistWorkloadStrip` σε όλο το repository, συμπεριλαμβανομένων embedded/exported VBA components. Κατόπιν call graph, ενιαίο transaction design και synthetic success/failure acceptance. Δεν επαναλαμβάνονται GREEN tests χωρίς αιτία.
