@@ -90,6 +90,10 @@ def run_disposable_native_journal_check(
         raise SyntheticNativeJournalError("Unused .xlsx output path required")
     if not path.parent.is_dir():
         raise SyntheticNativeJournalError("Output directory must already exist")
+    if type(pending_decision) is not bool or type(fictional_failure) is not bool:
+        raise SyntheticNativeJournalError("Diagnostic mode must be Boolean")
+    if pending_decision and fictional_failure:
+        raise SyntheticNativeJournalError("Failure and pending modes cannot overlap")
     factory = excel_factory or _fresh_excel
     writer, book = None, None
     phases = []
@@ -109,10 +113,6 @@ def run_disposable_native_journal_check(
         projected = advance_daily_input_operation(
             committed, Phase.PROJECTIONS_VERIFIED,
         )
-        if type(pending_decision) is not bool or type(fictional_failure) is not bool:
-            raise SyntheticNativeJournalError("Diagnostic mode must be Boolean")
-        if pending_decision and fictional_failure:
-            raise SyntheticNativeJournalError("Failure and pending modes cannot overlap")
         if fictional_failure:
             failed = advance_daily_input_operation(
                 committed, Phase.FAILED, failure_code="FICTIONAL_INJECTED_FAILURE",
