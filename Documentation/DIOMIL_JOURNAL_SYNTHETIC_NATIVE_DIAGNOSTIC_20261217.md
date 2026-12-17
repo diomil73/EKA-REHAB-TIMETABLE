@@ -87,3 +87,5 @@ if ($code -ne 0) { throw 'SAFETY STOP: Preserve fictional output for forensics' 
 ```
 
 Expected success marker: `SYNTHETIC_APPLIED_ARCHIVE_NATIVE=GREEN` with `PHASE_ATTESTATION=NOT_AUTHORIZED`, `PRODUCTION_APPLY_INVOKED=NO`, and `OPERATION_LEVEL_ROLLBACK=NOT_TESTED`. This is **another technical subgate**, not a claim that the operational `APPLIED_ARCHIVE_VERIFIED` phase has passed.
+
+> **OPERATOR NATIVE APPLIED ARCHIVE GREEN (17 Dec 2026):** The operator ran the isolated synthetic `.xlsx` diagnostic after fast-forward to `204e874b` and reported `SYNTHETIC_APPLIED_ARCHIVE_NATIVE=GREEN`, `ARCHIVE_DATES=1`, `ARCHIVE_ROWS=1`, `WORKBOOK_READONLY_VERIFICATION=GREEN`, `APPLIED_ARCHIVE_SYNTHETIC_NATIVE_EXIT_CODE=0`. The output is `Excel/previews/DIOMIL_SYNTHETIC_APPLIED_ARCHIVE_20261217_214842_720.xlsx` on the operator PC. `PRODUCTION_APPLY_INVOKED=NO`, `OPERATION_LEVEL_ROLLBACK=NOT_TESTED`, `PHASE_ATTESTATION=NOT_AUTHORIZED`. **This native subgate is now accepted; do not rerun without a material source change.** No real H10 workbook has been opened by this diagnostic.
