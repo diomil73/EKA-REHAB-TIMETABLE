@@ -23,6 +23,14 @@
 
 The archive is an export of 50 conversations, not a proof that every tentative design idea was approved. For an exact requirement or earlier decision, reread its full original conversation and check later amendments before changing behavior.
 
+## Operator-approved scope and role rules (historical requirements, not proof of implementation)
+
+The 22 Nov operator's six allowed deferrals, in their original order, were: (1) UI polish; (2) exact colour polish; (3) patient/therapist statistics; (4) patient-progress and gender-related reporting visible to management; (5) specialty-specific field-edit separation; (6) patient medical-record linkage through the intranet. **All remaining core operations are expected to function in the demo.** Later discussions added security and permission integration requirements: always reconcile later explicit decisions and the acceptance registry rather than treating this list as the final security gate.
+
+In the 2–3 Dec discussions: all users may print the views they are authorized to see; the commander/administrator can see patient progress and authorized management reports; the Superuser can see all sections, including patient and therapist statistics. Write permissions are narrower than view/print permissions. PIN change requires the old PIN, with Superuser PIN as the agreed authorized recovery override, not a bypass of role permission boundaries.
+
+In September, daily timetable requirements include per-patient/per-day treatment ownership, therapist absences, patient absences, replacements that do not erase delivered therapy facts, and student capacity/priority rules. In October, outpatient patients must retain their agreed blue background, rather than inheriting inpatient yellow; this is a requirement to verify, not permission to cosmetically edit current native master sheets without tests.
+
 ## Verified technical checkpoints and boundaries
 
 - `22f22ea184ba4c0781f95e5b407336a7ff5996ee`: operator reported 36/36 consolidated tests and push GREEN for four corrective changes; this is a source-test checkpoint.
