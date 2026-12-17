@@ -6,8 +6,13 @@ import pytest
 from tools import diagnose_daily_input_journal_revisions_native as harness
 
 
-@pytest.mark.parametrize("pending_decision", [False, True])
-def test_synthetic_journal_checks_each_durable_revision(monkeypatch, tmp_path, pending_decision):
+@pytest.mark.parametrize(
+    "pending_decision,fictional_failure",
+    [(False, False), (True, False), (False, True)],
+)
+def test_synthetic_journal_checks_each_durable_revision(
+    monkeypatch, tmp_path, pending_decision, fictional_failure,
+):
     saved = {"rows": (), "save_count": 0}
     apps = []
 
@@ -76,13 +81,16 @@ def test_synthetic_journal_checks_each_durable_revision(monkeypatch, tmp_path, p
     output = tmp_path / "synthetic.xlsx"
     result = harness.run_disposable_native_journal_check(
         output, excel_factory=factory, pending_decision=pending_decision,
+        fictional_failure=fictional_failure,
     )
-    expected_phases = (
-        "PREPARED", "INPUT_AND_LEDGER_COMMITTED", "PROJECTIONS_VERIFIED",
-    )
-    if pending_decision:
-        expected_phases += ("PENDING_OPERATOR_DECISION",)
-    expected_phases += ("REPLACEMENTS_RESOLVED",)
+    expected_phases = ("PREPARED", "INPUT_AND_LEDGER_COMMITTED")
+    if fictional_failure:
+        expected_phases += ("FAILED",)
+    else:
+        expected_phases += ("PROJECTIONS_VERIFIED",)
+        if pending_decision:
+            expected_phases += ("PENDING_OPERATOR_DECISION",)
+        expected_phases += ("REPLACEMENTS_RESOLVED",)
     assert result == expected_phases
     assert [count for _, count in seen] == list(range(1, len(expected_phases) + 1))
     assert len(apps) == len(expected_phases)
