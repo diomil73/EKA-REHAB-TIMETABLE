@@ -15,7 +15,7 @@ from rehab_excel.daily_input_day_switch import DailyInputDayDraft
 
 
 def _fixture(tmp_path):
-    draft = DailyInputDayDraft(date(2026, 12, 17), (), ())
+    draft = DailyInputDayDraft(date(2026, 12, 17), ((None,) * 6,), ((None,) * 5,))
     plan = AppliedArchiveUpdate((), (draft,))
     path = tmp_path / "fictional-archive.xlsm"
     book = Workbook()
