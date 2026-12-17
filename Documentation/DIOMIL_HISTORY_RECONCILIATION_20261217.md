@@ -68,6 +68,8 @@ In September, daily timetable requirements include per-patient/per-day treatment
 
 **CI follow-up (17 Dec 2026):** Exact code/test commit `d97ff8cb899be0477b5abc785ed4e00cfdf28a25` completed GitHub Actions run `50135941995` with **4/4 SUCCESS**: Windows and Ubuntu full Python regression, plus both synthetic safety jobs. This confirms the malformed-phase-evidence regression at that commit, **not** native Excel/operation acceptance. Later documentation-only commits do not change these Python test files.
 
+**Subsequent source checkpoints (17 Dec 2026):** `4fcea00928e7fb8f051983b9908f2d0f3832666f` completed CI run `50137604969`, **4/4 SUCCESS**, covering pre-save journal structural validation. `5033f1675c21f8e5c298011faa17522c3d7f5b42` completed CI run `50138056974`, **4/4 SUCCESS**, covering invalid candidate-operation rejection prior to mutation. Neither establishes native Journal lifecycle, operation-level rollback, or production Apply readiness.
+
 ## Next safe work
 
 Check newest exact-commit CI; continue contract-based source tests and independent-verifier orchestration design without running production Apply. Update this audit or the central guide only when materially new evidence exists. Ask for local PC tests only when software-side work reaches a truly native or private-data boundary.
