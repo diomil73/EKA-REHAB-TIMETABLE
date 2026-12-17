@@ -8,6 +8,7 @@ from rehab_excel.daily_input_journal_sheet import (
     ensure_daily_input_journal_sheet,
     read_native_journal_rows,
     append_native_operation_revision,
+    stage_native_operation_revision_with_prefix,
 )
 from rehab_excel.daily_input_operation import (
     DailyInputOperation, DailyInputOperationPhase, advance_daily_input_operation,
@@ -209,6 +210,47 @@ def _workbook_with_empty_journal():
         ws.Write(1, col, header)
     wb.sheets[JOURNAL_SHEET] = ws
     return wb, ws
+
+
+
+def test_prefix_guard_stages_only_exact_expected_history_without_saving():
+    wb, ws = _workbook_with_empty_journal()
+    prepared = _prepared_operation()
+    assert stage_native_operation_revision_with_prefix(
+        wb, prepared, expected_prior_rows=()
+    ) is True
+    prefix = read_native_journal_rows(ws)
+    committed = advance_daily_input_operation(
+        prepared, DailyInputOperationPhase.INPUT_AND_LEDGER_COMMITTED
+    )
+    assert stage_native_operation_revision_with_prefix(
+        wb, committed, expected_prior_rows=prefix
+    ) is True
+    final = read_native_journal_rows(ws)
+    assert len(final) == 2
+    assert stage_native_operation_revision_with_prefix(
+        wb, committed, expected_prior_rows=final
+    ) is False
+    assert read_native_journal_rows(ws) == final
+    assert ws.ProtectContents and ws.Visible == 2 and wb.saved == 0
+
+
+def test_prefix_guard_rejects_stale_or_invalid_expectation_without_mutation():
+    wb, ws = _workbook_with_empty_journal()
+    prepared = _prepared_operation()
+    assert append_native_operation_revision(wb, prepared)
+    prior = read_native_journal_rows(ws)
+    committed = advance_daily_input_operation(
+        prepared, DailyInputOperationPhase.INPUT_AND_LEDGER_COMMITTED
+    )
+    for stale in ((), (("forged", 0, "PREPARED", "not-a-hash", "bad"),)):
+        with pytest.raises(DailyInputJournalSheetError, match="prefix"):
+            stage_native_operation_revision_with_prefix(
+                wb, committed, expected_prior_rows=stale
+            )
+        assert read_native_journal_rows(ws) == prior
+        assert ws.ProtectContents and wb.saved == 0
+
 
 
 def test_native_journal_stages_revisions_without_save_and_exact_retry_is_inert():

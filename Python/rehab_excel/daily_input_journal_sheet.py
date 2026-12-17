@@ -102,6 +102,43 @@ def ensure_daily_input_journal_sheet(workbook, *, save_after_create: bool = True
     return ws
 
 
+
+def stage_native_operation_revision_with_prefix(
+    workbook, operation: DailyInputOperation, *, expected_prior_rows
+) -> bool:
+    """Stage a revision only against the caller's exact previously read prefix.
+
+    This is a source-side compare-before-stage guard for the later transaction
+    orchestrator. It does NOT Save, authorize a phase, attest a verifier,
+    independently reopen a workbook, or unlock production Apply. The caller
+    owns durable readback and operation-level recovery.
+    """
+    try:
+        frozen_prior = tuple(tuple(row) for row in expected_prior_rows)
+        decode_operation_journal(frozen_prior)
+    except (TypeError, ValueError, DailyInputJournalError) as exc:
+        raise DailyInputJournalSheetError("Invalid expected journal prefix") from None
+
+    try:
+        if bool(workbook.ReadOnly):
+            raise DailyInputJournalSheetError("Journal staging requires writable workbook")
+        ws = workbook.Worksheets(JOURNAL_SHEET)
+    except DailyInputJournalSheetError:
+        raise
+    except Exception:
+        raise DailyInputJournalSheetError("Existing journal sheet unavailable") from None
+
+    if (str(ws.Name) != JOURNAL_SHEET or int(ws.Visible) != 2
+            or not bool(ws.ProtectContents)):
+        raise DailyInputJournalSheetError("Existing journal must be protected and veryHidden")
+
+    actual_prior = read_native_journal_rows(ws)
+    if actual_prior != frozen_prior:
+        raise DailyInputJournalSheetError("Stale journal prefix: no revision staged")
+    # Existing adapter owns write, protection recovery and in-memory readback.
+    return append_native_operation_revision(workbook, operation)
+
+
 def append_native_operation_revision(workbook, operation: DailyInputOperation) -> bool:
     """Stage ONE validated revision in a pre-existing journal, without saving.
 
