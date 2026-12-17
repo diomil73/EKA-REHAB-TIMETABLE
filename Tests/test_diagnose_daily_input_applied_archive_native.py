@@ -5,7 +5,7 @@ from tools import diagnose_daily_input_applied_archive_native as diagnostic
 
 
 def test_applied_archive_probe_refuses_existing_file_before_excel(tmp_path):
-    path = tmp_path / "DIOMIL_SYNTHETIC_APPLIED_ARCHIVE_EXISTING.xlsm"
+    path = tmp_path / "DIOMIL_SYNTHETIC_APPLIED_ARCHIVE_EXISTING.xlsx"
     path.write_bytes(b"DO-NOT-CHANGE")
     with pytest.raises(diagnostic.SyntheticArchiveNativeError):
         diagnostic.run_synthetic_applied_archive(
@@ -16,9 +16,9 @@ def test_applied_archive_probe_refuses_existing_file_before_excel(tmp_path):
 
 def test_applied_archive_probe_refuses_wrong_name_or_extension(tmp_path):
     paths = (
-        tmp_path / "patient-source.xlsm",
+        tmp_path / "patient-source.xlsx",
         tmp_path / "DIOMIL_SYNTHETIC_APPLIED_ARCHIVE_BAD.xlsx",
-        tmp_path / "missing" / "DIOMIL_SYNTHETIC_APPLIED_ARCHIVE_BAD.xlsm",
+        tmp_path / "missing" / "DIOMIL_SYNTHETIC_APPLIED_ARCHIVE_BAD.xlsx",
     )
     for path in paths:
         with pytest.raises(diagnostic.SyntheticArchiveNativeError):
@@ -31,7 +31,7 @@ def test_applied_archive_probe_refuses_wrong_name_or_extension(tmp_path):
 def test_applied_archive_probe_retains_output_on_failed_independent_readback(
     tmp_path, monkeypatch,
 ):
-    path = tmp_path / "DIOMIL_SYNTHETIC_APPLIED_ARCHIVE_FAILED.xlsm"
+    path = tmp_path / "DIOMIL_SYNTHETIC_APPLIED_ARCHIVE_FAILED.xlsx"
     invoked = []
     def fail(source, *, expected_update, excel_factory):
         invoked.append((source, expected_update))
@@ -44,7 +44,7 @@ def test_applied_archive_probe_retains_output_on_failed_independent_readback(
 
 
 def test_applied_archive_cli_redacts_private_failure_detail(tmp_path, monkeypatch, capsys):
-    path = tmp_path / "DIOMIL_SYNTHETIC_APPLIED_ARCHIVE_PRIVATE.xlsm"
+    path = tmp_path / "DIOMIL_SYNTHETIC_APPLIED_ARCHIVE_PRIVATE.xlsx"
     monkeypatch.setattr(
         diagnostic, "run_synthetic_applied_archive",
         lambda path: (_ for _ in ()).throw(RuntimeError("PRIVATE_DETAIL")),
