@@ -20,6 +20,7 @@ from .daily_input_owned_replacement_stage_vba import (
 )
 from .daily_input_single_owner_contract import (
     SingleOwnerContractError, require_single_owner_sources,
+    inspect_single_owner_sources, inspect_operation_call_edges,
 )
 
 
@@ -42,14 +43,6 @@ def build_detached_owned_vba_candidate() -> DetachedOwnedVbaSourceCandidate:
     if (DAILY_INPUT_MODULE_CODE.count("End Function") < 1
             or GLOBAL_REPLACEMENT_MODULE_CODE.count("End Function") < 1):
         raise OwnedVbaCandidateError("Missing canonical active VBA source")
-    # Each source holds its VBA code between the first and closing triple quote.
-    # This candidate appends within the VBA code region rather than after it.
-    def insert_inside_code(literal, addition):
-        marker = "\n'''"
-        if literal.count(marker) != 1:
-            raise OwnedVbaCandidateError("VBA source closing marker ambiguous")
-        return literal.replace(marker, "\n\n" + addition.rstrip() + marker)
-
     # These are VBA CODE strings, not Python module source strings.
     # Append directly to the strings so they can be independently inspected.
     action = DAILY_INPUT_MODULE_CODE.rstrip() + "\n\n" + OWNED_PATCH_STAGE_VBA
@@ -62,6 +55,10 @@ def build_detached_owned_vba_candidate() -> DetachedOwnedVbaSourceCandidate:
                 "Private Function " + OWNED_REPLACEMENT_STAGE_PROCEDURE
             ) != 1):
         raise OwnedVbaCandidateError("Owned stages duplicated")
+    owners = inspect_single_owner_sources(action, replacement)
+    if not any(item.has_competing_owner for item in owners):
+        raise OwnedVbaCandidateError("Detached source lost its legacy unsafe-owner evidence")
+    inspect_operation_call_edges(action, replacement)
     try:
         # Legacy production writers remain deliberately unsafe: do not let an
         # accidental refactor make this detached source appear deployable.
