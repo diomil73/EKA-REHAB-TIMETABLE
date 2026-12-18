@@ -5,6 +5,11 @@ from pathlib import Path
 import pytest
 
 from rehab_excel.daily_input_full_rollback_audit import FullRollbackAudit
+from rehab_excel.daily_input_operation import (
+    DailyInputOperation, DailyInputOperationPhase as Phase,
+    advance_daily_input_operation,
+)
+from rehab_excel.daily_input_journal import append_operation_journal
 from rehab_excel.daily_input_rollback_candidate import RollbackCandidate
 from rehab_excel import daily_input_recovery_coordinator as recovery
 
@@ -21,8 +26,13 @@ def _files(tmp_path):
 def _enable_fake_backends(monkeypatch, snapshot, failed, candidate, digest):
     actions = []
     failed_hash = sha256(failed.read_bytes()).hexdigest()
-    rows = (("FICTIONAL", 0, "PREPARED", "a" * 64, "b" * 64),
-            ("FICTIONAL", 1, "FAILED", "c" * 64, "d" * 64))
+    prepared_op = DailyInputOperation("FICTIONAL", digest, "2026-12-18")
+    failed_op = advance_daily_input_operation(
+        prepared_op, Phase.FAILED, failure_code="FICTIONAL_FAILURE",
+    )
+    rows = append_operation_journal(
+        append_operation_journal((), prepared_op), failed_op,
+    )
     def journal(path):
         assert path in (snapshot, failed)
         actions.append("read_prepared" if path == snapshot else "read_failed")
@@ -81,6 +91,9 @@ def test_recovery_candidate_is_built_and_independently_reopened(tmp_path, monkey
     assert result.snapshot_sha256 == digest
     assert result.verified_nonjournal_parts == 11
     assert result.journal_revisions == 2
+    assert result.operation_id == "FICTIONAL"
+    assert result.service_date == "2026-12-18"
+    assert result.failed_revision == 1
     assert not hasattr(result, "rollback_verified")
     assert snapshot.read_bytes() == b"FICTIONAL_SNAPSHOT_BYTES"
     assert failed.read_bytes() == b"FICTIONAL_FAILED_BYTES"
