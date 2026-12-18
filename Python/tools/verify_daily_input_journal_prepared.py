@@ -53,6 +53,7 @@ def verify_native_excel_readonly(
     app = None
     workbook = None
     excel_version = None
+    cleanup_failed = False
     try:
         app = excel_factory()
         raw_version = getattr(app, "Version", None)
@@ -75,7 +76,6 @@ def verify_native_excel_readonly(
         actual_rows = read_native_journal_rows(worksheet)
         if actual_rows != expected_rows:
             raise PreparedJournalReadbackError("Native Excel journal rows differ after reopen")
-        return excel_version
     except PreparedJournalReadbackError:
         raise
     except Exception:
@@ -85,12 +85,15 @@ def verify_native_excel_readonly(
             try:
                 workbook.Close(SaveChanges=False)
             except Exception:
-                pass
+                cleanup_failed = True
         if app is not None:
             try:
                 app.Quit()
             except Exception:
-                pass
+                cleanup_failed = True
+    if cleanup_failed:
+        raise PreparedJournalReadbackError("Native Excel read-only cleanup failed")
+    return excel_version
 
 
 def verify_prepared_reopen(
