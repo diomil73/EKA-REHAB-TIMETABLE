@@ -75,3 +75,102 @@ def test_recovery_script_never_invokes_operational_vba():
     assert "FileFormat=52" in source
     assert "ROLLED_BACK_MARKER=FICTIONAL_ZIP_ONLY" in source
     assert 'verify_native_excel_readonly(terminal, terminal_rows' in source
+
+
+class _Cell:
+    def __init__(self, *, value=None, formula=None):
+        self.Value2 = value
+        self.Formula = formula
+
+
+class _Sheet:
+    def __init__(self, name, cells):
+        self.Name = name
+        self.cells = cells
+
+    def Cells(self, row, col):
+        return self.cells[(row, col)]
+
+
+class _Sheets:
+    def __init__(self, faulty):
+        self._list = [
+            _Sheet("FICTIONAL_BUSINESS", {
+                (1, 1): _Cell(value="FICTIONAL_ONLY"),
+                (2, 1): _Cell(formula="=1+1"),
+            }),
+        ]
+        if faulty:
+            self._list.append(_Sheet("FICTIONAL_INJECTED_FAULT", {
+                (1, 1): _Cell(value="INJECTED_NONJOURNAL_CHANGE"),
+            }))
+        self.Count = len(self._list)
+
+    def __call__(self, key):
+        if type(key) is int:
+            return self._list[key - 1]
+        for sheet in self._list:
+            if sheet.Name == key:
+                return sheet
+        raise KeyError(key)
+
+
+class _Book:
+    ReadOnly = True
+
+    def __init__(self, faulty):
+        self.Worksheets = _Sheets(faulty)
+        self.closed = False
+
+    def Close(self, SaveChanges):
+        assert SaveChanges is False
+        self.closed = True
+
+
+class _Excel:
+    def __init__(self, faulty):
+        self.book = _Book(faulty)
+        self.Workbooks = self
+        self.quit_called = False
+
+    def Open(self, filename, **kwargs):
+        assert kwargs["ReadOnly"] is True
+        assert kwargs["UpdateLinks"] == 0
+        assert self.AutomationSecurity == 3
+        assert self.EnableEvents is False
+        return self.book
+
+    def Quit(self):
+        self.quit_called = True
+
+
+@pytest.mark.parametrize("actual_fault,expected_fault", [
+    (False, False), (True, True), (False, True), (True, False),
+])
+def test_business_reopen_requires_exact_fictional_fault_state(
+    tmp_path, actual_fault, expected_fault,
+):
+    path = tmp_path / "synthetic-only.xlsm"
+    path.write_bytes(b"FICTIONAL_SOURCE_UNCHANGED")
+    app = _Excel(actual_fault)
+    if actual_fault != expected_fault:
+        with pytest.raises(tool.DisposableRecoveryError, match="fault status"):
+            tool._verify_fictional_business(
+                path, lambda: app, fault_expected=expected_fault,
+            )
+    else:
+        tool._verify_fictional_business(
+            path, lambda: app, fault_expected=expected_fault,
+        )
+    assert app.book.closed and app.quit_called
+    assert path.read_bytes() == b"FICTIONAL_SOURCE_UNCHANGED"
+
+
+def test_business_reopen_rejects_formula_mutation(tmp_path):
+    path = tmp_path / "synthetic-only.xlsm"
+    path.write_bytes(b"FICTIONAL")
+    app = _Excel(False)
+    app.book.Worksheets("FICTIONAL_BUSINESS").cells[(2, 1)].Formula = "=1+2"
+    with pytest.raises(tool.DisposableRecoveryError, match="formula"):
+        tool._verify_fictional_business(path, lambda: app, fault_expected=False)
+    assert app.book.closed and app.quit_called
