@@ -74,6 +74,8 @@ def test_recovery_script_never_invokes_operational_vba():
     assert "require_vba=False" in source
     assert "FileFormat=52" in source
     assert "ROLLED_BACK_MARKER=FICTIONAL_ZIP_ONLY" in source
+    assert "prepare_verified_recovery_candidate(" in source
+    assert "build_rollback_candidate(" not in source
     assert 'verify_native_excel_readonly(terminal, terminal_rows' in source
 
 
