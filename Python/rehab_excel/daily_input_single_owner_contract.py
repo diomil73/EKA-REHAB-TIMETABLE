@@ -115,3 +115,73 @@ def require_single_owner_sources(
             "Nested durable save, backup or recovery owner remains in VBA"
         )
     return inspected
+
+
+@dataclass(frozen=True)
+class OperationCallEdge:
+    caller_module: str
+    caller_procedure: str
+    callee_procedure: str
+    call_lines: tuple[int, ...]
+
+
+# This reflects the direct production path, not hypothetical detached workers.
+# Presence of a procedure name in a comment or string is never call evidence.
+EXPECTED_OPERATION_EDGES = (
+    ("modDailyInputAction", "ApplyDailyInputPreview", "ApplyValidatedDailyInputPayload"),
+    ("modDailyInputAction", "ApplyDailyInputPreview", "ResolveDailyReplacementsInPlace"),
+    ("modGlobalReplacementAction", "ResolveDailyReplacementsInPlace", "PersistReplacementPayload"),
+    ("modGlobalReplacementAction", "PersistReplacementPayload", "ApplyValidatedDailyInputPayload"),
+)
+
+
+def _without_vba_comments_and_strings(line: str) -> str:
+    """Strip VBA strings/comments while retaining source token boundaries."""
+    result = []
+    position = 0
+    while position < len(line):
+        char = line[position]
+        if char == "'":
+            break
+        if char == '"':
+            position += 1
+            while position < len(line):
+                if line[position] == '"':
+                    if position + 1 < len(line) and line[position + 1] == '"':
+                        position += 2
+                        continue
+                    position += 1
+                    break
+                position += 1
+            result.append(" ")
+            continue
+        result.append(char)
+        position += 1
+    return "".join(result)
+
+
+def inspect_operation_call_edges(
+    action_source: str, replacement_source: str,
+) -> tuple[OperationCallEdge, ...]:
+    """Fail closed if any expected real outer -> inner call edge disappears."""
+    modules = {
+        "modDailyInputAction": action_source,
+        "modGlobalReplacementAction": replacement_source,
+    }
+    edges = []
+    for module, caller, callee in EXPECTED_OPERATION_EDGES:
+        lines = _procedure_lines(modules[module], caller)
+        found = tuple(
+            number for number, line in lines[1:]
+            if re.search(
+                rf"(?<![A-Za-z0-9_]){re.escape(callee)}\s*\(",
+                _without_vba_comments_and_strings(line),
+                re.IGNORECASE,
+            )
+        )
+        if not found:
+            raise SingleOwnerContractError(
+                "Expected outer-to-inner VBA operation edge missing"
+            )
+        edges.append(OperationCallEdge(module, caller, callee, found))
+    return tuple(edges)
