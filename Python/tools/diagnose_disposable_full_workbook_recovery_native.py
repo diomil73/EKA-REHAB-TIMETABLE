@@ -32,7 +32,10 @@ from rehab_excel.daily_input_operation import (  # noqa: E402
     advance_daily_input_operation,
 )
 from rehab_excel.daily_input_rollback_candidate import (  # noqa: E402
-    _journal_xml_for_history, build_rollback_candidate,
+    _journal_xml_for_history,
+)
+from rehab_excel.daily_input_recovery_coordinator import (  # noqa: E402
+    prepare_verified_recovery_candidate,
 )
 from tools.verify_daily_input_journal_prepared import (  # noqa: E402
     verify_native_excel_readonly,
@@ -232,15 +235,17 @@ def run_fictional_full_recovery(output_dir: str | Path, *, excel_factory=None):
     if (source_parts.keys() == failed_parts.keys()
             and all(source_parts[k] == failed_parts[k] for k in source_parts)):
         raise DisposableRecoveryError("Fictional workbook mutation was not durable")
-    result = build_rollback_candidate(
+    # The same reusable parent-owned candidate/readback boundary used by the
+    # future H10 coordinator is exercised here on isolated fictional bytes.
+    result = prepare_verified_recovery_candidate(
         snapshot, failed_path, candidate,
-        expected_snapshot_sha256=snapshot_sha, require_vba=False,
+        expected_snapshot_sha256=snapshot_sha,
+        excel_factory=factory, require_vba=False,
     )
     before_terminal = audit_restored_business_state_before_rollback(
         snapshot, candidate, expected_snapshot_sha256=snapshot_sha,
         require_vba=False,
     )
-    verify_native_excel_readonly(candidate, failed_rows, excel_factory=factory)
     _verify_fictional_business(candidate, factory, fault_expected=False)
     rolled = advance_daily_input_operation(
         failed_op, Phase.ROLLED_BACK, rollback_verified=True,
