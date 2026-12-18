@@ -159,6 +159,7 @@ def test_recovery_rejects_missing_excel_version_as_unverified(tmp_path, monkeypa
     with pytest.raises(recovery.RecoveryCoordinatorError, match="differs"):
         recovery.prepare_verified_recovery_candidate(
             snapshot, failed, candidate, expected_snapshot_sha256=digest,
+            excel_factory="FICTIONAL_NATIVE",
         )
     assert candidate.exists()
 
