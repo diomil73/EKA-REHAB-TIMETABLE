@@ -19,9 +19,9 @@ OWNED_PATCH_STAGE_VBA = r'''Private Function StageDailyInputPayloadOwned(ByVal p
     If Not DailyInputJournalApplyEnabled() Then Exit Function
     If ThisWorkbook.ReadOnly Then Exit Function
 
-    On Error GoTo StageError
     previousEvents = Application.EnableEvents
     previousScreenUpdating = Application.ScreenUpdating
+    On Error GoTo StageError
 
     rawText = ReadUtf8Text(payloadPath)
     lines = Split(Replace(rawText, vbCr, ""), vbLf)
