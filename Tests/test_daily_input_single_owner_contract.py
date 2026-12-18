@@ -61,6 +61,8 @@ End Function
 
 @pytest.mark.parametrize("snippet", [
     "ThisWorkbook.Save",
+    "ActiveWorkbook.Save",
+    "book.Save",
     "ThisWorkbook.SaveCopyAs rollbackPath",
     "RestoreReplacementTransaction rollbackPath",
     "Resume RecoveryAttempt",
