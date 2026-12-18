@@ -24,9 +24,9 @@ def _enable_fake_backends(monkeypatch, snapshot, failed, candidate, digest):
     rows = (("FICTIONAL", 0, "PREPARED", "a" * 64, "b" * 64),
             ("FICTIONAL", 1, "FAILED", "c" * 64, "d" * 64))
     def journal(path):
-        assert path == failed
-        actions.append("read_failed")
-        return rows
+        assert path in (snapshot, failed)
+        actions.append("read_prepared" if path == snapshot else "read_failed")
+        return rows[:1] if path == snapshot else rows
     def build(source, broken, output, *, expected_snapshot_sha256):
         assert (source, broken, output) == (snapshot, failed, candidate)
         assert expected_snapshot_sha256 == digest
@@ -51,9 +51,13 @@ def _enable_fake_backends(monkeypatch, snapshot, failed, candidate, digest):
             restored_journal_revisions=len(rows),
         )
     def native(path, expected_rows, *, excel_factory):
-        assert path == candidate and expected_rows == rows
         assert excel_factory == "FICTIONAL_NATIVE"
-        actions.append("independent_native_reopen")
+        assert path in (snapshot, failed, candidate)
+        assert expected_rows == (rows[:1] if path == snapshot else rows)
+        label = "prepared" if path == snapshot else (
+            "failed" if path == failed else "candidate"
+        )
+        actions.append(f"independent_{label}_native_reopen")
         return "16.0"
     monkeypatch.setattr(recovery, "_read_journal", journal)
     monkeypatch.setattr(recovery, "build_rollback_candidate", build)
@@ -70,8 +74,9 @@ def test_recovery_candidate_is_built_and_independently_reopened(tmp_path, monkey
         excel_factory="FICTIONAL_NATIVE",
     )
     assert actions == [
-        "read_failed", "build_candidate", "audit_candidate",
-        "independent_native_reopen",
+        "read_prepared", "read_failed",
+        "independent_prepared_native_reopen", "independent_failed_native_reopen",
+        "build_candidate", "audit_candidate", "independent_candidate_native_reopen",
     ]
     assert result.snapshot_sha256 == digest
     assert result.verified_nonjournal_parts == 11
@@ -120,8 +125,13 @@ def test_recovery_preserves_candidate_and_refuses_rollback_claim_if_native_fails
 ):
     snapshot, failed, candidate, digest = _files(tmp_path)
     actions = _enable_fake_backends(monkeypatch, snapshot, failed, candidate, digest)
-    def failed_native(*a, **k):
-        actions.append("independent_native_reopen")
+    original_native = recovery.verify_native_excel_readonly
+    def failed_native(path, expected_rows, *, excel_factory):
+        if path != candidate:
+            return original_native(
+                path, expected_rows, excel_factory=excel_factory,
+            )
+        actions.append("independent_candidate_native_reopen")
         raise RuntimeError("PRIVATE PATIENT IDENTIFIER")
     monkeypatch.setattr(recovery, "verify_native_excel_readonly", failed_native)
     with pytest.raises(recovery.RecoveryCoordinatorError) as caught:
@@ -131,14 +141,20 @@ def test_recovery_preserves_candidate_and_refuses_rollback_claim_if_native_fails
         )
     assert "PRIVATE PATIENT IDENTIFIER" not in str(caught.value)
     assert candidate.read_bytes() == b"FICTIONAL_RESTORED_CANDIDATE"
-    assert actions[-1] == "independent_native_reopen"
+    assert actions[-1] == "independent_candidate_native_reopen"
 
 
 def test_recovery_rejects_missing_excel_version_as_unverified(tmp_path, monkeypatch):
     snapshot, failed, candidate, digest = _files(tmp_path)
     _enable_fake_backends(monkeypatch, snapshot, failed, candidate, digest)
+    original_native = recovery.verify_native_excel_readonly
     monkeypatch.setattr(
-        recovery, "verify_native_excel_readonly", lambda *a, **k: None,
+        recovery, "verify_native_excel_readonly",
+        lambda path, rows, *, excel_factory: (
+            None if path == candidate else original_native(
+                path, rows, excel_factory=excel_factory,
+            )
+        ),
     )
     with pytest.raises(recovery.RecoveryCoordinatorError, match="differs"):
         recovery.prepare_verified_recovery_candidate(
@@ -214,6 +230,7 @@ def test_macrofree_recovery_passes_explicit_mode_only_for_fictional_files(
     )
     assert result.verified_nonjournal_parts == 11
     assert actions == [
-        "read_failed", "build_candidate", "audit_candidate",
-        "independent_native_reopen",
+        "read_prepared", "read_failed",
+        "independent_prepared_native_reopen", "independent_failed_native_reopen",
+        "build_candidate", "audit_candidate", "independent_candidate_native_reopen",
     ]
