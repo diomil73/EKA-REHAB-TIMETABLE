@@ -165,3 +165,36 @@ def test_production_edge_disappearance_is_detected():
     assert changed != GLOBAL_REPLACEMENT_MODULE_CODE
     with pytest.raises(SingleOwnerContractError, match="edge missing"):
         inspect_operation_call_edges(DAILY_INPUT_MODULE_CODE, changed)
+
+
+def test_vba_string_literal_with_apostrophe_cannot_hide_active_save():
+    action = """
+Public Function ApplyValidatedDailyInputPayload() As Boolean
+    MsgBox "Today's log": ThisWorkbook.Save
+End Function
+"""
+    replacement = """
+Private Function PersistReplacementPayload() As Boolean
+End Function
+Public Function ResolveDailyReplacementsInPlace() As Boolean
+End Function
+"""
+    owners = inspect_single_owner_sources(action, replacement)
+    assert owners[0].durable_save_lines
+
+
+def test_vba_string_literal_containing_save_does_not_count_as_mutation():
+    action = """
+Public Function ApplyValidatedDailyInputPayload() As Boolean
+    MsgBox "ThisWorkbook.Save"
+End Function
+"""
+    replacement = """
+Private Function PersistReplacementPayload() As Boolean
+    MsgBox "SaveCopyAs ' for diagnostics"
+End Function
+Public Function ResolveDailyReplacementsInPlace() As Boolean
+End Function
+"""
+    owners = inspect_single_owner_sources(action, replacement)
+    assert all(not owner.has_competing_owner for owner in owners)
