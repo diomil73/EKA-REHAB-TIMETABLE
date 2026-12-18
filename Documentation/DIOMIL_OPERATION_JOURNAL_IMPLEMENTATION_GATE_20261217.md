@@ -105,3 +105,33 @@ This is a technical implementation contract, **not** an acceptance certificate. 
 - `Python/tools/diagnose_disposable_full_workbook_recovery_native.py` now builds a **brand-new synthetic .xlsm** in an unused directory, with a fictional business formula and a protected/veryHidden journal. It saves PREPARED and its full workbook snapshot, then injects a separate fictional sheet and appends FAILED to another copy. It constructs a **distinct recovery candidate** from the PREPARED snapshot while preserving the complete FAILED journal history, checks all nonjournal ZIP/OOXML package members for exact equality, and reopens its journal independently through native Excel with macros disabled. A final separate ZIP-only fictional ROLLED_BACK marker is tested for exact package restoration and independent native readback.
 - It **never** invokes actual Apply/Restore VBA, never accesses H10, and does not implement transaction promotion or an authenticated external trust root. The final marker is `FICTIONAL_ZIP_ONLY`, not operational authorization. The current issue is actual VBA transaction ownership and trustworthy final readbacks, not the fictional archive structure.
 - The tool refuses existing output directories and unsafe names; synthetic artifacts remain in the new directory on any failure. First obtain **4/4 exact commit CI**, then run only on the operator Windows PC. No rerun of already-green Journal/Applied Archive subgates is needed.
+
+## Disposable full-workbook recovery Windows operator command (only after exact code/test CI GREEN)
+
+`Python/tools/diagnose_disposable_full_workbook_recovery_native.py` creates an entirely new fictional macro-free .xlsm and retained artifacts under a new `Excel/previews/DIOMIL_SYNTHETIC_ROLLBACK_*` folder. This is a rollback-candidate *engineering* check only. It does NOT run the actual VBA Restore, does not verify a trusted attestation, and MUST NOT be construed as operational acceptance. It checks full nonjournal ZIP/OOXML package identity, independent native Journal readback, fictional mutation persistence/removal, and preservation of the original formula. Do not supply H10 or any existing workbook path.
+
+```powershell
+$repo = Join-Path $HOME 'Documents\GitHub\EKA-REHAB-TIMETABLE'
+$branch = 'work/afternoon-medical-scope-20261115'
+if (!(Test-Path -LiteralPath $repo -PathType Container)) { throw 'SAFETY STOP: Repo missing' }
+if ((git -C $repo branch --show-current) -ne $branch) { throw 'SAFETY STOP: Wrong branch' }
+if (git -C $repo diff --name-only) { throw 'SAFETY STOP: Tracked edits present' }
+if (git -C $repo diff --cached --name-only) { throw 'SAFETY STOP: Staged edits present' }
+git -C $repo fetch origin $branch
+if ($LASTEXITCODE -ne 0) { throw 'SAFETY STOP: Fetch failed' }
+git -C $repo merge --ff-only "origin/$branch"
+if ($LASTEXITCODE -ne 0) { throw 'SAFETY STOP: Fast-forward failed' }
+$tool = Join-Path $repo 'Python\tools\diagnose_disposable_full_workbook_recovery_native.py'
+$preview = Join-Path $repo 'Excel\previews'
+if (!(Test-Path -LiteralPath $tool -PathType Leaf)) { throw 'SAFETY STOP: Diagnostic absent' }
+if (!(Test-Path -LiteralPath $preview -PathType Container)) { throw 'SAFETY STOP: Preview folder absent' }
+$output = Join-Path $preview ('DIOMIL_SYNTHETIC_ROLLBACK_' + (Get-Date -Format 'yyyyMMdd_HHmmss_fff'))
+if (Test-Path -LiteralPath $output) { throw 'SAFETY STOP: Directory already exists' }
+python $tool --output-dir $output
+$exit = $LASTEXITCODE
+"SYNTHETIC_FULL_ROLLBACK_NATIVE_EXIT_CODE=$exit"
+"SYNTHETIC_OUTPUT_DIR=$output"
+if ($exit -ne 0) { throw 'SAFETY STOP: Preserve ALL fictional artifacts for diagnosis' }
+```
+
+Expected output: `SYNTHETIC_FULL_WORKBOOK_RECOVERY_NATIVE=GREEN`, `FAILED_AND_TERMINAL_NATIVE_READBACK=GREEN`, `ROLLED_BACK_MARKER=FICTIONAL_ZIP_ONLY`, `OPERATION_LEVEL_VBA_ROLLBACK=NOT_TESTED` and exit 0. If any failure occurs, preserve the entire new folder. **Do not rerun previous NORMAL, PENDING, FAILED or Applied Archive tests.**
