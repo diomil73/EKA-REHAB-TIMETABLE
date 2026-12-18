@@ -38,6 +38,7 @@ class InnerWriterOwnership:
 WRITERS = (
     ("modDailyInputAction", "ApplyValidatedDailyInputPayload"),
     ("modGlobalReplacementAction", "PersistReplacementPayload"),
+    ("modGlobalReplacementAction", "ResolveDailyReplacementsInPlace"),
 )
 
 
@@ -84,7 +85,7 @@ def inspect_single_owner_sources(
                 continue
             # Treat source tokens conservatively. Fail closed even if a future
             # syntax change produces an unfamiliar ownership mechanism.
-            if re.search(r"\bThisWorkbook\.Save\b(?!CopyAs)", clean, re.I):
+            if re.search(r"\b(?:ThisWorkbook|ActiveWorkbook)\.Save\b(?!CopyAs)", clean, re.I):
                 saves.append(number)
             if re.search(r"\b(?:SaveCopyAs|SaveAs)\b", clean, re.I):
                 backups.append(number)
