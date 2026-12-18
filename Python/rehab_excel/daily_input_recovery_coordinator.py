@@ -87,9 +87,29 @@ def prepare_verified_recovery_candidate(
         before_failed = file_sha256(failed)
         if before_snapshot != expected_snapshot_sha256:
             raise RecoveryCoordinatorError("Snapshot changed since receipt")
+        prepared_rows = _read_journal(snapshot)
         failed_rows = _read_journal(failed)
+        if not prepared_rows or prepared_rows[-1][2] != DailyInputOperationPhase.PREPARED.value:
+            raise RecoveryCoordinatorError("Durable PREPARED snapshot evidence required")
         if not failed_rows or failed_rows[-1][2] != DailyInputOperationPhase.FAILED.value:
             raise RecoveryCoordinatorError("Durable FAILED journal evidence required")
+        if failed_rows[:len(prepared_rows)] != prepared_rows:
+            raise RecoveryCoordinatorError("FAILED history lost PREPARED source prefix")
+        # Verify BOTH source boundaries with fresh macro-disabled native Excel,
+        # not just the reconstructed candidate. No source may change on reopen.
+        prepared_native_version = verify_native_excel_readonly(
+            snapshot, prepared_rows, excel_factory=excel_factory,
+        )
+        failed_native_version = verify_native_excel_readonly(
+            failed, failed_rows, excel_factory=excel_factory,
+        )
+        if (type(prepared_native_version) is not str
+                or not prepared_native_version.strip()
+                or type(failed_native_version) is not str
+                or not failed_native_version.strip()
+                or file_sha256(snapshot) != before_snapshot
+                or file_sha256(failed) != before_failed):
+            raise RecoveryCoordinatorError("Independent source native readback differed")
         # No writes to snapshot or failed; builder exclusively creates candidate
         # and requires a durable PREPARED prefix and exact nonjournal package.
         # The macro-free mode is *only* for new filename-guarded fixtures.
@@ -115,6 +135,8 @@ def prepare_verified_recovery_candidate(
                 or verified.snapshot_sha256 != before_snapshot
                 or verified.restored_sha256 != built.candidate_sha256
                 or verified.restored_journal_revisions != len(failed_rows)
+                or native_version != prepared_native_version
+                or native_version != failed_native_version
                 or file_sha256(candidate) != built.candidate_sha256
                 or file_sha256(snapshot) != before_snapshot
                 or file_sha256(failed) != before_failed):
