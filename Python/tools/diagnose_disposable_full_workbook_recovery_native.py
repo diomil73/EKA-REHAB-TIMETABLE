@@ -37,6 +37,9 @@ from rehab_excel.daily_input_rollback_candidate import (  # noqa: E402
 from rehab_excel.daily_input_recovery_coordinator import (  # noqa: E402
     prepare_verified_recovery_candidate,
 )
+from rehab_excel.daily_input_fictional_native_terminal import (  # noqa: E402
+    append_fictional_terminal_in_excel,
+)
 from tools.verify_daily_input_journal_prepared import (  # noqa: E402
     verify_native_excel_readonly,
 )
@@ -160,8 +163,12 @@ def _terminal_fixture(candidate, terminal, rolled):
     return next_rows
 
 
-def run_fictional_full_recovery(output_dir: str | Path, *, excel_factory=None):
+def run_fictional_full_recovery(
+    output_dir: str | Path, *, excel_factory=None, native_terminal=False,
+):
     """Create, mutate, independently reconstruct and verify a NEW workbook."""
+    if type(native_terminal) is not bool:
+        raise DisposableRecoveryError("Native terminal mode must be Boolean")
     folder = Path(output_dir).resolve()
     if (folder.exists() or not folder.parent.is_dir()
             or not folder.name.startswith("DIOMIL_SYNTHETIC_ROLLBACK_")):
@@ -173,6 +180,7 @@ def run_fictional_full_recovery(output_dir: str | Path, *, excel_factory=None):
     failed_path = folder / "fictional-failed.xlsm"
     candidate = folder / "fictional-recovery-candidate.xlsm"
     terminal = folder / "fictional-rollback-terminal-zip-only.xlsm"
+    excel_terminal = folder / "fictional-rollback-terminal-native.xlsm"
 
     app = book = None
     try:
@@ -261,15 +269,29 @@ def run_fictional_full_recovery(output_dir: str | Path, *, excel_factory=None):
             or file_sha256(candidate) != result.candidate_sha256
             or before_terminal.checked_nonjournal_parts != final.checked_nonjournal_parts):
         raise DisposableRecoveryError("Snapshot, candidate or package readback changed")
+    if native_terminal:
+        native_result = append_fictional_terminal_in_excel(
+            snapshot, candidate, excel_terminal,
+            expected_snapshot_sha256=snapshot_sha,
+            excel_factory=factory,
+        )
+        if native_result.nonjournal_members_matched != final.checked_nonjournal_parts:
+            raise DisposableRecoveryError(
+                "Native Excel terminal package differs from strict ZIP rollback"
+            )
     return final.checked_nonjournal_parts
 
 
 def main(argv=None):
     parser = argparse.ArgumentParser(description="Fictional workbook recovery only")
     parser.add_argument("--output-dir", type=Path, required=True)
+    parser.add_argument("--native-terminal", action="store_true",
+                        help="Also test new fictional terminal through an actual Excel Save")
     args = parser.parse_args(argv)
     try:
-        checked = run_fictional_full_recovery(args.output_dir)
+        checked = run_fictional_full_recovery(
+            args.output_dir, native_terminal=args.native_terminal,
+        )
     except Exception:
         print("SAFETY STOP: FICTIONAL FULL WORKBOOK RECOVERY FAILED")
         print("PRESERVE_CREATED_OUTPUT=YES")
@@ -279,6 +301,9 @@ def main(argv=None):
     print("NONJOURNAL_PACKAGE_MEMBERS_MATCHED=" + str(checked))
     print("FAILED_AND_TERMINAL_NATIVE_READBACK=GREEN")
     print("ROLLED_BACK_MARKER=FICTIONAL_ZIP_ONLY")
+    if args.native_terminal:
+        print("FICTIONAL_NATIVE_TERMINAL_SAVE_REOPEN=GREEN")
+        print("ROLLED_BACK_MARKER_NATIVE=FICTIONAL_ONLY")
     print("OPERATION_LEVEL_VBA_ROLLBACK=NOT_TESTED")
     print("PRODUCTION_APPLY_INVOKED=NO")
     return 0
