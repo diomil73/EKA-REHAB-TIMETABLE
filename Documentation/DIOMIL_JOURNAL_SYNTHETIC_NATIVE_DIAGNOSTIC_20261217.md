@@ -121,3 +121,5 @@ if ($code -ne 0) { throw 'SAFETY STOP: Preserve fictional output for forensics' 
 ```
 
 This branch is another journal persistence subtest, **not** an operation rollback test. Keep its saved bytes if a failure occurs.
+
+> **18 Dec 2026 operator confirmation, fictional FAILED native branch: GREEN.** Reported `SYNTHETIC_JOURNAL_REVISIONS_READBACK=PREPARED,INPUT_AND_LEDGER_COMMITTED,FAILED`, `SYNTHETIC_JOURNAL_NATIVE_PERSISTENCE=GREEN`, `JOURNAL_FAILED_NATIVE_EXIT_CODE=0`, `PRODUCTION_APPLY_INVOKED=NO`, `OPERATION_LEVEL_ROLLBACK=NOT_TESTED`, `REAL_BUSINESS_PHASE_EVIDENCE=NOT_TESTED`. Retained operator-local output: `Excel/previews/DIOMIL_SYNTHETIC_JOURNAL_FAILED_20261218_205445_083.xlsx`. This closes the **fictional FAILED persistence/readback subgate only**. It does not assert verified recovery or authorize `ROLLED_BACK`. **NORMAL/PENDING/FAILED Journal and Applied Archive synthetic native readback are all GREEN. Do not request these again without a material source change.**
