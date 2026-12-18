@@ -232,3 +232,17 @@ def test_native_excel_terminal_save_rejected_if_nonjournal_package_changes(
     assert terminal.is_file()
     assert snapshot.read_bytes() == b"SNAPSHOT_FICTIONAL"
     assert candidate.read_bytes() == b"RECOVERED_FICTIONAL"
+
+
+def test_fictional_terminal_never_calls_live_vba_or_promotes_candidate():
+    from pathlib import Path
+    source = Path(native.__file__).read_text(encoding="utf-8")
+    assert "Application.Run" not in source
+    assert "ApplyDailyInputPreview" not in source
+    assert "DailyInputJournalApplyEnabled" not in source
+    assert "os.replace(" not in source
+    assert ".replace(" not in source
+    assert "terminal.open(\"xb\")" in source
+    assert "workbook.Save()" in source
+    assert "verify_native_excel_readonly(" in source
+    assert "audit_full_workbook_rollback(" in source
