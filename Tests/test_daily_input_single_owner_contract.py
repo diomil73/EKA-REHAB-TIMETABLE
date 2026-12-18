@@ -20,10 +20,11 @@ def test_current_legacy_inner_writers_are_not_safely_single_owned():
     assert [(writer.module, writer.procedure) for writer in writers] == [
         ("modDailyInputAction", "ApplyValidatedDailyInputPayload"),
         ("modGlobalReplacementAction", "PersistReplacementPayload"),
+        ("modGlobalReplacementAction", "ResolveDailyReplacementsInPlace"),
     ]
     assert all(writer.durable_save_lines for writer in writers)
-    assert all(writer.backup_lines for writer in writers)
-    assert all(writer.recovery_lines for writer in writers)
+    assert all(writer.backup_lines for writer in writers[:2])
+    assert all(writer.recovery_lines for writer in writers[:2])
     with pytest.raises(SingleOwnerContractError, match="Nested durable"):
         require_single_owner_sources(
             DAILY_INPUT_MODULE_CODE, GLOBAL_REPLACEMENT_MODULE_CODE,
@@ -42,9 +43,12 @@ End Function
 Private Function PersistReplacementPayload(ByVal payloadPath As String) As Boolean
     PersistReplacementPayload = True
 End Function
+Public Function ResolveDailyReplacementsInPlace() As Boolean
+    ResolveDailyReplacementsInPlace = True
+End Function
 """
     writers = require_single_owner_sources(action, replacement)
-    assert len(writers) == 2
+    assert len(writers) == 3
     assert all(not writer.has_competing_owner for writer in writers)
 
 
@@ -64,6 +68,8 @@ End Function
 Private Function PersistReplacementPayload() As Boolean
     {snippet}
 End Function
+Public Function ResolveDailyReplacementsInPlace() As Boolean
+End Function
 """
     with pytest.raises(SingleOwnerContractError):
         require_single_owner_sources(action, replacement)
@@ -71,7 +77,7 @@ End Function
 
 def test_missing_or_duplicate_writer_fails_closed():
     action = "Public Function ApplyValidatedDailyInputPayload()\nEnd Function"
-    replacement = "Private Function PersistReplacementPayload()\nEnd Function"
+    replacement = "Private Function PersistReplacementPayload()\nEnd Function\nPublic Function ResolveDailyReplacementsInPlace()\nEnd Function"
     with pytest.raises(SingleOwnerContractError):
         inspect_single_owner_sources(action, "")
     with pytest.raises(SingleOwnerContractError):
@@ -88,8 +94,21 @@ End Function
 Private Function PersistReplacementPayload() As Boolean
     ' RestoreReplacementTransaction
 End Function
+Public Function ResolveDailyReplacementsInPlace() As Boolean
+End Function
 """
     assert not any(
         item.has_competing_owner
         for item in inspect_single_owner_sources(action, replacement)
     )
+
+
+def test_replacement_entrypoint_is_also_competing_save_owner():
+    action = "Public Function ApplyValidatedDailyInputPayload()\nEnd Function"
+    replacement = (
+        "Private Function PersistReplacementPayload()\nEnd Function\n"
+        "Public Function ResolveDailyReplacementsInPlace()\n"
+        "    ThisWorkbook.Save\nEnd Function"
+    )
+    with pytest.raises(SingleOwnerContractError):
+        require_single_owner_sources(action, replacement)
