@@ -103,6 +103,40 @@ def _close(app, book):
         raise DisposableRecoveryError("Native writable Excel cleanup failed")
 
 
+def _verify_fictional_business(path, factory, *, fault_expected):
+    """Independent, macro-disabled native readback of the injected fault."""
+    before_hash = file_sha256(path)
+    app = factory()
+    book = None
+    try:
+        _configure(app)
+        book = app.Workbooks.Open(
+            str(path), UpdateLinks=0, ReadOnly=True,
+            AddToMru=False, IgnoreReadOnlyRecommended=True,
+        )
+        if not bool(book.ReadOnly):
+            raise DisposableRecoveryError("Fictional business verifier was writable")
+        business = book.Worksheets("FICTIONAL_BUSINESS")
+        if (business.Cells(1, 1).Value2 != "FICTIONAL_ONLY"
+                or business.Cells(2, 1).Formula != "=1+1"):
+            raise DisposableRecoveryError("Fictional business formula or value changed")
+        sheet_names = tuple(
+            str(book.Worksheets(index).Name)
+            for index in range(1, int(book.Worksheets.Count) + 1)
+        )
+        found = "FICTIONAL_INJECTED_FAULT" in sheet_names
+        if found != fault_expected:
+            raise DisposableRecoveryError("Fictional injected fault status differs")
+        if fault_expected:
+            fault = book.Worksheets("FICTIONAL_INJECTED_FAULT")
+            if fault.Cells(1, 1).Value2 != "INJECTED_NONJOURNAL_CHANGE":
+                raise DisposableRecoveryError("Fictional fault payload differs")
+    finally:
+        _close(app, book)
+    if file_sha256(path) != before_hash:
+        raise DisposableRecoveryError("Fictional workbook changed during readback")
+
+
 def _terminal_fixture(candidate, terminal, rolled):
     """ZIP-only fictional end marker after the independent FAILED readback."""
     rows = _read_journal(candidate)
@@ -168,6 +202,7 @@ def run_fictional_full_recovery(output_dir: str | Path, *, excel_factory=None):
     _copy_exclusive(snapshot, failed_path)
     snapshot_sha = file_sha256(snapshot)
     verify_native_excel_readonly(snapshot, prepared_rows, excel_factory=factory)
+    _verify_fictional_business(snapshot, factory, fault_expected=False)
 
     try:
         app, book = _open_mutable(failed_path, factory)
@@ -191,6 +226,12 @@ def run_fictional_full_recovery(output_dir: str | Path, *, excel_factory=None):
     app = book = None
 
     verify_native_excel_readonly(failed_path, failed_rows, excel_factory=factory)
+    _verify_fictional_business(failed_path, factory, fault_expected=True)
+    source_parts, _ = _package_members(snapshot, require_vba=False)
+    failed_parts, _ = _package_members(failed_path, require_vba=False)
+    if (source_parts.keys() == failed_parts.keys()
+            and all(source_parts[k] == failed_parts[k] for k in source_parts)):
+        raise DisposableRecoveryError("Fictional workbook mutation was not durable")
     result = build_rollback_candidate(
         snapshot, failed_path, candidate,
         expected_snapshot_sha256=snapshot_sha, require_vba=False,
@@ -200,6 +241,7 @@ def run_fictional_full_recovery(output_dir: str | Path, *, excel_factory=None):
         require_vba=False,
     )
     verify_native_excel_readonly(candidate, failed_rows, excel_factory=factory)
+    _verify_fictional_business(candidate, factory, fault_expected=False)
     rolled = advance_daily_input_operation(
         failed_op, Phase.ROLLED_BACK, rollback_verified=True,
     )
@@ -209,6 +251,7 @@ def run_fictional_full_recovery(output_dir: str | Path, *, excel_factory=None):
         require_vba=False,
     )
     verify_native_excel_readonly(terminal, terminal_rows, excel_factory=factory)
+    _verify_fictional_business(terminal, factory, fault_expected=False)
     if (file_sha256(snapshot) != snapshot_sha
             or file_sha256(candidate) != result.candidate_sha256
             or before_terminal.checked_nonjournal_parts != final.checked_nonjournal_parts):
