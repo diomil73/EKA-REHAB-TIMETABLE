@@ -36,15 +36,21 @@ def test_current_legacy_inner_writers_are_not_safely_single_owned():
 def test_single_owner_gate_accepts_proven_removed_inner_write_ownership():
     # Source-only hypothetical future state, NOT deployed to production VBA.
     action = """
+Public Sub ApplyDailyInputPreview()
+    If Not ApplyValidatedDailyInputPayload(payloadPath) Then Exit Sub
+    If Not ResolveDailyReplacementsInPlace() Then Exit Sub
+End Sub
 Public Function ApplyValidatedDailyInputPayload(ByVal payloadPath As String) As Boolean
     ApplyValidatedDailyInputPayload = True
 End Function
 """
     replacement = """
 Private Function PersistReplacementPayload(ByVal payloadPath As String) As Boolean
+    If Not ApplyValidatedDailyInputPayload(payloadPath) Then Exit Function
     PersistReplacementPayload = True
 End Function
 Public Function ResolveDailyReplacementsInPlace() As Boolean
+    If Not PersistReplacementPayload(payloadPath, True) Then Exit Function
     ResolveDailyReplacementsInPlace = True
 End Function
 """
