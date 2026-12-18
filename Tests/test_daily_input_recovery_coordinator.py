@@ -1,0 +1,147 @@
+"""Detached full-workbook recovery candidate orchestration, never promotion."""
+from hashlib import sha256
+from pathlib import Path
+
+import pytest
+
+from rehab_excel.daily_input_full_rollback_audit import FullRollbackAudit
+from rehab_excel.daily_input_rollback_candidate import RollbackCandidate
+from rehab_excel import daily_input_recovery_coordinator as recovery
+
+
+def _files(tmp_path):
+    snapshot = tmp_path / "prepared.xlsm"
+    failed = tmp_path / "failed.xlsm"
+    candidate = tmp_path / "candidate.xlsm"
+    snapshot.write_bytes(b"FICTIONAL_SNAPSHOT_BYTES")
+    failed.write_bytes(b"FICTIONAL_FAILED_BYTES")
+    return snapshot, failed, candidate, sha256(snapshot.read_bytes()).hexdigest()
+
+
+def _enable_fake_backends(monkeypatch, snapshot, failed, candidate, digest):
+    actions = []
+    failed_hash = sha256(failed.read_bytes()).hexdigest()
+    rows = (("FICTIONAL", 0, "PREPARED", "a" * 64, "b" * 64),
+            ("FICTIONAL", 1, "FAILED", "c" * 64, "d" * 64))
+    def journal(path):
+        assert path == failed
+        actions.append("read_failed")
+        return rows
+    def build(source, broken, output, *, expected_snapshot_sha256):
+        assert (source, broken, output) == (snapshot, failed, candidate)
+        assert expected_snapshot_sha256 == digest
+        actions.append("build_candidate")
+        candidate.write_bytes(b"FICTIONAL_RESTORED_CANDIDATE")
+        return RollbackCandidate(
+            candidate_path=candidate,
+            candidate_sha256=sha256(candidate.read_bytes()).hexdigest(),
+            source_snapshot_sha256=digest,
+            failed_workbook_sha256=failed_hash,
+            nonjournal_parts_preserved=11,
+        )
+    def audit(source, result, *, expected_snapshot_sha256):
+        assert (source, result) == (snapshot, candidate)
+        assert expected_snapshot_sha256 == digest
+        actions.append("audit_candidate")
+        return FullRollbackAudit(
+            snapshot_sha256=digest,
+            restored_sha256=sha256(candidate.read_bytes()).hexdigest(),
+            checked_nonjournal_parts=11,
+            original_journal_revisions=1,
+            restored_journal_revisions=len(rows),
+        )
+    def native(path, expected_rows, *, excel_factory):
+        assert path == candidate and expected_rows == rows
+        assert excel_factory == "FICTIONAL_NATIVE"
+        actions.append("independent_native_reopen")
+        return "16.0"
+    monkeypatch.setattr(recovery, "_read_journal", journal)
+    monkeypatch.setattr(recovery, "build_rollback_candidate", build)
+    monkeypatch.setattr(recovery, "audit_restored_business_state_before_rollback", audit)
+    monkeypatch.setattr(recovery, "verify_native_excel_readonly", native)
+    return actions
+
+
+def test_recovery_candidate_is_built_and_independently_reopened(tmp_path, monkeypatch):
+    snapshot, failed, candidate, digest = _files(tmp_path)
+    actions = _enable_fake_backends(monkeypatch, snapshot, failed, candidate, digest)
+    result = recovery.prepare_verified_recovery_candidate(
+        snapshot, failed, candidate, expected_snapshot_sha256=digest,
+        excel_factory="FICTIONAL_NATIVE",
+    )
+    assert actions == [
+        "read_failed", "build_candidate", "audit_candidate",
+        "independent_native_reopen",
+    ]
+    assert result.snapshot_sha256 == digest
+    assert result.verified_nonjournal_parts == 11
+    assert result.journal_revisions == 2
+    assert not hasattr(result, "rollback_verified")
+    assert snapshot.read_bytes() == b"FICTIONAL_SNAPSHOT_BYTES"
+    assert failed.read_bytes() == b"FICTIONAL_FAILED_BYTES"
+    assert candidate.read_bytes() == b"FICTIONAL_RESTORED_CANDIDATE"
+
+
+@pytest.mark.parametrize("collision", ["snapshot", "failed", "existing"])
+def test_recovery_rejects_all_output_collisions_before_any_write(
+    tmp_path, monkeypatch, collision,
+):
+    snapshot, failed, candidate, digest = _files(tmp_path)
+    if collision == "snapshot":
+        candidate = snapshot
+    elif collision == "failed":
+        candidate = failed
+    else:
+        candidate.write_bytes(b"KEEP_EXISTING")
+    monkeypatch.setattr(recovery, "build_rollback_candidate",
+                        lambda *a, **k: pytest.fail("Unsafe writer launched"))
+    with pytest.raises(recovery.RecoveryCoordinatorError):
+        recovery.prepare_verified_recovery_candidate(
+            snapshot, failed, candidate, expected_snapshot_sha256=digest,
+        )
+    if collision == "existing":
+        assert candidate.read_bytes() == b"KEEP_EXISTING"
+
+
+def test_recovery_does_not_build_when_snapshot_hash_differs(tmp_path, monkeypatch):
+    snapshot, failed, candidate, digest = _files(tmp_path)
+    snapshot.write_bytes(b"TAMPERED")
+    monkeypatch.setattr(recovery, "build_rollback_candidate",
+                        lambda *a, **k: pytest.fail("Unsafe writer launched"))
+    with pytest.raises(recovery.RecoveryCoordinatorError, match="Snapshot changed"):
+        recovery.prepare_verified_recovery_candidate(
+            snapshot, failed, candidate, expected_snapshot_sha256=digest,
+        )
+    assert not candidate.exists()
+
+
+def test_recovery_preserves_candidate_and_refuses_rollback_claim_if_native_fails(
+    tmp_path, monkeypatch,
+):
+    snapshot, failed, candidate, digest = _files(tmp_path)
+    actions = _enable_fake_backends(monkeypatch, snapshot, failed, candidate, digest)
+    def failed_native(*a, **k):
+        actions.append("independent_native_reopen")
+        raise RuntimeError("PRIVATE PATIENT IDENTIFIER")
+    monkeypatch.setattr(recovery, "verify_native_excel_readonly", failed_native)
+    with pytest.raises(recovery.RecoveryCoordinatorError) as caught:
+        recovery.prepare_verified_recovery_candidate(
+            snapshot, failed, candidate, expected_snapshot_sha256=digest,
+            excel_factory="FICTIONAL_NATIVE",
+        )
+    assert "PRIVATE PATIENT IDENTIFIER" not in str(caught.value)
+    assert candidate.read_bytes() == b"FICTIONAL_RESTORED_CANDIDATE"
+    assert actions[-1] == "independent_native_reopen"
+
+
+def test_recovery_rejects_missing_excel_version_as_unverified(tmp_path, monkeypatch):
+    snapshot, failed, candidate, digest = _files(tmp_path)
+    _enable_fake_backends(monkeypatch, snapshot, failed, candidate, digest)
+    monkeypatch.setattr(
+        recovery, "verify_native_excel_readonly", lambda *a, **k: None,
+    )
+    with pytest.raises(recovery.RecoveryCoordinatorError, match="differs"):
+        recovery.prepare_verified_recovery_candidate(
+            snapshot, failed, candidate, expected_snapshot_sha256=digest,
+        )
+    assert candidate.exists()
