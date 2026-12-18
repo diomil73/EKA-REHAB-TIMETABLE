@@ -45,12 +45,15 @@ def prepare_verified_recovery_candidate(
     *,
     expected_snapshot_sha256: str,
     excel_factory=None,
+    require_vba: bool = True,
 ) -> VerifiedRecoveryCandidate:
     """Create one new unpromoted candidate and independently read its FAILED state.
 
     The caller must independently authenticate the snapshot receipt. Matching
     the caller-supplied digest is not a signature or evidence of receipt origin.
     """
+    if type(require_vba) is not bool:
+        raise RecoveryCoordinatorError("VBA requirement must be Boolean")
     try:
         # Refuse even a dangling symlink: exclusive creation through a
         # redirected output path would break forensic destination ownership.
@@ -67,6 +70,13 @@ def prepare_verified_recovery_candidate(
             or not snapshot.is_file() or not failed.is_file()
             or candidate.exists() or not candidate.parent.is_dir()):
         raise RecoveryCoordinatorError("Distinct verified XLSM inputs and new output required")
+    if not require_vba:
+        if (not candidate.parent.name.startswith("DIOMIL_SYNTHETIC_ROLLBACK_")
+                or not all(path.name.startswith("fictional-")
+                           for path in (snapshot, failed, candidate))):
+            raise RecoveryCoordinatorError(
+                "Macro-free recovery is allowed only in isolated fictional fixtures"
+            )
     if (type(expected_snapshot_sha256) is not str
             or len(expected_snapshot_sha256) != 64
             or any(char not in "0123456789abcdef"
@@ -82,13 +92,17 @@ def prepare_verified_recovery_candidate(
             raise RecoveryCoordinatorError("Durable FAILED journal evidence required")
         # No writes to snapshot or failed; builder exclusively creates candidate
         # and requires a durable PREPARED prefix and exact nonjournal package.
+        # The macro-free mode is *only* for new filename-guarded fixtures.
+        package_options = {} if require_vba else {"require_vba": False}
         built = build_rollback_candidate(
             snapshot, failed, candidate,
             expected_snapshot_sha256=expected_snapshot_sha256,
+            **package_options,
         )
         verified = audit_restored_business_state_before_rollback(
             snapshot, candidate,
             expected_snapshot_sha256=expected_snapshot_sha256,
+            **package_options,
         )
         native_version = verify_native_excel_readonly(
             candidate, failed_rows, excel_factory=excel_factory,
