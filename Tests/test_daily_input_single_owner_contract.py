@@ -9,6 +9,7 @@ from rehab_excel.daily_input_journal_vba import JOURNAL_MODULE_CODE
 from rehab_excel.daily_input_single_owner_contract import (
     SingleOwnerContractError,
     inspect_single_owner_sources,
+    inspect_operation_call_edges,
     require_single_owner_sources,
 )
 
@@ -112,3 +113,47 @@ def test_replacement_entrypoint_is_also_competing_save_owner():
     )
     with pytest.raises(SingleOwnerContractError):
         require_single_owner_sources(action, replacement)
+
+
+def test_production_outer_to_inner_and_reentrant_writer_edges_are_present():
+    edges = inspect_operation_call_edges(
+        DAILY_INPUT_MODULE_CODE, GLOBAL_REPLACEMENT_MODULE_CODE,
+    )
+    assert [(edge.caller_procedure, edge.callee_procedure) for edge in edges] == [
+        ("ApplyDailyInputPreview", "ApplyValidatedDailyInputPayload"),
+        ("ApplyDailyInputPreview", "ResolveDailyReplacementsInPlace"),
+        ("ResolveDailyReplacementsInPlace", "PersistReplacementPayload"),
+        ("PersistReplacementPayload", "ApplyValidatedDailyInputPayload"),
+    ]
+    assert all(len(edge.call_lines) >= 1 for edge in edges)
+
+
+def test_comment_or_literal_cannot_forge_reentrant_operation_edge():
+    action = """
+Public Sub ApplyDailyInputPreview()
+    ' ApplyValidatedDailyInputPayload(payloadPath)
+    MsgBox "ResolveDailyReplacementsInPlace()"
+End Sub
+Public Function ApplyValidatedDailyInputPayload() As Boolean
+End Function
+"""
+    replacement = """
+Public Function ResolveDailyReplacementsInPlace() As Boolean
+    ' PersistReplacementPayload(payloadPath)
+End Function
+Private Function PersistReplacementPayload() As Boolean
+    MsgBox "ApplyValidatedDailyInputPayload(patchPath)"
+End Function
+"""
+    with pytest.raises(SingleOwnerContractError, match="edge missing"):
+        inspect_operation_call_edges(action, replacement)
+
+
+def test_production_edge_disappearance_is_detected():
+    changed = GLOBAL_REPLACEMENT_MODULE_CODE.replace(
+        "If Not ApplyValidatedDailyInputPayload(patchPath)",
+        "If Not RenamedNestedWriter(patchPath)",
+    )
+    assert changed != GLOBAL_REPLACEMENT_MODULE_CODE
+    with pytest.raises(SingleOwnerContractError, match="edge missing"):
+        inspect_operation_call_edges(DAILY_INPUT_MODULE_CODE, changed)
