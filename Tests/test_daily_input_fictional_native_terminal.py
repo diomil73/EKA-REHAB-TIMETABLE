@@ -4,6 +4,7 @@ from hashlib import sha256
 import pytest
 
 from rehab_excel import daily_input_fictional_native_terminal as native
+from rehab_excel.daily_input_journal import append_operation_journal
 from rehab_excel.daily_input_operation import (
     DailyInputOperation, DailyInputOperationPhase as Phase,
     advance_daily_input_operation,
@@ -117,14 +118,10 @@ def test_terminal_requires_native_save_and_strict_final_package_readback(
     op = DailyInputOperation("FICTIONAL", "a" * 64, "2026-12-18")
     failed = advance_daily_input_operation(op, Phase.FAILED, failure_code="FAULT")
     rolled = advance_daily_input_operation(failed, Phase.ROLLED_BACK, rollback_verified=True)
-    history = ((op.operation_id, 0, "PREPARED", "a" * 64, "b" * 64),
-               (op.operation_id, 1, "FAILED", "c" * 64, "d" * 64))
-    appended = history + ((op.operation_id, 2, "ROLLED_BACK", "e" * 64, "f" * 64),)
-    # Pinned decoder stands in for the sealed fictional persisted journal.
-    monkeypatch.setattr(
-        native, "decode_operation_journal",
-        lambda rows: (op, failed, rolled) if rows == appended else (op, failed),
+    history = append_operation_journal(
+        append_operation_journal((), op), failed,
     )
+    appended = append_operation_journal(history, rolled)
     monkeypatch.setattr(native, "_read_journal",
                         lambda path: appended if path == terminal else history)
     events = []
@@ -203,12 +200,10 @@ def test_native_excel_terminal_save_rejected_if_nonjournal_package_changes(
     op = DailyInputOperation("FICTIONAL", "a" * 64, "2026-12-18")
     failed = advance_daily_input_operation(op, Phase.FAILED, failure_code="FAULT")
     rolled = advance_daily_input_operation(failed, Phase.ROLLED_BACK, rollback_verified=True)
-    history = ((op.operation_id, 0, "PREPARED", "a" * 64, "b" * 64),)
-    terminal_history = history + ((op.operation_id, 1, "ROLLED_BACK", "c" * 64, "d" * 64),)
-    monkeypatch.setattr(
-        native, "decode_operation_journal",
-        lambda rows: (op, failed, rolled) if rows == terminal_history else (op, failed),
+    history = append_operation_journal(
+        append_operation_journal((), op), failed,
     )
+    terminal_history = append_operation_journal(history, rolled)
     monkeypatch.setattr(
         native, "_read_journal",
         lambda path: terminal_history if path == terminal else history,
