@@ -164,3 +164,56 @@ def test_recovery_rejects_dangling_output_symlink_before_writer(tmp_path, monkey
         )
     assert candidate.is_symlink()
     assert not target.exists()
+
+
+def test_macrofree_recovery_requires_explicit_isolated_fictional_directory(
+    tmp_path, monkeypatch,
+):
+    snapshot, failed, candidate, digest = _files(tmp_path)
+    monkeypatch.setattr(
+        recovery, "build_rollback_candidate",
+        lambda *a, **k: pytest.fail("Unsafe macro-free builder started"),
+    )
+    with pytest.raises(recovery.RecoveryCoordinatorError, match="fictional"):
+        recovery.prepare_verified_recovery_candidate(
+            snapshot, failed, candidate,
+            expected_snapshot_sha256=digest, require_vba=False,
+        )
+    assert not candidate.exists()
+
+
+def test_macrofree_recovery_passes_explicit_mode_only_for_fictional_files(
+    tmp_path, monkeypatch,
+):
+    folder = tmp_path / "DIOMIL_SYNTHETIC_ROLLBACK_123"
+    folder.mkdir()
+    snapshot = folder / "fictional-prepared.xlsm"
+    failed = folder / "fictional-failed.xlsm"
+    candidate = folder / "fictional-recovery.xlsm"
+    snapshot.write_bytes(b"FICTIONAL_SNAPSHOT_BYTES")
+    failed.write_bytes(b"FICTIONAL_FAILED_BYTES")
+    digest = sha256(snapshot.read_bytes()).hexdigest()
+    actions = _enable_fake_backends(
+        monkeypatch, snapshot, failed, candidate, digest,
+    )
+    original_build = recovery.build_rollback_candidate
+    original_audit = recovery.audit_restored_business_state_before_rollback
+    def build(*args, **kwargs):
+        assert kwargs.pop("require_vba") is False
+        return original_build(*args, **kwargs)
+    def audit(*args, **kwargs):
+        assert kwargs.pop("require_vba") is False
+        return original_audit(*args, **kwargs)
+    monkeypatch.setattr(recovery, "build_rollback_candidate", build)
+    monkeypatch.setattr(
+        recovery, "audit_restored_business_state_before_rollback", audit,
+    )
+    result = recovery.prepare_verified_recovery_candidate(
+        snapshot, failed, candidate, expected_snapshot_sha256=digest,
+        excel_factory="FICTIONAL_NATIVE", require_vba=False,
+    )
+    assert result.verified_nonjournal_parts == 11
+    assert actions == [
+        "read_failed", "build_candidate", "audit_candidate",
+        "independent_native_reopen",
+    ]
