@@ -1,5 +1,9 @@
 """Operator shell gate cannot continue past failed preflight or erase artifacts."""
 from pathlib import Path
+import shutil
+import subprocess
+
+import pytest
 
 
 ROOT = Path(__file__).resolve().parents[1]
@@ -38,3 +42,21 @@ def test_native_terminal_gate_checks_new_exclusive_synthetic_folder():
     assert "if (Test-Path -LiteralPath $output)" in source
     assert "FICTIONAL_NATIVE_TERMINAL_EXIT_CODE" in source
     assert "FICTIONAL_NATIVE_TERMINAL_OUTPUT_DIR" in source
+
+
+def test_native_terminal_gate_powershell_syntax_without_execution():
+    pwsh = shutil.which("pwsh")
+    if pwsh is None:
+        pytest.skip("PowerShell Core parser unavailable on this CI runner")
+    path = str(SCRIPT).replace("'", "''")
+    parse_only = (
+        "$tokens=$null; $errors=$null; "
+        "[System.Management.Automation.Language.Parser]::ParseFile("
+        "'" + path + "',[ref]$tokens,[ref]$errors)|Out-Null; "
+        "if ($errors.Count -ne 0) { exit 2 }"
+    )
+    result = subprocess.run(
+        [pwsh, "-NoProfile", "-NonInteractive", "-Command", parse_only],
+        capture_output=True, text=True, timeout=30, check=False,
+    )
+    assert result.returncode == 0, "PowerShell parse-only safety gate failed"
