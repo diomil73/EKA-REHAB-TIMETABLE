@@ -110,6 +110,9 @@ def require_single_owner_sources(
     cannot substitute phase-evidence attestation, native readback or rollback.
     """
     inspected = inspect_single_owner_sources(action_source, replacement_source)
+    # A hypothetical "clean" source cannot pass by quietly disconnecting the
+    # replacement workflow or hiding its reentrant patch writer.
+    inspect_operation_call_edges(action_source, replacement_source)
     if any(writer.has_competing_owner for writer in inspected):
         raise SingleOwnerContractError(
             "Nested durable save, backup or recovery owner remains in VBA"
