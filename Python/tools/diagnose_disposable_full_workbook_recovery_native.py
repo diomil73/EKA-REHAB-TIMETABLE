@@ -8,7 +8,6 @@ ROLLED_BACK is a synthetic ZIP terminal fixture, NOT operational VBA recovery.
 from __future__ import annotations
 
 import argparse
-from hashlib import sha256
 from pathlib import Path
 import shutil
 import sys
@@ -91,10 +90,11 @@ def _open_mutable(path, factory):
 
 def _close(app, book):
     error = False
-    try:
-        book.Close(SaveChanges=False)
-    except Exception:
-        error = True
+    if book is not None:
+        try:
+            book.Close(SaveChanges=False)
+        except Exception:
+            error = True
     try:
         app.Quit()
     except Exception:
@@ -103,7 +103,7 @@ def _close(app, book):
         raise DisposableRecoveryError("Native writable Excel cleanup failed")
 
 
-def _terminal_fixture(candidate, terminal, previous, rolled):
+def _terminal_fixture(candidate, terminal, rolled):
     """ZIP-only fictional end marker after the independent FAILED readback."""
     rows = _read_journal(candidate)
     if not rows or rows[-1][2] != Phase.FAILED:
@@ -203,7 +203,7 @@ def run_fictional_full_recovery(output_dir: str | Path, *, excel_factory=None):
     rolled = advance_daily_input_operation(
         failed_op, Phase.ROLLED_BACK, rollback_verified=True,
     )
-    terminal_rows = _terminal_fixture(candidate, terminal, failed_op, rolled)
+    terminal_rows = _terminal_fixture(candidate, terminal, rolled)
     final = audit_full_workbook_rollback(
         snapshot, terminal, expected_snapshot_sha256=snapshot_sha,
         require_vba=False,
