@@ -1,0 +1,95 @@
+"""Locked-owner contract over actual production-embedded VBA code."""
+from dataclasses import replace
+
+import pytest
+
+from rehab_excel.daily_input_action_vba import DAILY_INPUT_MODULE_CODE
+from rehab_excel.global_replacement_action_vba import GLOBAL_REPLACEMENT_MODULE_CODE
+from rehab_excel.daily_input_journal_vba import JOURNAL_MODULE_CODE
+from rehab_excel.daily_input_single_owner_contract import (
+    SingleOwnerContractError,
+    inspect_single_owner_sources,
+    require_single_owner_sources,
+)
+
+
+def test_current_legacy_inner_writers_are_not_safely_single_owned():
+    writers = inspect_single_owner_sources(
+        DAILY_INPUT_MODULE_CODE, GLOBAL_REPLACEMENT_MODULE_CODE,
+    )
+    assert [(writer.module, writer.procedure) for writer in writers] == [
+        ("modDailyInputAction", "ApplyValidatedDailyInputPayload"),
+        ("modGlobalReplacementAction", "PersistReplacementPayload"),
+    ]
+    assert all(writer.durable_save_lines for writer in writers)
+    assert all(writer.backup_lines for writer in writers)
+    assert all(writer.recovery_lines for writer in writers)
+    with pytest.raises(SingleOwnerContractError, match="Nested durable"):
+        require_single_owner_sources(
+            DAILY_INPUT_MODULE_CODE, GLOBAL_REPLACEMENT_MODULE_CODE,
+        )
+    assert "DailyInputJournalApplyEnabled = False" in JOURNAL_MODULE_CODE
+
+
+def test_single_owner_gate_accepts_proven_removed_inner_write_ownership():
+    # Source-only hypothetical future state, NOT deployed to production VBA.
+    action = """
+Public Function ApplyValidatedDailyInputPayload(ByVal payloadPath As String) As Boolean
+    ApplyValidatedDailyInputPayload = True
+End Function
+"""
+    replacement = """
+Private Function PersistReplacementPayload(ByVal payloadPath As String) As Boolean
+    PersistReplacementPayload = True
+End Function
+"""
+    writers = require_single_owner_sources(action, replacement)
+    assert len(writers) == 2
+    assert all(not writer.has_competing_owner for writer in writers)
+
+
+@pytest.mark.parametrize("snippet", [
+    "ThisWorkbook.Save",
+    "ThisWorkbook.SaveCopyAs rollbackPath",
+    "RestoreReplacementTransaction rollbackPath",
+    "Resume RecoveryAttempt",
+    "GoTo PersistRollback",
+])
+def test_any_introduced_nested_ownership_fails_closed(snippet):
+    action = """
+Public Function ApplyValidatedDailyInputPayload() As Boolean
+End Function
+"""
+    replacement = f"""
+Private Function PersistReplacementPayload() As Boolean
+    {snippet}
+End Function
+"""
+    with pytest.raises(SingleOwnerContractError):
+        require_single_owner_sources(action, replacement)
+
+
+def test_missing_or_duplicate_writer_fails_closed():
+    action = "Public Function ApplyValidatedDailyInputPayload()\nEnd Function"
+    replacement = "Private Function PersistReplacementPayload()\nEnd Function"
+    with pytest.raises(SingleOwnerContractError):
+        inspect_single_owner_sources(action, "")
+    with pytest.raises(SingleOwnerContractError):
+        inspect_single_owner_sources(action + "\n" + action, replacement)
+
+
+def test_comments_cannot_fake_a_clean_or_unsafe_writer():
+    action = """
+Public Function ApplyValidatedDailyInputPayload() As Boolean
+    ' ThisWorkbook.Save
+End Function
+"""
+    replacement = """
+Private Function PersistReplacementPayload() As Boolean
+    ' RestoreReplacementTransaction
+End Function
+"""
+    assert not any(
+        item.has_competing_owner
+        for item in inspect_single_owner_sources(action, replacement)
+    )
