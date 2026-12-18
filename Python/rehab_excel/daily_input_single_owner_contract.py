@@ -80,8 +80,8 @@ def inspect_single_owner_sources(
         backups = []
         recovery = []
         for number, line in body:
-            clean = line.split("'", 1)[0].strip()
-            if not clean or clean.startswith('"'):
+            clean = _without_vba_comments_and_strings(line).strip()
+            if not clean:
                 continue
             # Treat source tokens conservatively. Fail closed even if a future
             # syntax change produces an unfamiliar ownership mechanism.
