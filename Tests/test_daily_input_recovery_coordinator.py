@@ -234,3 +234,83 @@ def test_macrofree_recovery_passes_explicit_mode_only_for_fictional_files(
         "independent_prepared_native_reopen", "independent_failed_native_reopen",
         "build_candidate", "audit_candidate", "independent_candidate_native_reopen",
     ]
+
+
+@pytest.mark.parametrize("rejected_source", ["prepared", "failed"])
+def test_failed_source_native_reopen_blocks_candidate_before_build(
+    tmp_path, monkeypatch, rejected_source,
+):
+    snapshot, failed, candidate, digest = _files(tmp_path)
+    actions = _enable_fake_backends(monkeypatch, snapshot, failed, candidate, digest)
+    original_native = recovery.verify_native_excel_readonly
+
+    def reject_source(path, rows, *, excel_factory):
+        if path == (snapshot if rejected_source == "prepared" else failed):
+            actions.append("rejected_source_native_reopen")
+            raise RuntimeError("PRIVATE SOURCE DETAIL")
+        return original_native(path, rows, excel_factory=excel_factory)
+
+    monkeypatch.setattr(recovery, "verify_native_excel_readonly", reject_source)
+    with pytest.raises(recovery.RecoveryCoordinatorError) as caught:
+        recovery.prepare_verified_recovery_candidate(
+            snapshot, failed, candidate, expected_snapshot_sha256=digest,
+            excel_factory="FICTIONAL_NATIVE",
+        )
+    assert "PRIVATE SOURCE DETAIL" not in str(caught.value)
+    assert "build_candidate" not in actions
+    assert not candidate.exists()
+    assert snapshot.read_bytes() == b"FICTIONAL_SNAPSHOT_BYTES"
+    assert failed.read_bytes() == b"FICTIONAL_FAILED_BYTES"
+
+
+def test_failed_source_history_must_contain_exact_prepared_prefix(
+    tmp_path, monkeypatch,
+):
+    snapshot, failed, candidate, digest = _files(tmp_path)
+    _enable_fake_backends(monkeypatch, snapshot, failed, candidate, digest)
+    original_journal = recovery._read_journal
+
+    def tampered_journal(path):
+        actual = original_journal(path)
+        if path == failed:
+            first = ("DIFFERENT_OPERATION", *actual[0][1:])
+            return (first, *actual[1:])
+        return actual
+
+    monkeypatch.setattr(recovery, "_read_journal", tampered_journal)
+    monkeypatch.setattr(
+        recovery, "build_rollback_candidate",
+        lambda *a, **k: pytest.fail("Unsafe candidate builder executed"),
+    )
+    with pytest.raises(recovery.RecoveryCoordinatorError, match="prefix"):
+        recovery.prepare_verified_recovery_candidate(
+            snapshot, failed, candidate, expected_snapshot_sha256=digest,
+            excel_factory="FICTIONAL_NATIVE",
+        )
+    assert not candidate.exists()
+
+
+def test_source_native_readback_must_not_mutate_source_bytes(
+    tmp_path, monkeypatch,
+):
+    snapshot, failed, candidate, digest = _files(tmp_path)
+    _enable_fake_backends(monkeypatch, snapshot, failed, candidate, digest)
+    original_native = recovery.verify_native_excel_readonly
+
+    def mutate_failed(path, rows, *, excel_factory):
+        result = original_native(path, rows, excel_factory=excel_factory)
+        if path == failed:
+            failed.write_bytes(b"CHANGED_AFTER_READONLY_VERIFIER")
+        return result
+
+    monkeypatch.setattr(recovery, "verify_native_excel_readonly", mutate_failed)
+    monkeypatch.setattr(
+        recovery, "build_rollback_candidate",
+        lambda *a, **k: pytest.fail("Unsafe candidate builder executed"),
+    )
+    with pytest.raises(recovery.RecoveryCoordinatorError, match="readback"):
+        recovery.prepare_verified_recovery_candidate(
+            snapshot, failed, candidate, expected_snapshot_sha256=digest,
+            excel_factory="FICTIONAL_NATIVE",
+        )
+    assert not candidate.exists()
