@@ -29,7 +29,7 @@ def test_native_terminal_gate_never_deletes_local_forensic_artifacts():
         "push origin",
     ):
         assert forbidden not in source
-    assert "git -c $repo merge --ff-only" not in source
+    assert 'git -c $repo merge --ff-only "origin/$branch"' in source
     assert "merge --ff-only" in source
     assert "if ($lastexitcode -ne 0)" in source
     assert "--native-terminal" in source
