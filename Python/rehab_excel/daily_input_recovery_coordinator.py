@@ -52,6 +52,10 @@ def prepare_verified_recovery_candidate(
     the caller-supplied digest is not a signature or evidence of receipt origin.
     """
     try:
+        # Refuse even a dangling symlink: exclusive creation through a
+        # redirected output path would break forensic destination ownership.
+        if Path(candidate_path).is_symlink():
+            raise RecoveryCoordinatorError("Symlink recovery output refused")
         snapshot = Path(prepared_snapshot).resolve(strict=True)
         failed = Path(failed_workbook).resolve(strict=True)
         candidate = Path(candidate_path).resolve(strict=False)
