@@ -145,3 +145,22 @@ def test_recovery_rejects_missing_excel_version_as_unverified(tmp_path, monkeypa
             snapshot, failed, candidate, expected_snapshot_sha256=digest,
         )
     assert candidate.exists()
+
+
+def test_recovery_rejects_dangling_output_symlink_before_writer(tmp_path, monkeypatch):
+    snapshot, failed, candidate, digest = _files(tmp_path)
+    target = tmp_path / "redirected-unknown.xlsm"
+    try:
+        candidate.symlink_to(target)
+    except (OSError, NotImplementedError):
+        pytest.skip("Symlink creation unavailable")
+    monkeypatch.setattr(
+        recovery, "build_rollback_candidate",
+        lambda *a, **k: pytest.fail("Unsafe redirected write"),
+    )
+    with pytest.raises(recovery.RecoveryCoordinatorError, match="Symlink"):
+        recovery.prepare_verified_recovery_candidate(
+            snapshot, failed, candidate, expected_snapshot_sha256=digest,
+        )
+    assert candidate.is_symlink()
+    assert not target.exists()
