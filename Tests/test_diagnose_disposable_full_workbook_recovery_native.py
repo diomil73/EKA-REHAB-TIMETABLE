@@ -176,3 +176,35 @@ def test_business_reopen_rejects_formula_mutation(tmp_path):
     with pytest.raises(tool.DisposableRecoveryError, match="formula"):
         tool._verify_fictional_business(path, lambda: app, fault_expected=False)
     assert app.book.closed and app.quit_called
+
+
+def test_native_terminal_mode_must_be_boolean_without_starting_excel(tmp_path):
+    output = tmp_path / "DIOMIL_SYNTHETIC_ROLLBACK_INVALID_MODE"
+    with pytest.raises(tool.DisposableRecoveryError, match="Boolean"):
+        tool.run_fictional_full_recovery(
+            output, native_terminal="yes",
+            excel_factory=lambda: pytest.fail("Excel started"),
+        )
+    assert not output.exists()
+
+
+def test_explicit_native_terminal_cli_flag_is_not_default(monkeypatch, tmp_path, capsys):
+    calls = []
+    def fake_run(path, *, native_terminal=False):
+        calls.append(native_terminal)
+        return 11
+    monkeypatch.setattr(tool, "run_fictional_full_recovery", fake_run)
+    assert tool.main(["--output-dir", str(tmp_path / "FICTIONAL_A")]) == 0
+    assert calls == [False]
+    output = capsys.readouterr().out
+    assert "FICTIONAL_NATIVE_TERMINAL_SAVE_REOPEN=GREEN" not in output
+    assert "ROLLED_BACK_MARKER=FICTIONAL_ZIP_ONLY" in output
+
+    assert tool.main([
+        "--output-dir", str(tmp_path / "FICTIONAL_B"), "--native-terminal",
+    ]) == 0
+    assert calls == [False, True]
+    output = capsys.readouterr().out
+    assert "FICTIONAL_NATIVE_TERMINAL_SAVE_REOPEN=GREEN" in output
+    assert "ROLLED_BACK_MARKER_NATIVE=FICTIONAL_ONLY" in output
+    assert "OPERATION_LEVEL_VBA_ROLLBACK=NOT_TESTED" in output
