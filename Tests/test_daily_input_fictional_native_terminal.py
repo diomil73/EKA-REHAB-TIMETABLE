@@ -194,3 +194,46 @@ def test_failure_does_not_remove_fictional_output_or_claim_recovery(
     assert "PRIVATE_DATA" not in str(caught.value)
     assert terminal.read_bytes() == b"RECOVERED_FICTIONAL"
     assert snapshot.read_bytes() == b"SNAPSHOT_FICTIONAL"
+
+
+def test_native_excel_terminal_save_rejected_if_nonjournal_package_changes(
+    tmp_path, monkeypatch,
+):
+    snapshot, candidate, terminal, digest = _paths(tmp_path)
+    op = DailyInputOperation("FICTIONAL", "a" * 64, "2026-12-18")
+    failed = advance_daily_input_operation(op, Phase.FAILED, failure_code="FAULT")
+    rolled = advance_daily_input_operation(failed, Phase.ROLLED_BACK, rollback_verified=True)
+    history = ((op.operation_id, 0, "PREPARED", "a" * 64, "b" * 64),)
+    terminal_history = history + ((op.operation_id, 1, "ROLLED_BACK", "c" * 64, "d" * 64),)
+    monkeypatch.setattr(
+        native, "decode_operation_journal",
+        lambda rows: (op, failed, rolled) if rows == terminal_history else (op, failed),
+    )
+    monkeypatch.setattr(
+        native, "_read_journal",
+        lambda path: terminal_history if path == terminal else history,
+    )
+    monkeypatch.setattr(
+        native, "audit_restored_business_state_before_rollback",
+        lambda *args, **kwargs: None,
+    )
+    monkeypatch.setattr(native, "read_native_journal_rows", lambda ws: history)
+    monkeypatch.setattr(native, "stage_native_operation_revision_with_prefix",
+                        lambda *args, **kwargs: True)
+    monkeypatch.setattr(native, "verify_native_excel_readonly",
+                        lambda *args, **kwargs: "16.0")
+    def altered_package(*args, **kwargs):
+        raise RuntimeError("NONJOURNAL_PACKAGE_DRIFT")
+
+    monkeypatch.setattr(native, "audit_full_workbook_rollback", altered_package)
+    excel = _Excel()
+    with pytest.raises(native.FictionalNativeTerminalError) as caught:
+        native.append_fictional_terminal_in_excel(
+            snapshot, candidate, terminal,
+            expected_snapshot_sha256=digest, excel_factory=lambda: excel,
+        )
+    assert "NONJOURNAL_PACKAGE_DRIFT" not in str(caught.value)
+    assert excel.book.saved and excel.book.closed and excel.quit_called
+    assert terminal.is_file()
+    assert snapshot.read_bytes() == b"SNAPSHOT_FICTIONAL"
+    assert candidate.read_bytes() == b"RECOVERED_FICTIONAL"
