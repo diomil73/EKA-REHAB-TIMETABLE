@@ -135,3 +135,5 @@ if ($exit -ne 0) { throw 'SAFETY STOP: Preserve ALL fictional artifacts for diag
 ```
 
 Expected output: `SYNTHETIC_FULL_WORKBOOK_RECOVERY_NATIVE=GREEN`, `FAILED_AND_TERMINAL_NATIVE_READBACK=GREEN`, `ROLLED_BACK_MARKER=FICTIONAL_ZIP_ONLY`, `OPERATION_LEVEL_VBA_ROLLBACK=NOT_TESTED` and exit 0. If any failure occurs, preserve the entire new folder. **Do not rerun previous NORMAL, PENDING, FAILED or Applied Archive tests.**
+
+**18 Dec exact-CI green for the new fictional native recovery diagnostic:** Code/test commit `68199bcd4961aa1e1344ae090ef039e86638b8e6`, GitHub Actions run `50367109924`, **4/4 SUCCESS** (full regression Windows and Ubuntu, synthetic safety Windows and Ubuntu). The dedicated self-contained `diagnose_disposable_full_workbook_recovery_native.py` is eligible for the **first operator PC test** using the explicit new-folder command above. The existing journal NORMAL/PENDING/FAILED and Applied Archive checks remain GREEN; no retests. **Native whole-workbook recovery result is still NOT_TESTED** until operator output; **operational VBA rollback remains NOT_IMPLEMENTED/NOT_ACCEPTED** irrespective of synthetic result.
