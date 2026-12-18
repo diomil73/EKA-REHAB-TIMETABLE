@@ -18,6 +18,7 @@ from .authoritative_commit import file_sha256
 from .daily_input_full_rollback_audit import (
     _read_journal, audit_restored_business_state_before_rollback,
 )
+from .daily_input_journal import decode_operation_journal
 from .daily_input_operation import DailyInputOperationPhase
 from .daily_input_rollback_candidate import build_rollback_candidate
 from tools.verify_daily_input_journal_prepared import verify_native_excel_readonly
@@ -35,6 +36,9 @@ class VerifiedRecoveryCandidate:
     verified_nonjournal_parts: int
     native_excel_version: str
     journal_revisions: int
+    operation_id: str
+    service_date: str
+    failed_revision: int
     # Deliberately no operation_rolled_back / authorization field.
 
 
@@ -95,6 +99,15 @@ def prepare_verified_recovery_candidate(
             raise RecoveryCoordinatorError("Durable FAILED journal evidence required")
         if failed_rows[:len(prepared_rows)] != prepared_rows:
             raise RecoveryCoordinatorError("FAILED history lost PREPARED source prefix")
+        prepared_operations = decode_operation_journal(prepared_rows)
+        failed_operations = decode_operation_journal(failed_rows)
+        prepared_operation = prepared_operations[-1]
+        failed_operation = failed_operations[-1]
+        if (prepared_operation.operation_id != failed_operation.operation_id
+                or prepared_operation.source_sha256 != failed_operation.source_sha256
+                or prepared_operation.service_date != failed_operation.service_date
+                or failed_operation.revision <= prepared_operation.revision):
+            raise RecoveryCoordinatorError("Recovery operation identity or revision changed")
         # Verify BOTH source boundaries with fresh macro-disabled native Excel,
         # not just the reconstructed candidate. No source may change on reopen.
         prepared_native_version = verify_native_excel_readonly(
@@ -148,6 +161,9 @@ def prepare_verified_recovery_candidate(
             verified_nonjournal_parts=verified.checked_nonjournal_parts,
             native_excel_version=native_version,
             journal_revisions=len(failed_rows),
+            operation_id=failed_operation.operation_id,
+            service_date=failed_operation.service_date,
+            failed_revision=failed_operation.revision,
         )
     except RecoveryCoordinatorError:
         raise
