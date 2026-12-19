@@ -295,3 +295,62 @@ def test_native_master_readback_rejects_unverified_k_or_nonblank_l(tmp_path, kwa
 
     assert app.quit is True
     assert book.closed is False
+
+
+def test_dated_master_literal_and_struck_formula_are_verified_and_restorable(tmp_path):
+    from dataclasses import replace
+    from types import SimpleNamespace
+    from copy import copy
+    from openpyxl import load_workbook
+    from rehab_excel.master_daily_projection import MasterDailyCell, stage_master_daily_cells
+
+    path = tmp_path / "synthetic-dated-master.xlsm"
+    expected = _expected(psychology_display="PSYCHOLOGY")
+    _workbook(path, expected, expanded=True)
+    base = tuple(MasterDailyCell(5, col, f"=PATIENT_PLANNER!{source}2", None, False)
+                 for col, source in {4:"F", 5:"I", 6:"N", 7:"L", 8:"P", 9:"R", 10:"T", 13:"E"}.items())
+    covered = tuple(replace(x, formula=None, literal="09:30\nSYNTHETIC COVER")
+                    if x.column == 4 else x for x in base)
+    pending = tuple(replace(x, strike=True) if x.column == 4 else x for x in base)
+    wb = load_workbook(path)
+    wb["MASTER_SCHEDULE"]["D5"] = "09:30\nSYNTHETIC COVER"
+    wb.save(path)
+    wb.close()
+    app, book = _fake_app(expected, expanded=True)
+    for x in base:
+        book.sheet.Cells(x.row, x.column).Font = SimpleNamespace(Strikethrough=False)
+    cell = book.sheet.Cells(5, 4)
+    cell.Value2, cell.Formula, cell.HasFormula = covered[0].literal, "", False
+    result = verify_master_projection_native_readonly(
+        path, expected_projection=expected, daily_cells=covered, excel_factory=lambda: app,
+    )
+    assert result.formula_cells_checked == 10
+    with pytest.raises(MasterProjectionNativeReadbackError):
+        verify_master_projection_native_readonly(path, expected_projection=expected, excel_factory=lambda: app)
+
+    # Mutable fake COM cell mimics Excel's Formula setter.
+    class WritableCell:
+        def __init__(self):
+            self.Value2 = covered[0].literal
+            self._formula = ""
+            self.Font = SimpleNamespace(Strikethrough=False)
+        @property
+        def Formula(self):
+            return self._formula
+        @Formula.setter
+        def Formula(self, value):
+            self._formula = value
+        @property
+        def HasFormula(self):
+            return bool(self._formula)
+
+    book.sheet.values[(5, 4)] = WritableCell()
+    book.ReadOnly = False
+    other = book.sheet.Cells(5, 11)
+    assert stage_master_daily_cells(
+        book, before=covered, after=pending, projection=expected, status_column=13,
+    ) == ("D5",)
+    assert book.sheet.Cells(5, 4).Formula == "=PATIENT_PLANNER!F2"
+    assert book.sheet.Cells(5, 4).Font.Strikethrough is True
+    assert book.sheet.Cells(5, 11) is other and other.Value2 == "PSYCHOLOGY"
+    assert book.sheet.Cells(5, 12).Value2 is None
