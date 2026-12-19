@@ -8,7 +8,8 @@ OWNED_INITIAL_STAGE_VBA = r'''Private Function OwnedLedgerDateKey(ByVal raw As V
     Dim text As String, parsed As Date
     If IsError(raw) Or IsNull(raw) Or IsEmpty(raw) Then Exit Function
     If VarType(raw) = vbString Then
-        text = CStr(raw)
+        text = Trim$(CStr(raw))
+        If text Like "##/##/####" Then text = Right$(text, 4) & "-" & Mid$(text, 4, 2) & "-" & Left$(text, 2)
         If Len(text) <> 10 Or Mid$(text, 5, 1) <> "-" Or Mid$(text, 8, 1) <> "-" Then Exit Function
         If Not (Left$(text, 4) Like "####" And Mid$(text, 6, 2) Like "##" And Right$(text, 2) Like "##") Then Exit Function
         parsed = DateSerial(CInt(Left$(text, 4)), CInt(Mid$(text, 6, 2)), CInt(Right$(text, 2)))
@@ -29,7 +30,7 @@ Private Function StageDailyInputAndLedgerOwned(ByVal payloadPath As String) As B
     Dim serviceDate As String, recordId As String, kind As String, targetKey As String
     Dim i As Long, col As Long, row As Long, lastRow As Long, patchCount As Long
     Dim previousEvents As Boolean, previousScreen As Boolean, unlocked As Boolean
-    Dim sourceRow As String, target As Range, expectedValue As String
+    Dim sourceRow As String, target As Range
 
     If Not H10OwnedStageIsActive() Then Exit Function
     If Not DailyInputJournalApplyEnabled() Then Exit Function
@@ -150,8 +151,8 @@ PreflightNext:
 LedgerNext:
     Next i
     ws.Protect DrawingObjects:=True, Contents:=True, Scenarios:=True
-    unlocked = False
     If Not ws.ProtectContents Then GoTo Failed
+    unlocked = False
     For i = LBound(lines) To UBound(lines)
         If Len(Trim$(CStr(lines(i)))) = 0 Then GoTo PatchNext
         parts = Split(CStr(lines(i)), vbTab)
