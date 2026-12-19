@@ -190,3 +190,77 @@ def stage_parent_restore_with_views(workbook, *, checkpoint, plan, views):
     finally:
         app.ScreenUpdating = updating
         app.EnableEvents = events
+
+
+def capture_parent_restored_checkpoint(workbook, *, checkpoint, plan, views, evidence_root,
+                                       source_excel_factory=None, input_ledger_excel_factory=None,
+                                       master_excel_factory=None, therapist_excel_factory=None,
+                                       journal_excel_factory=None):
+    """Parent captures the staged state and independently verifies before replanning.
+
+    The retained facts/grid/MASTER contract come from the old authenticated
+    input plus explicit restore selection. The new checkpoint is never used
+    to invent the expected business facts. It remains PREPARED and non-authorizing.
+    """
+    from dataclasses import replace
+    from uuid import uuid4
+    from .daily_input_parent_initial_checkpoint import VerifiedParentInitialCheckpoint, _bind_same_initial_facts
+    from .daily_input_full_rollback_audit import _package_members, _read_journal
+    from .daily_input_projection_preflight import build_daily_input_projection_preflight
+    from .daily_input_projection_preflight_native import verify_daily_input_projection_preflight_native_readonly
+    from .daily_replacement_facts import read_daily_replacement_fact_rows
+    from tools.verify_daily_input_journal_prepared import verify_native_excel_readonly
+
+    if prepare_parent_restore_views(checkpoint, plan=plan) != views:
+        raise ParentReplacementReconciliationError("Stale restored view expectations")
+    facts = _require_checkpoint(checkpoint)
+    live = Path(str(workbook.FullName)).resolve(strict=True)
+    root = Path(evidence_root)
+    if (root.is_symlink() or not root.is_dir() or live.samefile(checkpoint.prepared_snapshot)
+            or live.samefile(checkpoint.checkpoint_path) or bool(workbook.Saved) or bool(workbook.ReadOnly)
+            or file_sha256(live) != plan.snapshot_sha256
+            or _read_native_history(workbook.Worksheets(SHEET_NAME))[1] != plan.after_rows
+            or read_native_journal_rows(workbook.Worksheets(JOURNAL_SHEET)) != checkpoint.prior_rows):
+        raise ParentReplacementReconciliationError("Live restored workbook not bound to parent PREPARED state")
+    _require_live_grid(workbook, views.expectations.therapist_grid)
+    folder = root.resolve(strict=True) / ("restored-checkpoint-" + uuid4().hex)
+    folder.mkdir(exist_ok=False)
+    saved = folder / "restored-staged.xlsm"
+    workbook.SaveCopyAs(str(saved))
+    digest = file_sha256(saved)
+    if (file_sha256(live) != plan.snapshot_sha256 or bool(workbook.Saved)
+            or _read_journal(saved) != checkpoint.prior_rows
+            or read_daily_replacement_fact_rows(saved, include_restored=True) != plan.after_rows):
+        raise ParentReplacementReconciliationError("Restored checkpoint history or live source changed")
+    old_parts, _ = _package_members(checkpoint.checkpoint_path, require_vba=True)
+    new_parts, _ = _package_members(saved, require_vba=True)
+    binary = {n: v for n, v in old_parts.items() if n.casefold().endswith((".bin", ".vba"))}
+    if binary != {n: v for n, v in new_parts.items() if n.casefold().endswith((".bin", ".vba"))}:
+        raise ParentReplacementReconciliationError("Restored checkpoint binary resources changed")
+    earlier = replace(facts, replacements=plan.retained_assignments,
+                      states=views.expectations.states,
+                      expected_therapist_grid=views.expectations.therapist_grid)
+    later = build_daily_input_projection_preflight(
+        saved, service_date=facts.service_date, baseline_date=facts.baseline_date,
+        approved_shared_memberships=facts.approved_shared_memberships,
+    )
+    rebound = _bind_same_initial_facts(earlier, later)
+    if rebound.source_workbook_sha256 != digest:
+        raise ParentReplacementReconciliationError("Restored source facts digest changed")
+    journal_version = verify_native_excel_readonly(saved, checkpoint.prior_rows, excel_factory=journal_excel_factory)
+    readback = verify_daily_input_projection_preflight_native_readonly(
+        saved, preflight=rebound, expected_master_daily_cells=views.master_after,
+        source_excel_factory=source_excel_factory, input_ledger_excel_factory=input_ledger_excel_factory,
+        master_excel_factory=master_excel_factory, therapist_excel_factory=therapist_excel_factory,
+    )
+    if (readback.preflight != rebound or readback.source_workbook_sha256 != digest
+            or not journal_version or file_sha256(saved) != digest
+            or file_sha256(live) != plan.snapshot_sha256 or bool(workbook.Saved)
+            or Path(str(workbook.FullName)).resolve(strict=True) != live
+            or read_native_journal_rows(workbook.Worksheets(JOURNAL_SHEET)) != checkpoint.prior_rows):
+        raise ParentReplacementReconciliationError("Independent restored checkpoint evidence changed")
+    _require_checkpoint(checkpoint)
+    return VerifiedParentInitialCheckpoint(
+        checkpoint.prepared_snapshot, checkpoint.snapshot_sha256, saved, digest,
+        checkpoint.operation, checkpoint.prior_rows, readback,
+    )
