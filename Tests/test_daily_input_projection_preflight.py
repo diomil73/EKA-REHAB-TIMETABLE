@@ -289,3 +289,38 @@ def test_clean_day_requires_explicit_opt_in_and_keeps_real_dated_schedule(tmp_pa
     assert result.validated_changes == ()
     assert result.session_count == 1
     assert result.service_date == SERVICE_DATE
+
+
+def test_provisional_cross_specialty_cover_conflict_is_exact_not_approval():
+    from types import SimpleNamespace
+    from rehab_core.daily_state import build_daily_session_states
+    from rehab_core.models import ReplacementAssignment
+
+    entries = (
+        STABLE_ENTRIES[0],
+        BaseScheduleEntry("assignment:00000002", "P1", "Εργο", time(10, 0), "Δε", "THERAPIST 3"),
+    )
+    sessions = (SESSIONS[0], Session("assignment:00000002@2026-11-23", "P1",
+                                  "THERAPIST 3", SERVICE_DATE, time(10, 0), "Εργο"))
+    cover = ReplacementAssignment("R1", sessions[0].session_id, "P1", "THERAPIST 1",
+                                  "THERAPIST 2", SERVICE_DATE, time(10, 0))
+    states = tuple(build_daily_session_states(sessions, replacements=(cover,), target_date=SERVICE_DATE))
+    assignments = (
+        TherapistAssignmentFact("assignment:00000001", "P1", "ΦΘ", "THERAPIST 2", SERVICE_DATE, time(10, 0)),
+        TherapistAssignmentFact("assignment:00000002", "P1", "Εργο", "THERAPIST 3", SERVICE_DATE, time(10, 0)),
+    )
+    clocks = preflight._pending_reconciliation_clocks(states, sessions, entries,
+                                                       SimpleNamespace(expected_assignments=assignments))
+    assert clocks == ((("p1", time(10, 0)), frozenset({"assignment:00000001","assignment:00000002"})),)
+    with pytest.raises(preflight.DailyInputProjectionPreflightError, match="Duplicate patient clock"):
+        preflight._validate_shared_slot_approvals(assignments, (), service_date=SERVICE_DATE)
+    preflight._validate_shared_slot_approvals(assignments, (), service_date=SERVICE_DATE,
+                                              reconciliation_clocks=clocks)
+    with pytest.raises(preflight.DailyInputProjectionPreflightError):
+        preflight._validate_shared_slot_approvals(assignments, (), service_date=SERVICE_DATE,
+            reconciliation_clocks=((("p1", time(10, 0)), frozenset({"assignment:00000001"})),))
+    # A conflict in the base programme alone is not granted this scope.
+    active = tuple(build_daily_session_states(sessions, target_date=SERVICE_DATE))
+    with pytest.raises(preflight.DailyInputProjectionPreflightError):
+        preflight._pending_reconciliation_clocks(active, sessions, entries,
+                                                SimpleNamespace(expected_assignments=assignments))
