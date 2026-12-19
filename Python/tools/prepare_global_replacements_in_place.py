@@ -398,6 +398,10 @@ def capture_and_prepare_parent_replacements(workbook, prepared_snapshot, evidenc
     checkpoint = capture_parent_initial_checkpoint(
         workbook, prepared_snapshot, evidence_root, **checkpoint_args,
     )
+    return _prepare_verified_parent_handoff(checkpoint)
+
+
+def _prepare_verified_parent_handoff(checkpoint):
     folder = checkpoint.checkpoint_path.parent
     payload = folder / "replacement-plan.tsv"
     response_path = folder / "replacement-response.json"
@@ -411,6 +415,28 @@ def capture_and_prepare_parent_replacements(workbook, prepared_snapshot, evidenc
         json.dump(response, handle, ensure_ascii=False, indent=2)
     require_current_parent_plan(response, payload, checkpoint)
     return ParentReplacementHandoff(checkpoint, payload, response_path)
+
+
+def reconcile_and_replan_parent_replacements(workbook, *, checkpoint, selected_ids, evidence_root,
+                                            **readback_args):
+    """Continue the same transaction after an explicit authorized restore selection.
+
+    No legacy standalone save route, no automatic approval, no planning from the
+    stale pre-restore snapshot. The authenticated parent owns selection,
+    phase transitions and recovery; this component remains noninstalled.
+    """
+    from rehab_excel.daily_input_parent_replacement_reconciliation import prepare_parent_replacement_restore
+    from rehab_excel.daily_input_parent_restore_views import (
+        prepare_parent_restore_views, stage_parent_restore_with_views, capture_parent_restored_checkpoint,
+    )
+    plan = prepare_parent_replacement_restore(checkpoint, selected_ids=selected_ids)
+    views = prepare_parent_restore_views(checkpoint, plan=plan)
+    stage_parent_restore_with_views(workbook, checkpoint=checkpoint, plan=plan, views=views)
+    refreshed = capture_parent_restored_checkpoint(
+        workbook, checkpoint=checkpoint, plan=plan, views=views,
+        evidence_root=evidence_root, **readback_args,
+    )
+    return _prepare_verified_parent_handoff(refreshed)
 
 
 def main() -> int:
