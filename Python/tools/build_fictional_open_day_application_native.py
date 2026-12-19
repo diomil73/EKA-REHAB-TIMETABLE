@@ -29,7 +29,6 @@ from rehab_excel.patient_registry_source import read_patient_registry
 from rehab_excel.daily_input_reader import _parse_date
 from rehab_excel.daily_input_draft_archive import ARCHIVE_SHEET, HEADERS as DRAFT_HEADERS, archive_rows, capture_daily_input, _area
 from rehab_excel.daily_input_applied_archive import APPLIED_SHEET, HEADERS as APPLIED_HEADERS, applied_archive_rows
-from rehab_excel.daily_input_journal import JOURNAL_SHEET
 from rehab_excel.daily_input_full_rollback_audit import _read_journal
 from rehab_excel.daily_input_verified_switch import read_switch_source_context
 from rehab_excel.daily_input_projection_preflight import _provider_headers, _provider_roster
@@ -66,7 +65,7 @@ def create_seed(path):
         settings=wb["SETTINGS"]
         settings.cell(1,10,"OCCUPATIONAL_THERAPISTS")
         settings["A2"]=PT
-        settings["H2"]="TEST-ROOM"
+        settings["H2"]="A01"
         settings["J2"]=OT
         for row,clock in enumerate(THERAPIST_DAILY_TIMES,2):
             settings.cell(row,2,clock.strftime("%H:%M"))
@@ -74,12 +73,16 @@ def create_seed(path):
         settings["D2"]="Δε-Τρ"
         settings["E2"]="ΦΘ"
         settings["E3"]="Εργο"
-        settings["F2"]="Ενεργός"
+        settings["F2"]="παρών"
         settings["G2"]="ΝΑΙ"
         settings["G3"]="ΟΧΙ"
-        wb["PATIENTS"].append(["DEMO-P1","TEST-ROOM",PATIENT,"Ο","Ενεργός","Εσωτερικός",None,"FICTIONAL DOCTOR"])
+        for name in ("PATIENTS","PATIENT_PLANNER"):
+            ws=wb[name]
+            for col,heading in enumerate(("PatientID","Θάλαμος","Ασθενής","Μολυσματικός","Κατάσταση"),1):
+                ws.cell(1,col,heading)
+        wb["PATIENTS"].append(["DEMO-P1","A01",PATIENT,"Ο","παρών","Εσωτερικός",None,"FICTIONAL DOCTOR"])
         planner=wb["PATIENT_PLANNER"]
-        planner.append(["DEMO-P1","TEST-ROOM",PATIENT,"Ο","Ενεργός"])
+        planner.append(["DEMO-P1","A01",PATIENT,"Ο","παρών"])
         for header,value in {
             "ΦΘ_Ώρα":THERAPIST_DAILY_TIMES[0],"ΦΘ_Ημέρες":"Δε-Τρ","ΦΘ_Θεραπευτής":PT,
             "Εργο_Ώρα":THERAPIST_DAILY_TIMES[1],"Εργο_Ημέρες":"Δε-Τρ","Εργο_Θεραπευτής":OT,
