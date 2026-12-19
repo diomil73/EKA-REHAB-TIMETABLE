@@ -12,6 +12,7 @@ from datetime import date
 from pathlib import Path
 
 from rehab_core.models import AbsenceKind, ReplacementProviderKind
+from rehab_core.daily_state import DailySessionStatus, build_daily_session_states
 from rehab_core.patient_schedule import validate_daily_replacement_patient_slot
 
 from .authoritative_commit import file_sha256
@@ -20,6 +21,10 @@ from .daily_input_journal import JOURNAL_SHEET, decode_operation_journal
 from .daily_input_journal_sheet import read_native_journal_rows
 from .daily_input_operation import DailyInputOperationPhase
 from .daily_input_parent_initial_checkpoint import VerifiedParentInitialCheckpoint
+from .daily_input_projection_preflight import _provider_roster, _validate_shared_slot_approvals
+from .daily_input_therapist_projection_expected import (
+    TherapistDailyExpectedGrid, build_therapist_daily_expected_grid,
+)
 from .daily_replacement_facts import (
     ACTIVE_STATUS, RESTORED_STATUS, HEADERS, SHEET_NAME,
     DailyReplacementFactRow, read_daily_replacement_fact_rows,
@@ -165,6 +170,63 @@ def prepare_parent_replacement_restore(checkpoint, *, selected_ids: tuple[str, .
     return ParentReplacementRestorePlan(
         checkpoint.operation.operation_id, facts.service_date, checkpoint.checkpoint_sha256,
         checkpoint.snapshot_sha256, selected_ids, issues, before, after, retained,
+    )
+
+
+@dataclass(frozen=True)
+class ParentRestoredProjectionExpectations:
+    """Independent post-restore expectations; not a refreshed live workbook."""
+    operation_id: str
+    service_date: date
+    source_checkpoint_sha256: str
+    states: tuple = field(repr=False)
+    therapist_grid: TherapistDailyExpectedGrid = field(repr=False)
+    changed_therapist_cells: tuple[str, ...]
+    pending_target_ids: tuple[str, ...] = field(repr=False)
+
+
+def build_parent_restored_projection_expectations(checkpoint, *, plan):
+    """Recompute all daily states and complete grid from retained assignments.
+
+    The exact old layout is used only for mapping. Expected facts come from
+    the earlier verified source plus the selected restore plan, never the
+    newly mutated workbook. A later owner must materialize/verify MASTER
+    and therapist views before invoking the next replacement solver.
+    """
+    if type(plan) is not ParentReplacementRestorePlan:
+        raise ParentReplacementReconciliationError("Exact parent restore plan required")
+    if prepare_parent_replacement_restore(checkpoint, selected_ids=plan.selected_ids) != plan:
+        raise ParentReplacementReconciliationError("Stale parent restore plan")
+    facts = _require_checkpoint(checkpoint)
+    states = tuple(build_daily_session_states(
+        facts.sessions, absences=facts.daily_input.absences,
+        cancellations=facts.daily_input.cancellations, replacements=plan.retained_assignments,
+        target_date=facts.service_date,
+    ))
+    _, labels = _provider_roster(facts.settings, facts.students)
+    old_grid = facts.expected_therapist_grid
+    grid = build_therapist_daily_expected_grid(
+        checkpoint.checkpoint_path, service_date=facts.service_date,
+        expected_provider_headers=old_grid.provider_headers,
+        base_entries=facts.effective_base_entries, sessions=facts.sessions,
+        states=states, patients=facts.patients, students=facts.students,
+        provider_labels=labels,
+    )
+    _validate_shared_slot_approvals(
+        grid.expected_assignments, facts.approved_shared_memberships,
+        service_date=facts.service_date,
+    )
+    old_values = {item.cell: item.value for item in old_grid.cells}
+    new_values = {item.cell: item.value for item in grid.cells}
+    if (len(old_values) != 126 or set(old_values) != set(new_values)
+            or grid.source_workbook_sha256 != plan.checkpoint_sha256):
+        raise ParentReplacementReconciliationError("Post-restore grid scope differs")
+    changed = tuple(sorted(cell for cell in old_values if old_values[cell] != new_values[cell]))
+    _require_checkpoint(checkpoint)
+    return ParentRestoredProjectionExpectations(
+        plan.operation_id, plan.service_date, plan.checkpoint_sha256, states, grid,
+        changed, tuple(state.session_id for state in states
+                       if state.status == DailySessionStatus.THERAPIST_ABSENT),
     )
 
 
