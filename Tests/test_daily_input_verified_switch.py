@@ -251,3 +251,23 @@ def test_two_dates_share_canonical_effective_recurrence_not_todays_old_rows(monk
     assert dated[1][1]==(replace(entry,therapist_id="T2",start_time=time(10)),)
     assert dated[0][2][0].therapist_id=="T1" and dated[0][2][0].start_time==time(8,30)
     assert dated[1][2][0].therapist_id=="T2" and dated[1][2][0].start_time==time(10)
+
+
+def test_switch_classifies_existing_cover_issues_from_confirmed_not_draft(tmp_path,monkeypatch):
+    from rehab_excel import daily_input_verified_switch as module
+    from rehab_excel import daily_input_parent_replacement_reconciliation as reconcile
+    path,context,verified=prepared_source(tmp_path)
+    monkeypatch.setattr(module,"read_switch_source_context",lambda *a,**k:context)
+    calls=[]
+    def classify(*,existing,session_by_id,daily,base_entries):
+        calls.append(daily)
+        return ("fictional incoming conflict",) if daily.target_date==NEXT else ("fictional outgoing issue",)
+    monkeypatch.setattr(reconcile,"collect_replacement_reconciliation_issues",classify)
+    result=module.prepare_verified_open_day_switch(
+        path,expected_current_date=DAY,target_date=NEXT,baseline_date=date(2026,1,5))
+    assert calls==[verified.outgoing.applied_result,verified.incoming.applied_result]
+    assert result.outgoing_reconciliation_issues==("fictional outgoing issue",)
+    assert result.incoming_reconciliation_issues==("fictional incoming conflict",)
+    with pytest.raises(DailyInputDaySwitchError,match="reconciliation"):
+        result.require_incoming_reconciled()
+    replace(result,incoming_reconciliation_issues=()).require_incoming_reconciled()
