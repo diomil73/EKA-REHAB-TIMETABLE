@@ -40,7 +40,7 @@ def test_actual_parent_routes_through_two_in_memory_stages():
     patch = body(action, "ApplyValidatedDailyInputPayload")
     resolver = body(repl, "StageReplacementsFromParent")
     persist = body(repl, "PersistReplacementPayload")
-    assert "ApplyValidatedDailyInputPayload(payloadPath)" in initial
+    assert "StageDailyInputAndLedgerOwned(payloadPath)" in initial
     assert "StageReplacementsFromParent(" in second
     assert "StageDailyInputPayloadOwned(payloadPath)" in patch
     assert "PersistReplacementPayload(payloadAbsolute, True)" in resolver
@@ -53,7 +53,7 @@ def test_actual_parent_routes_through_two_in_memory_stages():
         assert "If Not H10OwnedStageIsActive() Then Exit Function" in part
     assert "H10VerifiedCoordinatorInstalled = False" in body(action, "H10VerifiedCoordinatorInstalled")
     for part in (initial, second, patch, resolver, persist,
-                 body(action, "StageDailyInputPayloadOwned"),
+                 body(action, "StageDailyInputPayloadOwned"), body(action, "StageDailyInputAndLedgerOwned"),
                  body(repl, "StageReplacementPayloadOwned")):
         assert not re.search(r"\.Save\b|\bSaveCopyAs\b|\bSaveAs\b|\bKill\b|\bApplication\.Run\b", part, re.I)
 
@@ -89,3 +89,25 @@ def test_procedure_replacement_fails_on_source_drift():
     duplicate = "Public Function A() As Boolean\nEnd Function\n" * 2
     with pytest.raises(OwnedRoutingError):
         _replace_procedure(duplicate, "A", "")
+
+
+def test_initial_route_consumes_real_mixed_change_and_patch_format():
+    routed = build_detached_h10_owned_routing()
+    initial = "\n".join(line for _, line in _procedure_lines(
+        routed.action_module_source, "StageDailyInputAndLedgerOwned"))
+    preflight, writes = initial.split("    Application.EnableEvents = False", 1)
+    assert 'Case "CHANGE"' in preflight
+    assert 'Case "PATCH"' in preflight
+    assert "ValidateDailyChangePayload parts" in preflight
+    assert "ValidatePatchTarget parts" in preflight
+    assert "seenChanges.Exists(recordId)" in preflight
+    assert 'If Not seenChanges.Exists(CStr(ws.Cells(row, 1).Value2)) Then GoTo Failed' in preflight
+    assert "If target.CountLarge <> 1 Then GoTo Failed" in preflight
+    assert "If seenPatches.Exists(targetKey) Then GoTo Failed" in preflight
+    assert "ws.Unprotect" not in preflight
+    assert 'If CStr(parts(0)) = "CHANGE" Then' in writes
+    assert 'If CStr(parts(0)) = "PATCH" Then' in writes
+    assert "ws.Protect DrawingObjects:=True, Contents:=True, Scenarios:=True" in writes
+    assert "If Not VerifyPatch(parts) Then GoTo Failed" in writes
+    assert "StageDailyInputAndLedgerOwned = True" in writes
+    assert "If unlocked Then ws.Protect" in writes
