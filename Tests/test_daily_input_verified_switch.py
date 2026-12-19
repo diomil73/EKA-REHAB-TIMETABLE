@@ -271,3 +271,119 @@ def test_switch_classifies_existing_cover_issues_from_confirmed_not_draft(tmp_pa
     with pytest.raises(DailyInputDaySwitchError,match="reconciliation"):
         result.require_incoming_reconciled()
     replace(result,incoming_reconciliation_issues=()).require_incoming_reconciled()
+
+
+def test_parent_native_switch_storage_uses_actual_archive_workers_without_save(tmp_path,monkeypatch):
+    from shutil import copyfile
+    from types import SimpleNamespace
+    from rehab_excel import daily_input_verified_switch as verified_module
+    from rehab_excel import daily_input_parent_switch_storage as storage
+    from rehab_excel.daily_input_journal import JOURNAL_SHEET,JOURNAL_HEADERS
+    from rehab_excel.daily_input_applied_archive_native import _rows_from_native
+    path,context,verified=prepared_source(tmp_path)
+    wb=load_workbook(path)
+    journal=wb.create_sheet(JOURNAL_SHEET)
+    journal.append(JOURNAL_HEADERS)
+    journal.protection.sheet=True
+    journal.sheet_state="veryHidden"
+    wb.save(path)
+    wb.close()
+    monkeypatch.setattr(verified_module,"read_switch_source_context",lambda *a,**k:context)
+    plan=storage.prepare_parent_switch_storage(path,expected_current_date=DAY,target_date=NEXT,baseline_date=date(2026,1,5))
+    live=tmp_path/"fictional-copy.xlsm"
+    copyfile(path,live)
+    class Cell:
+        def __init__(self,value,book):
+            self._value=value
+            self.book=book
+            self.NumberFormat="General"
+            self.HasFormula=False
+        @property
+        def Value2(self):
+            return self._value
+        @Value2.setter
+        def Value2(self,val):
+            self._value=val[1:] if type(val) is str and val.startswith("'") else val
+            self.book.Saved=False
+        @property
+        def Text(self):
+            return str(self._value or "")
+        def ClearContents(self):
+            self.Value2=None
+    class Sheet:
+        def __init__(self,source,book):
+            self.Name=source.title
+            self.Visible=2 if source.sheet_state=="veryHidden" else -1
+            self.ProtectContents=source.protection.sheet
+            self.book=book
+            self.cells={(c.row,c.column):Cell(c.value,book) for row in source.iter_rows() for c in row if c.value is not None}
+        def Cells(self,r,c):
+            return self.cells.setdefault((r,c),Cell(None,self.book))
+        @property
+        def UsedRange(self):
+            return SimpleNamespace(Row=1,Column=1,Rows=SimpleNamespace(Count=max(r for (r,c),v in self.cells.items() if v.Value2 is not None)),
+                                   Columns=SimpleNamespace(Count=5))
+        def Unprotect(self):
+            self.ProtectContents=False
+        def Protect(self,**kwargs):
+            self.ProtectContents=True
+    class Book:
+        ReadOnly=False
+        Saved=True
+        Date1904=False
+        FullName=str(live)
+        Application=SimpleNamespace(EnableEvents=True,ScreenUpdating=True)
+        def __init__(self):
+            source=load_workbook(path)
+            self.sheets={ws.title:Sheet(ws,self) for ws in source.worksheets}
+            source.close()
+        def Worksheets(self,name):
+            return self.sheets[name]
+        def Save(self):
+            pytest.fail("Nested Save")
+    book=Book()
+    monkeypatch.setattr(storage,"read_native_journal_rows",lambda ws:())
+    old=path.read_bytes()
+    storage.stage_parent_switch_storage(book,plan=plan)
+    assert not book.Saved
+    assert path.read_bytes()==live.read_bytes()==old
+    assert _rows_from_native(book.Worksheets(ARCHIVE_SHEET),max_rows=10000,sheet_name=ARCHIVE_SHEET)==verified.draft_rows
+    assert _rows_from_native(book.Worksheets(APPLIED_SHEET),max_rows=10000)==verified.applied_rows
+    assert book.Worksheets("DAILY_INPUT").Cells(2,2).Value2==NEXT.strftime("%d/%m/%Y")
+    assert book.Worksheets("DAILY_INPUT").Cells(7,1).Value2=="DEMO T2"
+    assert book.Application.EnableEvents and book.Application.ScreenUpdating
+
+
+def test_native_switch_literal_writer_never_reinterprets_formula_like_comment():
+    from rehab_excel.daily_input_parent_switch_storage import _write_literal
+    from openpyxl.utils.datetime import WINDOWS_EPOCH
+    class Cell:
+        HasFormula=False
+        Text=""
+        value=None
+        @property
+        def Value2(self):
+            return self.value
+        @Value2.setter
+        def Value2(self,value):
+            assert value.startswith("'")
+            self.value=value[1:]
+        def ClearContents(self):
+            self.value=None
+    cell=Cell()
+    assert _write_literal(cell,"=NOT A FORMULA",WINDOWS_EPOCH)
+    assert cell.Value2=="=NOT A FORMULA"
+    assert not _write_literal(cell,"=NOT A FORMULA",WINDOWS_EPOCH)
+    assert _write_literal(cell,None,WINDOWS_EPOCH)
+
+
+def test_parent_projection_uses_confirmed_applied_not_partial_draft():
+    from rehab_excel.daily_input_parent_switch_views import _states
+    from rehab_excel.daily_input_verified_switch import SwitchDayContext
+    from rehab_core.daily_state import DailySessionStatus
+    args=arguments()
+    checked=verify_switch_inputs(**args)
+    ctx=SwitchDayContext(NEXT,(),(args["sessions"][1],),())
+    result=_states(ctx,checked.incoming)
+    assert result[0].status==DailySessionStatus.PATIENT_ABSENT
+    assert checked.incoming.has_unapplied_edits
