@@ -169,6 +169,17 @@ def build_fictional_switch_candidate(source,output,*,expected_current_date,targe
         if not bool(book.Saved):
             raise DailyInputDaySwitchError("Parent Save did not establish durable candidate")
     _open_native(output,read_only=False,action=stage,excel_factory=excel_factory)
+    return verify_saved_switch_candidate(source,output,plan=plan,views=views,
+                                         source_sha256=before,excel_factory=excel_factory)
+
+
+def verify_saved_switch_candidate(source, output, *, plan, views, source_sha256,
+                                  excel_factory=None):
+    """Strict existing scope and independent native readbacks, without any Save."""
+    source,output=Path(source),Path(output)
+    before=source_sha256
+    if file_sha256(source)!=before:
+        raise DailyInputDaySwitchError("Original switch source changed")
     digest=file_sha256(output)
     verify_switch_preserved_scope(source,output,plan=plan,views=views)
     def storage_readback(book):
