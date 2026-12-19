@@ -597,3 +597,55 @@ def test_final_checkpoint_ancillary_package_refuses_changed_controls(tmp_path):
             out.writestr(name,b"changed" if name.endswith("fixture-control.xml") else src.read(name))
     with pytest.raises(ParentFinalCheckpointError,match="ancillary"):
         _require_same_ancillary_parts(original,changed)
+
+
+def test_complete_handoff_and_reconstruction_refuse_untrusted_final_report(tmp_path):
+    from rehab_excel.daily_input_parent_applied_archive import ParentAppliedArchivePlan
+    from rehab_excel.daily_input_parent_final_checkpoint import (
+        ParentFinalCheckpointReadback, stage_verified_parent_complete, reconstruct_parent_complete_candidate,
+    )
+    from rehab_excel.daily_input_journal import append_operation_journal
+    from rehab_excel.daily_input_operation import (
+        DailyInputOperation, DailyInputOperationPhase as Phase, advance_daily_input_operation,
+    )
+    from rehab_excel.daily_input_phase_evidence import EvidenceKind
+    from rehab_excel.daily_input_phase_verifier_contract import VERIFIER_CONTRACTS, create_phase_verifier_report
+    from rehab_excel.daily_input_journal_sheet import DailyInputJournalSheetError
+    from rehab_excel.authoritative_commit import file_sha256
+    source, update = _fixture(tmp_path)
+    previous, applied = _archive_operation_chain()
+    op = DailyInputOperation(previous.operation_id, previous.source_sha256, previous.service_date)
+    history = append_operation_journal((), op)
+    for phase in (Phase.INPUT_AND_LEDGER_COMMITTED, Phase.PROJECTIONS_VERIFIED, Phase.REPLACEMENTS_RESOLVED):
+        op = advance_daily_input_operation(op, phase)
+        history = append_operation_journal(history, op)
+    plan=ParentAppliedArchivePlan(source,file_sha256(source),previous,history,
+                                 update,update.after[0],(7,7),(12,12),(),None)
+    prefix=append_operation_journal(history,applied)
+    candidate=advance_daily_input_operation(applied,Phase.COMPLETE)
+    contract=VERIFIER_CONTRACTS[EvidenceKind.FINAL_WORKBOOK_REOPEN]
+    report=create_phase_verifier_report(
+        report_id="FINAL-FICT",operation_id=candidate.operation_id,
+        source_workbook_sha256=candidate.source_sha256,service_date=candidate.service_date,
+        journal_revision=candidate.revision,journal_phase=candidate.phase.value,
+        evidence_kind=contract.evidence_kind.value,verifier_id=contract.verifier_id,
+        contract_version=contract.contract_version,verification_method=contract.verification_method,
+        verification_result="VERIFIED",evidence_artifact=source.name,evidence_sha256=file_sha256(source),
+        inspected_scope=list(contract.required_scope),native_excel_version="16.0",
+        package_audit_sha256=None,prepared_snapshot_sha256=None,verified_at_utc="2026-12-19T10:00:00Z",
+    )
+    readback=ParentFinalCheckpointReadback(source,file_sha256(source),"16.0",prefix,None)
+    class NoAccess:
+        def __getattribute__(self, attr):
+            pytest.fail("Workbook accessed before authorization")
+    with pytest.raises(DailyInputJournalSheetError,match="authorization"):
+        stage_verified_parent_complete(NoAccess(),plan=plan,final_readback=readback,
+                                       report=report,claim=None,evidence_root=tmp_path)
+    output=tmp_path/"not-created.xlsm"
+    with pytest.raises(DailyInputJournalSheetError,match="authorization"):
+        reconstruct_parent_complete_candidate(
+            plan=plan,final_readback=readback,final_report=report,claim=None,
+            native_witness=tmp_path/"not-created-witness.xlsm",output_path=output,
+            evidence_root=tmp_path,resolved_readback=None,archive_path=source,archive_report=None,
+        )
+    assert not output.exists()
