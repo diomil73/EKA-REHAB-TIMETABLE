@@ -175,8 +175,10 @@ def test_parent_planner_withholds_payload_on_new_cross_specialty_conflict(parent
     payload = cp.checkpoint_path.parent / "plan.txt"
     monkeypatch.setattr(module, "build_therapist_absence_replacement_queue",
                         lambda **kw: pytest.fail("Conflicting replacement carried forward"))
-    with pytest.raises(module.GlobalReplacementPreparationError, match="coordinated reconciliation"):
+    with pytest.raises(module.ParentReplacementReconciliationRequired, match="coordinated reconciliation") as error:
         module.prepare_global_replacements_payload(cp.checkpoint_path, payload, parent_checkpoint=cp)
+    assert [item.replacement_id for item in error.value.issues] == [COVER.replacement_id]
+    assert error.value.issues[0].reasons == ("CROSS_SPECIALTY_CONFLICT",)
     assert not payload.exists()
 
 
@@ -197,3 +199,149 @@ def test_parent_handoff_connects_capture_and_planning_without_new_save(parent_co
     report = module.json.loads(handoff.response_path.read_text(encoding="utf-8-sig"))
     module.require_current_parent_plan(report, handoff.payload_path, cp)
     assert report["mode"] == "already_resolved"
+
+
+from rehab_excel import daily_input_parent_replacement_reconciliation as reconcile
+from rehab_excel.daily_replacement_facts import (
+    ACTIVE_STATUS, RESTORED_STATUS, HEADERS, SHEET_NAME,
+    build_daily_replacement_fact_rows,
+)
+
+
+@pytest.fixture
+def reconcile_context(parent_context, monkeypatch):
+    cp = parent_context
+    second = Session("assignment:00000002@2026-12-21", "P2", "T1", DAY, time(10, 0), "ΦΘ")
+    second_entry = BaseScheduleEntry("assignment:00000002", "P2", "ΦΘ", time(10, 0), "Δε", "T1")
+    second_cover = ReplacementAssignment("R2", second.session_id, "P2", "T1", "T2", DAY, time(10, 0))
+    facts = replace(cp.readback.preflight, sessions=(SESSION, second), replacements=(COVER, second_cover),
+                    effective_base_entries=(ENTRY, second_entry,
+                        BaseScheduleEntry("other", "P1", "Ψυχ", time(9, 0), "Δε")))
+    cp = replace(cp, readback=replace(cp.readback, preflight=facts))
+    rows = build_daily_replacement_fact_rows(facts.replacements, sessions=facts.sessions)
+    old = replace(rows[0], replacement_id="R0", status=RESTORED_STATUS)
+    tomorrow = replace(rows[0], replacement_id="R3", replacement_date=date(2026, 12, 22),
+                       target_session_id="assignment:00000001@2026-12-22")
+    history = (old, *rows, tomorrow)
+    monkeypatch.setattr(reconcile, "_read_journal", lambda p: cp.prior_rows)
+    monkeypatch.setattr(reconcile, "read_daily_replacement_fact_rows", lambda p, **kw: history)
+    monkeypatch.setattr(reconcile, "read_native_journal_rows", lambda ws: cp.prior_rows)
+    return cp, history
+
+
+def test_selective_restore_plan_preserves_other_day_and_valid_decisions(reconcile_context):
+    cp, history = reconcile_context
+    plan = reconcile.prepare_parent_replacement_restore(cp, selected_ids=("R1",))
+    assert tuple(row.status for row in plan.after_rows) == (
+        RESTORED_STATUS, RESTORED_STATUS, ACTIVE_STATUS, ACTIVE_STATUS)
+    assert plan.before_rows == history
+    assert plan.after_rows[0] == history[0]
+    assert plan.after_rows[2:] == history[2:]
+    assert tuple(r.replacement_id for r in plan.retained_assignments) == ("R2",)
+    assert plan.issues[0].reasons == ("CROSS_SPECIALTY_CONFLICT",)
+
+
+@pytest.mark.parametrize("selection", [(), ("R1", "R1"), ("R2",), ("R3",), ("R0",)])
+def test_restore_selection_rejects_duplicate_unaffected_or_other_day(reconcile_context, selection):
+    cp, _ = reconcile_context
+    with pytest.raises(reconcile.ParentReplacementReconciliationError):
+        reconcile.prepare_parent_replacement_restore(cp, selected_ids=selection)
+
+
+class _Cell:
+    def __init__(self, sheet, row, col):
+        self.sheet, self.row, self.col = sheet, row, col
+    @property
+    def Value2(self):
+        return self.sheet.values.get((self.row, self.col))
+    @Value2.setter
+    def Value2(self, value):
+        assert not self.sheet.ProtectContents
+        self.sheet.writes.append((self.row, self.col, value))
+        self.sheet.values[self.row, self.col] = value
+    @property
+    def Text(self):
+        return str(self.Value2 or "")
+    @property
+    def HasFormula(self):
+        return False
+    def End(self, direction):
+        assert direction == -4162
+        return SimpleNamespace(Row=max((r for (r, c), v in self.sheet.values.items()
+                                       if c == self.col and v is not None), default=1))
+
+
+class _Sheet:
+    def __init__(self, name, values):
+        self.Name = name
+        self.values = values
+        self.Rows = SimpleNamespace(Count=10000)
+        self.ProtectContents = True
+        self.Visible = 2
+        self.writes = []
+    def Cells(self, row, col):
+        return _Cell(self, row, col)
+    def Unprotect(self):
+        self.ProtectContents = False
+    def Protect(self, **kw):
+        self.ProtectContents = True
+
+
+def _live_workbook(cp, history):
+    path = cp.checkpoint_path.parent / "live.xlsm"
+    path.write_bytes(cp.prepared_snapshot.read_bytes())
+    cells = {(1, c): v for c, v in enumerate(HEADERS, 1)}
+    for r, fact in enumerate(history, 2):
+        values = (fact.replacement_id, fact.target_session_id, fact.patient_id,
+                  fact.original_therapist_id, fact.replacement_therapist_id,
+                  fact.replacement_date.isoformat(), fact.replacement_time.strftime("%H:%M"),
+                  fact.reason, fact.provider_kind.value, fact.status)
+        cells.update({(r, c): v for c, v in enumerate(values, 1)})
+    sheet = _Sheet(SHEET_NAME, cells)
+    daily = _Sheet("DAILY_INPUT", {(2, 2): DAY.isoformat()})
+    journal = _Sheet(reconcile.JOURNAL_SHEET, {})
+    class Workbook:
+        FullName = str(path)
+        ReadOnly = False
+        Saved = False
+        Application = SimpleNamespace(EnableEvents=True, ScreenUpdating=True)
+        def Worksheets(self, name):
+            return {SHEET_NAME: sheet, "DAILY_INPUT": daily, reconcile.JOURNAL_SHEET: journal}[name]
+        def Save(self):
+            pytest.fail("nested Save")
+        def SaveCopyAs(self, path):
+            pytest.fail("nested SaveCopyAs")
+    return Workbook(), sheet, daily
+
+
+def test_native_stage_changes_only_selected_status_cell_and_retains_all_history(reconcile_context):
+    cp, history = reconcile_context
+    plan = reconcile.prepare_parent_replacement_restore(cp, selected_ids=("R1",))
+    workbook, sheet, _ = _live_workbook(cp, history)
+    before = sheet.values.copy()
+    retained = reconcile.stage_parent_replacement_restore(workbook, checkpoint=cp, plan=plan)
+    expected = before | {(3, 10): RESTORED_STATUS}
+    assert sheet.values == expected
+    assert sheet.writes == [(3, 10, RESTORED_STATUS)]
+    assert sheet.ProtectContents and sheet.Visible == 2
+    assert workbook.Application.EnableEvents and workbook.Application.ScreenUpdating
+    assert retained == plan.retained_assignments
+    assert cp.prepared_snapshot.read_bytes() == b"prepared"
+    assert cp.checkpoint_path.read_bytes() == b"stage"
+
+
+@pytest.mark.parametrize("drift", ["other_date", "other_row", "stale_checkpoint"])
+def test_native_stage_rejects_any_live_or_source_drift_before_writes(reconcile_context, drift):
+    cp, history = reconcile_context
+    plan = reconcile.prepare_parent_replacement_restore(cp, selected_ids=("R1",))
+    workbook, sheet, daily = _live_workbook(cp, history)
+    if drift == "other_date":
+        daily.values[2, 2] = "2026-12-22"
+    elif drift == "other_row":
+        sheet.values[5, 5] = "DIFFERENT"
+    else:
+        cp.checkpoint_path.write_bytes(b"changed")
+    with pytest.raises(reconcile.ParentReplacementReconciliationError):
+        reconcile.stage_parent_replacement_restore(workbook, checkpoint=cp, plan=plan)
+    assert not sheet.writes
+    assert sheet.ProtectContents
