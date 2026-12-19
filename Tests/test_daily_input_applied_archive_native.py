@@ -419,3 +419,94 @@ def test_parent_archive_plan_uses_exact_validated_raw_grid_and_prior_day_history
     with pytest.raises(ParentAppliedArchiveError,match="Replacement-resolved"):
         prepare_parent_applied_archive(path,readback=readback,operation=prepared,
                                        candidate=candidate,expected_previous=None)
+
+
+def test_parent_archive_handoff_denies_untrusted_report_before_workbook_access(tmp_path):
+    from rehab_excel.daily_input_applied_archive_phase_adapter import create_applied_archive_phase_report
+    from rehab_excel.daily_input_parent_applied_archive import (
+        ParentAppliedArchivePlan, stage_verified_parent_archive_revision,
+    )
+    from rehab_excel.daily_input_journal import append_operation_journal
+    from rehab_excel.daily_input_operation import (
+        DailyInputOperation, DailyInputOperationPhase as Phase, advance_daily_input_operation,
+    )
+    from rehab_excel.daily_input_journal_sheet import DailyInputJournalSheetError
+    from rehab_excel.authoritative_commit import file_sha256
+
+    source, update = _fixture(tmp_path)
+    previous, applied = _archive_operation_chain()
+    op = DailyInputOperation(previous.operation_id, previous.source_sha256, previous.service_date)
+    history = append_operation_journal((), op)
+    for phase in (Phase.INPUT_AND_LEDGER_COMMITTED, Phase.PROJECTIONS_VERIFIED, Phase.REPLACEMENTS_RESOLVED):
+        op = advance_daily_input_operation(op, phase)
+        history = append_operation_journal(history, op)
+    factory, _ = _factory(update)
+    report = create_applied_archive_phase_report(
+        source, previous_operation=previous, operation=applied, expected_update=update,
+        evidence_root=tmp_path, report_path=tmp_path/"report.json",
+        report_id="archive-handoff-test", excel_factory=factory,
+    )
+    plan = ParentAppliedArchivePlan(source, file_sha256(source), previous, history,
+                                   update, update.after[0], (7,7), (12,12), (), None)
+    class NoAccess:
+        def __getattribute__(self, attr):
+            pytest.fail("Workbook accessed before trusted authorization")
+    before = tuple(sorted(tmp_path.iterdir()))
+    with pytest.raises(DailyInputJournalSheetError, match="authorization"):
+        stage_verified_parent_archive_revision(NoAccess(), plan=plan, saved=source,
+                                              report=report, claim=None, evidence_root=tmp_path)
+    assert tuple(sorted(tmp_path.iterdir())) == before
+
+
+def test_parent_archive_stage_capture_handoff_never_captures_after_failed_stage(monkeypatch):
+    from rehab_excel import daily_input_parent_applied_archive as mod
+    calls = []
+    def stage(*args, **kwargs):
+        calls.append("stage")
+        raise mod.ParentAppliedArchiveError("fictional failure")
+    def capture(*args, **kwargs):
+        calls.append("capture")
+        return "unexpected"
+    monkeypatch.setattr(mod, "stage_parent_applied_archive", stage)
+    monkeypatch.setattr(mod, "capture_parent_applied_archive", capture)
+    with pytest.raises(mod.ParentAppliedArchiveError):
+        mod.stage_and_capture_parent_applied_archive(object(), plan=object(), readback=object(),
+                                                    evidence_root=object())
+    assert calls == ["stage"]
+    monkeypatch.setattr(mod, "stage_parent_applied_archive", lambda *a, **k: calls.append("stage"))
+    assert mod.stage_and_capture_parent_applied_archive(object(), plan=object(), readback=object(),
+                                                      evidence_root=object()) == "unexpected"
+    assert calls == ["stage","stage","capture"]
+
+
+def test_archive_checkpoint_comparison_only_excludes_archive(tmp_path):
+    from zipfile import ZipFile
+    from rehab_excel.daily_input_journal import JOURNAL_SHEET, JOURNAL_HEADERS
+    from rehab_excel.daily_input_parent_applied_archive import (
+        ParentAppliedArchiveError, _require_same_nonarchive_facts,
+    )
+    def create(name, *, archive="old", business="KEEP", formula="=1+1", binary=b"fictional"):
+        path = tmp_path / name
+        wb = Workbook()
+        wb.active["A1"] = business
+        wb.active["A2"] = formula
+        wb.create_sheet(APPLIED_SHEET)["A1"] = archive
+        wb.create_sheet(JOURNAL_SHEET).append(JOURNAL_HEADERS)
+        wb.save(path)
+        wb.close()
+        # Package comparison only; these fictional bytes are not executable VBA.
+        with ZipFile(path,"a") as z:
+            z.writestr("xl/vbaProject.bin",binary)
+        return path
+    old = create("old.xlsm")
+    new = create("new.xlsm",archive="new")
+    _require_same_nonarchive_facts(old,new)
+    with pytest.raises(ParentAppliedArchiveError,match="literals"):
+        _require_same_nonarchive_facts(old,new,excluded_sheet=None)
+    for name, changes, error in (
+        ("changed.xlsm",dict(business="WRONG"),"literals"),
+        ("formula.xlsm",dict(formula="=2+2"),"formula"),
+        ("binary.xlsm",dict(binary=b"wrong"),"binary"),
+    ):
+        with pytest.raises(ParentAppliedArchiveError,match=error):
+            _require_same_nonarchive_facts(old,create(name,**changes))
