@@ -283,13 +283,15 @@ def test_restore_view_plan_rebuilds_only_selected_source_destination(tmp_path, m
                        replacements=covers, target_date=SERVICE_DATE))
     new_states = tuple(build_daily_session_states(sessions, absences=absences,
                        replacements=covers[1:], target_date=SERVICE_DATE))
-    projection = tuple(MasterProjectionRow(r, r, p.patient_id, "A01", p.display_name, False, None)
+    projection = tuple(MasterProjectionRow(r, r, p.patient_id, "A01", p.display_name, False, None, psychology_display="SYNTHETIC PSYCH")
                        for r, p in enumerate(patients, 2))
     wb = load_workbook(path)
     ws = wb.create_sheet("MASTER_SCHEDULE")
-    ws["B1"], ws["C1"], ws["K1"] = "Θάλαμος", "Ασθενής", "Κατάσταση"
+    ws["B1"], ws["C1"], ws["M1"] = "Θάλαμος", "Ασθενής", "Κατάσταση"
+    ws["K1"], ws["L1"] = "ΨΥΧΟΛΟΓΟΙ", "ΑΠΟΓΕΥΜΑΤΙΝΟ ΠΡΟΓΡΑΜΜΑ"
     for item in projection:
-        for column, source in {**SOURCE_COLUMNS, 11:"E"}.items():
+        ws.cell(item.target_row, 11).value = item.psychology_display
+        for column, source in {**SOURCE_COLUMNS, 13:"E"}.items():
             ws.cell(item.target_row, column).value = f"=PATIENT_PLANNER!{source}{item.planner_row}"
     wb.save(path)
     wb.close()
