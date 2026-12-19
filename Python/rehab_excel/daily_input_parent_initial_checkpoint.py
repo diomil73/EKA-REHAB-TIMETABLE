@@ -75,7 +75,7 @@ def _bind_same_initial_facts(
 def verify_parent_initial_checkpoint(
     prepared_snapshot: str | Path, checkpoint_path: str | Path, *,
     operation: DailyInputOperation, expected_snapshot_sha256: str,
-    baseline_date: date, approved_shared_memberships: tuple = (),
+    baseline_date: date, approved_shared_memberships: tuple = (), allow_empty_day: bool = False,
     source_excel_factory=None, input_ledger_excel_factory=None,
     master_excel_factory=None, therapist_excel_factory=None,
     journal_excel_factory=None,
@@ -112,7 +112,8 @@ def verify_parent_initial_checkpoint(
         if vba_names != after_vba or any(before_parts[n] != after_parts[n] for n in vba_names):
             raise ParentInitialCheckpointError("Initial stage changed binary workbook resources")
         args = dict(service_date=day, baseline_date=baseline_date,
-                    approved_shared_memberships=approved_shared_memberships)
+                    approved_shared_memberships=approved_shared_memberships,
+                    **({"allow_empty_day": True} if allow_empty_day else {}))
         earlier = build_daily_input_projection_preflight(snapshot, **args)
         later = build_daily_input_projection_preflight(checkpoint, **args)
         if (earlier.source_workbook_sha256 != before_snapshot
@@ -150,7 +151,7 @@ def verify_parent_initial_checkpoint(
 def capture_parent_initial_checkpoint(
     workbook, prepared_snapshot: str | Path, evidence_root: str | Path, *,
     operation: DailyInputOperation, expected_snapshot_sha256: str,
-    baseline_date: date, approved_shared_memberships: tuple = (),
+    baseline_date: date, approved_shared_memberships: tuple = (), allow_empty_day: bool = False,
     source_excel_factory=None, input_ledger_excel_factory=None,
     master_excel_factory=None, therapist_excel_factory=None,
     journal_excel_factory=None,
