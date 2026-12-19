@@ -239,11 +239,13 @@ def capture_parent_restored_checkpoint(workbook, *, checkpoint, plan, views, evi
         raise ParentReplacementReconciliationError("Restored checkpoint binary resources changed")
     earlier = replace(facts, replacements=plan.retained_assignments,
                       states=views.expectations.states,
-                      expected_therapist_grid=views.expectations.therapist_grid)
+                      expected_therapist_grid=views.expectations.therapist_grid,
+                      pending_reconciliation_clocks=())
     later = build_daily_input_projection_preflight(
         saved, service_date=facts.service_date, baseline_date=facts.baseline_date,
         approved_shared_memberships=facts.approved_shared_memberships,
         **({"allow_empty_day": True} if facts.allow_empty_day else {}),
+        **({"allow_reconciliation_pending": True} if facts.allow_reconciliation_pending else {}),
     )
     rebound = _bind_same_initial_facts(earlier, later)
     if rebound.source_workbook_sha256 != digest:
