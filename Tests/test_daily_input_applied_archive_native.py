@@ -227,3 +227,114 @@ def test_archive_phase_rejects_existing_report_before_excel(tmp_path):
             excel_factory=lambda: pytest.fail("Excel must not be opened"),
         )
     assert report_path.read_text() == "PRESERVE"
+
+
+class StagingCell:
+    def __init__(self, sheet, row, col):
+        self.sheet, self.row, self.col = sheet, row, col
+        self.HasFormula = False
+        self.NumberFormat = None
+
+    @property
+    def Value2(self):
+        return self.sheet.values.get((self.row, self.col))
+
+    @Value2.setter
+    def Value2(self, value):
+        assert not self.sheet.ProtectContents
+        self.sheet.values[(self.row, self.col)] = value
+        self.sheet.writes.append((self.row, self.col, value))
+
+
+class StagingSheet:
+    Name = APPLIED_SHEET
+    Visible = 2
+    ProtectContents = True
+
+    def __init__(self, rows):
+        self.values = {(r,c):value for r, row in enumerate(rows,1)
+                       for c,value in enumerate(row,1)}
+        self.writes = []
+        self.deletes = []
+
+    @property
+    def UsedRange(self):
+        return SimpleNamespace(Row=1, Column=1, Columns=SimpleNamespace(Count=5),
+                               Rows=SimpleNamespace(Count=max(r for r,c in self.values)))
+
+    def Cells(self, row, col):
+        return StagingCell(self, row, col)
+
+    def Unprotect(self):
+        self.ProtectContents = False
+
+    def Protect(self, **kw):
+        self.ProtectContents = True
+
+    def Range(self, address):
+        def delete(*, Shift):
+            assert not self.ProtectContents and Shift == -4162
+            start, end = [int(x[1:]) for x in address.split(":")]
+            assert end == max(r for r,c in self.values)
+            self.deletes.append((start,end))
+            self.values = {k:v for k,v in self.values.items() if not start <= k[0] <= end}
+        return SimpleNamespace(Delete=delete)
+
+
+class StagingBook:
+    ReadOnly = False
+
+    def __init__(self, rows):
+        self.sheet = StagingSheet(rows)
+        self.Application = SimpleNamespace(EnableEvents=True, ScreenUpdating=True)
+
+    def Worksheets(self, name):
+        assert name == APPLIED_SHEET
+        return self.sheet
+
+    def Save(self):
+        pytest.fail("Nested Save forbidden")
+
+    def SaveCopyAs(self, path):
+        pytest.fail("Nested SaveCopyAs forbidden")
+
+
+@pytest.mark.parametrize("large_prior", [False, True])
+def test_parent_archive_stage_preserves_other_day_and_only_writes_changed_cells(large_prior):
+    from dataclasses import replace
+    from rehab_excel.daily_input_applied_archive import applied_archive_rows
+    from rehab_excel.daily_input_parent_applied_archive import stage_applied_archive_rows
+
+    today = DailyInputDayDraft(date(2026, 12, 17), ((None,) * 6,), ((None,) * 5,))
+    tomorrow = today.empty_for(date(2026, 12, 18))
+    new_tomorrow = replace(tomorrow, patient_rows=(("fictional", None, None, None, "draft comment"),))
+    old_tomorrow = replace(tomorrow, patient_rows=((None, None, None, None, "x" * 23000),)) if large_prior else tomorrow
+    update = AppliedArchiveUpdate((today, old_tomorrow), (today, new_tomorrow))
+    before = applied_archive_rows(update.before)
+    live = StagingBook((HEADERS, *before))
+    result = stage_applied_archive_rows(live, update=update)
+    assert result
+    assert all(row > 2 for row, col, value in live.sheet.writes)
+    assert live.sheet.ProtectContents and live.sheet.Visible == 2
+    assert live.Application.EnableEvents and live.Application.ScreenUpdating
+    assert tuple(live.sheet.values[(2,c)] for c in range(1,6)) == before[0]
+    assert bool(live.sheet.deletes) is large_prior
+    assert tuple(tuple(live.sheet.values[(r,c)] for c in range(1,6))
+                 for r in range(2,len(update.expected_rows)+2)) == update.expected_rows
+    assert stage_applied_archive_rows(live, update=AppliedArchiveUpdate(update.after,update.after)) == ()
+
+
+def test_parent_archive_stage_refuses_stale_other_date_before_mutation():
+    from rehab_excel.daily_input_applied_archive import applied_archive_rows
+    from rehab_excel.daily_input_parent_applied_archive import (
+        ParentAppliedArchiveError, stage_applied_archive_rows,
+    )
+    today = DailyInputDayDraft(date(2026, 12, 17), ((None,) * 6,), ((None,) * 5,))
+    tomorrow = today.empty_for(date(2026, 12, 18))
+    update = AppliedArchiveUpdate((today,), (today, tomorrow))
+    live = StagingBook((HEADERS, *applied_archive_rows(update.before)))
+    live.sheet.values[(2,5)] = "altered"
+    with pytest.raises(ParentAppliedArchiveError, match="changed"):
+        stage_applied_archive_rows(live, update=update)
+    assert not live.sheet.writes and not live.sheet.deletes
+    assert live.sheet.ProtectContents
