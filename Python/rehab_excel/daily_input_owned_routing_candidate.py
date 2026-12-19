@@ -72,7 +72,9 @@ End Function
 
 Public Function StageH10OwnedReplacements( _
     ByVal stagedSnapshotPath As String, _
-    ByVal payloadPath As String, ByVal responsePath As String) As String
+    ByVal payloadPath As String, ByVal responsePath As String, _
+    ByVal expectedOperationId As String, ByVal expectedServiceDate As String, _
+    ByVal expectedCheckpointSha As String, ByVal expectedPayloadSha As String) As String
 
     StageH10OwnedReplacements = "FAILED"
     If ownedH10StageActive Then Exit Function
@@ -84,7 +86,8 @@ Public Function StageH10OwnedReplacements( _
     ' It must represent the initial phase and must not be the live workbook.
     ownedH10StageActive = True
     StageH10OwnedReplacements = StageReplacementsFromParent( _
-        stagedSnapshotPath, payloadPath, responsePath)
+        stagedSnapshotPath, payloadPath, responsePath, expectedOperationId, _
+        expectedServiceDate, expectedCheckpointSha, expectedPayloadSha)
 Finish:
     ownedH10StageActive = False
 End Function'''
@@ -108,10 +111,12 @@ End Function'''
 
 _PARENT_REPLACEMENT_PREPARATION = r'''Public Function StageReplacementsFromParent( _
     ByVal stagedSnapshotPath As String, _
-    ByVal payloadPath As String, ByVal responsePath As String) As String
+    ByVal payloadPath As String, ByVal responsePath As String, _
+    ByVal expectedOperationId As String, ByVal expectedServiceDate As String, _
+    ByVal expectedCheckpointSha As String, ByVal expectedPayloadSha As String) As String
 
-    Dim scriptPath As String, commandLine As String, responseText As String, mode As String
-    Dim exitCode As Long, previousStatus As Variant
+    Dim responseText As String, mode As String
+    Dim previousStatus As Variant
 
     StageReplacementsFromParent = "FAILED"
     If Not H10OwnedStageIsActive() Then Exit Function
@@ -120,7 +125,11 @@ _PARENT_REPLACEMENT_PREPARATION = r'''Public Function StageReplacementsFromParen
     previousStatus = Application.StatusBar
     On Error GoTo Finish
 
-    ' Reject the live workbook and stale output. No authoritative Save here.
+    ' The parent must have independently verified the CURRENT checkpoint and
+    ' payload bytes, and authenticated the transition before invoking this
+    ' locked route. JSON matching below is only a defensive identity check,
+    ' not independent digest verification or an authorization source.
+    ' Never invoke the legacy planner on a supplied file here.
     If Len(stagedSnapshotPath) = 0 Or Len(payloadPath) = 0 Or Len(responsePath) = 0 Then Exit Function
     Dim fso As Object, snapshotAbsolute As String, liveAbsolute As String
     Dim payloadAbsolute As String, responseAbsolute As String
@@ -133,22 +142,22 @@ _PARENT_REPLACEMENT_PREPARATION = r'''Public Function StageReplacementsFromParen
     If StrComp(payloadAbsolute, responseAbsolute, vbTextCompare) = 0 Then Exit Function
     If LCase$(fso.GetExtensionName(snapshotAbsolute)) <> "xlsm" Then Exit Function
     If Not fso.FileExists(snapshotAbsolute) Then Exit Function
-    If fso.FileExists(payloadAbsolute) Or fso.FileExists(responseAbsolute) Then Exit Function
-    If fso.FolderExists(payloadAbsolute) Or fso.FolderExists(responseAbsolute) Then Exit Function
-
-    scriptPath = ResolveReplacementPreparationScript()
-    If Len(scriptPath) = 0 Then Exit Function
-    commandLine = QuoteArg("python") & " " & QuoteArg(scriptPath) & _
-        " --input " & QuoteArg(snapshotAbsolute) & _
-        " --payload " & QuoteArg(payloadAbsolute) & _
-        " --response " & QuoteArg(responseAbsolute)
+    If Not fso.FileExists(payloadAbsolute) Or Not fso.FileExists(responseAbsolute) Then Exit Function
+    If StrComp(fso.GetParentFolderName(snapshotAbsolute), fso.GetParentFolderName(payloadAbsolute), vbTextCompare) <> 0 Then Exit Function
+    If StrComp(fso.GetParentFolderName(snapshotAbsolute), fso.GetParentFolderName(responseAbsolute), vbTextCompare) <> 0 Then Exit Function
+    If StrComp(snapshotAbsolute, payloadAbsolute, vbTextCompare) = 0 Then Exit Function
+    If StrComp(snapshotAbsolute, responseAbsolute, vbTextCompare) = 0 Then Exit Function
+    If Len(expectedOperationId) = 0 Or Len(expectedServiceDate) = 0 Then Exit Function
+    If Len(expectedCheckpointSha) <> 64 Or Len(expectedPayloadSha) <> 64 Then Exit Function
 
     Application.StatusBar = "Έλεγχος αναπληρώσεων..."
-    exitCode = CreateObject("WScript.Shell").Run(commandLine, 0, True)
-    If exitCode <> 0 Or Not fso.FileExists(responseAbsolute) _
-        Or Not fso.FileExists(payloadAbsolute) Then GoTo Finish
     responseText = ReadUtf8Text(responseAbsolute)
     If InStr(1, responseText, Chr$(34) & "ok" & Chr$(34) & ": true", vbTextCompare) = 0 Then GoTo Finish
+    If InStr(1, responseText, Chr$(34) & "parent_plan_only" & Chr$(34) & ": true", vbTextCompare) = 0 Then GoTo Finish
+    If StrComp(JsonStringValue(responseText, "operation_id"), expectedOperationId, vbBinaryCompare) <> 0 Then GoTo Finish
+    If StrComp(JsonStringValue(responseText, "date"), expectedServiceDate, vbBinaryCompare) <> 0 Then GoTo Finish
+    If StrComp(JsonStringValue(responseText, "checkpoint_sha256"), expectedCheckpointSha, vbBinaryCompare) <> 0 Then GoTo Finish
+    If StrComp(JsonStringValue(responseText, "payload_sha256"), expectedPayloadSha, vbBinaryCompare) <> 0 Then GoTo Finish
 
     mode = JsonStringValue(responseText, "mode")
     Select Case mode
