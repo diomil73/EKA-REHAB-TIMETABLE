@@ -30,7 +30,8 @@ from .daily_input_draft_archive import (
 )
 from .daily_input_reader import _parse_date
 from .daily_input_input_ledger_native import _source_date, _snapshot_native_ledger
-from .daily_input_full_rollback_audit import _read_journal
+from .daily_input_full_rollback_audit import _read_journal, _package_members
+from .package_probe import WorkbookPackageProbe
 from .daily_input_journal import JOURNAL_SHEET, decode_operation_journal
 from .daily_input_journal_sheet import read_native_journal_rows
 from .daily_input_operation import DailyInputOperation, DailyInputOperationPhase, advance_daily_input_operation
@@ -224,6 +225,35 @@ def stage_parent_applied_archive(workbook, *, plan, readback):
     return result
 
 
+def _require_same_nonarchive_facts(source, saved):
+    """Compare every other worksheet's literal and formula contents.
+
+    Native SaveCopyAs can rewrite XML serialization and calculation caches.
+    Neither an archive-only operation nor that serialization may alter any
+    other worksheet business literal, formula, error or macro resource.
+    """
+    before = WorkbookPackageProbe(source)
+    after = WorkbookPackageProbe(saved)
+    if before.sheet_names != after.sheet_names:
+        raise ParentAppliedArchiveError("Archive checkpoint changed worksheet membership")
+    for name in before.sheet_names:
+        if name == APPLIED_SHEET:
+            continue
+        old_formulas, new_formulas = before.formula_cells(name), after.formula_cells(name)
+        if old_formulas != new_formulas or before.error_cells(name) != after.error_cells(name):
+            raise ParentAppliedArchiveError("Archive checkpoint changed a nonarchive formula or error")
+        def literals(probe, formulas):
+            return {k: (type(v), v) for k, v in probe.typed_cell_values(name).items()
+                    if k not in formulas}
+        if literals(before, old_formulas) != literals(after, new_formulas):
+            raise ParentAppliedArchiveError("Archive checkpoint changed nonarchive business literals")
+    old_parts, _ = _package_members(source, require_vba=True)
+    new_parts, _ = _package_members(saved, require_vba=True)
+    if {n:v for n,v in old_parts.items() if n.casefold().endswith((".bin",".vba"))} != {
+            n:v for n,v in new_parts.items() if n.casefold().endswith((".bin",".vba"))}:
+        raise ParentAppliedArchiveError("Archive checkpoint changed workbook binary resources")
+
+
 def capture_parent_applied_archive(workbook, *, plan, evidence_root, excel_factory=None):
     """Capture a new evidence copy; invoke the previously native-tested comparator.
 
@@ -246,6 +276,7 @@ def capture_parent_applied_archive(workbook, *, plan, evidence_root, excel_facto
     saved = folder / "applied-staged.xlsm"
     workbook.SaveCopyAs(str(saved))
     digest = file_sha256(saved)
+    _require_same_nonarchive_facts(plan.source, saved)
     if (_read_journal(saved) != plan.prior_rows
             or read_finalized_day_snapshots(saved) != plan.finalized_history):
         raise ParentAppliedArchiveError("Archive checkpoint changed journal or finalization history")
