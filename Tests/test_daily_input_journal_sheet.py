@@ -572,3 +572,38 @@ def test_prefix_guard_rejects_non_operation_before_journal_mutation():
             )
     assert read_native_journal_rows(ws) == ()
     assert ws.ProtectContents and ws.Visible == 2 and wb.saved == 0
+
+
+def test_new_service_date_requires_own_prepared_proof_after_prior_terminal(monkeypatch):
+    from types import SimpleNamespace
+    from rehab_excel import daily_input_journal_sheet as module
+    from rehab_excel.daily_input_phase_evidence import EvidenceKind
+    from rehab_excel.daily_input_phase_verifier_contract import PhaseVerifierContractError
+
+    wb, ws = _workbook_with_empty_journal()
+    original = _prepared_operation()
+    failed = advance_daily_input_operation(original, DailyInputOperationPhase.FAILED, failure_code="FICTIONAL")
+    rolled = advance_daily_input_operation(failed, DailyInputOperationPhase.ROLLED_BACK, rollback_verified=True)
+    next_op = DailyInputOperation("FICTIONAL-TOMORROW", "b"*64, "2026-11-24")
+    report = SimpleNamespace(evidence_kind=EvidenceKind.PREPARED_SNAPSHOT.value, report_id="NEW-PROOF")
+    calls = []
+
+    def deny(report, operation, *, previous_operation):
+        calls.append((operation,previous_operation))
+        raise PhaseVerifierContractError("No trusted proof")
+
+    monkeypatch.setattr(module, "validate_phase_verifier_report", deny)
+    for operation in (original, failed):
+        append_native_operation_revision(wb, operation)
+    prefix = read_native_journal_rows(ws)
+    with pytest.raises(DailyInputJournalSheetError, match="authorization"):
+        stage_evidence_bound_native_operation_revision(
+            wb,next_op,expected_prior_rows=prefix,reports=(report,),claims=(object(),))
+    assert not calls and read_native_journal_rows(ws) == prefix
+    append_native_operation_revision(wb, rolled)
+    prefix = read_native_journal_rows(ws)
+    with pytest.raises(DailyInputJournalSheetError, match="authorization"):
+        stage_evidence_bound_native_operation_revision(
+            wb,next_op,expected_prior_rows=prefix,reports=(report,),claims=(object(),))
+    assert calls == [(next_op,None)]
+    assert read_native_journal_rows(ws) == prefix and wb.saved == 0
