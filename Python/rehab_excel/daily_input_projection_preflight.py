@@ -232,6 +232,44 @@ def _pending_reconciliation_clocks(states, sessions, entries, grid):
     return tuple(exact)
 
 
+
+def read_dated_recurring_source(path, *, patients, baseline_date, service_dates):
+    """One canonical date-effective recurring source for Apply and date switch.
+
+    Explicit baseline; stable identity, effective recurring changes and exits
+    are resolved independently for every requested date from the same source.
+    """
+    dates=tuple(service_dates)
+    if (type(baseline_date) is not date or not dates or len(set(dates))!=len(dates)
+            or any(type(day) is not date or day<baseline_date for day in dates)):
+        raise DailyInputProjectionPreflightError("Explicit unique service dates and programme baseline required")
+    patients=tuple(patients)
+    raw_entries=tuple(read_unified_base_schedule(path,patients=patients))
+    if not raw_entries:
+        raise DailyInputProjectionPreflightError("Unified recurring programme is empty")
+    stable_entries=tuple(bind_stable_assignment_ids(path,raw_entries,require_complete=True))
+    if (len(stable_entries)!=len(raw_entries)
+            or any(not is_stable_assignment_id(item.base_entry_id) for item in stable_entries)
+            or len({item.base_entry_id for item in stable_entries})!=len(stable_entries)):
+        raise DailyInputProjectionPreflightError("Recurring assignment identity is incomplete or duplicated")
+    recurring_changes=tuple(read_recurring_change_events(path,entries=stable_entries,baseline_date=baseline_date))
+    exits=tuple(read_patient_exits(path,patients=patients))
+    known_patient_ids={patient.patient_id for patient in patients}
+    result=[]
+    for day in dates:
+        effective=tuple(recurring_entries_on_date(stable_entries,baseline_date=baseline_date,
+                                                   target_date=day,changes=recurring_changes))
+        effective=tuple(active_entries_on(effective,day,exits))
+        if (any(not is_stable_assignment_id(item.base_entry_id) for item in effective)
+                or len({item.base_entry_id for item in effective})!=len(effective)):
+            raise DailyInputProjectionPreflightError("Effective recurring assignment identity is invalid")
+        if any(item.patient_id not in known_patient_ids for item in effective):
+            raise DailyInputProjectionPreflightError("Effective recurring entry references an unknown patient")
+        validate_effective_weekly_patient_slots(effective)
+        sessions=tuple(materialize_sessions_for_date(effective,day))
+        result.append((day,effective,sessions))
+    return stable_entries,recurring_changes,exits,tuple(result)
+
 def build_daily_input_projection_preflight(
     workbook_path: str | Path,
     *,
@@ -270,35 +308,10 @@ def build_daily_input_projection_preflight(
         if not settings.therapist_names:
             raise DailyInputProjectionPreflightError("Therapist roster is empty")
 
-        raw_entries = tuple(read_unified_base_schedule(source, patients=patients))
-        if not raw_entries:
-            raise DailyInputProjectionPreflightError("Unified recurring programme is empty")
-        stable_entries = tuple(bind_stable_assignment_ids(source, raw_entries, require_complete=True))
-        if (len(stable_entries) != len(raw_entries)
-                or any(not is_stable_assignment_id(item.base_entry_id) for item in stable_entries)
-                or len({item.base_entry_id for item in stable_entries}) != len(stable_entries)):
-            raise DailyInputProjectionPreflightError("Recurring assignment identity is incomplete or duplicated")
-
-        recurring_changes = tuple(read_recurring_change_events(
-            source, entries=stable_entries, baseline_date=baseline_date,
-        ))
-        effective = tuple(recurring_entries_on_date(
-            stable_entries,
-            baseline_date=baseline_date,
-            target_date=service_date,
-            changes=recurring_changes,
-        ))
-        exits = tuple(read_patient_exits(source, patients=patients))
-        effective = tuple(active_entries_on(effective, service_date, exits))
-        if (any(not is_stable_assignment_id(item.base_entry_id) for item in effective)
-                or len({item.base_entry_id for item in effective}) != len(effective)):
-            raise DailyInputProjectionPreflightError("Effective recurring assignment identity is invalid")
-        known_patient_ids = {patient.patient_id for patient in patients}
-        if any(item.patient_id not in known_patient_ids for item in effective):
-            raise DailyInputProjectionPreflightError("Effective recurring entry references an unknown patient")
-        validate_effective_weekly_patient_slots(effective)
-
-        sessions = tuple(materialize_sessions_for_date(effective, service_date))
+        stable_entries, recurring_changes, exits, dated = read_dated_recurring_source(
+            source, patients=patients, baseline_date=baseline_date, service_dates=(service_date,),
+        )
+        _, effective, sessions = dated[0]
         if not sessions:
             raise DailyInputProjectionPreflightError("No provider-owned sessions exist for this service date")
 
