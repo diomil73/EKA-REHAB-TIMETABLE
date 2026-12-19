@@ -345,3 +345,31 @@ def test_native_stage_rejects_any_live_or_source_drift_before_writes(reconcile_c
         reconcile.stage_parent_replacement_restore(workbook, checkpoint=cp, plan=plan)
     assert not sheet.writes
     assert sheet.ProtectContents
+
+
+def test_reconciliation_recomputes_pending_target_and_empty_old_destination(reconcile_context, monkeypatch):
+    from rehab_excel.daily_input_therapist_projection_native import TherapistDailyCellExpectation
+    from rehab_core.daily_state import DailySessionStatus
+    cp, _ = reconcile_context
+    cells = tuple(TherapistDailyCellExpectation(f"{chr(ord('B') + c)}{r}",
+                         "old cover" if (r, c) == (3, 1) else None)
+                  for r in (*range(2, 9), *range(12, 19)) for c in range(9))
+    old_grid = replace(cp.readback.preflight.expected_therapist_grid, cells=cells)
+    cp = replace(cp, readback=replace(cp.readback, preflight=replace(
+        cp.readback.preflight, expected_therapist_grid=old_grid)))
+    plan = reconcile.prepare_parent_replacement_restore(cp, selected_ids=("R1",))
+    new_grid = replace(old_grid, cells=tuple(replace(c, value=None) for c in cells))
+    monkeypatch.setattr(reconcile, "_provider_roster", lambda *a: (set(), {}))
+    monkeypatch.setattr(reconcile, "_validate_shared_slot_approvals", lambda *a, **k: None)
+    def build_grid(path, **kw):
+        assert path == cp.checkpoint_path
+        assert kw["service_date"] == DAY
+        statuses = {state.session_id: state.status for state in kw["states"]}
+        assert statuses == {SESSION.session_id: DailySessionStatus.THERAPIST_ABSENT,
+                            cp.readback.preflight.sessions[1].session_id: DailySessionStatus.REPLACED}
+        return new_grid
+    monkeypatch.setattr(reconcile, "build_therapist_daily_expected_grid", build_grid)
+    expected = reconcile.build_parent_restored_projection_expectations(cp, plan=plan)
+    assert expected.pending_target_ids == (SESSION.session_id,)
+    assert expected.changed_therapist_cells == ("C3",)
+    assert expected.therapist_grid == new_grid
