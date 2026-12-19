@@ -239,3 +239,19 @@ def test_expected_grid_accepts_blank_unused_provider_column(tmp_path):
     assert result.cells and len(result.cells) == 126
     assert cells["J18"] is None
     assert result.provider_headers[-1] == ""
+
+
+def test_expected_grid_after_last_replacement_restore_uses_clean_base_and_clears_old_destination(tmp_path):
+    path = tmp_path / "restored-clean-grid.xlsm"
+    headers = _workbook(path)
+    entries = _base_entries()
+    sessions = tuple(materialize_sessions_for_date(entries, SERVICE_DATE))
+    states = tuple(build_daily_session_states(sessions, target_date=SERVICE_DATE))
+    result = _grid(path, entries=entries, sessions=sessions, states=states, headers=headers)
+    cells = {item.cell: item.value for item in result.cells}
+    assert len(cells) == 126
+    assert cells["B2"] == "ALPHA [Δε]\nBETA [Δε]"
+    assert cells["C4"] is None
+    assert {item.assignment_id for item in result.expected_assignments} == {
+        "assignment:00000001", "assignment:00000002", "assignment:00000003",
+    }
