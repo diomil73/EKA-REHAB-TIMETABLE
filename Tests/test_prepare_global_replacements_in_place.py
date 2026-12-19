@@ -178,3 +178,22 @@ def test_parent_planner_withholds_payload_on_new_cross_specialty_conflict(parent
     with pytest.raises(module.GlobalReplacementPreparationError, match="coordinated reconciliation"):
         module.prepare_global_replacements_payload(cp.checkpoint_path, payload, parent_checkpoint=cp)
     assert not payload.exists()
+
+
+def test_parent_handoff_connects_capture_and_planning_without_new_save(parent_context, monkeypatch):
+    cp = parent_context
+    calls = []
+    def capture(*args, **kwargs):
+        calls.append((args, kwargs))
+        return cp
+    monkeypatch.setattr(module, "capture_parent_initial_checkpoint", capture)
+    monkeypatch.setattr(module, "build_therapist_absence_replacement_queue",
+                        lambda **kw: SimpleNamespace(items=()))
+    live = object()
+    handoff = module.capture_and_prepare_parent_replacements(live, cp.prepared_snapshot,
+        cp.checkpoint_path.parent, operation=cp.operation)
+    assert calls == [((live, cp.prepared_snapshot, cp.checkpoint_path.parent), {"operation": cp.operation})]
+    assert handoff.checkpoint == cp
+    report = module.json.loads(handoff.response_path.read_text(encoding="utf-8-sig"))
+    module.require_current_parent_plan(report, handoff.payload_path, cp)
+    assert report["mode"] == "already_resolved"
