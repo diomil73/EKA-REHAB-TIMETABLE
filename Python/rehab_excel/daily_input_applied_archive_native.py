@@ -42,8 +42,8 @@ def _literal(ws, row, col):
     return value
 
 
-def _rows_from_native(ws, *, max_rows):
-    if str(ws.Name) != APPLIED_SHEET or int(ws.Visible) != 2 or not bool(ws.ProtectContents):
+def _rows_from_native(ws, *, max_rows, sheet_name=APPLIED_SHEET):
+    if str(ws.Name) != sheet_name or int(ws.Visible) != 2 or not bool(ws.ProtectContents):
         raise AppliedArchiveNativeReadbackError("Applied archive not protected and veryHidden")
     if tuple(_literal(ws, 1, col) for col in range(1, 6)) != HEADERS:
         raise AppliedArchiveNativeReadbackError("Applied archive headers changed")
