@@ -179,13 +179,18 @@ def stage_evidence_bound_native_operation_revision(
         # idempotent readback is offered by the lower-level staging primitive.
         if previous and previous[-1] == operation:
             raise DailyInputJournalSheetError("Existing phase cannot be reauthorized")
-        if not previous:
-            if (operation.phase != DailyInputOperationPhase.PREPARED
-                    or operation.revision != 0):
-                raise DailyInputJournalSheetError("First revision must be PREPARED")
+        # Reuse the canonical append validator for new operations, including
+        # a new service date after a distinct terminal operation. Do not treat
+        # its PREPARED revision as a continuation of yesterday's operation.
+        append_operation_journal(frozen_prior, operation)
+        if operation.phase == DailyInputOperationPhase.PREPARED:
+            if operation.revision != 0:
+                raise DailyInputJournalSheetError("New operation must begin at revision zero")
             required = (EvidenceKind.PREPARED_SNAPSHOT,)
             prior = None
         else:
+            if not previous:
+                raise DailyInputJournalSheetError("First revision must be PREPARED")
             prior = previous[-1]
             required = required_evidence_for_transition(prior, operation)
         if len(reports) != len(required) or len(claims) != len(required):
