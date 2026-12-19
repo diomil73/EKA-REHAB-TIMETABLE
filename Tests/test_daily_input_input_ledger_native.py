@@ -247,3 +247,40 @@ def test_module_does_not_enable_apply():
     source = inspect.getsource(module)
     assert "DailyInputJournalApplyEnabled = True" not in source
     assert "ThisWorkbook.Save" not in source
+
+
+def test_explicit_clean_day_requires_empty_input_and_zero_active_same_date_ledger(tmp_path):
+    source, patients, sessions, changes = fixture(tmp_path)
+    wb = load_workbook(source)
+    wb["DAILY_INPUT"].delete_rows(21)
+    ledger = wb["DAILY_CHANGE_LEDGER"]
+    ledger["J2"] = "RESTORED"
+    future = list(cell.value for cell in ledger[2])
+    future[0], future[1], future[9] = "FUTURE-ID", "2026-10-27", "ACTIVE"
+    ledger.append(future)
+    wb.save(source)
+    wb.close()
+    original = source.read_bytes()
+    excel, book, scratch = native_factory(source)
+    try:
+        result = verify_input_ledger_native_readonly(
+            source, service_date=DAY, validated_changes=(), patients=patients,
+            sessions=sessions, allow_empty_day=True, excel_factory=lambda: excel,
+        )
+        assert result.source_change_count == result.active_ledger_count == 0
+        assert source.read_bytes() == original
+        assert book.close_args == [False]
+    finally:
+        scratch.close()
+
+    # An empty-looking grid is not proof: refuse a still-active same-date row.
+    wb = load_workbook(source)
+    wb["DAILY_CHANGE_LEDGER"]["J2"] = "ACTIVE"
+    wb.save(source)
+    wb.close()
+    with pytest.raises(InputLedgerNativeReadbackError, match="OOXML"):
+        verify_input_ledger_native_readonly(
+            source, service_date=DAY, validated_changes=(), patients=patients,
+            sessions=sessions, allow_empty_day=True,
+            excel_factory=lambda: pytest.fail("Native must not run after saved ledger mismatch"),
+        )
