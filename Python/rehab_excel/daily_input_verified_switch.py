@@ -165,7 +165,8 @@ def prepare_verified_open_day_switch(workbook_path, *, expected_current_date, ta
     from .authoritative_commit import file_sha256
     from .daily_input_switch_preparation import prepare_open_day_switch
 
-    if type(baseline_date) is not date or baseline_date > min(expected_current_date,target_date):
+    if (type(baseline_date) is not date or type(expected_current_date) is not date
+            or type(target_date) is not date or baseline_date > min(expected_current_date,target_date)):
         raise DailyInputDaySwitchError("Explicit programme baseline date required for switching")
     path = Path(workbook_path).resolve()
     prepared = prepare_open_day_switch(path, expected_current_date=expected_current_date,
