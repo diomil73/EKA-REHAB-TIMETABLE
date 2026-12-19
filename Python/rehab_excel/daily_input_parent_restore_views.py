@@ -54,8 +54,9 @@ def prepare_parent_restore_views(checkpoint, *, plan):
                   patients=facts.patients, students=facts.students, provider_labels=labels)
     master_args = dict(service_date=facts.service_date, projection=facts.expected_projection,
                        entries=facts.effective_base_entries, patients=facts.patients, provider_labels=labels)
-    before = build_master_daily_cells(source, states=facts.states, **master_args)
-    after = build_master_daily_cells(source, states=expected.states, **master_args)
+    dated_args = dict(master_args, stable_entries=facts.stable_base_entries) if getattr(facts, 'recurring_changes', ()) else master_args
+    before = build_master_daily_cells(source, states=facts.states, **dated_args)
+    after = build_master_daily_cells(source, states=expected.states, **dated_args)
     # Initial legacy stage may have projected canonical MASTER formulas only.
     # Accept either independently derived exact contract, not arbitrary cells.
     base = build_master_daily_cells(source, states=(), **master_args)
@@ -195,7 +196,7 @@ def stage_parent_restore_with_views(workbook, *, checkpoint, plan, views):
 def capture_parent_restored_checkpoint(workbook, *, checkpoint, plan, views, evidence_root,
                                        source_excel_factory=None, input_ledger_excel_factory=None,
                                        master_excel_factory=None, therapist_excel_factory=None,
-                                       journal_excel_factory=None):
+                                       journal_excel_factory=None, fictional_exact_vba_reconstruction=False):
     """Parent captures the staged state and independently verifies before replanning.
 
     The retained facts/grid/MASTER contract come from the old authenticated
@@ -236,7 +237,44 @@ def capture_parent_restored_checkpoint(workbook, *, checkpoint, plan, views, evi
     new_parts, _ = _package_members(saved, require_vba=True)
     binary = {n: v for n, v in old_parts.items() if n.casefold().endswith((".bin", ".vba"))}
     if binary != {n: v for n, v in new_parts.items() if n.casefold().endswith((".bin", ".vba"))}:
-        raise ParentReplacementReconciliationError("Restored checkpoint binary resources changed")
+        if fictional_exact_vba_reconstruction is not True:
+            raise ParentReplacementReconciliationError("Restored checkpoint binary resources changed")
+        # Narrow, explicit fictional rehearsal only. Keep the native witness
+        # and restore exact original VBA bytes in a distinct package; the
+        # original independent history, source, MASTER and therapist gates
+        # below still have to pass on that exact final package.
+        from .daily_input_switch_vba_reconstruction import (
+            _require_fictional_marker, verify_vba_only_resource_drift,
+            _native_vba_inventory, _write_reconstructed_package,
+        )
+        from .application_contract import assert_application_contract
+        root_resolved = root.resolve(strict=True)
+        if (not root_resolved.name.startswith("DIOMIL_SYNTHETIC_REPLAN_")
+                or root_resolved.parent.name != "previews"
+                or checkpoint.checkpoint_path.parent != root_resolved
+                or checkpoint.prepared_snapshot.parent != root_resolved
+                or live.parent != root_resolved):
+            raise ParentReplacementReconciliationError("Fictional checkpoint reconstruction outside approved scope")
+        for path in (checkpoint.checkpoint_path, saved):
+            _require_fictional_marker(path)
+            assert_application_contract(path)
+        source_parts, witness_parts = verify_vba_only_resource_drift(checkpoint.checkpoint_path, saved)
+        inventory = _native_vba_inventory(checkpoint.checkpoint_path)
+        if not inventory or inventory != _native_vba_inventory(saved):
+            raise ParentReplacementReconciliationError("Fictional native VBA inventory differs")
+        witness, witness_digest = saved, digest
+        saved = folder / "restored-reconstructed.xlsm"
+        _write_reconstructed_package(source_parts, witness_parts, witness, saved)
+        digest = file_sha256(saved)
+        _require_fictional_marker(saved)
+        assert_application_contract(saved)
+        if (inventory != _native_vba_inventory(saved) or file_sha256(witness) != witness_digest
+                or _read_journal(saved) != checkpoint.prior_rows
+                or read_daily_replacement_fact_rows(saved, include_restored=True) != plan.after_rows):
+            raise ParentReplacementReconciliationError("Reconstructed fictional history or VBA differs")
+        new_parts, _ = _package_members(saved, require_vba=True)
+        if binary != {n: v for n, v in new_parts.items() if n.casefold().endswith((".bin", ".vba"))}:
+            raise ParentReplacementReconciliationError("Reconstructed original binary resources changed")
     earlier = replace(facts, replacements=plan.retained_assignments,
                       states=views.expectations.states,
                       expected_therapist_grid=views.expectations.therapist_grid,

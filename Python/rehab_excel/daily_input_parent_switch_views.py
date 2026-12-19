@@ -165,7 +165,8 @@ def prepare_parent_switch_views(plan, *, old_approvals=(), new_approvals=()):
         master=tuple(build_master_projection(source,patients=patients,target_date=day.service_date))
         args=dict(service_date=day.service_date,projection=master,entries=day.base_entries,
                   patients=patients,provider_labels=labels)
-        cells=build_master_daily_cells(source,states=states,**args)
+        cells=build_master_daily_cells(source,states=states,
+            stable_entries=getattr(plan.prepared.context, 'stable_entries', ()) or None,**args)
         base=build_master_daily_cells(source,states=(),**args)
         grid=build_therapist_daily_expected_grid(
             source,service_date=day.service_date,expected_provider_headers=headers,

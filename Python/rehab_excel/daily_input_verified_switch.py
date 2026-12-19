@@ -101,6 +101,7 @@ class SwitchSourceContext:
     replacement_record_dates: frozenset[date] = field(repr=False)
     outgoing: SwitchDayContext = field(repr=False)
     incoming: SwitchDayContext = field(repr=False)
+    stable_entries: tuple = field(default=(),repr=False)
 
 
 def read_switch_source_context(path, source_date, target_date, *, baseline_date):
@@ -115,7 +116,7 @@ def read_switch_source_context(path, source_date, target_date, *, baseline_date)
 
     patients = tuple(read_patient_registry(path))
     settings = read_settings(path)
-    _, _, _, dated = read_dated_recurring_source(
+    stable, changes, _, dated = read_dated_recurring_source(
         path,patients=patients,baseline_date=baseline_date,service_dates=(source_date,target_date),
     )
     students=tuple(read_students(path))
@@ -140,7 +141,7 @@ def read_switch_source_context(path, source_date, target_date, *, baseline_date)
 
     return SwitchSourceContext(patients, tuple(settings.therapist_names),
                                frozenset(f.replacement_date for f in records),
-                               day_context(source_date), day_context(target_date))
+                               day_context(source_date), day_context(target_date), stable if changes else ())
 
 
 @dataclass(frozen=True)

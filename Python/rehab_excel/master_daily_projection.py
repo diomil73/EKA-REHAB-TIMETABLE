@@ -6,14 +6,17 @@ No whole-row clearing, source writes, Save or phase authorization occurs here.
 """
 from __future__ import annotations
 
-from dataclasses import dataclass
+from dataclasses import dataclass, replace
 from datetime import date
 from pathlib import Path
 
 from openpyxl.utils.cell import get_column_letter
 from rehab_core.daily_state import DailySessionStatus
 
-from .master_daily_overlay import build_master_daily_overlay_plan, _find_status_column
+from .master_daily_overlay import (
+    build_master_daily_overlay_plan, _find_status_column, _treatment_column,
+    _display_value, item_is_psychology,
+)
 from .daily_input_master_projection_readback import SOURCE_COLUMNS
 from .writeback import WriteIntent
 
@@ -29,6 +32,7 @@ class MasterDailyCell:
     formula: str | None
     literal: str | None
     strike: bool
+    effective_recurring: bool = False
 
     @property
     def address(self):
@@ -51,13 +55,15 @@ def master_daily_cell_map(cells, projection, status_column):
             raise MasterDailyProjectionError("Invalid MASTER cell expectation")
         key = (item.row, item.column)
         if (key not in base or key in result or type(item.strike) is not bool
+                or type(item.effective_recurring) is not bool
                 or (item.formula is None) == (item.literal is None)):
             raise MasterDailyProjectionError("Malformed or out-of-scope MASTER cell")
         if item.formula is not None:
-            if item.formula != base[key] or item.column == status_column and item.strike:
+            if item.formula != base[key] or item.effective_recurring or item.column == status_column and item.strike:
                 raise MasterDailyProjectionError("Incorrect canonical MASTER formula")
         elif (type(item.literal) is not str or not item.literal.strip()
-              or item.literal.startswith("=") or item.strike):
+              or item.literal.startswith("=") or (item.strike and not item.effective_recurring)
+              or (item.effective_recurring and item.column == status_column)):
             raise MasterDailyProjectionError("Invalid temporary MASTER literal")
         result[key] = item
     if set(result) != set(base):
@@ -66,12 +72,14 @@ def master_daily_cell_map(cells, projection, status_column):
 
 
 def build_master_daily_cells(workbook_path, *, service_date, projection, entries, states,
-                             patients, provider_labels=None):
+                             patients, provider_labels=None, stable_entries=None):
     """Construct exact post-overlay formulas/literals and strike expectations.
 
-    Reuse the established daily renderer; all uncovered treatment/status cells
-    retain the canonical formula. The selected date is never inferred.
+    Reuse the established daily renderer; unchanged treatment/status cells
+    retain the canonical formula. Changed dated recurrence is displayed from
+    the independently supplied baseline and effective assignments.
     """
+    entries, states = tuple(entries), tuple(states)
     if type(service_date) is not date or any(s.session_date != service_date for s in states):
         raise MasterDailyProjectionError("Exact MASTER service date required")
     status = _find_status_column(Path(workbook_path))
@@ -84,6 +92,42 @@ def build_master_daily_cells(workbook_path, *, service_date, projection, entries
                             status: "E"}.items()
     ]
     by_address = {item.address: item for item in base}
+    # A formula links to the immutable baseline planner cell, not to
+    # a date-effective recurring event. Only independently resolved, changed
+    # assignments get a literal; unchanged cells retain their source links.
+    if stable_entries is not None:
+        stable = tuple(stable_entries)
+        by_id = {entry.base_entry_id: entry for entry in stable}
+        if len(by_id) != len(stable):
+            raise MasterDailyProjectionError("Duplicate baseline assignment identity")
+        row_by_patient = {item.patient_id: item.target_row for item in projection}
+        for entry in entries:
+            if entry.patient_id not in row_by_patient:
+                continue
+            original = by_id.get(entry.base_entry_id)
+            if original is None or (entry.patient_id, entry.treatment) != (original.patient_id, original.treatment):
+                raise MasterDailyProjectionError("Effective MASTER assignment identity changed")
+            if (entry.start_time, entry.day_pattern, entry.therapist_id) == (
+                    original.start_time, original.day_pattern, original.therapist_id):
+                continue
+            # K psychology is owned by a different renderer, not D:J. Do not
+            # silently display a stale psychology event or collapse granular
+            # weekly treatment assignments into one unapproved literal.
+            if item_is_psychology(entry.treatment):
+                raise MasterDailyProjectionError("Dated psychology change needs its own MASTER renderer")
+            column = _treatment_column(entry.treatment)
+            same = tuple(e for e in entries if e.patient_id == entry.patient_id
+                         and not item_is_psychology(e.treatment)
+                         and _treatment_column(e.treatment) == column)
+            if len(same) != 1:
+                raise MasterDailyProjectionError("Dated multi-assignment MASTER display is ambiguous")
+            key = f"{get_column_letter(column)}{row_by_patient[entry.patient_id]}"
+            old = by_address[key]
+            labels = provider_labels or {}
+            provider = labels.get(entry.therapist_id, entry.therapist_id) or ""
+            literal = _display_value(effective_time=entry.start_time,
+                                     day_pattern=entry.day_pattern, effective_provider=provider)
+            by_address[key] = replace(old, formula=None, literal=literal, effective_recurring=True)
     overlay = build_master_daily_overlay_plan(
         workbook_path, base_entries=entries, states=states, patients=patients,
         provider_labels=provider_labels, master_projection_rows=projection,
@@ -93,7 +137,7 @@ def build_master_daily_cells(workbook_path, *, service_date, projection, entries
         if patch.sheet != "MASTER_SCHEDULE" or old is None:
             raise MasterDailyProjectionError("Overlay escapes dated MASTER contract")
         if patch.intent == WriteIntent.PRESENTATION and patch.strike_through:
-            new = MasterDailyCell(old.row, old.column, old.formula, None, True)
+            new = replace(old, strike=True)
         elif patch.intent == WriteIntent.VALUE and type(patch.value) is str:
             new = MasterDailyCell(old.row, old.column, None, patch.value, False)
         else:
