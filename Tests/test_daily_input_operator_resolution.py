@@ -299,3 +299,44 @@ def test_operator_resolution_phase_audit_binds_existing_pending_report_and_recor
         create_operator_resolution_phase_report(
             book,inv_path,decision_path,report_path=tmp_path/"blocked.json",**args)
     assert not (tmp_path/"blocked.json").exists()
+
+
+def test_failure_phase_report_retains_exact_failed_artifact_without_raw_detail(tmp_path):
+    from openpyxl import Workbook
+    from rehab_excel.daily_input_journal import JOURNAL_SHEET,JOURNAL_HEADERS,append_operation_journal
+    from rehab_excel.daily_input_failure_phase_adapter import retain_failure_diagnostic_report,FailurePhaseEvidenceError
+    from rehab_excel.daily_input_phase_verifier_contract import validate_phase_verifier_report,PhaseVerifierNotImplementedError
+    from rehab_excel.authoritative_commit import file_sha256
+    prior=tmp_path/"prior.xlsm"
+    first=DailyInputOperation("FICT-FAILED","a"*64,DAY.isoformat())
+    history=append_operation_journal((),first)
+    wb=Workbook()
+    ws=wb.create_sheet(JOURNAL_SHEET)
+    ws.append(JOURNAL_HEADERS)
+    for row in history:
+        ws.append(row)
+    ws.sheet_state="veryHidden"
+    ws.protection.sheet=True
+    wb.save(prior)
+    wb.close()
+    failed=advance_daily_input_operation(first,Phase.FAILED,failure_code="FICT-FAIL",failure_detail="fictional private detail")
+    retained=tmp_path/"retained-failure.bin"
+    retained.write_bytes(b"fictional failed bytes; not an Excel workbook")
+    original=(file_sha256(prior),file_sha256(retained))
+    diagnostic=tmp_path/"failure.json"
+    output=tmp_path/"failure-report.json"
+    report=retain_failure_diagnostic_report(
+        prior,retained,previous_operation=first,operation=failed,evidence_root=tmp_path,
+        diagnostic_path=diagnostic,report_path=output,report_id="FICT-FAIL-REPORT")
+    data=json.loads(diagnostic.read_text())
+    assert data["retained_artifact_sha256"]==original[1]
+    assert data["failure_detail_sha256"]==sha256(failed.failure_detail.encode()).hexdigest()
+    assert failed.failure_detail not in diagnostic.read_text()
+    assert (file_sha256(prior),file_sha256(retained))==original
+    assert file_sha256(diagnostic)==report.evidence_sha256
+    with pytest.raises(PhaseVerifierNotImplementedError):
+        validate_phase_verifier_report(report,failed,previous_operation=first)
+    with pytest.raises(FailurePhaseEvidenceError,match="new diagnostic"):
+        retain_failure_diagnostic_report(
+            prior,retained,previous_operation=first,operation=failed,evidence_root=tmp_path,
+            diagnostic_path=diagnostic,report_path=output,report_id="FICT-FAIL-REPORT")
