@@ -114,7 +114,8 @@ def verify_daily_input_projection_preflight_native_readonly(
             or preflight.expected_therapist_grid.source_workbook_sha256 != before_hash
             or preflight.expected_therapist_grid.service_date != preflight.service_date
             or preflight.daily_input.target_date != preflight.service_date
-            or not preflight.validated_changes):
+            or type(preflight.allow_empty_day) is not bool
+            or (not preflight.validated_changes and not preflight.allow_empty_day)):
         raise DailyInputProjectionPreflightNativeError("Preflight evidence does not bind to this workbook/date")
 
     try:
@@ -146,6 +147,7 @@ def verify_daily_input_projection_preflight_native_readonly(
             sessions=preflight.sessions,
             therapist_names=preflight.settings.therapist_names,
             excel_factory=input_ledger_excel_factory,
+            **({"allow_empty_day": True} if preflight.allow_empty_day else {}),
         )
         if type(input_ledger) is not InputLedgerNativeReadback:
             raise DailyInputProjectionPreflightNativeError("Native INPUT_AND_LEDGER verifier returned invalid result")
