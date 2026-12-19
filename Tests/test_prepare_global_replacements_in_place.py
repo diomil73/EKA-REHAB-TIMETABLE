@@ -259,6 +259,7 @@ class _Cell:
         assert not self.sheet.ProtectContents
         self.sheet.writes.append((self.row, self.col, value))
         self.sheet.values[self.row, self.col] = value
+    Value = Value2
     @property
     def Text(self):
         return str(self.Value2 or "")
@@ -281,6 +282,10 @@ class _Sheet:
         self.writes = []
     def Cells(self, row, col):
         return _Cell(self, row, col)
+    @property
+    def UsedRange(self):
+        last = max((row for (row, col), value in self.values.items() if value is not None), default=1)
+        return SimpleNamespace(Rows=SimpleNamespace(Count=last))
     def Unprotect(self):
         self.ProtectContents = False
     def Protect(self, **kw):
