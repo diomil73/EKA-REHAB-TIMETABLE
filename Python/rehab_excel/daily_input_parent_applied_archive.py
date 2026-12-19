@@ -151,13 +151,20 @@ def stage_applied_archive_rows(workbook, *, update: AppliedArchiveUpdate):
         raise ParentAppliedArchiveError("Writable parent and exact archive plan required")
     before = applied_archive_rows(update.before)
     after = update.expected_rows
+    return _stage_archive_rows(workbook, sheet_name=APPLIED_SHEET, before=before, after=after)
+
+
+def _stage_archive_rows(workbook, *, sheet_name, before, after):
+    """Common verified A:E writer for the two private date-keyed archives."""
+    if sheet_name not in (APPLIED_SHEET, ARCHIVE_SHEET) or bool(workbook.ReadOnly):
+        raise ParentAppliedArchiveError("Known writable archive required")
     if max(len(before), len(after)) >= 10000:
         raise ParentAppliedArchiveError("Archive row bound exceeded")
-    ws = workbook.Worksheets(APPLIED_SHEET)
+    ws = workbook.Worksheets(sheet_name)
     used = ws.UsedRange
     if int(used.Column) != 1 or int(used.Columns.Count) != 5:
         raise ParentAppliedArchiveError("Applied archive uses cells outside exact A:E scope")
-    if _rows_from_native(ws, max_rows=10000) != before:
+    if _rows_from_native(ws, max_rows=10000, sheet_name=sheet_name) != before:
         raise ParentAppliedArchiveError("Live applied archive changed before staging")
     if before == after:
         return ()
@@ -191,7 +198,7 @@ def stage_applied_archive_rows(workbook, *, update: AppliedArchiveUpdate):
         finally:
             app.ScreenUpdating = updating
             app.EnableEvents = events
-    if _rows_from_native(ws, max_rows=10000) != after:
+    if _rows_from_native(ws, max_rows=10000, sheet_name=sheet_name) != after:
         raise ParentAppliedArchiveError("Live applied archive differs after staging")
     return tuple(changed)
 
