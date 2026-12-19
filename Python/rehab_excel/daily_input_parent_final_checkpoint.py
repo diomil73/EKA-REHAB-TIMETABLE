@@ -1,0 +1,159 @@
+"""Read-only final checkpoint verification for the parent-owned Apply path.
+
+This does not mark COMPLETE, save, promote or authorize. It independently
+checks the dated source, views, full history, archive and workbook identity
+against the previously verified replaced/archived state, not a new baseline
+invented from the final workbook.
+"""
+from __future__ import annotations
+
+from dataclasses import dataclass, field, replace
+from pathlib import Path
+
+from rehab_core.daily_state import DailySessionStatus
+from .authoritative_commit import file_sha256
+from .daily_input_applied_archive_native import verify_applied_archive_native_readonly
+from .daily_input_full_rollback_audit import _package_members, _read_journal
+from .daily_input_journal import JOURNAL_SHEET, append_operation_journal
+from .daily_input_operation import DailyInputOperationPhase as Phase, advance_daily_input_operation
+from .daily_input_parent_applied_archive import ParentAppliedArchivePlan, _require_same_nonarchive_facts
+from .daily_input_parent_initial_checkpoint import _bind_same_initial_facts
+from .daily_input_phase_evidence import EvidenceKind
+from .daily_input_phase_verifier_contract import DailyInputPhaseVerifierReport
+from .daily_input_projection_preflight import build_daily_input_projection_preflight, _provider_roster
+from .daily_input_projection_preflight_native import (
+    DailyInputProjectionPreflightNativeReadback,
+    verify_daily_input_projection_preflight_native_readonly,
+)
+from .finalized_day_snapshots import read_finalized_day_snapshots
+from .master_daily_projection import build_master_daily_cells
+
+
+class ParentFinalCheckpointError(RuntimeError):
+    """Stop the operation and retain all evidence; never infer completion."""
+
+
+@dataclass(frozen=True)
+class ParentFinalCheckpointReadback:
+    path: Path
+    sha256: str
+    native_excel_version: str
+    prior_rows: tuple = field(repr=False)
+    readback: DailyInputProjectionPreflightNativeReadback = field(repr=False)
+
+
+def _require_exact_final_history(plan, phase, actual_rows):
+    """Only the archive revision, or the archive then COMPLETE, may be added."""
+    if type(plan) is not ParentAppliedArchivePlan or phase not in (Phase.APPLIED_ARCHIVE_VERIFIED, Phase.COMPLETE):
+        raise ParentFinalCheckpointError("Exact parent plan and final journal phase required")
+    archive_op = advance_daily_input_operation(plan.operation, Phase.APPLIED_ARCHIVE_VERIFIED)
+    rows = append_operation_journal(plan.prior_rows, archive_op)
+    if phase == Phase.COMPLETE:
+        rows = append_operation_journal(rows, advance_daily_input_operation(archive_op, Phase.COMPLETE))
+    if actual_rows != rows:
+        raise ParentFinalCheckpointError("Final journal differs from exact intended history")
+    return rows
+
+
+def _require_same_ancillary_parts(archive, final):
+    # Excel may reserialize worksheet/shared-string tables, cache chains,
+    # workbook selection state and document metadata during the parent Save.
+    # Actual sheet literal/formula/format/protection/defined-name equality
+    # is verified separately. Other package parts (including controls and
+    # drawings, VBA and styles) must remain bit-for-bit unchanged.
+    from .package_probe import WorkbookPackageProbe
+    old, _ = _package_members(archive, require_vba=True)
+    new, _ = _package_members(final, require_vba=True)
+    def stable(parts, path):
+        probe = WorkbookPackageProbe(path)
+        omitted = {probe.sheet_part(name) for name in probe.sheet_names}
+        omitted.update(("xl/sharedStrings.xml", "xl/calcChain.xml", "xl/workbook.xml",
+                        "docProps/core.xml", "docProps/app.xml"))
+        return {key: value for key, value in parts.items() if key not in omitted}
+    if stable(old, archive) != stable(new, final):
+        raise ParentFinalCheckpointError("Final checkpoint changed ancillary package parts")
+
+
+def verify_parent_final_checkpoint(
+    workbook_path, *, plan, resolved_readback, archive_path, archive_report,
+    expected_phase=Phase.APPLIED_ARCHIVE_VERIFIED,
+    source_excel_factory=None, input_ledger_excel_factory=None, master_excel_factory=None,
+    therapist_excel_factory=None, archive_excel_factory=None, journal_excel_factory=None,
+):
+    """Run all existing native verifiers on the exact final XLSM bytes.
+
+    Run before a COMPLETE claim on the APPLIED_ARCHIVE_VERIFIED checkpoint,
+    and again after the parent saves the terminal journal revision. No
+    report produced here replaces an independently trusted phase receipt.
+    """
+    if (type(plan) is not ParentAppliedArchivePlan
+            or type(resolved_readback) is not DailyInputProjectionPreflightNativeReadback
+            or type(archive_report) is not DailyInputPhaseVerifierReport
+            or type(expected_phase) is not Phase):
+        raise ParentFinalCheckpointError("Exact resolved and archive evidence required")
+    resolved = resolved_readback.preflight
+    archive_op = advance_daily_input_operation(plan.operation, Phase.APPLIED_ARCHIVE_VERIFIED)
+    if (resolved_readback.source_workbook_sha256 != plan.source_sha256
+            or resolved.source_workbook_sha256 != plan.source_sha256
+            or resolved.service_date != plan.candidate.service_date
+            or resolved.pending_reconciliation_clocks
+            or any(state.status == DailySessionStatus.THERAPIST_ABSENT for state in resolved.states)
+            or archive_report.evidence_kind != EvidenceKind.APPLIED_ARCHIVE_REOPEN.value
+            or archive_report.operation_id != archive_op.operation_id
+            or archive_report.service_date != archive_op.service_date
+            or archive_report.source_workbook_sha256 != archive_op.source_sha256
+            or archive_report.journal_revision != archive_op.revision
+            or archive_report.journal_phase != archive_op.phase.value
+            or archive_report.verification_result != "VERIFIED"):
+        raise ParentFinalCheckpointError("Unresolved or mismatched final evidence")
+    raw_final, raw_archive = Path(workbook_path), Path(archive_path)
+    if raw_final.is_symlink() or raw_archive.is_symlink():
+        raise ParentFinalCheckpointError("Symbolic link checkpoint refused")
+    final, archive = raw_final.resolve(strict=True), raw_archive.resolve(strict=True)
+    digest = file_sha256(final)
+    if (final.suffix.casefold() != ".xlsm" or archive.suffix.casefold() != ".xlsm"
+            or final.samefile(archive) or final.samefile(plan.source)
+            or file_sha256(archive) != archive_report.evidence_sha256
+            or file_sha256(plan.source) != plan.source_sha256
+            or _read_journal(archive) != plan.prior_rows):
+        raise ParentFinalCheckpointError("Final checkpoint lineage differs")
+    rows = _require_exact_final_history(plan, expected_phase, _read_journal(final))
+    _require_same_nonarchive_facts(plan.source, archive)
+    _require_same_nonarchive_facts(archive, final, excluded_sheet=JOURNAL_SHEET)
+    _require_same_ancillary_parts(archive, final)
+    if read_finalized_day_snapshots(final) != plan.finalized_history:
+        raise ParentFinalCheckpointError("Apply inadvertently changed day finalization")
+
+    # The final preflight uses strict no-pending mode. Only the diagnostic
+    # allow-reconciliation flag can differ from the earlier resolved facts.
+    expected = replace(resolved, allow_reconciliation_pending=False)
+    final_facts = build_daily_input_projection_preflight(
+        final, service_date=resolved.service_date, baseline_date=resolved.baseline_date,
+        approved_shared_memberships=resolved.approved_shared_memberships,
+        allow_empty_day=resolved.allow_empty_day, allow_reconciliation_pending=False,
+    )
+    rebound = _bind_same_initial_facts(expected, final_facts)
+    _, labels = _provider_roster(resolved.settings, resolved.students)
+    master = build_master_daily_cells(
+        plan.source, service_date=resolved.service_date, projection=resolved.expected_projection,
+        entries=resolved.effective_base_entries, patients=resolved.patients,
+        provider_labels=labels, states=resolved.states,
+    )
+    verified = verify_daily_input_projection_preflight_native_readonly(
+        final, preflight=rebound, expected_master_daily_cells=master,
+        source_excel_factory=source_excel_factory, input_ledger_excel_factory=input_ledger_excel_factory,
+        master_excel_factory=master_excel_factory, therapist_excel_factory=therapist_excel_factory,
+    )
+    archive_verified = verify_applied_archive_native_readonly(
+        final, expected_update=plan.update, excel_factory=archive_excel_factory,
+    )
+    from tools.verify_daily_input_journal_prepared import verify_native_excel_readonly
+    version = verify_native_excel_readonly(final, rows, excel_factory=journal_excel_factory)
+    if (verified.preflight != rebound or verified.source_workbook_sha256 != digest
+            or archive_verified.workbook_sha256 != digest or not version
+            or file_sha256(final) != digest or file_sha256(archive) != archive_report.evidence_sha256
+            or file_sha256(plan.source) != plan.source_sha256
+            or (plan.prepared_snapshot is not None
+                and file_sha256(plan.prepared_snapshot) != plan.prepared_snapshot_sha256)):
+        raise ParentFinalCheckpointError("Final evidence changed or independent readback differs")
+    return ParentFinalCheckpointReadback(final, digest, version, rows, verified)
