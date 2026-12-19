@@ -172,9 +172,9 @@ def test_source_bound_verified_preparation(tmp_path, monkeypatch):
     from rehab_excel import daily_input_verified_switch as module
 
     path, context, verified = prepared_source(tmp_path)
-    monkeypatch.setattr(module, "read_switch_source_context", lambda *args: context)
+    monkeypatch.setattr(module, "read_switch_source_context", lambda *args, **kwargs: context)
     before = path.read_bytes()
-    actual = module.prepare_verified_open_day_switch(path, expected_current_date=DAY, target_date=NEXT)
+    actual = module.prepare_verified_open_day_switch(path, expected_current_date=DAY, target_date=NEXT, baseline_date=date(2026,1,5))
     assert actual.source_sha256 == sha256(before).hexdigest()
     assert actual.verified.applied_rows == verified.applied_rows
     assert actual.verified.draft_rows == verified.draft_rows
@@ -185,9 +185,9 @@ def test_source_bound_preparation_rejects_wrong_context(tmp_path, monkeypatch):
     from rehab_excel import daily_input_verified_switch as module
 
     path, context, _ = prepared_source(tmp_path)
-    monkeypatch.setattr(module, "read_switch_source_context", lambda *args: replace(context, incoming=context.outgoing))
+    monkeypatch.setattr(module, "read_switch_source_context", lambda *args, **kwargs: replace(context, incoming=context.outgoing))
     with pytest.raises(DailyInputDaySwitchError, match="context"):
-        module.prepare_verified_open_day_switch(path, expected_current_date=DAY, target_date=NEXT)
+        module.prepare_verified_open_day_switch(path, expected_current_date=DAY, target_date=NEXT, baseline_date=date(2026,1,5))
 
 
 def test_source_bound_preparation_rejects_missing_applied_archive(tmp_path, monkeypatch):
@@ -199,9 +199,9 @@ def test_source_bound_preparation_rejects_missing_applied_archive(tmp_path, monk
     wb.save(path)
     wb.close()
     before = path.read_bytes()
-    monkeypatch.setattr(module, "read_switch_source_context", lambda *args: context)
+    monkeypatch.setattr(module, "read_switch_source_context", lambda *args, **kwargs: context)
     with pytest.raises(DailyInputDaySwitchError, match="Missing applied archive"):
-        module.prepare_verified_open_day_switch(path, expected_current_date=DAY, target_date=NEXT)
+        module.prepare_verified_open_day_switch(path, expected_current_date=DAY, target_date=NEXT, baseline_date=date(2026,1,5))
     assert path.read_bytes() == before
 
 
@@ -210,7 +210,7 @@ def test_source_bound_preparation_rejects_concurrent_saved_edit(tmp_path, monkey
 
     path, context, _ = prepared_source(tmp_path)
 
-    def concurrent_save(*args):
+    def concurrent_save(*args, **kwargs):
         wb = load_workbook(path)
         wb["DAILY_INPUT"]["F7"] = "late edit"
         wb.save(path)
@@ -219,4 +219,35 @@ def test_source_bound_preparation_rejects_concurrent_saved_edit(tmp_path, monkey
 
     monkeypatch.setattr(module, "read_switch_source_context", concurrent_save)
     with pytest.raises(DailyInputDaySwitchError, match="Source changed"):
-        module.prepare_verified_open_day_switch(path, expected_current_date=DAY, target_date=NEXT)
+        module.prepare_verified_open_day_switch(path, expected_current_date=DAY, target_date=NEXT, baseline_date=date(2026,1,5))
+
+
+def test_switch_requires_explicit_baseline_before_reading_any_workbook(tmp_path):
+    from rehab_excel.daily_input_verified_switch import prepare_verified_open_day_switch
+    with pytest.raises(DailyInputDaySwitchError,match="baseline"):
+        prepare_verified_open_day_switch(tmp_path/"missing.xlsm",expected_current_date=DAY,target_date=NEXT)
+
+
+def test_two_dates_share_canonical_effective_recurrence_not_todays_old_rows(monkeypatch):
+    from dataclasses import replace
+    from rehab_core.models import BaseScheduleEntry
+    from rehab_core.recurring_therapy_changes import RecurringTherapyChange
+    from rehab_excel import daily_input_projection_preflight as canonical
+    patient=Patient("P1","FICTIONAL")
+    entry=BaseScheduleEntry("assignment:00000001","P1","ΦΘ",time(8,30),"Δε-Τρ","T1")
+    event=RecurringTherapyChange(entry.base_entry_id,"P1",NEXT,new_therapist_id="T2",new_start_time=time(10))
+    calls=[]
+    monkeypatch.setattr(canonical,"read_unified_base_schedule",lambda path,patients:(entry,))
+    monkeypatch.setattr(canonical,"bind_stable_assignment_ids",lambda path,entries,require_complete: entries)
+    monkeypatch.setattr(canonical,"read_recurring_change_events",
+        lambda path,entries,baseline_date:calls.append(baseline_date) or (event,))
+    monkeypatch.setattr(canonical,"read_patient_exits",lambda path,patients:())
+    baseline=date(2026,1,5)
+    stable,events,exits,dated=canonical.read_dated_recurring_source(
+        "fictional",patients=(patient,),baseline_date=baseline,service_dates=(DAY,NEXT))
+    assert calls==[baseline]
+    assert stable==(entry,) and events==(event,) and not exits
+    assert dated[0][1]==(entry,)
+    assert dated[1][1]==(replace(entry,therapist_id="T2",start_time=time(10)),)
+    assert dated[0][2][0].therapist_id=="T1" and dated[0][2][0].start_time==time(8,30)
+    assert dated[1][2][0].therapist_id=="T2" and dated[1][2][0].start_time==time(10)
