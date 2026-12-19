@@ -7,6 +7,7 @@ and captures evidence without committing or authorizing a journal phase.
 """
 from __future__ import annotations
 
+from copy import copy
 from dataclasses import dataclass, field
 from datetime import date, datetime, time
 from pathlib import Path
@@ -274,6 +275,57 @@ def stage_parent_applied_archive(workbook, *, plan, readback, evidence_root=None
     return result
 
 
+def _require_parent_disk_binding(live, plan):
+    if (live.samefile(plan.source) or file_sha256(live) != plan.parent_disk_sha256
+            or file_sha256(plan.source) != plan.source_sha256):
+        raise ParentAppliedArchiveError("Parent or resolved checkpoint identity changed")
+    if plan.prepared_snapshot is not None and (
+            live.samefile(plan.prepared_snapshot)
+            or file_sha256(plan.prepared_snapshot) != plan.prepared_snapshot_sha256):
+        raise ParentAppliedArchiveError("Original PREPARED evidence changed")
+
+
+def _sheet_style_contract(ws):
+    """Compare style meanings, not workbook-local style IDs."""
+    cache = {}
+    result = {}
+    for cell in ws._cells.values():
+        if not cell.has_style:
+            continue
+        style_id = cell.style_id
+        if style_id not in cache:
+            cache[style_id] = (
+                copy(cell.font), copy(cell.fill), copy(cell.border),
+                copy(cell.alignment), copy(cell.protection), cell.number_format,
+            )
+        result[cell.coordinate] = cache[style_id]
+    return result
+
+
+def _require_same_nonarchive_structure(source, saved, excluded_sheet):
+    old = load_workbook(source, data_only=False, read_only=False, keep_vba=False)
+    try:
+        new = load_workbook(saved, data_only=False, read_only=False, keep_vba=False)
+        try:
+            if old.defined_names != new.defined_names or old.epoch != new.epoch:
+                raise ParentAppliedArchiveError("Archive checkpoint changed workbook named ranges or date system")
+            for name in old.sheetnames:
+                if name == excluded_sheet:
+                    continue
+                a, b = old[name], new[name]
+                if (a.sheet_state != b.sheet_state or a.protection != b.protection
+                        or a.data_validations != b.data_validations
+                        or a.merged_cells != b.merged_cells
+                        or a.defined_names != b.defined_names):
+                    raise ParentAppliedArchiveError("Archive checkpoint changed nonarchive worksheet structure")
+                if _sheet_style_contract(a) != _sheet_style_contract(b):
+                    raise ParentAppliedArchiveError("Archive checkpoint changed nonarchive cell presentation")
+        finally:
+            new.close()
+    finally:
+        old.close()
+
+
 def _require_same_nonarchive_facts(source, saved, *, excluded_sheet=APPLIED_SHEET):
     """Compare every other worksheet's literal and formula contents.
 
@@ -296,6 +348,7 @@ def _require_same_nonarchive_facts(source, saved, *, excluded_sheet=APPLIED_SHEE
                     if k not in formulas}
         if literals(before, old_formulas) != literals(after, new_formulas):
             raise ParentAppliedArchiveError("Archive checkpoint changed nonarchive business literals")
+    _require_same_nonarchive_structure(source, saved, excluded_sheet)
     old_parts, _ = _package_members(source, require_vba=True)
     new_parts, _ = _package_members(saved, require_vba=True)
     if {n:v for n,v in old_parts.items() if n.casefold().endswith((".bin",".vba"))} != {
@@ -312,6 +365,7 @@ def capture_parent_applied_archive(workbook, *, plan, evidence_root, excel_facto
     if type(plan) is not ParentAppliedArchivePlan:
         raise ParentAppliedArchiveError("Exact archive plan required")
     live = Path(str(workbook.FullName)).resolve(strict=True)
+    _require_parent_disk_binding(live, plan)
     root = Path(evidence_root)
     if (root.is_symlink() or not root.is_dir() or live.samefile(plan.source)
             or bool(workbook.ReadOnly) or file_sha256(live) != plan.parent_disk_sha256
@@ -347,6 +401,7 @@ def capture_parent_applied_archive(workbook, *, plan, evidence_root, excel_facto
             or file_sha256(plan.source) != plan.source_sha256
             or read_native_journal_rows(workbook.Worksheets(JOURNAL_SHEET)) != plan.prior_rows):
         raise ParentAppliedArchiveError("Archive evidence changed during native readback")
+    _require_parent_disk_binding(live, plan)
     return saved, report
 
 
@@ -393,6 +448,7 @@ def stage_verified_parent_archive_revision(workbook, *, plan, saved, report, cla
         raise ParentAppliedArchiveError("Archive evidence digest or journal differs")
     _require_same_nonarchive_facts(plan.source, artifact)
     live = Path(str(workbook.FullName)).resolve(strict=True)
+    _require_parent_disk_binding(live, plan)
     if (bool(workbook.ReadOnly) or live.samefile(artifact) or live.samefile(plan.source)
             or file_sha256(live) != plan.parent_disk_sha256
             or read_native_journal_rows(workbook.Worksheets(JOURNAL_SHEET)) != plan.prior_rows
@@ -412,6 +468,7 @@ def stage_verified_parent_archive_revision(workbook, *, plan, saved, report, cla
             or file_sha256(live) != plan.parent_disk_sha256
             or file_sha256(plan.source) != plan.source_sha256):
         raise ParentAppliedArchiveError("Archive handoff evidence changed before journal staging")
+    _require_parent_disk_binding(live, plan)
     return stage_evidence_bound_native_operation_revision(
         workbook, op, expected_prior_rows=plan.prior_rows,
         reports=(report,), claims=(claim,),
