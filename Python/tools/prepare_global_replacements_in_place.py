@@ -1,6 +1,7 @@
 from __future__ import annotations
 
 import argparse
+from dataclasses import dataclass
 from datetime import date, datetime
 import json
 from pathlib import Path
@@ -48,7 +49,9 @@ from rehab_excel.reader import read_settings
 from rehab_excel.student_registry import read_students
 from rehab_excel.writeback import CellPatch, validate_write_plan
 from rehab_excel.daily_input_projection_preflight import DailyInputProjectionPreflight
-from rehab_excel.daily_input_parent_initial_checkpoint import VerifiedParentInitialCheckpoint
+from rehab_excel.daily_input_parent_initial_checkpoint import (
+    VerifiedParentInitialCheckpoint, capture_parent_initial_checkpoint,
+)
 from rehab_excel.daily_input_full_rollback_audit import _read_journal
 from rehab_excel.daily_input_journal import decode_operation_journal
 from rehab_excel.daily_input_operation import DailyInputOperationPhase
@@ -407,6 +410,40 @@ def require_current_parent_plan(response, payload_path, current_checkpoint):
             or payload.resolve().parent != source.parent
             or response.get("payload_sha256") != file_sha256(payload)):
         raise GlobalReplacementPreparationError("Stale or changed parent replacement proposal")
+
+
+@dataclass(frozen=True)
+class ParentReplacementHandoff:
+    checkpoint: VerifiedParentInitialCheckpoint
+    payload_path: Path
+    response_path: Path
+
+
+def capture_and_prepare_parent_replacements(workbook, prepared_snapshot, evidence_root, **checkpoint_args):
+    """Connect the existing parent-owned in-memory initial stage to the solver.
+
+    Caller must already have staged CHANGE/PATCH and must own the single
+    transaction. This function captures one checkpoint, runs its independent
+    readbacks, prepares the replacement plan from that exact snapshot, and
+    retains a report for the later trusted owner. It does NOT approve or
+    execute a replacement, append a journal phase, or save the active file.
+    """
+    checkpoint = capture_parent_initial_checkpoint(
+        workbook, prepared_snapshot, evidence_root, **checkpoint_args,
+    )
+    folder = checkpoint.checkpoint_path.parent
+    payload = folder / "replacement-plan.tsv"
+    response_path = folder / "replacement-response.json"
+    if response_path.exists() or response_path.is_symlink():
+        raise GlobalReplacementPreparationError("Parent replacement response already exists")
+    response = prepare_global_replacements_payload(
+        checkpoint.checkpoint_path, payload, parent_checkpoint=checkpoint,
+    )
+    require_current_parent_plan(response, payload, checkpoint)
+    with response_path.open("x", encoding="utf-8-sig") as handle:
+        json.dump(response, handle, ensure_ascii=False, indent=2)
+    require_current_parent_plan(response, payload, checkpoint)
+    return ParentReplacementHandoff(checkpoint, payload, response_path)
 
 
 def main() -> int:
