@@ -63,9 +63,44 @@ def test_operator_refresh_stays_in_session_and_does_not_render_master_workload_u
 
 
 def test_operator_installer_routes_daily_input_through_operator():
-    source = inspect.getsource(replacement_operator_vba._patch_daily_input_route)
-    assert 'legacy = "If ResolveDailyReplacementsInPlace() Then"' in source
-    assert 'routed = "If ResolveReplacementWorkflow() Then"' in source
+    from types import SimpleNamespace
+    from rehab_excel.daily_input_action_vba import DAILY_INPUT_MODULE_CODE
+
+    class CodeModule:
+        def __init__(self, source):
+            self.source = source
+            self.writes = 0
+
+        @property
+        def CountOfLines(self):
+            return len(self.source.splitlines())
+
+        def Lines(self, start, count):
+            return self.source
+
+        def DeleteLines(self, start, count):
+            self.source = ""
+
+        def AddFromString(self, source):
+            self.source = source
+            self.writes += 1
+
+    for raw, old, new in (
+        (DAILY_INPUT_MODULE_CODE,
+         "If Not ResolveDailyReplacementsInPlace() Then GoTo IncompleteApply",
+         "If Not ResolveReplacementWorkflow() Then GoTo IncompleteApply"),
+        ("    If ResolveDailyReplacementsInPlace() Then\n        GoToMaster\n    End If\n",
+         "If ResolveDailyReplacementsInPlace() Then",
+         "If ResolveReplacementWorkflow() Then"),
+    ):
+        module = CodeModule(raw)
+        project = SimpleNamespace(VBComponents=lambda name: SimpleNamespace(CodeModule=module))
+        replacement_operator_vba._patch_daily_input_route(project)
+        assert module.source == raw.replace(old, new, 1)
+        assert module.writes == 1
+        replacement_operator_vba._patch_daily_input_route(project)
+        assert module.writes == 1
+
     patch_source = inspect.getsource(install_operator_visibility_patch)
     assert "install_replacement_operator(vbproject)" in patch_source
 
