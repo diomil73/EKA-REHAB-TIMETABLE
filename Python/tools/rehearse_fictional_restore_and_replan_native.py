@@ -139,6 +139,14 @@ def run(source, output):
         book.Save()
         require(bool(book.Saved), "fixture_prepared_save")
     _open_native(snapshot, read_only=False, action=stage_initial)
+    finish(source, output, snapshot, checkpoint_path, live, operation, original_hash,
+           issues, prior_history, area, ot_cell)
+
+
+def finish(source, output, snapshot, checkpoint_path, live, operation, original_hash,
+           issues, prior_history, area, ot_cell):
+    """Continue an independently prepared fictional snapshot without reinitializing."""
+    require(not checkpoint_path.exists() and not live.exists(), "new_checkpoint_and_live_required")
     digest = file_sha256(snapshot)
     copyfile(snapshot, checkpoint_path)
     copyfile(snapshot, live)

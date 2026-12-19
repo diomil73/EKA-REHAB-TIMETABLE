@@ -92,8 +92,10 @@ def seed_table(book, name, headers, rows, *, existing_required=False):
                     cell.Value2 = value
         ws.Visible = 2
     finally:
-        if protected:
+        if protected or name in ("DAILY_CHANGE_LEDGER", FACTS):
             ws.Protect(DrawingObjects=True, Contents=True, Scenarios=True)
+    if name in ("DAILY_CHANGE_LEDGER", FACTS):
+        require(bool(ws.ProtectContents) and int(ws.Visible) == 2, "private_fixture_table_" + name)
     native_rows(book, name, headers, rows)
 
 
