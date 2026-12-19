@@ -34,18 +34,25 @@ def main():
     token=uuid4().hex[:12]
     outward=source.parent/f"fictional-roundtrip-tomorrow-{token}.xlsm"
     returned=source.parent/f"fictional-roundtrip-returned-{token}.xlsm"
+    phase="SOURCE_IDENTITY"
     try:
         initial_hash=file_sha256(source)
+        phase="TODAY_TO_TOMORROW"
         first=build_fictional_switch_candidate(
             source,outward,expected_current_date=args.today,target_date=args.tomorrow,
             baseline_date=args.baseline,initialize_new_target=args.initialize_new_tomorrow)
+        phase="TOMORROW_TO_TODAY"
         second=build_fictional_switch_candidate(
             outward,returned,expected_current_date=args.tomorrow,target_date=args.today,
             baseline_date=args.baseline)
+        phase="ROUNDTRIP_IDENTITY"
         if file_sha256(source)!=initial_hash or second.source_sha256!=first.output_sha256:
             raise RuntimeError("Roundtrip source identity mismatch")
     except Exception:
         print("SAFETY STOP: Fictional open-day roundtrip failed; preserve every existing file")
+        print(f"FAILED_PHASE={phase}")
+        print(f"OUTWARD_COPY_EXISTS={'YES' if outward.exists() else 'NO'}")
+        print(f"RETURN_COPY_EXISTS={'YES' if returned.exists() else 'NO'}")
         print("PRODUCTION_APPLY_INVOKED=NO")
         print("FICTIONAL_OPEN_DAY_ROUNDTRIP_NATIVE_EXIT_CODE=2")
         return 2
