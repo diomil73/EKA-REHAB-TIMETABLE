@@ -312,8 +312,15 @@ def stage_parent_replacement_restore(workbook, *, checkpoint, plan: ParentReplac
             app.EnableEvents = False
             app.ScreenUpdating = False
             ws.Unprotect()
-            for row in selected_rows:
-                ws.Cells(row, 10).Value2 = RESTORED_STATUS
+            # Reuse the exact existing native-accepted status-only worker
+            # (6 Dec ownership probe), not the legacy standalone save/restore.
+            # The surrounding full-history/date guards are parent-specific.
+            from tools.restore_daily_replacement_facts import _RestoreOutputBackend
+            worker = _RestoreOutputBackend(
+                target_date=plan.service_date, statistics=(),
+                replacement_ids=plan.selected_ids, master_projection=(),
+            )
+            worker._mark_replacement_fact_rows(workbook)
             ws.Protect(DrawingObjects=True, Contents=True, Scenarios=True)
         finally:
             # Even a partially failed stage must not leave the fact sheet exposed.
