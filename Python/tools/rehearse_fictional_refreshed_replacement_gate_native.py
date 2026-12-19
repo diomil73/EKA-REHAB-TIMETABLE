@@ -239,8 +239,38 @@ def run(source, output):
         raise RuntimeError("stale_cover_clock_still_allowed")
     validate_daily_replacement_patient_slot(entries=after.context.incoming.base_entries,
         target_session=target, replacement_time=ALTERNATIVE_TIME)
+    # Separate branch from the same before-refresh evidence: a same-day change,
+    # then a dated return to the original specialty clock tomorrow. The outgoing
+    # issue must be retained, without corrupting the unaffected incoming cover.
+    intraday = output / "fictional-covers-intraday-refresh.xlsm"
+    today_event = ("change:fictional-ot-intraday", ot.base_entry_id, ot.patient_id,
+        TODAY.isoformat(), None, OLD_TIME.strftime("%H:%M"), None, "FICTIONAL INTRADAY REFRESH")
+    reset_event = ("change:fictional-ot-reset", ot.base_entry_id, ot.patient_id,
+        TOMORROW.isoformat(), None, "09:15", None, "FICTIONAL TOMORROW CLOCK")
+    copyfile(baseline, intraday)
+    print("STAGE=NATIVE_INTRADAY_REFRESH", flush=True)
+    def stage_intraday(book):
+        seed_table(book, EVENTS, EVENT_HEADERS, (today_event, reset_event))
+        book.Save()
+        require(bool(book.Saved), "intraday_save")
+    _open_native(intraday, read_only=False, action=stage_intraday)
+    intraday_hash = file_sha256(intraday)
+    _open_native(intraday, read_only=True,
+        action=lambda book: native_rows(book, EVENTS, EVENT_HEADERS, (today_event, reset_event)))
+    current = check(intraday)
+    require(current.context.incoming == before.context.incoming and not current.incoming_reconciliation_issues,
+        "unaffected_tomorrow_changed")
+    current_issues = current.outgoing_reconciliation_issues
+    require(len(current_issues) == 1 and current_issues[0].replacement_id == covers[0].replacement_id
+        and current_issues[0].reasons == ("CROSS_SPECIALTY_CONFLICT",), "intraday_exact_conflict")
+    switch = prepare_parent_switch_storage(intraday, expected_current_date=TODAY,
+        target_date=TOMORROW, baseline_date=TODAY)
+    require(switch.prepared.outgoing_reconciliation_issues == current_issues
+        and not switch.prepared.incoming_reconciliation_issues, "outgoing_issue_lost")
+    print("INTRADAY_COVER_CONFLICT_RETAINED=GREEN")
+    print("UNAFFECTED_TOMORROW_COVER_PRESERVED=GREEN")
     require(file_sha256(source) == original_hash and file_sha256(baseline) == baseline_hash
-        and file_sha256(refreshed) == digest, "evidence_changed")
+        and file_sha256(refreshed) == digest and file_sha256(intraday) == intraday_hash, "evidence_changed")
     print("UNRECONCILED_DATE_SWITCH_BLOCKED=GREEN")
     print("STALE_CLOCK_REJECTED_BY_CANONICAL_PATIENT_RULE=GREEN")
     print("ALTERNATIVE_CLOCK_PATIENT_RULE_ONLY=GREEN")
