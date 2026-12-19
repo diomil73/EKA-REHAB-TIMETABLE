@@ -9,6 +9,8 @@ from __future__ import annotations
 from dataclasses import dataclass, field, replace
 from pathlib import Path
 
+from openpyxl import load_workbook
+
 from rehab_core.daily_state import DailySessionStatus, build_daily_session_states
 from rehab_core.models import ReplacementProviderKind
 
@@ -26,7 +28,8 @@ from .master_daily_projection import build_master_daily_cells, stage_master_dail
 from .master_daily_overlay import _find_status_column
 from .native_excel import Win32ComExcelBackend
 from .patient_centric_preview import (
-    _group_entries, _provider_cell, _line_runs, _merge_roles, _existing_roles, render_base_slot, build_patient_centric_preview_plan,
+    _group_entries, _provider_cell, _line_runs, _merge_roles, _existing_roles, _INFECTIOUS_RGB,
+    render_base_slot, build_patient_centric_preview_plan,
 )
 from .reader import read_settings
 from .student_registry import read_students
@@ -56,6 +59,20 @@ def _states(day, verified):
         cancellations=result.cancellations,replacements=day.replacements,target_date=day.service_date))
 
 
+def _existing_infectious_borders(source, addresses):
+    """Detect yellow edges independently of fill (robotic/outpatient can mask it)."""
+    wb=load_workbook(source,data_only=False,read_only=False,keep_vba=False)
+    try:
+        ws=wb["THERAPIST_DAILY"]
+        return frozenset(address for address in addresses if any(
+            edge is not None and edge.style is not None and edge.color is not None
+            and edge.color.type=="rgb" and edge.color.rgb in _INFECTIOUS_RGB
+            for edge in (ws[address].border.left,ws[address].border.right,
+                         ws[address].border.top,ws[address].border.bottom)))
+    finally:
+        wb.close()
+
+
 def _complete_grid_patches(source, *, day, states, grid, patients, students, labels):
     """Reuse the exact renderer, including style-only changes and blank slots."""
     overlays={}
@@ -68,6 +85,7 @@ def _complete_grid_patches(source, *, day, states, grid, patients, students, lab
     base={}
     roles={}
     existing_roles=_existing_roles(source)
+    existing_borders=_existing_infectious_borders(source,(item.cell for item in grid.cells))
     patient_map={p.patient_id:p for p in patients}
     student_map={s.student_id:s for s in students}
     for (provider,clock),entries in _group_entries(day.base_entries).items():
@@ -104,7 +122,7 @@ def _complete_grid_patches(source, *, day, states, grid, patients, students, lab
             raise DailyInputDaySwitchError("Switch patch differs from independent complete therapist grid")
         fill,border=roles.get(item.cell,(None,None))
         previous_fill,previous_border=existing_roles.get(item.cell,(None,None))
-        if previous_border and not border:
+        if (previous_border or item.cell in existing_borders) and not border:
             # No verified neutral therapist-border template is available here.
             # Never carry a stale infectious marker or invent its replacement.
             raise DailyInputDaySwitchError("Incoming slot requires verified neutral infectious-border restoration")
