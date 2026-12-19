@@ -60,6 +60,12 @@ def _treatment_column(treatment: str) -> int:
     return column
 
 
+def item_is_psychology(treatment: str) -> bool:
+    return " ".join(str(treatment).strip().casefold().split()) in {
+        "ψυχ", "ψυχολογια", "ψυχολογία", "ψυχολογοι", "ψυχολόγοι",
+    }
+
+
 def _display_value(
     *,
     effective_time: time,
@@ -196,6 +202,15 @@ def build_master_daily_overlay_plan(
             raise MasterDailyOverlayError(
                 "Daily session patient does not match immutable base entry"
             )
+        # The expanded MASTER psychology column K is a distinct canonical
+        # literal projection owned by the medical/base renderer, not the D:J
+        # temporary overlay. An unchanged psychology commitment must still
+        # participate in the dated facts and patient status, without being
+        # mistaken for an unsupported D:J treatment. Deviations remain
+        # fail-closed until their existing distinct presentation route applies.
+        if (state.status == DailySessionStatus.ACTIVE
+                and item_is_psychology(entry.treatment)):
+            continue
         column = _treatment_column(entry.treatment)
         by_treatment_cell.setdefault((state.patient_id, column), []).append(state)
 
