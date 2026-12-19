@@ -13,6 +13,7 @@ from pathlib import Path
 from shutil import copyfile
 import subprocess
 import sys
+import traceback
 
 ROOT=Path(__file__).resolve().parents[2]
 sys.path.insert(0,str(ROOT/"Python"))
@@ -261,11 +262,23 @@ def main():
     parser=argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--output-dir",type=Path,required=True)
     args=parser.parse_args()
+    before_exists=args.output_dir.exists()
     try:
         run(args.output_dir)
     except Exception as exc:
         print("FICTIONAL_FULL_APPLICATION_ROUNDTRIP=SAFETY_STOP")
         print("ERROR_CLASS="+type(exc).__name__)
+        # Save an exact local traceback only in a newly created fictional folder.
+        folder=args.output_dir
+        if (not before_exists and folder.is_dir() and not folder.is_symlink()
+                and folder.resolve().parent==(ROOT/"Excel"/"previews").resolve()
+                and folder.name.startswith("DIOMIL_SYNTHETIC_OPEN_DAY_")):
+            try:
+                with (folder/"failure.log").open("x",encoding="utf-8") as log:
+                    traceback.print_exc(file=log)
+                print("FAILURE_DETAIL_LOG=failure.log")
+            except OSError:
+                print("FAILURE_DETAIL_LOG=UNAVAILABLE")
         print("PRESERVE_OUTPUT_DIRECTORY=YES")
         print("PRODUCTION_APPLY_INVOKED=NO")
         return 2
