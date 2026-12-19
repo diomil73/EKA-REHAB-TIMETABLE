@@ -248,7 +248,7 @@ def verify_daily_input_source_native_capture_readonly(
                 formula_value = cell.Value2
                 if type(source_value) is str and source_value.startswith("#"):
                     raise DailyInputSourceNativeCaptureError("Native PATIENTS source contains an Excel error")
-                expected_value = source_value
+                expected_value = 0 if source_value is None else source_value
                 if guarded_formula:
                     name_value = patients_ws.Cells(row_number, 3).Value2
                     if name_value is None or name_value == "":
