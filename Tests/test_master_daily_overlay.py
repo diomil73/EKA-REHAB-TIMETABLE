@@ -354,3 +354,28 @@ def test_duplicate_source_identifiers_cannot_silently_replace_authoritative_fact
             master_projection_rows=_projection(),
         )
     assert path.read_bytes() == before
+
+
+def test_full_master_daily_contract_returns_original_formula_on_active_or_pending(tmp_path):
+    from rehab_excel.master_daily_projection import build_master_daily_cells
+
+    path = _book(tmp_path)
+    replacement = _replacement_state()
+    common = dict(service_date=DAY, projection=_projection(), entries=(_entry(),),
+                  patients=(_patient(),))
+    covered = {c.address: c for c in build_master_daily_cells(path, states=(replacement,), **common)}
+    pending_state = replace(replacement, status=DailySessionStatus.THERAPIST_ABSENT,
+                            effective_time=None, effective_therapist_id=None, replacement_id=None)
+    pending = {c.address: c for c in build_master_daily_cells(path, states=(pending_state,), **common)}
+    active = {c.address: c for c in build_master_daily_cells(
+        path, states=(replace(replacement, status=DailySessionStatus.ACTIVE,
+                              effective_time=replacement.original_time,
+                              effective_therapist_id=replacement.original_therapist_id,
+                              replacement_id=None),), **common)}
+    assert covered["D7"].literal == "10:45\nΔε-Τε-Πα\nΜηλιδάκης"
+    assert covered["D7"].formula is None
+    assert pending["D7"].formula == "=PATIENT_PLANNER!F2" and pending["D7"].strike
+    assert pending["M7"].literal
+    assert active["D7"].formula == "=PATIENT_PLANNER!F2" and not active["D7"].strike
+    assert active["M7"].formula == "=PATIENT_PLANNER!E2"
+    assert set(covered) == set(pending) == set(active) == {"D7","E7","F7","G7","H7","I7","J7","M7"}
