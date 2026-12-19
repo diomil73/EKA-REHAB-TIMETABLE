@@ -249,3 +249,53 @@ def test_artifact_integrity_does_not_claim_trusted_operator_authentication():
     source = inspect.getsource(module).lower()
     assert "not an authenticated signature" in source
     assert "do not authorize a journal append or apply" in source
+
+
+def test_operator_resolution_phase_audit_binds_existing_pending_report_and_record(tmp_path):
+    from rehab_excel.authoritative_commit import file_sha256
+    from rehab_excel.daily_input_pending_decision_inventory import write_pending_decision_inventory
+    from rehab_excel.daily_input_phase_evidence import EvidenceKind
+    from rehab_excel.daily_input_phase_verifier_contract import (
+        VERIFIER_CONTRACTS, create_phase_verifier_report, validate_phase_verifier_report,
+        PhaseVerifierNotImplementedError,
+    )
+    from rehab_excel.daily_input_operator_resolution_phase_adapter import (
+        create_operator_resolution_phase_report, OperatorResolutionPhaseError,
+    )
+    pending,resolved,inventory=fixture()
+    # Pure evidence audit, not a native workbook test.
+    book=tmp_path/"fictional-pending.xlsm"
+    book.write_bytes(b"fictional pending fixture")
+    inventory=replace(inventory,evidence_workbook_sha256=file_sha256(book))
+    inventory=replace(inventory,inventory_sha256=sha256(json.dumps(
+        inventory.unsigned_dict(),ensure_ascii=True,allow_nan=False,sort_keys=True,separators=(",",":")
+    ).encode("ascii")).hexdigest())
+    inv_path=tmp_path/"inventory.json"
+    inv=write_pending_decision_inventory(inventory,evidence_root=tmp_path,artifact_path=inv_path)
+    decision_path=tmp_path/"decision.json"
+    rec=write_operator_resolution_artifact(build(pending,resolved,inventory),
+                                           evidence_root=tmp_path,artifact_path=decision_path)
+    c=VERIFIER_CONTRACTS[EvidenceKind.PENDING_DECISION_INVENTORY]
+    pending_report=create_phase_verifier_report(
+        report_id="PENDING-FICT",operation_id=pending.operation_id,
+        source_workbook_sha256=pending.source_sha256,service_date=pending.service_date,
+        journal_revision=pending.revision,journal_phase=pending.phase.value,
+        evidence_kind=c.evidence_kind.value,verifier_id=c.verifier_id,contract_version=c.contract_version,
+        verification_method=c.verification_method,verification_result="VERIFIED",
+        evidence_artifact=inv.artifact_locator,evidence_sha256=inv.artifact_sha256,
+        inspected_scope=list(c.required_scope),native_excel_version="16.0",
+        package_audit_sha256=None,prepared_snapshot_sha256=None,verified_at_utc="2026-12-19T10:00:00Z",
+    )
+    args=dict(previous_operation=pending,operation=resolved,pending_report=pending_report,
+              evidence_root=tmp_path,report_id="RESOLUTION-FICT")
+    report=create_operator_resolution_phase_report(
+        book,inv_path,decision_path,report_path=tmp_path/"resolution-report.json",**args)
+    assert report.evidence_sha256==rec.artifact_sha256
+    assert report.native_excel_version is None
+    with pytest.raises(PhaseVerifierNotImplementedError):
+        validate_phase_verifier_report(report,resolved,previous_operation=pending)
+    book.write_bytes(b"changed")
+    with pytest.raises(OperatorResolutionPhaseError,match="does not bind"):
+        create_operator_resolution_phase_report(
+            book,inv_path,decision_path,report_path=tmp_path/"blocked.json",**args)
+    assert not (tmp_path/"blocked.json").exists()
