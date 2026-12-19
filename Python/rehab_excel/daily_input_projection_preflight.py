@@ -11,7 +11,8 @@ from datetime import date, time
 from pathlib import Path
 
 from rehab_core.base_schedule import materialize_sessions_for_date
-from rehab_core.daily_state import DailySessionState, build_daily_session_states
+from rehab_core.daily_state import DailySessionState, DailySessionStatus, build_daily_session_states
+from rehab_core.patient_schedule import validate_daily_replacement_patient_slot
 from rehab_core.lifecycle import active_entries_on
 from rehab_core.models import (
     BaseScheduleEntry, Patient, ReplacementProviderKind, ReplacementAssignment,
@@ -67,6 +68,8 @@ class DailyInputProjectionPreflight:
     approved_shared_memberships: tuple[tuple[str, time, frozenset[str]], ...] = field(repr=False)
 
     allow_empty_day: bool = False
+    allow_reconciliation_pending: bool = False
+    pending_reconciliation_clocks: tuple = field(default=(), repr=False)
 
     @property
     def validated_changes(self) -> tuple:
@@ -138,11 +141,12 @@ def _validate_shared_slot_approvals(
     approvals: tuple[tuple[str, time, frozenset[str]], ...],
     *,
     service_date: date,
+    reconciliation_clocks: tuple = (),
 ) -> None:
     if type(approvals) is not tuple:
         raise DailyInputProjectionPreflightError("Immutable explicit prior shared-slot approvals required")
     provider_slots: dict[tuple[str, time], set[str]] = {}
-    patient_slots: set[tuple[str, time]] = set()
+    patient_slots: dict[tuple[str, time], set[str]] = {}
     assignment_ids: set[str] = set()
     for item in assignments:
         if type(item) is not TherapistAssignmentFact:
@@ -160,10 +164,13 @@ def _validate_shared_slot_approvals(
             raise DailyInputProjectionPreflightError("Malformed expected therapist assignment fact")
         assignment_ids.add(item.assignment_id)
         patient_slot = (item.patient_id.casefold(), item.start_time)
-        if patient_slot in patient_slots:
-            raise DailyInputProjectionPreflightError("Duplicate patient clock in expected therapist assignments")
-        patient_slots.add(patient_slot)
+        patient_slots.setdefault(patient_slot, set()).add(item.assignment_id)
         provider_slots.setdefault((provider, item.start_time), set()).add(item.patient_id)
+
+    duplicates = {key: frozenset(ids) for key, ids in patient_slots.items() if len(ids) > 1}
+    permitted = {key: ids for key, ids in reconciliation_clocks}
+    if len(permitted) != len(reconciliation_clocks) or duplicates != permitted:
+        raise DailyInputProjectionPreflightError("Duplicate patient clock in expected therapist assignments")
 
     required = {
         key: frozenset(patient_ids)
@@ -189,6 +196,42 @@ def _validate_shared_slot_approvals(
 
 
 
+def _pending_reconciliation_clocks(states, sessions, entries, grid):
+    """Recognize only overlaps already attributed to a dated retained cover.
+
+    A provisional initial checkpoint can carry an exact conflict inventory for
+    reconciliation; a final projection must use the strict default with none.
+    Base/base collisions, provider sharing and unknown assignment identities
+    are never permitted by this provisional scope.
+    """
+    by_session = {s.session_id: s for s in sessions}
+    by_assignment = {s.session_id.rsplit("@", 1)[0]: s for s in states}
+    groups = {}
+    for item in grid.expected_assignments:
+        groups.setdefault((item.patient_id.casefold(), item.start_time), []).append(item.assignment_id)
+    exact = []
+    for key, ids in groups.items():
+        if len(ids) < 2:
+            continue
+        members = [by_assignment.get(identifier) for identifier in ids]
+        if any(s is None for s in members):
+            raise DailyInputProjectionPreflightError("Unknown reconciliation clock identity")
+        covers = [s for s in members if s.status == DailySessionStatus.REPLACED]
+        if not covers or sum(s.status == DailySessionStatus.ACTIVE for s in members) != 1:
+            raise DailyInputProjectionPreflightError("Unsupported provisional conflict membership")
+        for state in covers:
+            try:
+                validate_daily_replacement_patient_slot(
+                    entries=entries, target_session=by_session[state.session_id],
+                    replacement_time=state.effective_time,
+                )
+            except ValueError:
+                continue
+            raise DailyInputProjectionPreflightError("Provisional clock not independently attributed to a conflicting cover")
+        exact.append((key, frozenset(ids)))
+    return tuple(exact)
+
+
 def build_daily_input_projection_preflight(
     workbook_path: str | Path,
     *,
@@ -196,6 +239,7 @@ def build_daily_input_projection_preflight(
     baseline_date: date,
     approved_shared_memberships: tuple[tuple[str, time, frozenset[str]], ...] = (),
     allow_empty_day: bool = False,
+    allow_reconciliation_pending: bool = False,
 ) -> DailyInputProjectionPreflight:
     """Assemble canonical source facts for native read-only verification.
 
@@ -206,7 +250,7 @@ def build_daily_input_projection_preflight(
     decision source; this builder never invents approvals from the collision.
     The resulting facts remain non-authorizing.
     """
-    if type(service_date) is not date or type(baseline_date) is not date or type(allow_empty_day) is not bool:
+    if type(service_date) is not date or type(baseline_date) is not date or type(allow_empty_day) is not bool or type(allow_reconciliation_pending) is not bool:
         raise DailyInputProjectionPreflightError("Explicit service and programme baseline dates required")
     if service_date < baseline_date:
         raise DailyInputProjectionPreflightError("Service date predates programme baseline")
@@ -309,9 +353,11 @@ def build_daily_input_projection_preflight(
             provider_labels=provider_labels,
             students=students,
         )
+        pending_clocks = (_pending_reconciliation_clocks(states, sessions, effective, expected_grid)
+                          if allow_reconciliation_pending else ())
         _validate_shared_slot_approvals(
             expected_grid.expected_assignments, approved_shared_memberships,
-            service_date=service_date,
+            service_date=service_date, reconciliation_clocks=pending_clocks,
         )
         expected_projection = tuple(build_master_projection(
             source, patients=patients, target_date=service_date,
@@ -338,6 +384,8 @@ def build_daily_input_projection_preflight(
             expected_therapist_grid=expected_grid,
             approved_shared_memberships=approved_shared_memberships,
             allow_empty_day=allow_empty_day,
+            allow_reconciliation_pending=allow_reconciliation_pending,
+            pending_reconciliation_clocks=pending_clocks,
         )
     except DailyInputProjectionPreflightError:
         raise
