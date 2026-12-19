@@ -13,6 +13,7 @@ from dataclasses import dataclass
 from .daily_input_action_vba import DAILY_INPUT_MODULE_CODE
 from .global_replacement_action_vba import GLOBAL_REPLACEMENT_MODULE_CODE
 from .daily_input_owned_patch_stage_vba import OWNED_PATCH_STAGE_VBA
+from .daily_input_owned_initial_stage_vba import OWNED_INITIAL_STAGE_VBA
 from .daily_input_owned_replacement_stage_vba import OWNED_REPLACEMENT_STAGE_VBA
 
 
@@ -64,7 +65,7 @@ Public Function StageH10InitialPayload(ByVal payloadPath As String) As Boolean
     If ThisWorkbook.ReadOnly Then Exit Function
     On Error GoTo Finish
     ownedH10StageActive = True
-    StageH10InitialPayload = ApplyValidatedDailyInputPayload(payloadPath)
+    StageH10InitialPayload = StageDailyInputAndLedgerOwned(payloadPath)
 Finish:
     ownedH10StageActive = False
 End Function
@@ -176,7 +177,7 @@ def build_detached_h10_owned_routing() -> DetachedH10OwnedRouting:
     if action.count("Option Explicit") != 1 or "ownedH10StageActive" in DAILY_INPUT_MODULE_CODE:
         raise OwnedRoutingError("Unexpected action module declarations")
     action = action.replace("Option Explicit", "Option Explicit\n\nPrivate ownedH10StageActive As Boolean", 1)
-    action = action.rstrip() + "\n\n" + OWNED_PATCH_STAGE_VBA + "\n" + _PARENT_STAGES + "\n"
+    action = action.rstrip() + "\n\n" + OWNED_PATCH_STAGE_VBA + "\n" + OWNED_INITIAL_STAGE_VBA + "\n" + _PARENT_STAGES + "\n"
     replacement = _replace_procedure(GLOBAL_REPLACEMENT_MODULE_CODE, "ResolveDailyReplacementsInPlace", _BLOCKED_REPLACEMENTS)
     replacement = _replace_procedure(replacement, "PersistReplacementPayload", _REPLACEMENT_ROUTE)
     replacement = replacement.rstrip() + "\n\n" + OWNED_REPLACEMENT_STAGE_VBA + "\n" + _PARENT_REPLACEMENT_PREPARATION + "\n"
