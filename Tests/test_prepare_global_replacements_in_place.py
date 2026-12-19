@@ -373,3 +373,53 @@ def test_reconciliation_recomputes_pending_target_and_empty_old_destination(reco
     assert expected.pending_target_ids == (SESSION.session_id,)
     assert expected.changed_therapist_cells == ("C3",)
     assert expected.therapist_grid == new_grid
+
+
+def test_reconcile_and_replan_uses_only_refreshed_verified_checkpoint(reconcile_context, monkeypatch):
+    from rehab_excel import daily_input_parent_restore_views as restore_views
+
+    cp, _ = reconcile_context
+    plan = reconcile.prepare_parent_replacement_restore(cp, selected_ids=("R1",))
+    views = object()
+    refreshed = object()
+    result = object()
+    live = object()
+    calls = []
+
+    def prepare(checkpoint, *, plan):
+        assert checkpoint is cp and plan.selected_ids == ("R1",)
+        calls.append("prepare")
+        return views
+    def stage(workbook, *, checkpoint, plan, views):
+        assert workbook is live and checkpoint is cp and views is not None
+        calls.append("stage")
+    def capture(workbook, *, checkpoint, plan, views, evidence_root, **kw):
+        assert workbook is live and checkpoint is cp and plan.selected_ids == ("R1",)
+        assert evidence_root == cp.checkpoint_path.parent
+        calls.append("capture")
+        return refreshed
+    def replan(checkpoint):
+        assert checkpoint is refreshed
+        calls.append("replan")
+        return result
+
+    monkeypatch.setattr(restore_views, "prepare_parent_restore_views", prepare)
+    monkeypatch.setattr(restore_views, "stage_parent_restore_with_views", stage)
+    monkeypatch.setattr(restore_views, "capture_parent_restored_checkpoint", capture)
+    monkeypatch.setattr(module, "_prepare_verified_parent_handoff", replan)
+    assert module.reconcile_and_replan_parent_replacements(
+        live, checkpoint=cp, selected_ids=plan.selected_ids,
+        evidence_root=cp.checkpoint_path.parent,
+    ) is result
+    assert calls == ["prepare", "stage", "capture", "replan"]
+
+    def reject(*args, **kwargs):
+        raise reconcile.ParentReplacementReconciliationError("checkpoint failed")
+    monkeypatch.setattr(restore_views, "capture_parent_restored_checkpoint", reject)
+    calls.clear()
+    with pytest.raises(reconcile.ParentReplacementReconciliationError, match="checkpoint failed"):
+        module.reconcile_and_replan_parent_replacements(
+            live, checkpoint=cp, selected_ids=plan.selected_ids,
+            evidence_root=cp.checkpoint_path.parent,
+        )
+    assert calls == ["prepare", "stage"]
