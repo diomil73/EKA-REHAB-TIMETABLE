@@ -12,6 +12,7 @@ import sys
 from openpyxl import load_workbook
 
 from .authoritative_commit import file_sha256
+from .daily_input_draft_archive import ARCHIVE_SHEET, HEADERS as DRAFT_HEADERS
 from .daily_input_applied_archive import (
     APPLIED_SHEET, HEADERS, AppliedArchiveUpdate,
     applied_archive_rows, decode_applied_rows, verify_applied_archive_readback,
@@ -45,7 +46,10 @@ def _literal(ws, row, col):
 def _rows_from_native(ws, *, max_rows, sheet_name=APPLIED_SHEET):
     if str(ws.Name) != sheet_name or int(ws.Visible) != 2 or not bool(ws.ProtectContents):
         raise AppliedArchiveNativeReadbackError("Applied archive not protected and veryHidden")
-    if tuple(_literal(ws, 1, col) for col in range(1, 6)) != HEADERS:
+    if sheet_name not in (APPLIED_SHEET, ARCHIVE_SHEET):
+        raise AppliedArchiveNativeReadbackError("Unknown archive sheet")
+    headers = DRAFT_HEADERS if sheet_name == ARCHIVE_SHEET else HEADERS
+    if tuple(_literal(ws, 1, col) for col in range(1, 6)) != headers:
         raise AppliedArchiveNativeReadbackError("Applied archive headers changed")
     used = ws.UsedRange
     last = int(used.Row) + int(used.Rows.Count) - 1
