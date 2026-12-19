@@ -133,3 +133,55 @@ def test_patch_installer_verifies_visibility_and_operator_contracts_semantically
     assert '"replacementTime"' in source
     assert "install_replacement_operator(vbproject)" in source
     assert "→" not in source
+
+
+def test_current_full_installer_patch_chain_preserves_locked_failure_route():
+    from rehab_excel.replacement_operator_vba import patch_daily_input_route
+    from rehab_excel.daily_change_ledger_in_place_vba import patch_daily_input_for_ledger
+
+    daily = patch_daily_input_workload_visibility(DAILY_INPUT_MODULE_CODE)
+    daily = patch_daily_input_rich_text_strike_contract(daily)
+    daily = patch_daily_input_patient_status_visibility(daily)
+    daily = patch_daily_input_route(daily)
+    assert 'If Not ResolveReplacementWorkflow() Then GoTo IncompleteApply' in daily
+    assert patch_daily_input_route(daily) == daily
+    assert 'If Not ResolveDailyReplacementsInPlace() Then GoTo IncompleteApply' not in daily
+
+    # Execute the real chain in canonical installer order instead of testing
+    # each marker independently. The operator patch must remain ledger-patchable.
+    final = patch_daily_input_for_ledger(daily)
+    assert 'If Not ResolveReplacementWorkflow() Then GoTo IncompleteApply' in final
+    assert 'If Not DailyInputJournalApplyEnabled() Then' in final
+    assert 'If Not DailyInputJournalApplyEnabled() Then Exit Function' in final
+    assert 'RestoreDailyChangeLedgerFromRollback rollbackPath' in final
+    assert 'RefreshDailyChangeLedgerView' in final
+    assert final.index('If Not DailyInputJournalApplyEnabled() Then') < final.index('ThisWorkbook.Save')
+    assert final.index('If Not ResolveReplacementWorkflow() Then GoTo IncompleteApply') < final.index('currentPhase = "save after all dependent steps"')
+
+
+def test_replacement_routing_preserves_legacy_polarity_and_crlf():
+    from rehab_excel.replacement_operator_vba import patch_daily_input_route
+    source = "    If ResolveDailyReplacementsInPlace() Then\r\n        GoToMaster\r\n    End If\r\n"
+    expected = source.replace("ResolveDailyReplacementsInPlace", "ResolveReplacementWorkflow")
+    assert patch_daily_input_route(source) == expected
+    assert patch_daily_input_route(expected) == expected
+
+
+def test_replacement_routing_refuses_unknown_duplicate_or_commented_markers():
+    import pytest
+    from rehab_excel.replacement_operator_vba import patch_daily_input_route
+    valid = "    If Not ResolveDailyReplacementsInPlace() Then GoTo IncompleteApply\n"
+    for source in ("Option Explicit", "' " + valid, valid + valid,
+                   valid + valid.replace("ResolveDailyReplacementsInPlace", "ResolveReplacementWorkflow"),
+                   valid.replace("IncompleteApply", "CleanUp")):
+        with pytest.raises(RuntimeError, match="continuation point"):
+            patch_daily_input_route(source)
+
+
+def test_native_menu_provisions_real_protected_journal_before_its_own_save():
+    from rehab_excel.registration_menu_vba import Win32ComRegistrationMenuInstaller
+    source = inspect.getsource(Win32ComRegistrationMenuInstaller.install)
+    marker = 'ensure_daily_input_journal_sheet(workbook, save_after_create=False)'
+    assert source.index('install_daily_input_action(vbproject)') < source.index(marker)
+    assert source.index(marker) < source.index('workbook.Save()')
+    assert source.count(marker) == 1
