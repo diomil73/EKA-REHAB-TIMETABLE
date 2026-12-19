@@ -58,6 +58,14 @@ Public Function H10OwnedStageIsActive() As Boolean
     H10OwnedStageIsActive = ownedH10StageActive
 End Function
 
+Public Function H10OwnedServiceDateMatches(ByVal expectedServiceDate As String) As Boolean
+    On Error GoTo Finish
+    If Len(expectedServiceDate) <> 10 Then Exit Function
+    H10OwnedServiceDateMatches = (OwnedLedgerDateKey( _
+        ThisWorkbook.Worksheets("DAILY_INPUT").Range("B2").Value) = expectedServiceDate)
+Finish:
+End Function
+
 Public Function StageH10InitialPayload(ByVal payloadPath As String) As Boolean
     If ownedH10StageActive Then Exit Function
     If Not H10VerifiedCoordinatorInstalled() Then Exit Function
@@ -84,6 +92,7 @@ Public Function StageH10OwnedReplacements( _
     On Error GoTo Finish
     ' Parent supplies a separately saved, verified projection snapshot.
     ' It must represent the initial phase and must not be the live workbook.
+    If Not H10OwnedServiceDateMatches(expectedServiceDate) Then Exit Function
     ownedH10StageActive = True
     StageH10OwnedReplacements = StageReplacementsFromParent( _
         stagedSnapshotPath, payloadPath, responsePath, expectedOperationId, _
@@ -159,6 +168,7 @@ _PARENT_REPLACEMENT_PREPARATION = r'''Public Function StageReplacementsFromParen
     If StrComp(JsonStringValue(responseText, "checkpoint_sha256"), expectedCheckpointSha, vbBinaryCompare) <> 0 Then GoTo Finish
     If StrComp(JsonStringValue(responseText, "payload_sha256"), expectedPayloadSha, vbBinaryCompare) <> 0 Then GoTo Finish
 
+    If Not H10OwnedServiceDateMatches(expectedServiceDate) Then GoTo Finish
     mode = JsonStringValue(responseText, "mode")
     Select Case mode
         Case "already_resolved"
@@ -169,8 +179,9 @@ _PARENT_REPLACEMENT_PREPARATION = r'''Public Function StageReplacementsFromParen
         Case "resolved"
             If Not ConfirmAutomaticReplacementProposal(mode) Then
                 StageReplacementsFromParent = "PENDING_REVIEW"
-            ElseIf PersistReplacementPayload(payloadAbsolute, True) Then
-                StageReplacementsFromParent = "STAGED"
+            ElseIf H10OwnedServiceDateMatches(expectedServiceDate) Then
+                If PersistReplacementPayload(payloadAbsolute, True) Then _
+                    StageReplacementsFromParent = "STAGED"
             End If
     End Select
 
