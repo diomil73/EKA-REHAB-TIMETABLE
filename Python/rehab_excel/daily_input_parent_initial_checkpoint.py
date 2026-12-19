@@ -206,7 +206,9 @@ def capture_parent_initial_checkpoint(
             therapist_excel_factory=therapist_excel_factory,
             journal_excel_factory=journal_excel_factory,
         )
-        if file_sha256(live) != live_before or read_native_journal_rows(ws) != prior:
+        if (Path(str(workbook.FullName)).resolve(strict=True) != live
+                or bool(workbook.Saved) or bool(workbook.ReadOnly)
+                or file_sha256(live) != live_before or read_native_journal_rows(ws) != prior):
             raise ParentInitialCheckpointError("Live source changed during independent checkpoint verification")
         return result
     except ParentInitialCheckpointError:
