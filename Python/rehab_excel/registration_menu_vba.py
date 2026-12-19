@@ -11,6 +11,7 @@ from zipfile import ZipFile
 from .application_shell_vba import APP_SHELL_MODULE_NAME, install_application_shell
 from .daily_input_action_vba import DAILY_INPUT_MODULE_NAME, install_daily_input_action
 from .daily_input_journal_vba import JOURNAL_MODULE_NAME
+from .daily_input_journal_sheet import ensure_daily_input_journal_sheet
 from .master_toolbar_vba import (
     MASTER_TOOLBAR_MODULE_NAME,
     MasterToolbarError,
@@ -288,6 +289,8 @@ class Win32ComRegistrationMenuInstaller:
             install_master_toolbar(vbproject, workbook)
             stage = "installing DAILY_INPUT action"
             install_daily_input_action(vbproject)
+            stage = "provisioning protected DAILY_INPUT journal sheet"
+            ensure_daily_input_journal_sheet(workbook, save_after_create=False)
             stage = "installing patient form"
             install_patient_form(vbproject, position_control=self._position_control)
             stage = "installing therapist form"
