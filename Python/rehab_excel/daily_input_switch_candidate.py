@@ -178,8 +178,9 @@ def verify_saved_switch_candidate(source, output, *, plan, views, source_sha256,
     """Strict existing scope and independent native readbacks, without any Save."""
     source,output=Path(source),Path(output)
     before=source_sha256
-    if file_sha256(source)!=before:
-        raise DailyInputDaySwitchError("Original switch source changed")
+    if (source.resolve()!=plan.source.resolve() or before!=plan.prepared.source_sha256
+            or file_sha256(source)!=before):
+        raise DailyInputDaySwitchError("Original switch source or plan changed")
     digest=file_sha256(output)
     verify_switch_preserved_scope(source,output,plan=plan,views=views)
     def storage_readback(book):
