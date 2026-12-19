@@ -260,3 +260,70 @@ def stage_verified_parent_complete(workbook, *, plan, final_readback, report, cl
     return stage_evidence_bound_native_operation_revision(
         workbook, complete, expected_prior_rows=prefix, reports=(report,), claims=(claim,),
     )
+
+
+def reconstruct_parent_complete_candidate(*, plan, final_readback, final_report, claim,
+                                          native_witness, output_path, evidence_root,
+                                          resolved_readback, archive_path, archive_report,
+                                          **native_factories):
+    """Build NEW terminal package from verified APPLIED bytes + native journal.
+
+    As in the already native-verified recovery reconstruction, never promote
+    a second Excel serialization of the business workbook. The native witness
+    supplies only the exact independently reopened journal. Failure preserves
+    every input and any partial output; no canonical workbook is replaced.
+    """
+    if (type(plan) is not ParentAppliedArchivePlan
+            or type(final_readback) is not ParentFinalCheckpointReadback
+            or type(final_report) is not DailyInputPhaseVerifierReport):
+        raise ParentFinalCheckpointError("Exact verified final checkpoint required")
+    archive_op = advance_daily_input_operation(plan.operation, Phase.APPLIED_ARCHIVE_VERIFIED)
+    complete = advance_daily_input_operation(archive_op, Phase.COMPLETE)
+    prefix = _require_exact_final_history(plan, Phase.APPLIED_ARCHIVE_VERIFIED, final_readback.prior_rows)
+    require_phase_authorization(complete, expected_prior_rows=prefix,
+                                reports=(final_report,), claims=(claim,))
+    from zipfile import ZipFile
+    from .daily_input_rollback_candidate import _journal_xml_for_history
+    from tools.verify_daily_input_journal_prepared import verify_native_excel_readonly
+    root = Path(evidence_root).resolve(strict=True)
+    raw = (final_readback.path, Path(native_witness), Path(output_path))
+    if any(p.is_symlink() for p in raw):
+        raise ParentFinalCheckpointError("Symbolic link terminal evidence refused")
+    source, witness, output = (p.resolve() for p in raw)
+    for path in (source, witness, output):
+        path.relative_to(root)
+    if (len({source,witness,output}) != 3 or source.samefile(witness)
+            or any(p.suffix.casefold() != ".xlsm" for p in (source,witness,output))
+            or output.exists() or not output.parent.is_dir()
+            or source != root / final_report.evidence_artifact
+            or final_report.evidence_sha256 != final_readback.sha256
+            or file_sha256(source) != final_readback.sha256
+            or _read_journal(source) != prefix):
+        raise ParentFinalCheckpointError("Terminal evidence identity or output path differs")
+    expected = append_operation_journal(prefix, complete)
+    witness_digest = file_sha256(witness)
+    if _read_journal(witness) != expected:
+        raise ParentFinalCheckpointError("Native witness does not contain exact COMPLETE")
+    _package_members(witness,require_vba=True)
+    version = verify_native_excel_readonly(
+        witness,expected,excel_factory=native_factories.get("journal_excel_factory"),
+    )
+    if not version or file_sha256(witness) != witness_digest or file_sha256(source) != final_readback.sha256:
+        raise ParentFinalCheckpointError("Native terminal witness changed")
+    parts, journal = _package_members(source,require_vba=True)
+    terminal_journal = _journal_xml_for_history(parts[journal],expected)
+    with ZipFile(source,"r") as original, ZipFile(output,"x") as target:
+        for info in original.infolist():
+            target.writestr(info,terminal_journal if info.filename==journal else parts[info.filename])
+    rebuilt, rebuilt_journal = _package_members(output,require_vba=True)
+    if (rebuilt_journal != journal or parts.keys()!=rebuilt.keys()
+            or any(parts[k]!=rebuilt[k] for k in parts if k!=journal)):
+        raise ParentFinalCheckpointError("Terminal reconstruction changed nonjournal bytes")
+    verified = verify_parent_final_checkpoint(
+        output,plan=plan,resolved_readback=resolved_readback,archive_path=archive_path,
+        archive_report=archive_report,expected_phase=Phase.COMPLETE,**native_factories,
+    )
+    if (file_sha256(witness)!=witness_digest or file_sha256(source)!=final_readback.sha256
+            or verified.prior_rows!=expected or file_sha256(output)!=verified.sha256):
+        raise ParentFinalCheckpointError("Terminal reconstruction evidence changed")
+    return verified
