@@ -231,6 +231,8 @@ def prepare_global_replacements_payload(workbook_path: str | Path, payload_path:
         )
         if issues:
             raise ParentReplacementReconciliationRequired(issues)
+        if facts.pending_reconciliation_clocks:
+            raise GlobalReplacementPreparationError("Unresolved provisional patient-clock conflicts")
     if parent_checkpoint is None and not any(item.absence_kind == AbsenceKind.THERAPIST for item in daily.absences):
         raise DailyInputReadError("DAILY_INPUT has no therapist absence rows")
 
