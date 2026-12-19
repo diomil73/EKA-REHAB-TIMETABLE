@@ -243,6 +243,7 @@ def capture_parent_restored_checkpoint(workbook, *, checkpoint, plan, views, evi
     later = build_daily_input_projection_preflight(
         saved, service_date=facts.service_date, baseline_date=facts.baseline_date,
         approved_shared_memberships=facts.approved_shared_memberships,
+        **({"allow_empty_day": True} if facts.allow_empty_day else {}),
     )
     rebound = _bind_same_initial_facts(earlier, later)
     if rebound.source_workbook_sha256 != digest:
