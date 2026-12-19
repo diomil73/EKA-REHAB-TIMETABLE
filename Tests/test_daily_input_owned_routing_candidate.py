@@ -62,10 +62,18 @@ def test_replacement_planner_uses_distinct_snapshot_and_keeps_review_pending():
     routed = build_detached_h10_owned_routing()
     resolver = "\n".join(line for _, line in _procedure_lines(
         routed.replacement_module_source, "StageReplacementsFromParent"))
-    assert 'QuoteArg(snapshotAbsolute)' in resolver
-    assert 'QuoteArg(ThisWorkbook.FullName)' not in resolver
+    assert 'ResolveReplacementPreparationScript()' not in resolver
+    assert 'WScript.Shell' not in resolver
+    assert 'parent_plan_only' in resolver
+    assert 'JsonStringValue(responseText, "operation_id")' in resolver
+    assert 'JsonStringValue(responseText, "date")' in resolver
+    assert 'JsonStringValue(responseText, "checkpoint_sha256")' in resolver
+    assert 'JsonStringValue(responseText, "payload_sha256")' in resolver
+    assert 'expectedCheckpointSha' in resolver
+    assert 'expectedPayloadSha' in resolver
     assert 'StrComp(snapshotAbsolute, liveAbsolute, vbTextCompare) = 0' in resolver
-    assert 'fso.FileExists(payloadAbsolute) Or fso.FileExists(responseAbsolute)' in resolver
+    assert 'If Not fso.FileExists(payloadAbsolute) Or Not fso.FileExists(responseAbsolute)' in resolver
+    assert 'fso.GetParentFolderName(snapshotAbsolute)' in resolver
     review = resolver.split('Case "review_required"')[1].split('Case "resolved"')[0]
     assert 'StageReplacementsFromParent = "PENDING_REVIEW"' in review
     assert 'PersistReplacementPayload' not in review
