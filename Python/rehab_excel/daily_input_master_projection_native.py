@@ -63,12 +63,31 @@ def _same_native_value(actual: object, expected: object) -> bool:
     return type(actual) is str and type(expected) is str and actual == expected
 
 
-def _source_literal(ws, row: int, column: str) -> object:
+def _source_literal(ws, row: int, column: str, *, workbook=None) -> object:
     try:
         cell = ws.Cells(row, column_index_from_string(column))
-        if bool(cell.HasFormula):
-            raise MasterProjectionNativeReadbackError("Native PATIENT_PLANNER source contains a formula")
         value = cell.Value2
+        if bool(cell.HasFormula):
+            # Real H10 planner identity columns are canonical PATIENTS mirrors.
+            # Do not accept arbitrary formulas or trust the cached result.
+            from .daily_input_source_native_capture import _planner_formula_source
+            if workbook is None:
+                raise MasterProjectionNativeReadbackError("Native PATIENT_PLANNER source contains a formula")
+            source_row, source_col, _, guarded = _planner_formula_source(
+                f"{column}{row}", str(cell.Formula).lstrip("="),
+            )
+            patient_ws = workbook.Worksheets("PATIENTS")
+            original = patient_ws.Cells(source_row, source_col)
+            name = patient_ws.Cells(source_row, 3)
+            if bool(original.HasFormula) or bool(name.HasFormula):
+                raise MasterProjectionNativeReadbackError("Native PATIENTS identity must be literal")
+            expected = original.Value2
+            if guarded and name.Value2 in (None, ""):
+                expected = ""
+            elif expected is None:
+                expected = 0  # Excel direct link to a genuinely empty cell.
+            if not _same_native_value(value, expected):
+                raise MasterProjectionNativeReadbackError("Native PATIENT_PLANNER identity link result differs")
     except MasterProjectionNativeReadbackError:
         raise
     except Exception as exc:
@@ -250,8 +269,8 @@ def verify_master_projection_native_readonly(
 
                 _formula(cell, f"=PATIENT_PLANNER!{source_column}{item.planner_row}")
                 value = _value(cell)
-                source_value = _source_literal(planner_ws, item.planner_row, source_column)
-                if not _same_native_value(value, source_value):
+                source_value = _source_literal(planner_ws, item.planner_row, source_column, workbook=book)
+                if not _same_native_value(value, 0 if source_value is None else source_value):
                     raise MasterProjectionNativeReadbackError("Native MASTER formula result differs from PATIENT_PLANNER source")
                 formula_cells_checked += 1
                 evaluated_cells_checked += 1
@@ -274,10 +293,10 @@ def verify_master_projection_native_readonly(
             else:
                 _formula(status_cell, f"=PATIENT_PLANNER!E{item.planner_row}")
                 status_value = _value(status_cell)
-                source_status = _source_literal(planner_ws, item.planner_row, "E")
-                if not _same_native_value(status_value, source_status):
+                source_status = _source_literal(planner_ws, item.planner_row, "E", workbook=book)
+                if not _same_native_value(status_value, 0 if source_status is None else source_status):
                     raise MasterProjectionNativeReadbackError("Native MASTER status formula result differs from PATIENT_PLANNER source")
-                actual_status = _text(status_value)
+                actual_status = "" if source_status is None else _text(status_value)
                 formula_cells_checked += 1
                 if actual_status != _text(item.status):
                     raise MasterProjectionNativeReadbackError("Native MASTER status differs from preflight")
