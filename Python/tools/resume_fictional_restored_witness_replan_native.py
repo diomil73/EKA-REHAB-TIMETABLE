@@ -106,7 +106,7 @@ def resume(snapshot, source, witness, hashes, output):
         "THERAPIST_DAILY": {p.cell for p in views.therapist_plan.patches},
         "DAILY_REPLACEMENT_FACTS": selected,
     }
-    old, new, protected = verify_package(source, witness, approved_cells=approved)
+    old, new, protected = verify_package(source, witness, approved_cells=approved, omit_optional_chain=True)
     for path in (source, witness):
         assert_application_contract(path)
     inventory = _native_vba_inventory(source)
@@ -114,13 +114,13 @@ def resume(snapshot, source, witness, hashes, output):
     require(all(file_sha256(p) == digest for p, digest in hashes.items()), "preserved_evidence_changed")
     output.mkdir(exist_ok=False)
     corrected = output / "fictional-restored-reconstructed.xlsm"
-    write_reconstructed(old, new, protected, witness, corrected)
+    write_reconstructed(old, new, protected, witness, corrected, omit_optional_chain=True)
     digest = file_sha256(corrected)
     _require_fictional_marker(corrected)
     assert_application_contract(corrected)
     require(inventory == _native_vba_inventory(corrected), "reconstructed_vba_mismatch")
     print("ORIGINAL_VBA_AND_DRAWING_EXACT=GREEN")
-    print("CALCULATION_CHAIN_SCOPE=GREEN")
+    print("OPTIONAL_CALCULATION_CHAIN_REMOVED_EXACT=GREEN")
     print("RESTORED_CELL_SCOPE=GREEN")
     print("STAGE=RECONSTRUCTED_NATIVE_READBACK", flush=True)
     require(_read_journal(corrected) == checkpoint.prior_rows

@@ -67,3 +67,109 @@ def test_reconstruction_keeps_original_protected_members(tmp_path, monkeypatch):
     assert native.read_bytes() == prior
     with pytest.raises(FileExistsError):
         module.write_reconstructed(source, witness, protected, native, out)
+
+
+def cache_package():
+    from tools import fictional_restored_package as m
+    rel = (f'<Relationship Id="rId3" Type="{m.CHAIN_REL}" Target="calcChain.xml"/>').encode()
+    override = (f'<Override PartName="/{m.CHAIN}" ContentType="{m.CHAIN_TYPE}"/>').encode()
+    rels = (b'<Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships">\n'
+            b'<Relationship Id="rId1" Type="worksheet" Target="worksheets/sheet1.xml"/>\n'
+            + rel + b'\n<Relationship Id="rId2" Type="vba" Target="vbaProject.bin"/>\n</Relationships>')
+    types = (b'<Types xmlns="http://schemas.openxmlformats.org/package/2006/content-types">\n'
+             b'<Default Extension="xml" ContentType="application/xml"/>\n'
+             + override + b'\n</Types>')
+    parts = {m.CHAIN: chain('<c r="H3" i="12"/>'), m.WORKBOOK_RELS: rels, m.CONTENT_TYPES: types,
+             "xl/workbook.xml": b'<workbook xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main"/>',
+             "xl/vbaProject.bin": b"VBA", "xl/drawings/drawing3.xml": drawing(),
+             "xl/worksheets/sheet1.xml": b'<worksheet><c r="A1"><f>1+2</f><v>3</v></c></worksheet>'}
+    return parts, rel, override
+
+
+def test_optional_chain_removal_exact_and_immutable():
+    from tools import fictional_restored_package as m
+    parts, rel, override = cache_package()
+    before = dict(parts)
+    expected = dict(parts)
+    del expected[m.CHAIN]
+    expected[m.WORKBOOK_RELS] = expected[m.WORKBOOK_RELS].replace(rel, b"")
+    expected[m.CONTENT_TYPES] = expected[m.CONTENT_TYPES].replace(override, b"")
+    assert m.without_optional_calculation_chain(parts) == expected
+    assert parts == before
+
+
+def test_optional_chain_removal_rejects_ambiguous_or_unexpected_package():
+    from tools import fictional_restored_package as m
+    parts, rel, override = cache_package()
+    for mutation in (
+        {m.WORKBOOK_RELS: parts[m.WORKBOOK_RELS].replace(rel, b"")},
+        {m.WORKBOOK_RELS: parts[m.WORKBOOK_RELS].replace(rel, rel + rel)},
+        {m.WORKBOOK_RELS: parts[m.WORKBOOK_RELS].replace(rel, rel.replace(b'/>', b' TargetMode="External"/>'))},
+        {m.WORKBOOK_RELS: parts[m.WORKBOOK_RELS].replace(rel, rel.replace(b'rId3', b'rId1'))},
+        {m.CONTENT_TYPES: parts[m.CONTENT_TYPES].replace(override, b"")},
+        {m.CONTENT_TYPES: parts[m.CONTENT_TYPES].replace(override, override + override)},
+        {"xl/_rels/calcChain.xml.rels": parts[m.WORKBOOK_RELS]},
+        {"_xmlsignatures/sig1.xml": b"signature"},
+        {"xl/worksheets/_rels/sheet1.xml.rels": parts[m.WORKBOOK_RELS].replace(b'calcChain.xml', b'../calcChain.xml')},
+        {"xl/workbook.xml": b'<workbook xmlns:r="http://schemas.openxmlformats.org/officeDocument/2006/relationships" r:id="rId3"/>'},
+    ):
+        with pytest.raises(DailyInputDaySwitchError):
+            m.without_optional_calculation_chain({**parts, **mutation})
+
+
+def test_reconstructed_zip_omits_only_optional_cache_and_restores_protected(tmp_path, monkeypatch):
+    from zipfile import ZipFile
+    from tools import fictional_restored_package as m
+    original, _, _ = cache_package()
+    witness = dict(original)
+    witness[m.CHAIN] = chain('<c r="I3" i="12"/>')
+    witness["xl/vbaProject.bin"] = b"native VBA"
+    witness["xl/drawings/drawing3.xml"] = drawing((3, 4, 8, 9))
+    witness["xl/worksheets/sheet1.xml"] = b"restored worksheet"
+    native, out = tmp_path / "native.xlsm", tmp_path / "corrected.xlsm"
+    with ZipFile(native, "w") as archive:
+        for name, value in witness.items():
+            archive.writestr(name, value)
+    prior = native.read_bytes()
+
+    def parts(path, **kwargs):
+        with ZipFile(path) as archive:
+            return {name: archive.read(name) for name in archive.namelist()}, None
+    monkeypatch.setattr(m, "_package_members", parts)
+    protected = {n for n in original if m._protected(n)}
+    m.write_reconstructed(original, witness, protected, native, out, omit_optional_chain=True)
+    expected = m.without_optional_calculation_chain({**witness, **{n: original[n] for n in protected}})
+    assert parts(out)[0] == expected
+    assert native.read_bytes() == prior
+
+
+def test_real_ooxml_formula_workbook_reopens_without_optional_chain(tmp_path):
+    from zipfile import ZipFile
+    from openpyxl import Workbook, load_workbook
+    from tools import fictional_restored_package as m
+    path = tmp_path / "source.xlsx"
+    workbook = Workbook()
+    workbook.active["A1"] = 2
+    workbook.active["B1"] = "=A1+1"
+    workbook.save(path)
+    workbook.close()
+    with ZipFile(path) as archive:
+        original = {name: archive.read(name) for name in archive.namelist()}
+    _, rel, override = cache_package()
+    with_cache = dict(original)
+    with_cache[m.CHAIN] = chain('<c r="B1" i="1"/>')
+    with_cache[m.WORKBOOK_RELS] = original[m.WORKBOOK_RELS].replace(
+        b"</Relationships>", rel.replace(b'rId3', b'rId99') + b"</Relationships>")
+    with_cache[m.CONTENT_TYPES] = original[m.CONTENT_TYPES].replace(b"</Types>", override + b"</Types>")
+    cleaned = m.without_optional_calculation_chain(with_cache)
+    assert cleaned == original
+    output = tmp_path / "cleaned.xlsx"
+    with ZipFile(output, "w") as archive:
+        for name, value in cleaned.items():
+            archive.writestr(name, value)
+    reopened = load_workbook(output, data_only=False, read_only=True)
+    try:
+        assert reopened.active["A1"].value == 2
+        assert reopened.active["B1"].value == "=A1+1"
+    finally:
+        reopened.close()
