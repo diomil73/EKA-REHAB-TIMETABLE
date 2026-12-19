@@ -129,6 +129,7 @@ def verify_input_ledger_native_readonly(
     patients,
     sessions,
     therapist_names=(),
+    allow_empty_day: bool = False,
     excel_factory=None,
     max_input_row: int = 1500,
     max_ledger_row: int = 10000,
@@ -141,7 +142,8 @@ def verify_input_ledger_native_readonly(
     """
     if type(service_date) is not date:
         raise InputLedgerNativeReadbackError("Explicit service date required")
-    if type(validated_changes) is not tuple or not validated_changes:
+    if (type(allow_empty_day) is not bool or type(validated_changes) is not tuple
+            or (not validated_changes and not allow_empty_day)):
         raise InputLedgerNativeReadbackError("Non-empty trusted preflight changes required")
     if type(max_input_row) is not int or not 7 <= max_input_row <= 10000:
         raise InputLedgerNativeReadbackError("Invalid input inspection bound")
@@ -158,6 +160,7 @@ def verify_input_ledger_native_readonly(
         oo = verify_input_ledger_saved_readback(
             source, service_date=service_date, validated_changes=validated_changes,
             patients=patients, sessions=sessions, therapist_names=therapist_names,
+            **({"allow_empty_day": True} if allow_empty_day else {}),
         )
         if oo.workbook_sha256 != before_hash:
             raise InputLedgerNativeReadbackError("OOXML and native source snapshot mismatch")
@@ -204,7 +207,7 @@ def verify_input_ledger_native_readonly(
             interpreted = _interpret_daily_input(
                 input_snapshot.active, patient_list=list(patients),
                 session_list=list(sessions), therapist_name_list=therapist_names,
-                ignored=set(), allow_empty=False,
+                ignored=set(), allow_empty=allow_empty_day,
             )
             ledger_keys = active_input_ledger_keys(ledger_snapshot.active, service_date)
             if interpreted.target_date != service_date:
