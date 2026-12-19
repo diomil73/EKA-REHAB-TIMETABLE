@@ -86,6 +86,7 @@ def verify_daily_input_projection_preflight_native_readonly(
     workbook_path: str | Path,
     *,
     preflight: DailyInputProjectionPreflight,
+    expected_master_daily_cells: tuple | None = None,
     source_excel_factory=None,
     input_ledger_excel_factory=None,
     master_excel_factory=None,
@@ -163,6 +164,7 @@ def verify_daily_input_projection_preflight_native_readonly(
             expected_therapist_grid=preflight.expected_therapist_grid,
             master_excel_factory=master_excel_factory,
             therapist_excel_factory=therapist_excel_factory,
+            **({} if expected_master_daily_cells is None else {"expected_master_daily_cells": expected_master_daily_cells}),
         )
         if type(projections) is not DailyInputProjectionNativeReadback:
             raise DailyInputProjectionPreflightNativeError("Composite native projection verifier returned invalid result")
