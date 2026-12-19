@@ -155,12 +155,12 @@ def verify_reopened_native_journal_revision(
 
 
 
-def stage_evidence_bound_native_operation_revision(
-    workbook, operation: DailyInputOperation, *, expected_prior_rows,
+def require_phase_authorization(
+    operation: DailyInputOperation, *, expected_prior_rows,
     reports: tuple[DailyInputPhaseVerifierReport, ...],
     claims: tuple[UntrustedVerifierAttestationClaim, ...],
-) -> bool:
-    """Fail-closed future phase writer: evidence before any journal mutation.
+) -> tuple[tuple, ...]:
+    """Validate proofs before the parent captures or changes any journal state.
 
     The legacy low-level staging primitive has no authority to claim a
     verified phase. This entry point requires each independent proof obligation
@@ -212,8 +212,21 @@ def stage_evidence_bound_native_operation_revision(
     except (TypeError, ValueError, AttributeError, PhaseEvidenceContractError,
             PhaseVerifierContractError, VerifierAttestationError):
         raise DailyInputJournalSheetError("Phase evidence authorization unavailable or invalid") from None
+    return frozen_prior
+
+
+def stage_evidence_bound_native_operation_revision(
+    workbook, operation: DailyInputOperation, *, expected_prior_rows,
+    reports: tuple[DailyInputPhaseVerifierReport, ...],
+    claims: tuple[UntrustedVerifierAttestationClaim, ...],
+) -> bool:
+    """Authorize through the pinned evidence gate, then stage the exact prefix."""
+    frozen_prior = require_phase_authorization(
+        operation, expected_prior_rows=expected_prior_rows,
+        reports=reports, claims=claims,
+    )
     return stage_native_operation_revision_with_prefix(
-        workbook, operation, expected_prior_rows=frozen_prior
+        workbook, operation, expected_prior_rows=frozen_prior,
     )
 
 
