@@ -8,6 +8,9 @@ invented from the final workbook.
 from __future__ import annotations
 
 from dataclasses import dataclass, field, replace
+from datetime import datetime, timezone
+from uuid import uuid4
+import os
 from pathlib import Path
 
 from rehab_core.daily_state import DailySessionStatus
@@ -16,10 +19,16 @@ from .daily_input_applied_archive_native import verify_applied_archive_native_re
 from .daily_input_full_rollback_audit import _package_members, _read_journal
 from .daily_input_journal import JOURNAL_SHEET, append_operation_journal
 from .daily_input_operation import DailyInputOperationPhase as Phase, advance_daily_input_operation
-from .daily_input_parent_applied_archive import ParentAppliedArchivePlan, _require_same_nonarchive_facts
+from .daily_input_parent_applied_archive import (
+    ParentAppliedArchivePlan, _require_same_nonarchive_facts, _require_parent_disk_binding,
+)
 from .daily_input_parent_initial_checkpoint import _bind_same_initial_facts
 from .daily_input_phase_evidence import EvidenceKind
-from .daily_input_phase_verifier_contract import DailyInputPhaseVerifierReport
+from .daily_input_phase_verifier_contract import (
+    DailyInputPhaseVerifierReport, VERIFIER_CONTRACTS, create_phase_verifier_report,
+    decode_phase_verifier_report,
+)
+from .daily_input_journal_sheet import read_native_journal_rows, require_phase_authorization, stage_evidence_bound_native_operation_revision
 from .daily_input_projection_preflight import build_daily_input_projection_preflight, _provider_roster
 from .daily_input_projection_preflight_native import (
     DailyInputProjectionPreflightNativeReadback,
@@ -91,6 +100,8 @@ def verify_parent_final_checkpoint(
             or type(archive_report) is not DailyInputPhaseVerifierReport
             or type(expected_phase) is not Phase):
         raise ParentFinalCheckpointError("Exact resolved and archive evidence required")
+    if decode_phase_verifier_report(archive_report.to_json()) != archive_report:
+        raise ParentFinalCheckpointError("Archive report integrity differs")
     resolved = resolved_readback.preflight
     archive_op = advance_daily_input_operation(plan.operation, Phase.APPLIED_ARCHIVE_VERIFIED)
     if (resolved_readback.source_workbook_sha256 != plan.source_sha256
@@ -157,3 +168,95 @@ def verify_parent_final_checkpoint(
                 and file_sha256(plan.prepared_snapshot) != plan.prepared_snapshot_sha256)):
         raise ParentFinalCheckpointError("Final evidence changed or independent readback differs")
     return ParentFinalCheckpointReadback(final, digest, version, rows, verified)
+
+
+def capture_parent_final_checkpoint(workbook, *, plan, resolved_readback, archive_path,
+                                    archive_report, evidence_root, **native_factories):
+    """Parent-owned evidence copy of APPLIED_ARCHIVE_VERIFIED; no Save.
+
+    The report is published only after the actual source/views/history/archive
+    native checks and package guard pass. It remains non-authorizing.
+    """
+    if type(plan) is not ParentAppliedArchivePlan:
+        raise ParentFinalCheckpointError("Exact parent archive plan required")
+    root = Path(evidence_root)
+    if root.is_symlink() or not root.is_dir():
+        raise ParentFinalCheckpointError("Existing evidence directory required")
+    root = root.resolve(strict=True)
+    live = Path(str(workbook.FullName)).resolve(strict=True)
+    _require_parent_disk_binding(live, plan)
+    if bool(workbook.ReadOnly):
+        raise ParentFinalCheckpointError("Writable transaction parent required")
+    expected = _require_exact_final_history(
+        plan, Phase.APPLIED_ARCHIVE_VERIFIED,
+        read_native_journal_rows(workbook.Worksheets(JOURNAL_SHEET)),
+    )
+    folder = root / ("final-checkpoint-" + uuid4().hex)
+    folder.mkdir(exist_ok=False)
+    saved = folder / "pre-complete.xlsm"
+    workbook.SaveCopyAs(str(saved))
+    verified = verify_parent_final_checkpoint(
+        saved, plan=plan, resolved_readback=resolved_readback, archive_path=archive_path,
+        archive_report=archive_report, **native_factories,
+    )
+    _require_parent_disk_binding(live, plan)
+    if read_native_journal_rows(workbook.Worksheets(JOURNAL_SHEET)) != expected:
+        raise ParentFinalCheckpointError("Live journal changed during final evidence capture")
+    archive_op = advance_daily_input_operation(plan.operation, Phase.APPLIED_ARCHIVE_VERIFIED)
+    complete = advance_daily_input_operation(archive_op, Phase.COMPLETE)
+    contract = VERIFIER_CONTRACTS[EvidenceKind.FINAL_WORKBOOK_REOPEN]
+    report = create_phase_verifier_report(
+        report_id="final-" + uuid4().hex, operation_id=complete.operation_id,
+        source_workbook_sha256=complete.source_sha256, service_date=complete.service_date,
+        journal_revision=complete.revision, journal_phase=complete.phase.value,
+        evidence_kind=contract.evidence_kind.value, verifier_id=contract.verifier_id,
+        contract_version=contract.contract_version, verification_method=contract.verification_method,
+        verification_result="VERIFIED", evidence_artifact=saved.relative_to(root).as_posix(),
+        evidence_sha256=verified.sha256, inspected_scope=list(contract.required_scope),
+        native_excel_version=verified.native_excel_version, package_audit_sha256=None,
+        prepared_snapshot_sha256=None,
+        verified_at_utc=datetime.now(timezone.utc).replace(microsecond=0).isoformat().replace("+00:00","Z"),
+    )
+    with (folder / "final-report.json").open("x", encoding="utf-8", newline="\n") as out:
+        out.write(report.to_json()+"\n")
+        out.flush()
+        os.fsync(out.fileno())
+    return verified, report
+
+
+def stage_verified_parent_complete(workbook, *, plan, final_readback, report, claim, evidence_root):
+    """Only the pinned trusted gate can authorize COMPLETE. Never saves.
+
+    The actual final Save and independent terminal reopen must still be owned
+    by the outer transaction. No return here is an operational success.
+    """
+    if (type(plan) is not ParentAppliedArchivePlan
+            or type(final_readback) is not ParentFinalCheckpointReadback
+            or type(report) is not DailyInputPhaseVerifierReport):
+        raise ParentFinalCheckpointError("Exact final native readback and report required")
+    archive_op = advance_daily_input_operation(plan.operation, Phase.APPLIED_ARCHIVE_VERIFIED)
+    complete = advance_daily_input_operation(archive_op, Phase.COMPLETE)
+    prefix = _require_exact_final_history(plan, Phase.APPLIED_ARCHIVE_VERIFIED, final_readback.prior_rows)
+    require_phase_authorization(complete, expected_prior_rows=prefix, reports=(report,), claims=(claim,))
+    root = Path(evidence_root).resolve(strict=True)
+    artifact = final_readback.path
+    if (artifact.is_symlink() or artifact.resolve(strict=True) != root / report.evidence_artifact
+            or report.evidence_sha256 != final_readback.sha256
+            or file_sha256(artifact) != final_readback.sha256 or _read_journal(artifact) != prefix):
+        raise ParentFinalCheckpointError("Trusted final evidence no longer matches")
+    live = Path(str(workbook.FullName)).resolve(strict=True)
+    _require_parent_disk_binding(live, plan)
+    if bool(workbook.ReadOnly) or read_native_journal_rows(workbook.Worksheets(JOURNAL_SHEET)) != prefix:
+        raise ParentFinalCheckpointError("Live parent no longer matches exact final prefix")
+    folder = root / ("complete-witness-" + uuid4().hex)
+    folder.mkdir(exist_ok=False)
+    witness = folder / "before-complete.xlsm"
+    workbook.SaveCopyAs(str(witness))
+    _require_same_nonarchive_facts(artifact, witness, excluded_sheet=None)
+    _require_same_ancillary_parts(artifact,witness)
+    _require_parent_disk_binding(live, plan)
+    if _read_journal(witness) != prefix or file_sha256(artifact) != final_readback.sha256:
+        raise ParentFinalCheckpointError("Final witness changed during handoff")
+    return stage_evidence_bound_native_operation_revision(
+        workbook, complete, expected_prior_rows=prefix, reports=(report,), claims=(claim,),
+    )
