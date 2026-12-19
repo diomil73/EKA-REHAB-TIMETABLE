@@ -109,6 +109,7 @@ def verify_master_projection_native_readonly(
     workbook_path: str | Path,
     *,
     expected_projection: tuple[MasterProjectionRow, ...],
+    daily_cells: tuple | None = None,
     excel_factory=None,
 ) -> MasterProjectionNativeReadback:
     """Compare saved OOXML links and native Excel-evaluated identity fields.
@@ -136,7 +137,7 @@ def verify_master_projection_native_readonly(
             raise MasterProjectionNativeReadbackError("Existing saved XLSM required")
         before_hash = file_sha256(source)
         verify_master_projection_saved_readback(
-            source, expected_projection=expected_projection,
+            source, expected_projection=expected_projection, daily_cells=daily_cells,
         )
     except MasterProjectionNativeReadbackError:
         raise
@@ -212,6 +213,11 @@ def verify_master_projection_native_readonly(
                 "Legacy MASTER cannot accept expanded psychology expectations"
             )
 
+        daily_map = {}
+        if daily_cells is not None:
+            from .master_daily_projection import master_daily_cell_map
+            daily_map = master_daily_cell_map(daily_cells, expected_projection, status_col)
+
         formula_cells_checked = 0
         evaluated_cells_checked = 0
         for item in expected_projection:
@@ -232,6 +238,16 @@ def verify_master_projection_native_readonly(
                     evaluated_cells_checked += 1
                     continue
 
+                dated = daily_map.get((row, column))
+                if dated is not None:
+                    if cell.Font.Strikethrough != dated.strike:
+                        raise MasterProjectionNativeReadbackError("Native MASTER daily strike mismatch")
+                    if dated.literal is not None:
+                        if bool(cell.HasFormula) or cell.Value2 != dated.literal:
+                            raise MasterProjectionNativeReadbackError("Native MASTER daily literal mismatch")
+                        evaluated_cells_checked += 1
+                        continue
+
                 _formula(cell, f"=PATIENT_PLANNER!{source_column}{item.planner_row}")
                 value = _value(cell)
                 source_value = _source_literal(planner_ws, item.planner_row, source_column)
@@ -249,16 +265,23 @@ def verify_master_projection_native_readonly(
                         raise MasterProjectionNativeReadbackError("Native MASTER patient identity differs from preflight")
 
             status_cell = ws.Cells(row, status_col)
-            _formula(status_cell, f"=PATIENT_PLANNER!E{item.planner_row}")
-            status_value = _value(status_cell)
-            source_status = _source_literal(planner_ws, item.planner_row, "E")
-            if not _same_native_value(status_value, source_status):
-                raise MasterProjectionNativeReadbackError("Native MASTER status formula result differs from PATIENT_PLANNER source")
-            actual_status = _text(status_value)
-            formula_cells_checked += 1
+            dated_status = daily_map.get((row, status_col))
+            if dated_status is not None and status_cell.Font.Strikethrough != dated_status.strike:
+                raise MasterProjectionNativeReadbackError("Native MASTER daily status strike mismatch")
+            if dated_status is not None and dated_status.literal is not None:
+                if bool(status_cell.HasFormula) or status_cell.Value2 != dated_status.literal:
+                    raise MasterProjectionNativeReadbackError("Native MASTER daily status literal mismatch")
+            else:
+                _formula(status_cell, f"=PATIENT_PLANNER!E{item.planner_row}")
+                status_value = _value(status_cell)
+                source_status = _source_literal(planner_ws, item.planner_row, "E")
+                if not _same_native_value(status_value, source_status):
+                    raise MasterProjectionNativeReadbackError("Native MASTER status formula result differs from PATIENT_PLANNER source")
+                actual_status = _text(status_value)
+                formula_cells_checked += 1
+                if actual_status != _text(item.status):
+                    raise MasterProjectionNativeReadbackError("Native MASTER status differs from preflight")
             evaluated_cells_checked += 1
-            if actual_status != _text(item.status):
-                raise MasterProjectionNativeReadbackError("Native MASTER status differs from preflight")
 
             if expanded_schema:
                 psychology_cell = ws.Cells(row, 11)
