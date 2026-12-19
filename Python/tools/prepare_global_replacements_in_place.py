@@ -22,7 +22,7 @@ from rehab_core.daily_state import build_daily_session_states  # noqa: E402
 from rehab_core.daily_statistics import calculate_daily_treatment_statistics  # noqa: E402
 from rehab_core.double_booking_review import build_double_booking_review_items  # noqa: E402
 from rehab_core.global_replacement_end_to_end import build_global_replacement_assignments  # noqa: E402
-from rehab_core.models import AbsenceKind, Therapist, ReplacementProviderKind  # noqa: E402
+from rehab_core.models import AbsenceKind, Therapist  # noqa: E402
 from rehab_core.reclining_adjacency import build_reclining_adjacency_penalty  # noqa: E402
 from rehab_core.patient_schedule import validate_daily_replacement_patient_slot  # noqa: E402
 from rehab_core.service_replacement_options import build_service_id_by_session  # noqa: E402
@@ -55,10 +55,21 @@ from rehab_excel.daily_input_parent_initial_checkpoint import (
 from rehab_excel.daily_input_full_rollback_audit import _read_journal
 from rehab_excel.daily_input_journal import decode_operation_journal
 from rehab_excel.daily_input_operation import DailyInputOperationPhase
+from rehab_excel.daily_input_parent_replacement_reconciliation import (
+    collect_replacement_reconciliation_issues,
+)
 
 
 class GlobalReplacementPreparationError(RuntimeError):
     pass
+
+
+class ParentReplacementReconciliationRequired(GlobalReplacementPreparationError):
+    """Contains the exact local issue inventory, not an automatic restore decision."""
+
+    def __init__(self, issues):
+        super().__init__("Existing replacement requires coordinated reconciliation")
+        self.issues = issues
 
 
 def _norm(value: str) -> str:
@@ -177,55 +188,9 @@ def _require_parent_replacement_source(source: Path, checkpoint: VerifiedParentI
 
 
 def _existing_replacement_reconciliation_required(*, existing, session_by_id, daily, base_entries):
-    """Refuse to silently carry invalid existing assignments into a new plan.
-
-    Do not cancel or rewrite any facts here. In particular, approved shared
-    provider slots are not treated as unapproved merely because they are shared.
-    The existing restore/decision transaction must reconcile flagged facts.
-    """
-    for replacement in existing:
-        target = session_by_id.get(replacement.target_session_id)
-        if (target is None or target.session_date != replacement.replacement_date
-                or target.patient_id != replacement.patient_id
-                or target.therapist_id != replacement.original_therapist_id):
-            return True
-        try:
-            validate_daily_replacement_patient_slot(
-                entries=base_entries, target_session=target,
-                replacement_time=replacement.replacement_time,
-            )
-        except ValueError:
-            return True
-        if any(cancellation.applies_to(target) for cancellation in daily.cancellations):
-            return True
-        if any(
-            absence.absence_kind == AbsenceKind.PATIENT
-            and absence.subject_id == target.patient_id
-            and (absence.covers(target.session_date, target.start_time)
-                 or absence.covers(target.session_date, replacement.replacement_time))
-            for absence in daily.absences
-        ):
-            return True
-        # The original therapist's return must be handled through the
-        # established restore lifecycle instead of silently retaining an
-        # obsolete cover assignment or rewriting it as a new replacement.
-        if not any(
-            absence.absence_kind == AbsenceKind.THERAPIST
-            and absence.subject_id == target.therapist_id
-            and absence.covers(target.session_date, target.start_time)
-            for absence in daily.absences
-        ):
-            return True
-        if (replacement.replacement_provider_kind == ReplacementProviderKind.THERAPIST
-                and any(
-                    absence.absence_kind == AbsenceKind.THERAPIST
-                    and absence.subject_id == replacement.replacement_therapist_id
-                    and absence.covers(target.session_date, replacement.replacement_time)
-                    for absence in daily.absences
-                )):
-            return True
-    return False
-
+    return bool(collect_replacement_reconciliation_issues(
+        existing=existing, session_by_id=session_by_id, daily=daily, base_entries=base_entries,
+    ))
 
 def prepare_global_replacements_payload(workbook_path: str | Path, payload_path: str | Path, *, parent_checkpoint: VerifiedParentInitialCheckpoint | None = None) -> dict[str, object]:
     raw_source, raw_payload = Path(workbook_path), Path(payload_path)
@@ -260,10 +225,12 @@ def prepare_global_replacements_payload(workbook_path: str | Path, payload_path:
         existing = facts.replacements
     patient_by_id = {patient.patient_id: patient for patient in patients}
     session_by_id = {session.session_id: session for session in sessions}
-    if parent_checkpoint is not None and _existing_replacement_reconciliation_required(
-        existing=existing, session_by_id=session_by_id, daily=daily, base_entries=base_entries,
-    ):
-        raise GlobalReplacementPreparationError("Existing replacement requires coordinated reconciliation")
+    if parent_checkpoint is not None:
+        issues = collect_replacement_reconciliation_issues(
+            existing=existing, session_by_id=session_by_id, daily=daily, base_entries=base_entries,
+        )
+        if issues:
+            raise ParentReplacementReconciliationRequired(issues)
     if parent_checkpoint is None and not any(item.absence_kind == AbsenceKind.THERAPIST for item in daily.absences):
         raise DailyInputReadError("DAILY_INPUT has no therapist absence rows")
 
