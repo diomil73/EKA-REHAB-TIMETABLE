@@ -259,26 +259,31 @@ def build_therapist_daily_expected_grid(
         if len(patient_ids) != len(names) or len(set(names)) != len(names):
             raise TherapistDailyExpectedGridError("Duplicate or missing patient identity in a visible therapist cell")
 
-    try:
-        preview = build_patient_centric_preview_plan(
-            source,
-            base_entries=base_entries,
-            states=states,
-            sessions=sessions,
-            patients=patients,
-            provider_labels=labels,
-            students=students,
-            rebuild_multi_member_groups=True,
-        )
-    except Exception as exc:
-        raise TherapistDailyExpectedGridError("Established patient-centric renderer could not build expected patches") from exc
+    # After restoring the last cover (or on a clean future day), the
+    # canonical base grid above is already complete. The overlay renderer
+    # intentionally requires at least one deviation; do not invoke it on
+    # an all-ACTIVE day merely to manufacture an overlay.
+    if any(state.status != DailySessionStatus.ACTIVE for state in states):
+        try:
+            preview = build_patient_centric_preview_plan(
+                source,
+                base_entries=base_entries,
+                states=states,
+                sessions=sessions,
+                patients=patients,
+                provider_labels=labels,
+                students=students,
+                rebuild_multi_member_groups=True,
+            )
+        except Exception as exc:
+            raise TherapistDailyExpectedGridError("Established patient-centric renderer could not build expected patches") from exc
 
-    for patch in preview.write_plan.patches:
-        if patch.sheet != "THERAPIST_DAILY" or patch.cell.upper() not in expected_values:
-            raise TherapistDailyExpectedGridError("Patient-centric renderer produced an out-of-grid patch")
-        if type(patch.value) is not str:
-            raise TherapistDailyExpectedGridError("Patient-centric renderer produced a non-text cell")
-        expected_values[patch.cell.upper()] = patch.value
+        for patch in preview.write_plan.patches:
+            if patch.sheet != "THERAPIST_DAILY" or patch.cell.upper() not in expected_values:
+                raise TherapistDailyExpectedGridError("Patient-centric renderer produced an out-of-grid patch")
+            if type(patch.value) is not str:
+                raise TherapistDailyExpectedGridError("Patient-centric renderer produced a non-text cell")
+            expected_values[patch.cell.upper()] = patch.value
 
     assignments: list[TherapistAssignmentFact] = []
     seen_assignment_ids: set[str] = set()
