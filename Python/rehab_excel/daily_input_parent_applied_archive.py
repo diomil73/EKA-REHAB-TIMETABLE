@@ -60,9 +60,16 @@ class ParentAppliedArchivePlan:
     patient_area: tuple[int, int]
     finalized_history: tuple = field(repr=False)
     drafts: tuple | None = field(repr=False)
+    prepared_snapshot: Path | None = None
+    prepared_snapshot_sha256: str | None = None
+
+    @property
+    def parent_disk_sha256(self):
+        return self.prepared_snapshot_sha256 or self.source_sha256
 
 
-def prepare_parent_applied_archive(source, *, readback, operation, candidate, expected_previous):
+def prepare_parent_applied_archive(source, *, readback, operation, candidate, expected_previous,
+                                   prepared_snapshot=None, prepared_snapshot_sha256=None):
     """Reuse the existing archive planner, exact source capture and finalized guard.
 
     The caller must be the authenticated transaction owner. A readback object
@@ -91,6 +98,22 @@ def prepare_parent_applied_archive(source, *, readback, operation, candidate, ex
     history = decode_operation_journal(prior)
     if not history or history[-1] != operation:
         raise ParentAppliedArchiveError("Archive source journal differs")
+    if (prepared_snapshot is None) != (prepared_snapshot_sha256 is None):
+        raise ParentAppliedArchiveError("Prepared snapshot and digest must be supplied together")
+    if prepared_snapshot is not None:
+        raw_prepared = Path(prepared_snapshot)
+        if raw_prepared.is_symlink():
+            raise ParentAppliedArchiveError("Symbolic link PREPARED evidence refused")
+        prepared_snapshot = raw_prepared.resolve(strict=True)
+        if (prepared_snapshot.samefile(source) or prepared_snapshot.suffix.casefold() != ".xlsm"
+                or file_sha256(prepared_snapshot) != prepared_snapshot_sha256):
+            raise ParentAppliedArchiveError("Original PREPARED snapshot differs")
+        prepared_rows = _read_journal(prepared_snapshot)
+        prepared_history = decode_operation_journal(prepared_rows)
+        if (not prepared_history or prior[:len(prepared_rows)] != prepared_rows
+                or prepared_history[-1].phase != DailyInputOperationPhase.PREPARED
+                or prepared_history[-1].operation_id != operation.operation_id):
+            raise ParentAppliedArchiveError("Archive journal is not a continuation of original PREPARED evidence")
     final_history = read_finalized_day_snapshots(source)
     finals = tuple(item.service_date for item in final_history if item.status.value == "CURRENT_FINAL")
     wb = load_workbook(source, data_only=False, read_only=False, keep_vba=False)
@@ -114,7 +137,7 @@ def prepare_parent_applied_archive(source, *, readback, operation, candidate, ex
     if file_sha256(source) != digest:
         raise ParentAppliedArchiveError("Archive planning source changed")
     return ParentAppliedArchivePlan(source, digest, operation, prior, update, candidate,
-                                   areas[0], areas[1], final_history, drafts)
+                                   areas[0], areas[1], final_history, drafts, prepared_snapshot, prepared_snapshot_sha256)
 
 
 def stage_applied_archive_rows(workbook, *, update: AppliedArchiveUpdate):
@@ -196,7 +219,7 @@ def _require_live_raw_form(workbook, plan):
                     raise ParentAppliedArchiveError("Live raw form differs from validated applied candidate")
 
 
-def stage_parent_applied_archive(workbook, *, plan, readback):
+def stage_parent_applied_archive(workbook, *, plan, readback, evidence_root=None):
     if type(plan) is not ParentAppliedArchivePlan:
         raise ParentAppliedArchiveError("Exact parent archive plan required")
     expected_previous = next((grid for grid in plan.update.before
@@ -204,11 +227,14 @@ def stage_parent_applied_archive(workbook, *, plan, readback):
     if prepare_parent_applied_archive(
         plan.source, readback=readback, operation=plan.operation,
         candidate=plan.candidate, expected_previous=expected_previous,
+        prepared_snapshot=plan.prepared_snapshot, prepared_snapshot_sha256=plan.prepared_snapshot_sha256,
     ) != plan:
         raise ParentAppliedArchiveError("Stale applied archive plan")
     live = Path(str(workbook.FullName)).resolve(strict=True)
-    if (bool(workbook.ReadOnly) or not bool(workbook.Saved) or live.samefile(plan.source)
-            or file_sha256(live) != plan.source_sha256):
+    if (bool(workbook.ReadOnly) or live.samefile(plan.source)
+            or file_sha256(live) != plan.parent_disk_sha256
+            or (plan.prepared_snapshot is None and not bool(workbook.Saved))
+            or (plan.prepared_snapshot is not None and (bool(workbook.Saved) or live.samefile(plan.prepared_snapshot)))):
         raise ParentAppliedArchiveError("Separate durable parent workbook before archive required")
     journal = workbook.Worksheets(JOURNAL_SHEET)
     if (int(journal.Visible) != 2 or not bool(journal.ProtectContents)
@@ -223,8 +249,26 @@ def stage_parent_applied_archive(workbook, *, plan, readback):
                          sessions=facts.sessions, therapist_names=facts.settings.therapist_names)
     finally:
         scratch.close()
+    if plan.prepared_snapshot is not None:
+        # The live file remains the original PREPARED bytes, but the live
+        # in-memory parent contains the independently checked resolved stage.
+        # Before any archive write, take a fresh retained parent witness and
+        # compare against the resolved checkpoint including the archive.
+        root = Path(evidence_root) if evidence_root is not None else None
+        if root is None or root.is_symlink() or not root.is_dir():
+            raise ParentAppliedArchiveError("Dirty parent requires a fresh evidence witness directory")
+        folder = root.resolve(strict=True) / ("archive-before-stage-" + uuid4().hex)
+        folder.mkdir(exist_ok=False)
+        witness = folder / "before-archive.xlsm"
+        workbook.SaveCopyAs(str(witness))
+        _require_same_nonarchive_facts(plan.source, witness, excluded_sheet=None)
+        if (_read_journal(witness) != plan.prior_rows or bool(workbook.Saved)
+                or file_sha256(live) != plan.parent_disk_sha256 or file_sha256(plan.source) != plan.source_sha256
+                or file_sha256(plan.prepared_snapshot) != plan.prepared_snapshot_sha256):
+            raise ParentAppliedArchiveError("Dirty parent archive witness changed")
     result = stage_applied_archive_rows(workbook, update=plan.update)
-    if (file_sha256(live) != plan.source_sha256 or file_sha256(plan.source) != plan.source_sha256
+    if (file_sha256(live) != plan.parent_disk_sha256 or file_sha256(plan.source) != plan.source_sha256
+            or (plan.prepared_snapshot is not None and file_sha256(plan.prepared_snapshot) != plan.prepared_snapshot_sha256)
             or read_native_journal_rows(journal) != plan.prior_rows):
         raise ParentAppliedArchiveError("Archive stage unexpectedly persisted or changed journal")
     return result
@@ -270,7 +314,7 @@ def capture_parent_applied_archive(workbook, *, plan, evidence_root, excel_facto
     live = Path(str(workbook.FullName)).resolve(strict=True)
     root = Path(evidence_root)
     if (root.is_symlink() or not root.is_dir() or live.samefile(plan.source)
-            or bool(workbook.ReadOnly) or file_sha256(live) != plan.source_sha256
+            or bool(workbook.ReadOnly) or file_sha256(live) != plan.parent_disk_sha256
             or file_sha256(plan.source) != plan.source_sha256
             or read_native_journal_rows(workbook.Worksheets(JOURNAL_SHEET)) != plan.prior_rows
             or _rows_from_native(workbook.Worksheets(APPLIED_SHEET), max_rows=10000) != plan.update.expected_rows):
@@ -299,7 +343,7 @@ def capture_parent_applied_archive(workbook, *, plan, evidence_root, excel_facto
         report_path=folder / "archive-report.json", report_id="archive-" + uuid4().hex,
         excel_factory=excel_factory,
     )
-    if (file_sha256(saved) != digest or file_sha256(live) != plan.source_sha256
+    if (file_sha256(saved) != digest or file_sha256(live) != plan.parent_disk_sha256
             or file_sha256(plan.source) != plan.source_sha256
             or read_native_journal_rows(workbook.Worksheets(JOURNAL_SHEET)) != plan.prior_rows):
         raise ParentAppliedArchiveError("Archive evidence changed during native readback")
@@ -313,7 +357,7 @@ def stage_and_capture_parent_applied_archive(workbook, *, plan, readback, eviden
     There is no inner Save and no automatic retry after mutation. A failure
     retains existing files for the enclosing operation recovery path.
     """
-    stage_parent_applied_archive(workbook, plan=plan, readback=readback)
+    stage_parent_applied_archive(workbook, plan=plan, readback=readback, evidence_root=evidence_root)
     return capture_parent_applied_archive(
         workbook, plan=plan, evidence_root=evidence_root, excel_factory=excel_factory,
     )
@@ -350,7 +394,7 @@ def stage_verified_parent_archive_revision(workbook, *, plan, saved, report, cla
     _require_same_nonarchive_facts(plan.source, artifact)
     live = Path(str(workbook.FullName)).resolve(strict=True)
     if (bool(workbook.ReadOnly) or live.samefile(artifact) or live.samefile(plan.source)
-            or file_sha256(live) != plan.source_sha256
+            or file_sha256(live) != plan.parent_disk_sha256
             or read_native_journal_rows(workbook.Worksheets(JOURNAL_SHEET)) != plan.prior_rows
             or _rows_from_native(workbook.Worksheets(APPLIED_SHEET), max_rows=10000) != plan.update.expected_rows):
         raise ParentAppliedArchiveError("Live parent no longer matches archive stage")
@@ -365,7 +409,7 @@ def stage_verified_parent_archive_revision(workbook, *, plan, saved, report, cla
     _require_same_nonarchive_facts(artifact, witness, excluded_sheet=None)
     if (_read_journal(witness) != plan.prior_rows
             or file_sha256(artifact) != report.evidence_sha256
-            or file_sha256(live) != plan.source_sha256
+            or file_sha256(live) != plan.parent_disk_sha256
             or file_sha256(plan.source) != plan.source_sha256):
         raise ParentAppliedArchiveError("Archive handoff evidence changed before journal staging")
     return stage_evidence_bound_native_operation_revision(
