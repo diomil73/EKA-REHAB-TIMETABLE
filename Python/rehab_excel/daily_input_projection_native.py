@@ -52,6 +52,7 @@ def verify_daily_input_projection_native_readonly(
     expected_projection: tuple[MasterProjectionRow, ...],
     expected_projection_source_sha256: str,
     expected_therapist_grid: TherapistDailyExpectedGrid,
+    expected_master_daily_cells: tuple | None = None,
     master_excel_factory=None,
     therapist_excel_factory=None,
 ) -> DailyInputProjectionNativeReadback:
@@ -109,6 +110,7 @@ def verify_daily_input_projection_native_readonly(
             source,
             expected_projection=expected_projection,
             excel_factory=master_excel_factory,
+            **({} if expected_master_daily_cells is None else {"daily_cells": expected_master_daily_cells}),
         )
         if type(master) is not MasterProjectionNativeReadback:
             raise DailyInputProjectionNativeReadbackError("Native MASTER verifier returned an invalid result")
@@ -117,6 +119,7 @@ def verify_daily_input_projection_native_readonly(
         expected_master_formula_cells = (
             len(expected_projection) * 11
             - sum(bool(item.responsible_doctor) for item in expected_projection)
+            - sum(item.literal is not None for item in (expected_master_daily_cells or ()))
         )
         expected_master_evaluated_cells = (
             len(expected_projection) * 11
