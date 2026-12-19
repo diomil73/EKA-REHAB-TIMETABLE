@@ -273,3 +273,19 @@ def test_preflight_rejects_shared_clock_approval_with_wrong_members(tmp_path, mo
             path, service_date=SERVICE_DATE, baseline_date=BASELINE_DATE,
             approved_shared_memberships=wrong,
         )
+
+
+def test_clean_day_requires_explicit_opt_in_and_keeps_real_dated_schedule(tmp_path, monkeypatch):
+    from dataclasses import replace
+    path = _source(tmp_path)
+    empty = replace(_daily_input(), absences=(), therapist_rows_used=0, source_changes=())
+    _install_readers(monkeypatch, path, daily_input=empty)
+    with pytest.raises(preflight.DailyInputProjectionPreflightError):
+        preflight.build_daily_input_projection_preflight(
+            path, service_date=SERVICE_DATE, baseline_date=BASELINE_DATE)
+    result = preflight.build_daily_input_projection_preflight(
+        path, service_date=SERVICE_DATE, baseline_date=BASELINE_DATE, allow_empty_day=True)
+    assert result.allow_empty_day is True
+    assert result.validated_changes == ()
+    assert result.session_count == 1
+    assert result.service_date == SERVICE_DATE
