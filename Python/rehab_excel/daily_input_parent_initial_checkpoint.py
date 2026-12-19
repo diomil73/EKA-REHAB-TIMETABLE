@@ -201,6 +201,7 @@ def capture_parent_initial_checkpoint(
             snapshot, checkpoint, operation=operation,
             expected_snapshot_sha256=expected_snapshot_sha256,
             baseline_date=baseline_date, approved_shared_memberships=approved_shared_memberships,
+            **({"allow_empty_day": True} if allow_empty_day else {}),
             source_excel_factory=source_excel_factory,
             input_ledger_excel_factory=input_ledger_excel_factory,
             master_excel_factory=master_excel_factory,
