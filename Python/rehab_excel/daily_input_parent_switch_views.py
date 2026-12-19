@@ -6,7 +6,7 @@ authorize a transaction, promote a workbook or record attendance/finalization.
 """
 from __future__ import annotations
 
-from dataclasses import dataclass, field
+from dataclasses import dataclass, field, replace
 from pathlib import Path
 
 from rehab_core.daily_state import DailySessionStatus, build_daily_session_states
@@ -26,7 +26,7 @@ from .master_daily_projection import build_master_daily_cells, stage_master_dail
 from .master_daily_overlay import _find_status_column
 from .native_excel import Win32ComExcelBackend
 from .patient_centric_preview import (
-    _group_entries, _provider_cell, _line_runs, render_base_slot, build_patient_centric_preview_plan,
+    _group_entries, _provider_cell, _line_runs, _merge_roles, _existing_roles, render_base_slot, build_patient_centric_preview_plan,
 )
 from .reader import read_settings
 from .student_registry import read_students
@@ -66,6 +66,8 @@ def _complete_grid_patches(source, *, day, states, grid, patients, students, lab
         ).write_plan
         overlays={p.cell:p for p in plan.patches}
     base={}
+    roles={}
+    existing_roles=_existing_roles(source)
     patient_map={p.patient_id:p for p in patients}
     student_map={s.student_id:s for s in students}
     for (provider,clock),entries in _group_entries(day.base_entries).items():
@@ -74,6 +76,20 @@ def _complete_grid_patches(source, *, day, states, grid, patients, students, lab
         if address in base:
             raise DailyInputDaySwitchError("Ambiguous recurring provider slot")
         base[address]=render_base_slot(provider,clock,entries,patient_map)
+        role=(None,None)
+        for entry in entries:
+            role=_merge_roles(role,robotic=entry.robotic,infectious=patient_map[entry.patient_id].infectious)
+        roles[address]=role
+    sessions={session.session_id:session for session in day.sessions}
+    for state in states:
+        if state.status!=DailySessionStatus.REPLACED:
+            continue
+        session=sessions[state.session_id]
+        address=_provider_cell(source,state.effective_therapist_id,state.effective_time,
+                               provider_kind=state.effective_provider_kind or ReplacementProviderKind.THERAPIST,
+                               provider_labels=labels,students=student_map,target_date=day.service_date)
+        roles[address]=_merge_roles(roles.get(address,(None,None)),robotic=session.robotic,
+                                    infectious=patient_map[state.patient_id].infectious)
     patches=[]
     for item in grid.cells:
         if item.cell in overlays:
@@ -86,11 +102,27 @@ def _complete_grid_patches(source, *, day, states, grid, patients, students, lab
             patch=CellPatch("THERAPIST_DAILY",item.cell,intent=WriteIntent.CLEAR)
         if (patch.value or None)!=(item.value or None):
             raise DailyInputDaySwitchError("Switch patch differs from independent complete therapist grid")
+        fill,border=roles.get(item.cell,(None,None))
+        previous_fill,previous_border=existing_roles.get(item.cell,(None,None))
+        if previous_border and not border:
+            # No verified neutral therapist-border template is available here.
+            # Never carry a stale infectious marker or invent its replacement.
+            raise DailyInputDaySwitchError("Incoming slot requires verified neutral infectious-border restoration")
+        if fill is None and previous_fill is not None:
+            fill="clear_fill"
+        patch=replace(patch,fill_role=fill,border_role=border)
         patches.append(patch)
     plan=compose_outpatient_daily_plan(
         build_write_plan(source,patches),states=states,patients=patients,
         provider_labels=labels,students=students,
     )
+    # Existing outpatient cleanup must not erase a newly determined robotic
+    # or infectious base role at the same slot.
+    plan=build_write_plan(source,[
+        replace(p,fill_role=roles[p.cell][0])
+        if p.fill_role=="clear_fill" and roles.get(p.cell,(None,None))[0] is not None else p
+        for p in plan.patches
+    ])
     expected={(p.sheet,p.cell) for p in patches}
     if {(p.sheet,p.cell) for p in plan.patches}!=expected or len(plan.patches)!=126:
         raise DailyInputDaySwitchError("Complete switch projection escaped exact 126-cell grid")
