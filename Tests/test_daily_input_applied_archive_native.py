@@ -542,3 +542,58 @@ def test_archive_checkpoint_comparison_only_excludes_archive(tmp_path):
     ):
         with pytest.raises(ParentAppliedArchiveError,match=error):
             _require_same_nonarchive_facts(old,create(name,**changes))
+
+
+def test_final_checkpoint_history_requires_exact_archive_then_optional_complete(tmp_path):
+    from rehab_excel.daily_input_parent_applied_archive import ParentAppliedArchivePlan
+    from rehab_excel.daily_input_parent_final_checkpoint import (
+        _require_exact_final_history, ParentFinalCheckpointError,
+    )
+    from rehab_excel.daily_input_journal import append_operation_journal
+    from rehab_excel.daily_input_operation import (
+        DailyInputOperation, DailyInputOperationPhase as Phase, advance_daily_input_operation,
+    )
+    from rehab_excel.authoritative_commit import file_sha256
+    source, update = _fixture(tmp_path)
+    previous, applied = _archive_operation_chain()
+    op = DailyInputOperation(previous.operation_id, previous.source_sha256, previous.service_date)
+    history = append_operation_journal((), op)
+    for phase in (Phase.INPUT_AND_LEDGER_COMMITTED, Phase.PROJECTIONS_VERIFIED, Phase.REPLACEMENTS_RESOLVED):
+        op = advance_daily_input_operation(op, phase)
+        history = append_operation_journal(history, op)
+    plan=ParentAppliedArchivePlan(source,file_sha256(source),previous,history,
+                                 update,update.after[0],(7,7),(12,12),(),None)
+    archive=append_operation_journal(history,applied)
+    complete=append_operation_journal(archive,advance_daily_input_operation(applied,Phase.COMPLETE))
+    assert _require_exact_final_history(plan,Phase.APPLIED_ARCHIVE_VERIFIED,archive)==archive
+    assert _require_exact_final_history(plan,Phase.COMPLETE,complete)==complete
+    for phase, rows in ((Phase.COMPLETE,archive),(Phase.APPLIED_ARCHIVE_VERIFIED,complete),
+                        (Phase.APPLIED_ARCHIVE_VERIFIED,history)):
+        with pytest.raises(ParentFinalCheckpointError,match="history"):
+            _require_exact_final_history(plan,phase,rows)
+
+
+def test_final_checkpoint_ancillary_package_refuses_changed_controls(tmp_path):
+    from zipfile import ZipFile
+    from rehab_excel.daily_input_journal import JOURNAL_SHEET, JOURNAL_HEADERS
+    from rehab_excel.daily_input_parent_final_checkpoint import (
+        _require_same_ancillary_parts, ParentFinalCheckpointError,
+    )
+    import shutil
+    original=tmp_path/"archive.xlsm"
+    wb=Workbook()
+    wb.create_sheet(JOURNAL_SHEET).append(JOURNAL_HEADERS)
+    wb.save(original)
+    wb.close()
+    with ZipFile(original,"a") as z:
+        z.writestr("xl/vbaProject.bin",b"fictional")
+        z.writestr("xl/drawings/fixture-control.xml",b"original")
+    same=tmp_path/"same.xlsm"
+    shutil.copyfile(original,same)
+    _require_same_ancillary_parts(original,same)
+    changed=tmp_path/"changed.xlsm"
+    with ZipFile(original) as src, ZipFile(changed,"w") as out:
+        for name in src.namelist():
+            out.writestr(name,b"changed" if name.endswith("fixture-control.xml") else src.read(name))
+    with pytest.raises(ParentFinalCheckpointError,match="ancillary"):
+        _require_same_ancillary_parts(original,changed)
