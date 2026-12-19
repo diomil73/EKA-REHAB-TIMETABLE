@@ -21,7 +21,7 @@ from rehab_core.daily_state import build_daily_session_states  # noqa: E402
 from rehab_core.daily_statistics import calculate_daily_treatment_statistics  # noqa: E402
 from rehab_core.double_booking_review import build_double_booking_review_items  # noqa: E402
 from rehab_core.global_replacement_end_to_end import build_global_replacement_assignments  # noqa: E402
-from rehab_core.models import AbsenceKind, Therapist  # noqa: E402
+from rehab_core.models import AbsenceKind, Therapist, ReplacementProviderKind  # noqa: E402
 from rehab_core.reclining_adjacency import build_reclining_adjacency_penalty  # noqa: E402
 from rehab_core.patient_schedule import validate_daily_replacement_patient_slot  # noqa: E402
 from rehab_core.service_replacement_options import build_service_id_by_session  # noqa: E402
@@ -47,6 +47,11 @@ from rehab_excel.patient_registry_source import read_patient_registry
 from rehab_excel.reader import read_settings
 from rehab_excel.student_registry import read_students
 from rehab_excel.writeback import CellPatch, validate_write_plan
+from rehab_excel.daily_input_projection_preflight import DailyInputProjectionPreflight
+from rehab_excel.daily_input_parent_initial_checkpoint import VerifiedParentInitialCheckpoint
+from rehab_excel.daily_input_full_rollback_audit import _read_journal
+from rehab_excel.daily_input_journal import decode_operation_journal
+from rehab_excel.daily_input_operation import DailyInputOperationPhase
 
 
 class GlobalReplacementPreparationError(RuntimeError):
@@ -140,9 +145,91 @@ def _write_response(path: Path | None, payload: dict[str, object]) -> None:
     path.write_text(json.dumps(payload, ensure_ascii=False, indent=2), encoding="utf-8-sig")
 
 
-def prepare_global_replacements_payload(workbook_path: str | Path, payload_path: str | Path) -> dict[str, object]:
-    source = Path(workbook_path).resolve()
-    payload = Path(payload_path).resolve()
+def _require_parent_replacement_source(source: Path, checkpoint: VerifiedParentInitialCheckpoint) -> DailyInputProjectionPreflight:
+    """Bind the plan to the verified initial-stage file, not to the live workbook.
+    
+    This is a source consistency check, not an authenticated transition receipt.
+    """
+    if type(checkpoint) is not VerifiedParentInitialCheckpoint:
+        raise GlobalReplacementPreparationError("Verified parent checkpoint required")
+    facts = checkpoint.readback.preflight
+    if (type(facts) is not DailyInputProjectionPreflight
+            or checkpoint.operation.phase != DailyInputOperationPhase.PREPARED
+            or checkpoint.operation.revision != 0
+            or checkpoint.operation.service_date != facts.service_date.isoformat()
+            or source != checkpoint.checkpoint_path
+            or file_sha256(source) != checkpoint.checkpoint_sha256
+            or file_sha256(checkpoint.prepared_snapshot) != checkpoint.snapshot_sha256
+            or facts.source_workbook_sha256 != checkpoint.checkpoint_sha256
+            or checkpoint.readback.source_workbook_sha256 != checkpoint.checkpoint_sha256
+            or _target_date(source) != facts.service_date):
+        raise GlobalReplacementPreparationError("Parent replacement source/date/digest mismatch")
+    rows = _read_journal(source)
+    history = decode_operation_journal(rows)
+    if (not history or history[-1] != checkpoint.operation
+            or rows != checkpoint.prior_rows
+            or _read_journal(checkpoint.prepared_snapshot) != rows):
+        raise GlobalReplacementPreparationError("Parent replacement journal changed")
+    return facts
+
+
+def _existing_replacement_reconciliation_required(*, existing, session_by_id, daily, base_entries):
+    """Refuse to silently carry invalid existing assignments into a new plan.
+
+    Do not cancel or rewrite any facts here. In particular, approved shared
+    provider slots are not treated as unapproved merely because they are shared.
+    The existing restore/decision transaction must reconcile flagged facts.
+    """
+    for replacement in existing:
+        target = session_by_id.get(replacement.target_session_id)
+        if (target is None or target.session_date != replacement.replacement_date
+                or target.patient_id != replacement.patient_id
+                or target.therapist_id != replacement.original_therapist_id):
+            return True
+        try:
+            validate_daily_replacement_patient_slot(
+                entries=base_entries, target_session=target,
+                replacement_time=replacement.replacement_time,
+            )
+        except ValueError:
+            return True
+        if any(cancellation.applies_to(target) for cancellation in daily.cancellations):
+            return True
+        if any(
+            absence.absence_kind == AbsenceKind.PATIENT
+            and absence.subject_id == target.patient_id
+            and (absence.covers(target.session_date, target.start_time)
+                 or absence.covers(target.session_date, replacement.replacement_time))
+            for absence in daily.absences
+        ):
+            return True
+        # The original therapist's return must be handled through the
+        # established restore lifecycle instead of silently retaining an
+        # obsolete cover assignment or rewriting it as a new replacement.
+        if not any(
+            absence.absence_kind == AbsenceKind.THERAPIST
+            and absence.subject_id == target.therapist_id
+            and absence.covers(target.session_date, target.start_time)
+            for absence in daily.absences
+        ):
+            return True
+        if (replacement.replacement_provider_kind == ReplacementProviderKind.THERAPIST
+                and any(
+                    absence.absence_kind == AbsenceKind.THERAPIST
+                    and absence.subject_id == replacement.replacement_therapist_id
+                    and absence.covers(target.session_date, replacement.replacement_time)
+                    for absence in daily.absences
+                )):
+            return True
+    return False
+
+
+def prepare_global_replacements_payload(workbook_path: str | Path, payload_path: str | Path, *, parent_checkpoint: VerifiedParentInitialCheckpoint | None = None) -> dict[str, object]:
+    raw_source, raw_payload = Path(workbook_path), Path(payload_path)
+    if parent_checkpoint is not None and (raw_source.is_symlink() or raw_payload.is_symlink()):
+        raise GlobalReplacementPreparationError("Symbolic link parent evidence refused")
+    source = raw_source.resolve()
+    payload = raw_payload.resolve()
     if not source.exists():
         raise GlobalReplacementPreparationError(f"Workbook not found: {source}")
     if source.suffix.casefold() != ".xlsm":
@@ -151,30 +238,51 @@ def prepare_global_replacements_payload(workbook_path: str | Path, payload_path:
     source_hash = file_sha256(source)
     contract = assert_application_contract(source)
     target_date = _target_date(source)
-    patients = read_patient_registry(source)
+    if parent_checkpoint is None:
+        patients = read_patient_registry(source)
+        students = tuple(read_students(source))
+        settings = read_settings(source)
+        base_entries = read_unified_base_schedule(source)
+        sessions = materialize_sessions_for_date(base_entries, target_date)
+        daily = read_daily_input(source, patients=patients, sessions=sessions, therapist_names=settings.therapist_names)
+        existing = tuple(read_daily_replacement_facts(source, sessions=sessions, target_date=target_date))
+    else:
+        if payload.exists() or payload == source or payload.parent != source.parent:
+            raise GlobalReplacementPreparationError("Parent payload must be a new artifact in the checkpoint directory")
+        facts = _require_parent_replacement_source(source, parent_checkpoint)
+        if source_hash != facts.source_workbook_sha256 or target_date != facts.service_date:
+            raise GlobalReplacementPreparationError("Parent replacement source changed during planning")
+        patients, students, settings = facts.patients, facts.students, facts.settings
+        base_entries, sessions, daily = facts.effective_base_entries, facts.sessions, facts.daily_input
+        existing = facts.replacements
     patient_by_id = {patient.patient_id: patient for patient in patients}
-    students = tuple(read_students(source))
-    settings = read_settings(source)
-    base_entries = read_unified_base_schedule(source)
-    sessions = materialize_sessions_for_date(base_entries, target_date)
     session_by_id = {session.session_id: session for session in sessions}
-    daily = read_daily_input(source, patients=patients, sessions=sessions, therapist_names=settings.therapist_names)
-    if not any(item.absence_kind == AbsenceKind.THERAPIST for item in daily.absences):
+    if parent_checkpoint is not None and _existing_replacement_reconciliation_required(
+        existing=existing, session_by_id=session_by_id, daily=daily, base_entries=base_entries,
+    ):
+        raise GlobalReplacementPreparationError("Existing replacement requires coordinated reconciliation")
+    if parent_checkpoint is None and not any(item.absence_kind == AbsenceKind.THERAPIST for item in daily.absences):
         raise DailyInputReadError("DAILY_INPUT has no therapist absence rows")
 
-    policy_book = load_policy_book(REPO_ROOT / "Config" / "provider_policy.json")
-    service_hours = load_service_hours(REPO_ROOT / "Config" / "service_hours.json")
+    policy_path = REPO_ROOT / "Config" / "provider_policy.json"
+    hours_path = REPO_ROOT / "Config" / "service_hours.json"
+    policy_hashes = _policy_source_hashes() if parent_checkpoint is not None else None
+    policy_book = load_policy_book(policy_path)
+    service_hours = load_service_hours(hours_path)
     adjacency_penalty = build_reclining_adjacency_penalty(base_entries)
     service_id_by_session = build_service_id_by_session(base_entries, target_date)
-    existing = tuple(read_daily_replacement_facts(source, sessions=sessions, target_date=target_date))
     history = tuple(read_daily_replacement_fact_rows(source, target_date=target_date, include_restored=True))
     therapists = tuple(Therapist(therapist_id=name, display_name=name) for name in settings.therapist_names if not _is_legacy_student_name(name))
     queue = build_therapist_absence_replacement_queue(sessions=sessions, absences=daily.absences, cancellations=daily.cancellations, replacements=existing, therapists=therapists, patients=patients, timeslots=settings.standard_timeslots, students=students, policy_book=policy_book, base_entries=base_entries)
     targets = tuple(session_by_id[item.session_id] for item in queue.items)
     if not targets:
+        if file_sha256(source) != source_hash:
+            raise GlobalReplacementPreparationError("Workbook changed during replacement validation")
         payload.parent.mkdir(parents=True, exist_ok=True)
-        payload.write_text("", encoding="utf-8-sig")
-        return {"ok": True, "mode": "already_resolved", "date": target_date.isoformat(), "normal_assignments": 0, "review_required": False, "review_items": 0, "suspensions": 0, "patch_count": 0, "application_contract_components": len(contract.component_names), "source_unchanged": True}
+        with payload.open("x" if parent_checkpoint is not None else "w", encoding="utf-8-sig") as handle:
+            handle.write("")
+        result = {"ok": True, "mode": "already_resolved", "date": target_date.isoformat(), "normal_assignments": 0, "review_required": False, "review_items": 0, "suspensions": 0, "patch_count": 0, "application_contract_components": len(contract.component_names), "source_unchanged": True}
+        return _bind_parent_plan(result, source, payload, parent_checkpoint, policy_hashes)
 
     result = build_global_replacement_assignments(targets, therapists=therapists, sessions=sessions, absences=daily.absences, patients=patients, replacements=existing, cancellations=daily.cancellations, timeslots=settings.standard_timeslots, students=students, adjacency_penalty=adjacency_penalty, policy_book=policy_book, base_entries=base_entries, service_hours=service_hours, service_id_by_session=service_id_by_session, replacement_id_factory=_replacement_id_factory(history, session_by_id), reason="DAILY_INPUT global therapist absence plan")
     # Final fail-closed gate before emitting any VBA payload. Global planners
@@ -235,15 +343,70 @@ def prepare_global_replacements_payload(workbook_path: str | Path, payload_path:
         patch_count = len(plan.patches)
 
     payload.parent.mkdir(parents=True, exist_ok=True)
-    payload.write_text("\n".join(lines) + ("\n" if lines else ""), encoding="utf-8-sig")
+    with payload.open("x" if parent_checkpoint is not None else "w", encoding="utf-8-sig") as handle:
+        handle.write("\n".join(lines) + ("\n" if lines else ""))
     if file_sha256(source) != source_hash:
-        try:
-            payload.unlink()
-        except OSError:
-            pass
+        if parent_checkpoint is None:
+            try:
+                payload.unlink()
+            except OSError:
+                pass
         raise GlobalReplacementPreparationError("Workbook changed during replacement validation")
 
-    return {"ok": True, "mode": mode, "date": target_date.isoformat(), "normal_assignments": len(result.assignments), "review_required": bool(reviewable), "review_items": len(reviewable), "suspensions": len(suspensions), "patch_count": patch_count, "application_contract_components": len(contract.component_names), "source_unchanged": True}
+    response = {"ok": True, "mode": mode, "date": target_date.isoformat(), "normal_assignments": len(result.assignments), "review_required": bool(reviewable), "review_items": len(reviewable), "suspensions": len(suspensions), "patch_count": patch_count, "application_contract_components": len(contract.component_names), "source_unchanged": True}
+    return _bind_parent_plan(response, source, payload, parent_checkpoint, policy_hashes)
+
+
+def _policy_source_hashes():
+    def digest(path):
+        if path.is_symlink() or (path.exists() and not path.is_file()):
+            raise GlobalReplacementPreparationError("Invalid replacement policy source")
+        # Existing loaders intentionally use defaults when a policy file is absent.
+        return file_sha256(path) if path.is_file() else "ABSENT"
+    return (digest(REPO_ROOT / "Config" / "provider_policy.json"),
+            digest(REPO_ROOT / "Config" / "service_hours.json"))
+
+
+def _bind_parent_plan(response, source, payload, checkpoint, policy_hashes):
+    if checkpoint is None:
+        return response
+    _require_parent_replacement_source(source, checkpoint)
+    if _policy_source_hashes() != policy_hashes:
+        raise GlobalReplacementPreparationError("Replacement policy changed during planning")
+    return {
+        **response,
+        "operation_id": checkpoint.operation.operation_id,
+        "prepared_snapshot_sha256": checkpoint.snapshot_sha256,
+        "checkpoint_sha256": checkpoint.checkpoint_sha256,
+        "payload_sha256": file_sha256(payload),
+        "provider_policy_sha256": policy_hashes[0],
+        "service_hours_sha256": policy_hashes[1],
+        "parent_plan_only": True,
+    }
+
+
+def require_current_parent_plan(response, payload_path, current_checkpoint):
+    """Check proposal identity against CURRENT verified checkpoint before review/apply.
+
+    No receipt or authorization is issued. Caller must obtain trusted phase evidence
+    and must supply a freshly verified checkpoint after every relevant change.
+    """
+    if type(current_checkpoint) is not VerifiedParentInitialCheckpoint:
+        raise GlobalReplacementPreparationError("Current parent checkpoint required")
+    source = current_checkpoint.checkpoint_path
+    payload = Path(payload_path)
+    _require_parent_replacement_source(source, current_checkpoint)
+    if (type(response) is not dict or response.get("ok") is not True
+            or response.get("parent_plan_only") is not True
+            or response.get("operation_id") != current_checkpoint.operation.operation_id
+            or response.get("date") != current_checkpoint.operation.service_date
+            or response.get("prepared_snapshot_sha256") != current_checkpoint.snapshot_sha256
+            or response.get("checkpoint_sha256") != current_checkpoint.checkpoint_sha256
+            or (response.get("provider_policy_sha256"), response.get("service_hours_sha256")) != _policy_source_hashes()
+            or payload.is_symlink() or not payload.is_file()
+            or payload.resolve().parent != source.parent
+            or response.get("payload_sha256") != file_sha256(payload)):
+        raise GlobalReplacementPreparationError("Stale or changed parent replacement proposal")
 
 
 def main() -> int:
