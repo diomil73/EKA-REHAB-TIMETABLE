@@ -338,3 +338,84 @@ def test_parent_archive_stage_refuses_stale_other_date_before_mutation():
         stage_applied_archive_rows(live, update=update)
     assert not live.sheet.writes and not live.sheet.deletes
     assert live.sheet.ProtectContents
+
+
+def test_parent_archive_plan_uses_exact_validated_raw_grid_and_prior_day_history(tmp_path):
+    from dataclasses import replace
+    from types import SimpleNamespace
+    from openpyxl.worksheet.datavalidation import DataValidation
+    from rehab_excel.authoritative_commit import file_sha256
+    from rehab_excel.application_contract import DAILY_CHANGE_LEDGER_HEADERS
+    from rehab_excel.daily_input_applied_archive import applied_archive_rows
+    from rehab_excel.daily_input_journal import JOURNAL_SHEET, JOURNAL_HEADERS, append_operation_journal
+    from rehab_excel.daily_input_operation import (
+        DailyInputOperation, DailyInputOperationPhase as Phase, advance_daily_input_operation,
+    )
+    from rehab_excel.daily_input_projection_preflight_native import DailyInputProjectionPreflightNativeReadback
+    from rehab_excel.daily_input_parent_applied_archive import (
+        ParentAppliedArchiveError, prepare_parent_applied_archive,
+    )
+    from rehab_core.models import Patient, Session
+    from rehab_core.daily_state import build_daily_session_states
+    from datetime import time
+
+    day = date(2026,12,17)
+    candidate = DailyInputDayDraft(day, ((None,)*6,), ((None,)*5,))
+    another = candidate.empty_for(date(2026,12,18))
+    prepared = DailyInputOperation("FICT-ARCHIVE-PARENT","a"*64,day.isoformat())
+    history = ()
+    op = prepared
+    history = append_operation_journal(history,op)
+    for phase in (Phase.INPUT_AND_LEDGER_COMMITTED, Phase.PROJECTIONS_VERIFIED, Phase.REPLACEMENTS_RESOLVED):
+        op = advance_daily_input_operation(op,phase)
+        history = append_operation_journal(history,op)
+    path = tmp_path / "fictional-parent-archive.xlsm"
+    wb = Workbook()
+    ws = wb.active
+    ws.title = "DAILY_INPUT"
+    ws["B2"] = day
+    for row, labels, name in ((6,("Θεραπευτής","Όλη ημέρα","Από","Έως","Αιτία","Σχόλιο"),"PY_THERAPISTS"),
+                              (11,("Ασθενής","Όλη ημέρα","Ώρα","Κατάσταση","Σχόλιο"),"PY_PATIENTS")):
+        for col,label in enumerate(labels,1):
+            ws.cell(row,col).value=label
+        validation = DataValidation(type="list",formula1=name)
+        ws.add_data_validation(validation)
+        validation.add(f"A{row+1}")
+    ledger=wb.create_sheet("DAILY_CHANGE_LEDGER")
+    ledger.append(DAILY_CHANGE_LEDGER_HEADERS)
+    ledger.sheet_state="veryHidden"
+    ledger.protection.sheet=True
+    journal=wb.create_sheet(JOURNAL_SHEET)
+    journal.append(JOURNAL_HEADERS)
+    for row in history:
+        journal.append(row)
+    journal.sheet_state="veryHidden"
+    journal.protection.sheet=True
+    archive=wb.create_sheet(APPLIED_SHEET)
+    archive.append(HEADERS)
+    for row in applied_archive_rows((another,)):
+        archive.append(row)
+    archive.sheet_state="veryHidden"
+    archive.protection.sheet=True
+    wb.save(path)
+    wb.close()
+    original=path.read_bytes()
+    patients=(Patient("P1","FICTIONAL"),)
+    sessions=(Session("S1","P1","T1",day,time(8,30),"ΦΘ"),)
+    digest=file_sha256(path)
+    facts=SimpleNamespace(source_workbook_sha256=digest,service_date=day,
+        pending_reconciliation_clocks=(),states=tuple(build_daily_session_states(sessions,target_date=day)),
+        patients=patients,sessions=sessions,settings=SimpleNamespace(therapist_names=("T1",)))
+    readback=DailyInputProjectionPreflightNativeReadback(facts,SimpleNamespace(workbook_sha256=digest),None)
+    plan=prepare_parent_applied_archive(path,readback=readback,operation=op,
+                                       candidate=candidate,expected_previous=None)
+    assert plan.update.before==(another,)
+    assert plan.update.after==(candidate,another)
+    assert path.read_bytes()==original
+    forged=replace(candidate,patient_rows=((None,None,None,None,"NOT VALIDATED"),))
+    with pytest.raises(ParentAppliedArchiveError,match="raw form"):
+        prepare_parent_applied_archive(path,readback=readback,operation=op,
+                                       candidate=forged,expected_previous=None)
+    with pytest.raises(ParentAppliedArchiveError,match="Replacement-resolved"):
+        prepare_parent_applied_archive(path,readback=readback,operation=prepared,
+                                       candidate=candidate,expected_previous=None)
