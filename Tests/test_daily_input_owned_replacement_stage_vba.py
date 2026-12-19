@@ -71,3 +71,22 @@ def test_partial_replacement_stage_returns_failure_to_parent_with_ui_restored():
     assert source.index("StageReplacementPayloadOwned = True") < source.index(
         "StageError:"
     )
+
+
+def test_owned_preflight_rejects_duplicate_or_cross_kind_target_before_any_write():
+    source = OWNED_REPLACEMENT_STAGE_VBA
+    preflight = source[:source.index("Application.EnableEvents = False")]
+    assert "seenReplacementIds.Exists(recordId) Or seenTargets.Exists(targetId)" in preflight
+    assert "seenSuspensionIds.Exists(recordId) Or seenTargets.Exists(targetId)" in preflight
+    assert preflight.count("seenTargets.Add targetId, True") == 2
+    assert preflight.count("If Len(recordId) = 0 Or Len(targetId) = 0 Then") == 2
+    assert 'UCase$(Trim$(PayloadValue(parts(10)))) <> "ACTIVE"' in preflight
+    assert "PersistReplacementFacts(" not in preflight
+    assert "PersistSuspensions(" not in preflight
+
+
+def test_owned_stage_clears_stale_patch_path_before_locked_exit():
+    source = OWNED_REPLACEMENT_STAGE_VBA
+    assert source.index('patchPath = ""') < source.index(
+        "If Not DailyInputJournalApplyEnabled() Then Exit Function"
+    )
