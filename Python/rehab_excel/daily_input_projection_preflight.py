@@ -66,6 +66,8 @@ class DailyInputProjectionPreflight:
     expected_therapist_grid: TherapistDailyExpectedGrid = field(repr=False)
     approved_shared_memberships: tuple[tuple[str, time, frozenset[str]], ...] = field(repr=False)
 
+    allow_empty_day: bool = False
+
     @property
     def validated_changes(self) -> tuple:
         return self.daily_input.source_changes
@@ -193,6 +195,7 @@ def build_daily_input_projection_preflight(
     service_date: date,
     baseline_date: date,
     approved_shared_memberships: tuple[tuple[str, time, frozenset[str]], ...] = (),
+    allow_empty_day: bool = False,
 ) -> DailyInputProjectionPreflight:
     """Assemble canonical source facts for native read-only verification.
 
@@ -203,7 +206,7 @@ def build_daily_input_projection_preflight(
     decision source; this builder never invents approvals from the collision.
     The resulting facts remain non-authorizing.
     """
-    if type(service_date) is not date or type(baseline_date) is not date:
+    if type(service_date) is not date or type(baseline_date) is not date or type(allow_empty_day) is not bool:
         raise DailyInputProjectionPreflightError("Explicit service and programme baseline dates required")
     if service_date < baseline_date:
         raise DailyInputProjectionPreflightError("Service date predates programme baseline")
@@ -260,9 +263,9 @@ def build_daily_input_projection_preflight(
             patients=patients,
             sessions=sessions,
             therapist_names=settings.therapist_names,
-            allow_empty=False,
+            allow_empty=allow_empty_day,
         )
-        if daily_input.target_date != service_date or not daily_input.source_changes:
+        if daily_input.target_date != service_date or (not daily_input.source_changes and not allow_empty_day):
             raise DailyInputProjectionPreflightError("DAILY_INPUT date or validated change set is invalid")
 
         replacements = tuple(read_daily_replacement_facts(
@@ -334,6 +337,7 @@ def build_daily_input_projection_preflight(
             expected_projection=expected_projection,
             expected_therapist_grid=expected_grid,
             approved_shared_memberships=approved_shared_memberships,
+            allow_empty_day=allow_empty_day,
         )
     except DailyInputProjectionPreflightError:
         raise
