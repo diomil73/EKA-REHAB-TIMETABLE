@@ -148,6 +148,12 @@ class PreparedVerifiedDaySwitch:
     source_sha256: str = field(repr=False)
     verified: VerifiedSwitchInputs = field(repr=False)
     context: SwitchSourceContext = field(repr=False)
+    outgoing_reconciliation_issues: tuple = field(default=(),repr=False)
+    incoming_reconciliation_issues: tuple = field(default=(),repr=False)
+
+    def require_incoming_reconciled(self):
+        if self.incoming_reconciliation_issues:
+            raise DailyInputDaySwitchError("Incoming applied programme needs existing replacement reconciliation")
 
 
 def prepare_verified_open_day_switch(workbook_path, *, expected_current_date, target_date,
@@ -157,8 +163,11 @@ def prepare_verified_open_day_switch(workbook_path, *, expected_current_date, ta
     Existing archives must already have been installed with genuine applied
     evidence. This never auto-provisions an archive or promotes legacy drafts.
     Replacement facts are checked against materialized base sessions by their
-    existing reader. Availability/exception revalidation and view rebuild
-    are still required before actual native application.
+    existing reader, and known hard reconciliation issues use the existing
+    Apply classifier on confirmed (not draft) facts. Incoming unresolved
+    issues block the parent projection handoff; outgoing issues are retained
+    without silently finalizing today's date. Full availability/exception
+    revalidation and view rebuild remain required before native application.
     """
     from pathlib import Path
     from openpyxl import load_workbook
@@ -189,6 +198,14 @@ def prepare_verified_open_day_switch(workbook_path, *, expected_current_date, ta
         )
     finally:
         wb.close()
+    from .daily_input_parent_replacement_reconciliation import collect_replacement_reconciliation_issues
+    def issues(day, applied):
+        return collect_replacement_reconciliation_issues(
+            existing=day.replacements,session_by_id={s.session_id:s for s in day.sessions},
+            daily=applied.applied_result,base_entries=day.base_entries,
+        )
+    outgoing_issues=issues(context.outgoing,verified.outgoing)
+    incoming_issues=issues(context.incoming,verified.incoming)
     if file_sha256(path) != prepared.source_sha256:
         raise DailyInputDaySwitchError("Source changed during verified date-switch preparation")
-    return PreparedVerifiedDaySwitch(prepared.source_sha256, verified, context)
+    return PreparedVerifiedDaySwitch(prepared.source_sha256, verified, context,outgoing_issues,incoming_issues)
