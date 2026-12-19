@@ -103,27 +103,40 @@ class SwitchSourceContext:
     incoming: SwitchDayContext = field(repr=False)
 
 
-def read_switch_source_context(path, source_date, target_date):
+def read_switch_source_context(path, source_date, target_date, *, baseline_date):
     """Use the same canonical readers as ordinary ApplyDailyInputPreview."""
-    from rehab_core.base_schedule import materialize_sessions_for_date
-    from rehab_core.lifecycle import active_entries_on
+    from .daily_input_projection_preflight import read_dated_recurring_source, _provider_roster
+    from .student_registry import read_students
+    from .daily_input_therapist_projection_readback import _name
+    from rehab_core.models import ReplacementProviderKind
     from .daily_replacement_facts import read_daily_replacement_fact_rows, read_daily_replacement_facts
-    from .outpatient_schedule_source import read_unified_base_schedule
-    from .patient_exit_source import read_patient_exits
     from .patient_registry_source import read_patient_registry
     from .reader import read_settings
 
     patients = tuple(read_patient_registry(path))
     settings = read_settings(path)
-    entries = tuple(read_unified_base_schedule(path))
-    exits = tuple(read_patient_exits(path, patients=patients))
+    _, _, _, dated = read_dated_recurring_source(
+        path,patients=patients,baseline_date=baseline_date,service_dates=(source_date,target_date),
+    )
+    students=tuple(read_students(path))
+    providers,_=_provider_roster(settings,students)
+    student_ids={item.student_id for item in students}
+    by_date={day:(entries,sessions) for day,entries,sessions in dated}
     records = read_daily_replacement_fact_rows(path, include_restored=True)
 
     def day_context(day):
-        active = tuple(active_entries_on(entries, day, exits))
-        sessions = tuple(materialize_sessions_for_date(active, day))
-        replacements = read_daily_replacement_facts(path, sessions=sessions, target_date=day)
-        return SwitchDayContext(day, active, sessions, replacements)
+        active,sessions=by_date[day]
+        if any(entry.therapist_id is not None and _name(entry.therapist_id) not in providers for entry in active):
+            raise DailyInputDaySwitchError("Dated recurring provider outside roster")
+        replacements=tuple(read_daily_replacement_facts(path,sessions=sessions,target_date=day))
+        for replacement in replacements:
+            if (replacement.replacement_provider_kind==ReplacementProviderKind.THERAPIST
+                    and _name(replacement.replacement_therapist_id) not in providers):
+                raise DailyInputDaySwitchError("Dated cover provider outside roster")
+            if (replacement.replacement_provider_kind==ReplacementProviderKind.STUDENT
+                    and replacement.replacement_therapist_id not in student_ids):
+                raise DailyInputDaySwitchError("Dated student cover outside roster")
+        return SwitchDayContext(day,active,sessions,replacements)
 
     return SwitchSourceContext(patients, tuple(settings.therapist_names),
                                frozenset(f.replacement_date for f in records),
@@ -138,7 +151,7 @@ class PreparedVerifiedDaySwitch:
 
 
 def prepare_verified_open_day_switch(workbook_path, *, expected_current_date, target_date,
-                                     initialize_new_target=False):
+                                     initialize_new_target=False, baseline_date=None):
     """Source-bound read-only preparation for the native transaction.
 
     Existing archives must already have been installed with genuine applied
@@ -152,10 +165,12 @@ def prepare_verified_open_day_switch(workbook_path, *, expected_current_date, ta
     from .authoritative_commit import file_sha256
     from .daily_input_switch_preparation import prepare_open_day_switch
 
+    if type(baseline_date) is not date or baseline_date > min(expected_current_date,target_date):
+        raise DailyInputDaySwitchError("Explicit programme baseline date required for switching")
     path = Path(workbook_path).resolve()
     prepared = prepare_open_day_switch(path, expected_current_date=expected_current_date,
                                        target_date=target_date)
-    context = read_switch_source_context(path, expected_current_date, target_date)
+    context = read_switch_source_context(path, expected_current_date, target_date, baseline_date=baseline_date)
     if (context.outgoing.service_date != expected_current_date
             or context.incoming.service_date != target_date):
         raise DailyInputDaySwitchError("Date-switch context does not match selected dates")
