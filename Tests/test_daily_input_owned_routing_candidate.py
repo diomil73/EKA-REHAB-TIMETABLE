@@ -71,6 +71,8 @@ def test_replacement_planner_uses_distinct_snapshot_and_keeps_review_pending():
     assert 'JsonStringValue(responseText, "payload_sha256")' in resolver
     assert 'expectedCheckpointSha' in resolver
     assert 'expectedPayloadSha' in resolver
+    assert resolver.count('H10OwnedServiceDateMatches(expectedServiceDate)') == 2
+    assert 'OwnedLedgerDateKey(' in body(routed.action_module_source, "H10OwnedServiceDateMatches")
     assert 'StrComp(snapshotAbsolute, liveAbsolute, vbTextCompare) = 0' in resolver
     assert 'If Not fso.FileExists(payloadAbsolute) Or Not fso.FileExists(responseAbsolute)' in resolver
     assert 'fso.GetParentFolderName(snapshotAbsolute)' in resolver
