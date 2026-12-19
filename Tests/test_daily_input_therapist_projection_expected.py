@@ -255,3 +255,65 @@ def test_expected_grid_after_last_replacement_restore_uses_clean_base_and_clears
     assert {item.assignment_id for item in result.expected_assignments} == {
         "assignment:00000001", "assignment:00000002", "assignment:00000003",
     }
+
+
+def test_restore_view_plan_rebuilds_only_selected_source_destination(tmp_path, monkeypatch):
+    from types import SimpleNamespace
+    from openpyxl import load_workbook
+    from rehab_excel import daily_input_parent_restore_views as rv
+    from rehab_excel.master_projection import MasterProjectionRow
+    from rehab_excel.daily_input_master_projection_readback import SOURCE_COLUMNS
+    from rehab_excel.writeback import WriteIntent
+
+    path = tmp_path / "restore-view-plan.xlsm"
+    headers = _workbook(path)
+    entries = (
+        BaseScheduleEntry("assignment:00000001", "P1", "ΦΘ", time(8, 30), "Δε", "THERAPIST 1"),
+        BaseScheduleEntry("assignment:00000002", "P2", "ΦΘ", time(9, 15), "Δε", "THERAPIST 2"),
+    )
+    patients = _patients()[:2]
+    sessions = tuple(materialize_sessions_for_date(entries, SERVICE_DATE))
+    covers = (
+        ReplacementAssignment("R1", sessions[0].session_id, "P1", "THERAPIST 1", "THERAPIST 3", SERVICE_DATE, time(10, 0)),
+        ReplacementAssignment("R2", sessions[1].session_id, "P2", "THERAPIST 2", "THERAPIST 4", SERVICE_DATE, time(10, 45)),
+    )
+    absences = tuple(DailyAbsence(AbsenceKind.THERAPIST, provider, SERVICE_DATE)
+                     for provider in ("THERAPIST 1", "THERAPIST 2"))
+    old_states = tuple(build_daily_session_states(sessions, absences=absences,
+                       replacements=covers, target_date=SERVICE_DATE))
+    new_states = tuple(build_daily_session_states(sessions, absences=absences,
+                       replacements=covers[1:], target_date=SERVICE_DATE))
+    projection = tuple(MasterProjectionRow(r, r, p.patient_id, "A01", p.display_name, False, None)
+                       for r, p in enumerate(patients, 2))
+    wb = load_workbook(path)
+    ws = wb.create_sheet("MASTER_SCHEDULE")
+    ws["B1"], ws["C1"], ws["K1"] = "Θάλαμος", "Ασθενής", "Κατάσταση"
+    for item in projection:
+        for column, source in {**SOURCE_COLUMNS, 11:"E"}.items():
+            ws.cell(item.target_row, column).value = f"=PATIENT_PLANNER!{source}{item.planner_row}"
+    wb.save(path)
+    wb.close()
+    old_grid = _grid(path, entries=entries, sessions=sessions, patients=patients,
+                     states=old_states, headers=headers)
+    new_grid = _grid(path, entries=entries, sessions=sessions, patients=patients,
+                     states=new_states, headers=headers)
+    old_values = {c.cell:c.value for c in old_grid.cells}
+    changed = tuple(c.cell for c in new_grid.cells if c.value != old_values[c.cell])
+    facts = SimpleNamespace(service_date=SERVICE_DATE, effective_base_entries=entries, sessions=sessions,
+                            patients=patients, students=(), settings=None, states=old_states,
+                            expected_projection=projection)
+    cp = SimpleNamespace(checkpoint_path=path)
+    expectation = SimpleNamespace(states=new_states, therapist_grid=new_grid, changed_therapist_cells=changed)
+    plan = SimpleNamespace(selected_ids=("R1",), before_rows=covers)
+    monkeypatch.setattr(rv, "_require_checkpoint", lambda cp: facts)
+    monkeypatch.setattr(rv, "_provider_roster", lambda *_: (set(), {}))
+    monkeypatch.setattr(rv, "build_parent_restored_projection_expectations", lambda *a, **k: expectation)
+    result = rv.prepare_parent_restore_views(cp, plan=plan)
+    by_address = {patch.cell: patch for patch in result.therapist_plan.patches}
+    assert set(by_address) == {"B2", "D4"}
+    assert by_address["D4"].intent == WriteIntent.CLEAR
+    assert by_address["B2"].text_runs[0].strike_through
+    assert "→" not in by_address["B2"].value
+    master = {item.address:item for item in result.master_after}
+    assert master["D2"].formula == "=PATIENT_PLANNER!F2" and master["D2"].strike
+    assert master["D3"].literal == "10:45\nΔε\nTHERAPIST 4"
