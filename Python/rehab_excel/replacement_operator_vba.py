@@ -590,22 +590,51 @@ def _remove_component_if_present(vbproject, name: str) -> None:
     vbproject.VBComponents.Remove(component)
 
 
+def patch_daily_input_route(source: str) -> str:
+    """Route exactly one recognized continuation without changing its polarity.
+
+    The current locked Apply orchestrator exits to IncompleteApply on a false
+    result. Older source entered a success branch on a true result. Retain
+    both layouts' original control flow, and never broaden the Apply gate.
+    """
+    lines = source.splitlines(keepends=True)
+    old = (
+        "If ResolveDailyReplacementsInPlace() Then",
+        "If Not ResolveDailyReplacementsInPlace() Then GoTo IncompleteApply",
+    )
+    routed = (
+        "If ResolveReplacementWorkflow() Then",
+        "If Not ResolveReplacementWorkflow() Then GoTo IncompleteApply",
+    )
+    matches = [
+        (index, line.strip())
+        for index, line in enumerate(lines)
+        if line.strip() in (*old, *routed)
+    ]
+    if len(matches) != 1:
+        raise RuntimeError("DAILY_INPUT replacement continuation point was not found or is ambiguous")
+    index, marker = matches[0]
+    if marker in routed:
+        return source
+    lines[index] = lines[index].replace(marker, routed[old.index(marker)], 1)
+    return "".join(lines)
+
+
 def _patch_daily_input_route(vbproject) -> None:
     component = vbproject.VBComponents(DAILY_INPUT_MODULE_NAME)
     code_module = component.CodeModule
     source = str(code_module.Lines(1, code_module.CountOfLines))
-    legacy = "If ResolveDailyReplacementsInPlace() Then"
-    routed = "If ResolveReplacementWorkflow() Then"
-    if routed in source:
+    patched = patch_daily_input_route(source)
+    if patched == source:
         return
-    if legacy not in source:
-        raise RuntimeError("DAILY_INPUT replacement continuation point was not found")
-    source = source.replace(legacy, routed, 1)
     code_module.DeleteLines(1, code_module.CountOfLines)
-    code_module.AddFromString(source)
+    code_module.AddFromString(patched)
 
 
 def install_replacement_operator(vbproject) -> None:
+    # Validate routing before replacing any module or form.
+    daily = vbproject.VBComponents(DAILY_INPUT_MODULE_NAME).CodeModule
+    patch_daily_input_route(str(daily.Lines(1, daily.CountOfLines)))
     _remove_component_if_present(vbproject, MODULE_NAME)
     _remove_component_if_present(vbproject, FORM_NAME)
     module = vbproject.VBComponents.Add(1)
