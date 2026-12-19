@@ -1,6 +1,6 @@
 from __future__ import annotations
 
-from .replacement_operator_vba import install_replacement_operator
+from .replacement_operator_vba import install_replacement_operator, patch_daily_input_route
 
 
 DAILY_INPUT_MODULE_NAME = "modDailyInputAction"
@@ -364,8 +364,11 @@ def install_operator_visibility_patch(vbproject) -> None:
     daily_code = patch_daily_input_workload_visibility(_code(daily))
     daily_code = patch_daily_input_rich_text_strike_contract(daily_code)
     daily_code = patch_daily_input_patient_status_visibility(daily_code)
+    # Validate both transformed sources before modifying either component.
+    daily_code = patch_daily_input_route(daily_code)
+    replacement_code = patch_global_replacement_summary(_code(global_replacement))
     _replace_all(daily, daily_code)
-    _replace_all(global_replacement, patch_global_replacement_summary(_code(global_replacement)))
+    _replace_all(global_replacement, replacement_code)
 
     install_replacement_operator(vbproject)
 
