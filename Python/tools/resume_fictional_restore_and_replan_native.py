@@ -140,7 +140,70 @@ def repair_snapshot(original, witness, corrected):
     return corrected
 
 
-def run(source, prior, output):
+
+def reuse_protected_snapshot(original, protected, output, hashes):
+    """Reuse the previous exact protected package; no Excel Save whatsoever."""
+    witness = protected / "fictional-protection-native-witness.xlsm"
+    corrected = protected / "fictional-prepared.xlsm"
+    initial = protected / "fictional-initial-checkpoint.xlsm"
+    live = protected / "fictional-live.xlsm"
+    for path in (witness, corrected, initial, live):
+        require(path.is_file() and not path.is_symlink(), "missing_protected_evidence")
+        _require_fictional_marker(path)
+        hashes[path] = file_sha256(path)
+    require(hashes[corrected] == hashes[initial] == hashes[live]
+        and not (protected / "stale-plan.tsv").exists()
+        and not list(protected.glob("restored-checkpoint-*")), "not_protected_initial_checkpoint_stop")
+    wb = load_workbook(original, read_only=False, data_only=False, keep_vba=False)
+    try:
+        require(all(wb[name].sheet_state == "veryHidden" for name in PRIVATE), "original_private_visibility")
+        missing = tuple(name for name in PRIVATE if not wb[name].protection.sheet)
+        expected_rows = tuple((row, wb[LEDGER].cell(row, 9).value)
+                              for row in range(2, wb[LEDGER].max_row + 1)
+                              if wb[LEDGER].cell(row, 1).value is not None)
+    finally:
+        wb.close()
+    require(LEDGER in missing and len(expected_rows) == 2
+        and all(type(value) is int and 7 <= value <= 1048576 for _, value in expected_rows),
+        "original_fictional_row_identities")
+    old_parts, _ = _package_members(original, require_vba=True)
+    witness_parts, _ = _package_members(witness, require_vba=True)
+    actual, _ = _package_members(corrected, require_vba=True)
+    a, b = WorkbookPackageProbe(original), WorkbookPackageProbe(witness)
+    changes = {}
+    for name in missing:
+        target = a.sheet_part(name)
+        require(target == b.sheet_part(name) and target not in changes, "private_sheet_mapping_drift")
+        changes[target] = protection_only_xml(old_parts[target], witness_parts[target])
+    require(actual == dict(old_parts, **changes), "previous_protected_package_not_exact")
+    require({k for k in old_parts if old_parts[k] != actual[k]} == set(changes),
+        "previous_protected_member_difference")
+    # Prove the precise native type discrepancy on the actual protected
+    # fixture before invoking the unchanged canonical identity comparison.
+    def native_check(book):
+        for name in PRIVATE:
+            ws = book.Worksheets(name)
+            require(int(ws.Visible) == 2 and bool(ws.ProtectContents), "protected_native_state")
+        ledger = book.Worksheets(LEDGER)
+        doubles = 0
+        for row, expected in expected_rows:
+            cell = ledger.Cells(row, 9)
+            value = cell.Value2
+            require(not bool(cell.HasFormula) and type(value) in (int, float)
+                and value == expected, "native_source_row_identity_mismatch")
+            doubles += int(type(value) is float)
+        return doubles
+    doubles = _open_native(corrected, read_only=True, action=native_check)
+    require(file_sha256(corrected) == hashes[corrected], "protected_snapshot_changed")
+    snapshot = output / "fictional-prepared.xlsm"
+    copyfile(corrected, snapshot)
+    require(file_sha256(snapshot) == hashes[corrected], "protected_snapshot_copy_changed")
+    print("PROTECTED_CHECKPOINT_REUSED_BYTE_EXACT=GREEN")
+    print("NATIVE_SOURCE_ROW_DOUBLE_COUNT=" + str(doubles))
+    print("NO_PROTECTION_SAVE_REPEATED=YES", flush=True)
+    return snapshot
+
+def run(source, prior, output, *, protected_output=None):
     previews = (ROOT / "Excel" / "previews").resolve()
     require(source.is_file() and not source.is_symlink() and source.resolve().parent.parent == previews
         and source.parent.name.startswith("DIOMIL_SYNTHETIC_REFRESH_")
@@ -149,6 +212,12 @@ def run(source, prior, output):
         and prior.name.startswith("DIOMIL_SYNTHETIC_REPLAN_"), "previous_fictional_stop_required")
     require(output.parent.resolve() == previews and not output.exists()
         and output.name.startswith("DIOMIL_SYNTHETIC_REPLAN_"), "fresh_evidence_required")
+    if protected_output is not None:
+        require(protected_output.is_dir() and not protected_output.is_symlink()
+            and protected_output.resolve().parent == previews
+            and protected_output.name.startswith("DIOMIL_SYNTHETIC_REPLAN_")
+            and protected_output.resolve() != prior.resolve(), "previous_protected_stop_required")
+        protected_output = protected_output.resolve()
     source, prior = source.resolve(), prior.resolve()
     layout = prior / "fictional-layout-and-form.xlsm"
     original = prior / "fictional-prepared.xlsm"
@@ -199,9 +268,13 @@ def run(source, prior, output):
         and ot_cell.literal.splitlines()[-1] == OT and not ot_cell.strike, "effective_master_OT")
 
     output.mkdir()
-    print("STAGE=RESUME_PROTECTION_ONLY_FROM_PRESERVED_CHECKPOINT", flush=True)
-    snapshot = repair_snapshot(original, output / "fictional-protection-native-witness.xlsm",
-        output / "fictional-prepared.xlsm")
+    if protected_output is None:
+        print("STAGE=RESUME_PROTECTION_ONLY_FROM_PRESERVED_CHECKPOINT", flush=True)
+        snapshot = repair_snapshot(original, output / "fictional-protection-native-witness.xlsm",
+            output / "fictional-prepared.xlsm")
+    else:
+        print("STAGE=REUSE_PROTECTED_CHECKPOINT_WITH_NATIVE_ROW_READBACK", flush=True)
+        snapshot = reuse_protected_snapshot(original, protected_output, output, hashes)
     corrected_facts = build_daily_input_projection_preflight(snapshot, service_date=TODAY,
         baseline_date=TODAY, allow_reconciliation_pending=True)
     _bind_same_initial_facts(facts, corrected_facts)
@@ -223,11 +296,14 @@ def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--intraday-fixture", type=Path, required=True)
     parser.add_argument("--previous-output", type=Path, required=True)
+    parser.add_argument("--protected-output", type=Path,
+        help="Already protected stopped evidence; resume without another Excel Save")
     parser.add_argument("--confirm-fictional-only", action="store_true", required=True)
     args = parser.parse_args()
     output = ROOT / "Excel" / "previews" / ("DIOMIL_SYNTHETIC_REPLAN_" + uuid4().hex[:12])
     try:
-        run(args.intraday_fixture, args.previous_output, output)
+        run(args.intraday_fixture, args.previous_output, output,
+            protected_output=args.protected_output)
     except Exception:
         print("FICTIONAL_RESTORE_AND_REPLAN=SAFETY_STOP")
         traceback.print_exc()

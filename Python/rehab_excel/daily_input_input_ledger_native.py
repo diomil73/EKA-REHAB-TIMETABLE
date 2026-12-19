@@ -113,6 +113,15 @@ def _snapshot_native_ledger(ws, *, limit: int):
                         value = from_excel(value)
                     except (TypeError, ValueError, OverflowError) as exc:
                         raise InputLedgerNativeReadbackError("Invalid native ledger date") from exc
+                # Excel COM Value2 represents numeric cells as doubles even
+                # when the saved OOXML value is an exact integer. SourceRow
+                # (column I) is a row identity, not a time or free-form number.
+                # Normalize an exact, in-range double only at the COM boundary.
+                # Keep the canonical integer/duplicate/identity checks intact;
+                # strings, booleans, fractions, NaN and infinity are not coerced.
+                if (row >= 2 and col == 9 and type(value) is float
+                        and value.is_integer() and 7 <= value <= 1048576):
+                    value = int(value)
                 if value is not None:
                     ledger.cell(row, col).value = value
         return scratch

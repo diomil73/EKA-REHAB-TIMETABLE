@@ -26,7 +26,10 @@ class Cells:
 
     def __call__(self, row, column):
         cell = self.sheet.cell(row, column)
-        return Cell(cell.value, formula=cell.data_type == "f")
+        # Actual Excel Value2 numeric cells are COM doubles, unlike
+        # openpyxl's int for saved whole-number OOXML values.
+        value = float(cell.value) if type(cell.value) is int else cell.value
+        return Cell(value, formula=cell.data_type == "f")
 
 
 class Rows:
@@ -143,6 +146,18 @@ def native_factory(source, *, mutation=None, read_only=True, fail_close=False, f
         wb["DAILY_CHANGE_LEDGER"].sheet_state = "visible"
     elif mutation == "formula-ledger":
         wb["DAILY_CHANGE_LEDGER"]["H2"] = "=1+1"
+    elif mutation == "fractional-source-row":
+        wb["DAILY_CHANGE_LEDGER"]["I2"] = 21.5
+    elif mutation == "text-source-row":
+        wb["DAILY_CHANGE_LEDGER"]["I2"] = "21"
+    elif mutation == "boolean-source-row":
+        wb["DAILY_CHANGE_LEDGER"]["I2"] = True
+    elif mutation == "wrong-source-row":
+        wb["DAILY_CHANGE_LEDGER"]["I2"] = 22
+    elif mutation == "out-of-range-source-row":
+        wb["DAILY_CHANGE_LEDGER"]["I2"] = 1048577
+    elif mutation == "nonfinite-source-row":
+        wb["DAILY_CHANGE_LEDGER"]["I2"] = float("inf")
     elif mutation == "duplicate-ledger":
         ledger = wb["DAILY_CHANGE_LEDGER"]
         ledger.append(tuple(c.value for c in ledger[2]))
@@ -162,6 +177,7 @@ def test_native_readonly_exact_match_preserves_bytes_and_closes_excel(tmp_path):
     source, patients, sessions, changes = fixture(tmp_path)
     original = source.read_bytes()
     excel, book, temp = native_factory(source)
+    assert type(book.Worksheets("DAILY_CHANGE_LEDGER").Cells(2, 9).Value2) is float
     try:
         result = _verify(source, patients, sessions, changes, excel)
     finally:
@@ -182,6 +198,8 @@ def test_native_readonly_exact_match_preserves_bytes_and_closes_excel(tmp_path):
 @pytest.mark.parametrize("mutation", [
     "wrong-ledger", "wrong-input", "wrong-date", "unprotected-ledger",
     "visible-ledger", "formula-ledger", "duplicate-ledger",
+    "fractional-source-row", "text-source-row", "boolean-source-row",
+    "wrong-source-row", "out-of-range-source-row", "nonfinite-source-row",
 ])
 def test_native_disagreement_fails_closed_without_workbook_writes(tmp_path, mutation):
     source, patients, sessions, changes = fixture(tmp_path)
