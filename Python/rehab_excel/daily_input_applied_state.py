@@ -129,6 +129,7 @@ def verify_input_ledger_saved_readback(
     patients,
     sessions,
     therapist_names=(),
+    allow_empty_day: bool = False,
 ) -> InputLedgerSavedReadback:
     """Compare saved DAILY_INPUT and DAILY_CHANGE_LEDGER against preflight facts.
 
@@ -141,7 +142,8 @@ def verify_input_ledger_saved_readback(
     """
     if type(service_date) is not date:
         raise DailyInputDaySwitchError("Explicit DAILY_INPUT service date required")
-    if type(validated_changes) is not tuple or not validated_changes:
+    if (type(allow_empty_day) is not bool or type(validated_changes) is not tuple
+            or (not validated_changes and not allow_empty_day)):
         raise DailyInputDaySwitchError("Non-empty validated preflight changes required")
     expected = _source_change_keys(validated_changes)
     source = Path(workbook_path).resolve()
@@ -152,7 +154,7 @@ def verify_input_ledger_saved_readback(
     try:
         actual = read_daily_input(
             source, patients=tuple(patients), sessions=tuple(sessions),
-            therapist_names=tuple(therapist_names),
+            therapist_names=tuple(therapist_names), allow_empty=allow_empty_day,
         )
         if actual.target_date != service_date:
             raise DailyInputDaySwitchError("Saved DAILY_INPUT date changed")
