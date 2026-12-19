@@ -387,3 +387,35 @@ def test_parent_projection_uses_confirmed_applied_not_partial_draft():
     result=_states(ctx,checked.incoming)
     assert result[0].status==DailySessionStatus.PATIENT_ABSENT
     assert checked.incoming.has_unapplied_edits
+
+
+def test_switch_detects_infectious_border_under_robotic_fill(tmp_path):
+    from openpyxl.styles import Border, Side, PatternFill
+    from rehab_excel.daily_input_parent_switch_views import _existing_infectious_borders
+    path=tmp_path/"fictional-styles.xlsx"
+    wb=Workbook()
+    ws=wb.active
+    ws.title="THERAPIST_DAILY"
+    ws["D8"].fill=PatternFill("solid",fgColor="FFF8CBAD")
+    ws["D8"].border=Border(left=Side(style="thin",color="FFFFFF43"))
+    ws["D9"].border=Border(left=Side(style="thin",color="FF000000"))
+    wb.save(path)
+    wb.close()
+    assert _existing_infectious_borders(path,("D8","D9","D10"))==frozenset({"D8"})
+
+
+def test_combined_candidate_scope_never_owns_replacements_or_other_date_history():
+    from types import SimpleNamespace
+    from rehab_excel.daily_input_switch_candidate import _allowed
+    plan=SimpleNamespace(therapist_area=(7,8),patient_area=(11,12))
+    views=SimpleNamespace(old_master_rows=(),new_master_rows=(),
+        new_master_cells=(SimpleNamespace(address="D7"),),
+        new_grid=SimpleNamespace(cells=(SimpleNamespace(cell="B8"),)))
+    for sheet,address in (("DAILY_INPUT","B2"),("DAILY_INPUT","F7"),("DAILY_INPUT","E11"),
+                          ("MASTER_SCHEDULE","D7"),("THERAPIST_DAILY","B8"),
+                          (ARCHIVE_SHEET,"E2"),(APPLIED_SHEET,"A2")):
+        assert _allowed(plan,views,sheet,address)
+    for sheet,address in (("DAILY_INPUT","G7"),("DAILY_INPUT","F11"),("MASTER_SCHEDULE","E7"),
+                          ("THERAPIST_DAILY","B9"),(ARCHIVE_SHEET,"A1"),(APPLIED_SHEET,"F2"),
+                          ("DAILY_CHANGE_LEDGER","A2"),("REPLACEMENTS","A2"),("DAILY_STATISTICS","A2")):
+        assert not _allowed(plan,views,sheet,address)
