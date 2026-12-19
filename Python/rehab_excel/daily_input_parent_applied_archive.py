@@ -33,7 +33,12 @@ from .daily_input_input_ledger_native import _source_date, _snapshot_native_ledg
 from .daily_input_full_rollback_audit import _read_journal, _package_members
 from .package_probe import WorkbookPackageProbe
 from .daily_input_journal import JOURNAL_SHEET, decode_operation_journal
-from .daily_input_journal_sheet import read_native_journal_rows
+from .daily_input_journal_sheet import (
+    read_native_journal_rows, require_phase_authorization,
+    stage_evidence_bound_native_operation_revision,
+)
+from .daily_input_phase_verifier_contract import DailyInputPhaseVerifierReport
+from .daily_input_phase_evidence import EvidenceKind
 from .daily_input_operation import DailyInputOperation, DailyInputOperationPhase, advance_daily_input_operation
 from .daily_input_projection_preflight_native import DailyInputProjectionPreflightNativeReadback
 from .finalized_day_snapshots import read_finalized_day_snapshots, SHEET_NAME as FINALIZED_SHEET
@@ -225,7 +230,7 @@ def stage_parent_applied_archive(workbook, *, plan, readback):
     return result
 
 
-def _require_same_nonarchive_facts(source, saved):
+def _require_same_nonarchive_facts(source, saved, *, excluded_sheet=APPLIED_SHEET):
     """Compare every other worksheet's literal and formula contents.
 
     Native SaveCopyAs can rewrite XML serialization and calculation caches.
@@ -237,7 +242,7 @@ def _require_same_nonarchive_facts(source, saved):
     if before.sheet_names != after.sheet_names:
         raise ParentAppliedArchiveError("Archive checkpoint changed worksheet membership")
     for name in before.sheet_names:
-        if name == APPLIED_SHEET:
+        if name == excluded_sheet:
             continue
         old_formulas, new_formulas = before.formula_cells(name), after.formula_cells(name)
         if old_formulas != new_formulas or before.error_cells(name) != after.error_cells(name):
@@ -299,3 +304,71 @@ def capture_parent_applied_archive(workbook, *, plan, evidence_root, excel_facto
             or read_native_journal_rows(workbook.Worksheets(JOURNAL_SHEET)) != plan.prior_rows):
         raise ParentAppliedArchiveError("Archive evidence changed during native readback")
     return saved, report
+
+
+def stage_and_capture_parent_applied_archive(workbook, *, plan, readback, evidence_root,
+                                            excel_factory=None):
+    """The parent's archive stage and evidence capture form a single handoff.
+
+    There is no inner Save and no automatic retry after mutation. A failure
+    retains existing files for the enclosing operation recovery path.
+    """
+    stage_parent_applied_archive(workbook, plan=plan, readback=readback)
+    return capture_parent_applied_archive(
+        workbook, plan=plan, evidence_root=evidence_root, excel_factory=excel_factory,
+    )
+
+
+def stage_verified_parent_archive_revision(workbook, *, plan, saved, report, claim,
+                                           evidence_root):
+    """Authenticated archive-to-journal handoff, never a workbook Save.
+
+    Verify the exact independently reopened artifact and current parent
+    workbook again before appending. The existing pinned gate refuses the
+    transition today (no trusted environment). No substitute report, bool,
+    operator flag or synthetic signer can authorize the live journal.
+    """
+    if type(plan) is not ParentAppliedArchivePlan or type(report) is not DailyInputPhaseVerifierReport:
+        raise ParentAppliedArchiveError("Exact parent archive plan and report required")
+    op = advance_daily_input_operation(plan.operation, DailyInputOperationPhase.APPLIED_ARCHIVE_VERIFIED)
+    if report.evidence_kind != EvidenceKind.APPLIED_ARCHIVE_REOPEN.value:
+        raise ParentAppliedArchiveError("Wrong archive evidence kind")
+    # Deny before any workbook access or extra checkpoint if authorization
+    # is unavailable. The same gate will be invoked again at journal staging.
+    require_phase_authorization(op, expected_prior_rows=plan.prior_rows,
+                                reports=(report,), claims=(claim,))
+    root = Path(evidence_root).resolve(strict=True)
+    artifact = Path(saved)
+    if artifact.is_symlink() or artifact.resolve(strict=True) != root / report.evidence_artifact:
+        raise ParentAppliedArchiveError("Archive evidence path differs from verified report")
+    artifact = artifact.resolve(strict=True)
+    if (artifact.suffix.casefold() != ".xlsm"
+            or file_sha256(artifact) != report.evidence_sha256
+            or file_sha256(plan.source) != plan.source_sha256
+            or _read_journal(artifact) != plan.prior_rows):
+        raise ParentAppliedArchiveError("Archive evidence digest or journal differs")
+    _require_same_nonarchive_facts(plan.source, artifact)
+    live = Path(str(workbook.FullName)).resolve(strict=True)
+    if (bool(workbook.ReadOnly) or live.samefile(artifact) or live.samefile(plan.source)
+            or file_sha256(live) != plan.source_sha256
+            or read_native_journal_rows(workbook.Worksheets(JOURNAL_SHEET)) != plan.prior_rows
+            or _rows_from_native(workbook.Worksheets(APPLIED_SHEET), max_rows=10000) != plan.update.expected_rows):
+        raise ParentAppliedArchiveError("Live parent no longer matches archive stage")
+    _require_live_raw_form(workbook, plan)
+    # A report about an older copy cannot authorize an otherwise altered
+    # live workbook. Retain the fresh witness, then compare every sheet
+    # (including the applied archive) without ignoring any business literals.
+    folder = root / ("archive-journal-witness-" + uuid4().hex)
+    folder.mkdir(exist_ok=False)
+    witness = folder / "pre-journal.xlsm"
+    workbook.SaveCopyAs(str(witness))
+    _require_same_nonarchive_facts(artifact, witness, excluded_sheet=None)
+    if (_read_journal(witness) != plan.prior_rows
+            or file_sha256(artifact) != report.evidence_sha256
+            or file_sha256(live) != plan.source_sha256
+            or file_sha256(plan.source) != plan.source_sha256):
+        raise ParentAppliedArchiveError("Archive handoff evidence changed before journal staging")
+    return stage_evidence_bound_native_operation_revision(
+        workbook, op, expected_prior_rows=plan.prior_rows,
+        reports=(report,), claims=(claim,),
+    )
