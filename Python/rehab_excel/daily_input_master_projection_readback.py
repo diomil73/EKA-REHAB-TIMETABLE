@@ -46,6 +46,7 @@ def verify_master_projection_saved_readback(
     workbook_path: str | Path,
     *,
     expected_projection: tuple[MasterProjectionRow, ...],
+    daily_cells: tuple | None = None,
 ) -> MasterProjectionSavedReadback:
     """Fail closed on formula, row order, identity, schema or tail mismatch.
 
@@ -117,6 +118,11 @@ def verify_master_projection_saved_readback(
                 "Legacy MASTER cannot accept expanded psychology expectations"
             )
 
+        daily_map = {}
+        if daily_cells is not None:
+            from .master_daily_projection import master_daily_cell_map
+            daily_map = master_daily_cell_map(daily_cells, expected_projection, status)
+
         if rows and rows[0] <= header:
             raise MasterProjectionSavedReadbackError("Projection overlaps header")
         expected_by_row = {item.target_row: item for item in expected_projection}
@@ -142,7 +148,16 @@ def verify_master_projection_saved_readback(
                 formulas.pop(3)
             for col, expected in formulas.items():
                 cell = ws.cell(row, col)
-                if cell.data_type != "f" or cell.value != expected:
+                dated = daily_map.get((row, col))
+                if dated is not None:
+                    if dated.literal is not None:
+                        if cell.data_type == "f" or cell.value != dated.literal:
+                            raise MasterProjectionSavedReadbackError("MASTER daily literal mismatch")
+                    elif cell.data_type != "f" or cell.value != dated.formula:
+                        raise MasterProjectionSavedReadbackError("MASTER daily formula mismatch")
+                    if bool(cell.font.strike) != dated.strike:
+                        raise MasterProjectionSavedReadbackError("MASTER daily strike mismatch")
+                elif cell.data_type != "f" or cell.value != expected:
                     raise MasterProjectionSavedReadbackError("MASTER formula linkage mismatch")
             if expanded_schema:
                 psychology_cell = ws.cell(row, 11)
