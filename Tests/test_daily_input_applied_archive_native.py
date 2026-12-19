@@ -511,11 +511,15 @@ def test_archive_checkpoint_comparison_only_excludes_archive(tmp_path):
     from rehab_excel.daily_input_parent_applied_archive import (
         ParentAppliedArchiveError, _require_same_nonarchive_facts,
     )
-    def create(name, *, archive="old", business="KEEP", formula="=1+1", binary=b"fictional"):
+    def create(name, *, archive="old", business="KEEP", formula="=1+1", binary=b"fictional", styled=False, protected=False):
         path = tmp_path / name
         wb = Workbook()
         wb.active["A1"] = business
         wb.active["A2"] = formula
+        if styled:
+            from openpyxl.styles import Font
+            wb.active["A1"].font=Font(strike=True)
+        wb.active.protection.sheet=protected
         wb.create_sheet(APPLIED_SHEET)["A1"] = archive
         wb.create_sheet(JOURNAL_SHEET).append(JOURNAL_HEADERS)
         wb.save(path)
@@ -533,6 +537,8 @@ def test_archive_checkpoint_comparison_only_excludes_archive(tmp_path):
         ("changed.xlsm",dict(business="WRONG"),"literals"),
         ("formula.xlsm",dict(formula="=2+2"),"formula"),
         ("binary.xlsm",dict(binary=b"wrong"),"binary"),
+        ("style.xlsm",dict(styled=True),"presentation"),
+        ("protected.xlsm",dict(protected=True),"structure"),
     ):
         with pytest.raises(ParentAppliedArchiveError,match=error):
             _require_same_nonarchive_facts(old,create(name,**changes))
