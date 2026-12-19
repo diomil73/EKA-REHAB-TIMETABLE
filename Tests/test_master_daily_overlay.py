@@ -379,3 +379,22 @@ def test_full_master_daily_contract_returns_original_formula_on_active_or_pendin
     assert active["D7"].formula == "=PATIENT_PLANNER!F2" and not active["D7"].strike
     assert active["M7"].formula == "=PATIENT_PLANNER!E2"
     assert set(covered) == set(pending) == set(active) == {"D7","E7","F7","G7","H7","I7","J7","M7"}
+
+
+def test_active_psychology_commitment_retained_during_other_specialty_overlay(tmp_path):
+    from rehab_excel.master_daily_projection import build_master_daily_cells
+    path = _book(tmp_path)
+    psych_entry = BaseScheduleEntry("psych", "P1", "Ψυχ", time(11, 30), "Δε", "PSYCHOLOGIST")
+    psych_state = DailySessionState(
+        session_id="psych@2026-10-19", patient_id="P1", session_date=DAY,
+        status=DailySessionStatus.ACTIVE, original_therapist_id="PSYCHOLOGIST",
+        original_time=time(11, 30), effective_therapist_id="PSYCHOLOGIST",
+        effective_time=time(11, 30),
+    )
+    cells = {c.address:c for c in build_master_daily_cells(
+        path, service_date=DAY, projection=_projection(), entries=(_entry(), psych_entry),
+        states=(_cancelled_state(), psych_state), patients=(_patient(),),
+    )}
+    assert cells["D7"].strike
+    assert cells["M7"].formula == "=PATIENT_PLANNER!E2"
+    assert "K7" not in cells  # psychology stays with its own canonical renderer
