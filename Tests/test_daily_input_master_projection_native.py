@@ -354,3 +354,26 @@ def test_dated_master_literal_and_struck_formula_are_verified_and_restorable(tmp
     assert book.sheet.Cells(5, 4).Font.Strikethrough is True
     assert book.sheet.Cells(5, 11) is other and other.Value2 == "PSYCHOLOGY"
     assert book.sheet.Cells(5, 12).Value2 is None
+
+
+def test_master_reads_canonical_planner_identity_links_and_empty_treatments(tmp_path):
+    path = tmp_path / "synthetic-identity-links.xlsm"
+    expected = _expected()
+    _workbook(path, expected)
+    app, book = _fake_app(expected)
+    patients = Sheet({(2, 2): Cell("A01"), (2, 3): Cell(expected[0].display_name),
+                      (2, 4): Cell(False), (2, 5): Cell("active")})
+    original_get = book.Worksheets
+    book.Worksheets = lambda name: patients if name == "PATIENTS" else original_get(name)
+    for col, value in ((2, "A01"), (3, expected[0].display_name), (4, False), (5, "active")):
+        letter = chr(ord("A") + col - 1)
+        book.planner_sheet.values[(2, col)] = Cell(value, f"=PATIENTS!{letter}2")
+    # Real Excel evaluates a direct reference to a truly empty cell as 0.
+    book.planner_sheet.values[(2, 6)] = Cell(None)
+    book.sheet.values[(5, 4)] = Cell(0, "=PATIENT_PLANNER!F2")
+    assert verify_master_projection_native_readonly(
+        path, expected_projection=expected, excel_factory=lambda: app,
+    ).formula_cells_checked == 11
+    book.planner_sheet.values[(2, 2)] = Cell("A01", "=PATIENTS!B3")
+    with pytest.raises(MasterProjectionNativeReadbackError):
+        verify_master_projection_native_readonly(path, expected_projection=expected, excel_factory=lambda: app)
