@@ -412,6 +412,32 @@ def test_parent_archive_plan_uses_exact_validated_raw_grid_and_prior_day_history
     assert plan.update.before==(another,)
     assert plan.update.after==(candidate,another)
     assert path.read_bytes()==original
+    # A parent can still hold the resolved business state in memory while
+    # its durable file is exactly the original PREPARED bytes.
+    baseline=tmp_path/"fictional-prepared.xlsm"
+    wb=load_workbook(path)
+    wb[JOURNAL_SHEET].delete_rows(3,3)
+    wb.save(baseline)
+    wb.close()
+    baseline_digest=file_sha256(baseline)
+    dirty_plan=prepare_parent_applied_archive(
+        path,readback=readback,operation=op,candidate=candidate,expected_previous=None,
+        prepared_snapshot=baseline,prepared_snapshot_sha256=baseline_digest,
+    )
+    assert dirty_plan.parent_disk_sha256==baseline_digest
+    assert dirty_plan.source_sha256==digest and dirty_plan.update==plan.update
+    with pytest.raises(ParentAppliedArchiveError,match="snapshot differs"):
+        prepare_parent_applied_archive(
+            path,readback=readback,operation=op,candidate=candidate,expected_previous=None,
+            prepared_snapshot=baseline,prepared_snapshot_sha256="b"*64,
+        )
+    with pytest.raises(ParentAppliedArchiveError,match="supplied together"):
+        prepare_parent_applied_archive(
+            path,readback=readback,operation=op,candidate=candidate,expected_previous=None,
+            prepared_snapshot=baseline,
+        )
+    assert file_sha256(baseline)==baseline_digest
+
     forged=replace(candidate,patient_rows=((None,None,None,None,"NOT VALIDATED"),))
     with pytest.raises(ParentAppliedArchiveError,match="raw form"):
         prepare_parent_applied_archive(path,readback=readback,operation=op,
