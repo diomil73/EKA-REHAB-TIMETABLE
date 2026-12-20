@@ -201,3 +201,26 @@
 ```
 
 - Μετά GREEN: συνέχισε Applied Archive, journal lifecycle και authenticated owner/rollback, όχι επανάληψη προηγούμενων GREEN. Η ημερομηνιακή και ενδοημερήσια ανανέωση παραμένει υποχρεωτική. Το 8/72 παραμένει, production Apply/Grouped Save locked, operational acceptance NO. Διατήρησε όλες τις αποδείξεις.
+
+
+## 20/12/2026 — Νέα αναπλήρωση 08:30 πλήρως native GREEN, συνέχεια Applied Archive
+
+- Operator αποτέλεσμα `Excel/previews/DIOMIL_SYNTHETIC_REPLACEMENT_010b7d6439e2`, exit 0, `PRESERVED_NATIVE_REPLACEMENT_READBACK=GREEN`, `NEW_REPLACEMENT_NATIVE_READBACK=GREEN`, `MASTER_AND_THERAPIST_NATIVE=GREEN`, `OTHER_DATE_ACTIVE_COVER_PRESERVED=GREEN`, `NEW_APPLIED_CLOCK=08:30`, `ORIGINAL_VBA_AND_DRAWING_EXACT=GREEN`, 8 row/rowOff geometry deltas και 0 other, `REPLACEMENT_STAGE_REPEATED=NO`, `EXCEL_SAVE_REPEATED=NO`. Αποδεκτό απομονωμένο συνθετικό native γραπτό αποτέλεσμα, όχι λειτουργική αποδοχή. Previous executable CI 50603177236 SUCCESS. Μην ξανατρέξεις αυτό ή προηγούμενα GREEN.
+- Νέο code `b149592364f352245742035685e901d950709a8c`: πραγματικό native archive staging μέσω υφιστάμενου canonical archive planner και parent-owned protected writer σε νέο απομονωμένο αντίγραφο με μία Save. Ανεξάρτητο νέο Applied Archive, pending draft/άλλη ημερομηνία/ιστορικό/MASTER/θεραπευτές έλεγχος. Τελική ανασύνθεση μόνο των επιβεβαιωμένων archive digest/payload literals με ακριβή διατήρηση όλων των άλλων package δεδομένων. Περιορισμός same chunk layout για το συγκεκριμένο fixture, shared-string index μόνο αν όλες οι αναφορές είναι εγκεκριμένα archive cells. Προβλέπεται `--resume-output` αν native archive Save περάσει αλλά ο επόμενος έλεγχος σταματήσει, ώστε να μη γίνει ξανά η εγγραφή. Πέντε local focused groups/compile GREEN, CI υπό επαλήθευση. Ο πραγματικός authenticated route απαιτεί REPLACEMENTS_RESOLVED, δεν κατασκευάζουμε τέτοια journal φάση.
+- Επόμενο PC-only τεστ μετά exact code CI GREEN, **ένα** scriptblock από το repo root:
+
+```powershell
+& {
+    $branch = "work/afternoon-medical-scope-20261115"
+    if ((git branch --show-current) -ne $branch) { throw "SAFETY STOP: wrong branch" }
+    if ((git diff --name-only) -or (git diff --cached --name-only)) { throw "SAFETY STOP: tracked changes" }
+    git pull --ff-only origin $branch
+    if ($LASTEXITCODE -ne 0) { throw "SAFETY STOP: git update failed" }
+    python Python/tools/rehearse_fictional_replacement_applied_archive_native.py --applied-output "Excel/previews/DIOMIL_SYNTHETIC_REPLACEMENT_010b7d6439e2" --replan-output "Excel/previews/DIOMIL_SYNTHETIC_REPLAN_d3659cec0c66" --prior-output "Excel/previews/DIOMIL_SYNTHETIC_REPLAN_8b39857e5bd6" --confirm-fictional-only
+    $code = $LASTEXITCODE
+    "ARCHIVE_EXIT_CODE=$code"
+    if ($code -ne 0) { throw "SAFETY STOP: preserve all evidence" }
+}
+```
+
+- Μετά GREEN, προχώρησε στην authenticated full transaction lifecycle, final/readback/rollback και UI integration. Τα προηγούμενα συνθετικά GREEN δεν επαναλαμβάνονται. Η προετοιμασία αύριο από σήμερα και οι αναθεωρήσεις κατά την ημέρα με όλους τους κλάδους παραμένουν κανόνας. Production Apply/Grouped Save locked, 8/72 operational acceptance unchanged. Διατήρηση όλων των untracked τεκμηρίων.
