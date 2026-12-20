@@ -352,10 +352,23 @@ def check_registry(records, original, expected_name):
             "Expected one new unique fictional patient")
     require(original in records, "Original fictional patient changed")
     new = next(r for r in records if r.patient_id != original.patient_id)
-    require(new.display_name == expected_name and new.hospital_mrn == TEST_MRN
-            and new.responsible_doctor == TEST_DOCTOR and new.room == ROOM
-            and not new.infectious and not new.is_outpatient and bool(new.status),
-            "Fictional patient registry fields did not persist")
+    comparisons = {
+        "display_name": (new.display_name, expected_name),
+        "hospital_mrn": (new.hospital_mrn, TEST_MRN),
+        "responsible_doctor": (new.responsible_doctor, TEST_DOCTOR),
+        "room": (new.room, ROOM),
+        "infectious": (new.infectious, False),
+        "is_outpatient": (new.is_outpatient, False),
+        "status": (new.status, "παρών"),
+    }
+    mismatches = [field for field, (actual, expected) in comparisons.items() if actual != expected]
+    if mismatches:
+        # Only the two-patient fictional exercise reaches this point.
+        # ASCII escaping also distinguishes visually similar Greek/Latin letters.
+        for field in mismatches:
+            actual, expected = comparisons[field]
+            print(f"REGISTRY_FIELD_MISMATCH={field} ACTUAL={ascii(actual)} EXPECTED={ascii(expected)}", flush=True)
+    require(not mismatches, "Fictional patient registry fields did not persist: " + ", ".join(mismatches))
     return new.patient_id
 
 
@@ -505,15 +518,85 @@ def run(previews, exercise, *, resume_uninstalled=False):
         print("ORIGINAL_BUILD_UNCHANGED=YES", flush=True)
 
 
+def resume_exercise(previews, filename):
+    """Continue an installed, unaccepted R01 on the same saved workbook."""
+    from rehab_excel.application_contract import assert_application_contract
+    from rehab_excel.reader import read_base_schedule
+    require(re.fullmatch(PREFIX + r"[0-9a-f]{12}\.xlsm", filename) is not None,
+            "Specify the exact installed fictional pilot filename")
+    evidence, raw = read_source(previews)
+    source = previews / SOURCE
+    path = previews / filename
+    name = path.stem
+    receipt = previews / (name + "-exercise-accepted.json")
+    require(not receipt.exists() and not receipt.is_symlink(), "Pilot exercise already accepted")
+    meta = json.loads(evidence.read(name + ".json", limit=64 * 1024))
+    require(meta.get("release") == 1 and meta.get("fictional_only") is True
+            and meta.get("workbook") == filename and meta.get("source_locator") == SOURCE
+            and meta.get("source_sha256") == digest(raw) and meta.get("ui_acceptance") == "PENDING",
+            "Installed pilot manifest does not bind canonical fictional source")
+    snapshot = _Evidence(previews)
+    saved = snapshot.read(filename)
+    validate_package(saved)
+    require(not _read_journal(BytesIO(saved)), "Pilot journal must be empty")
+    original = patients(source)
+    require(len(original) == 1 and original[0].patient_id == "DEMO-P1", "Unexpected fictional baseline")
+    original_schedule = tuple(read_base_schedule(source))
+    require(len(original_schedule) == 2, "Unexpected fictional original programme")
+    print("RESUMING_EXISTING_PILOT=" + str(path), flush=True)
+    print("INSTALLATION_REPEATED=NO", flush=True)
+    try:
+        # Diagnose persisted fields before another Excel launch or any write.
+        new_id = check_registry(patients(path), original[0], TEST_NAME)
+        snapshot.unchanged()
+        def expected_menu(book):
+            component = book.VBProject.VBComponents("frmRegistrationMenu")
+            return restrict_menu(code_text(book.VBProject, "frmRegistrationMenu"),
+                                 tuple(str(c.Name) for c in component.Designer.Controls))
+        assert_application_contract(source)
+        menu = open_native(source, read_only=True, action=expected_menu)
+        require(verify_result(path, original[0], TEST_NAME, menu, original_schedule) == new_id,
+                "Patient identity changed during readback")
+        snapshot.unchanged()
+        print("PATIENT_CREATE_NATIVE_READBACK=GREEN", flush=True)
+        # Keep the actual first-write evidence before manual editing.
+        backup = previews / (name + "-preedit-evidence-" + uuid4().hex[:8] + ".xlsm")
+        with backup.open("xb") as stream:
+            stream.write(saved)
+        require(backup.read_bytes() == saved, "Pre-edit evidence copy mismatch")
+        print("FIRST_WRITE_EVIDENCE_PRESERVED=" + str(backup), flush=True)
+        launch_and_wait(path, "02: Registry > Edit patient: select DEMO PILOT 01, "
+                        "rename to DEMO PILOT 01 UPDATED; keep remaining fields. "
+                        "Save; inspect MASTER; Save & Exit.")
+        require(verify_result(path, original[0], TEST_EDITED, menu, original_schedule) == new_id,
+                "Patient edit changed stable identity")
+        print("PATIENT_EDIT_NATIVE_READBACK=GREEN", flush=True)
+        with receipt.open("x", encoding="utf-8") as stream:
+            json.dump({"workbook": filename, "sha256": digest(path.read_bytes()),
+                       "patient_create": "GREEN", "patient_edit": "GREEN",
+                       "production_acceptance": False}, stream, indent=2)
+        print("FUNCTIONAL_PILOT_FIRST_TWO_WRITES=GREEN", flush=True)
+        print("KEEP_THIS_PILOT_FOR_NEXT_RELEASE=YES", flush=True)
+    finally:
+        evidence.unchanged()
+        print("ORIGINAL_BUILD_UNCHANGED=YES", flush=True)
+
+
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--confirm-fictional-only", required=True, action="store_true")
     parser.add_argument("--exercise", action="store_true")
-    parser.add_argument("--resume-uninstalled", action="store_true")
+    resume = parser.add_mutually_exclusive_group()
+    resume.add_argument("--resume-uninstalled", action="store_true")
+    resume.add_argument("--resume-exercise", metavar="PILOT_FILENAME")
     args = parser.parse_args()
     try:
         require(sys.platform == "win32", "Native Windows Excel required")
-        run(ROOT / "Excel" / "previews", args.exercise, resume_uninstalled=args.resume_uninstalled)
+        previews = ROOT / "Excel" / "previews"
+        if args.resume_exercise:
+            resume_exercise(previews, args.resume_exercise)
+        else:
+            run(previews, args.exercise, resume_uninstalled=args.resume_uninstalled)
         return 0
     except Exception:
         traceback.print_exc()

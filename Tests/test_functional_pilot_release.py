@@ -1,5 +1,7 @@
 from dataclasses import replace
 import unittest
+from contextlib import redirect_stdout
+from io import StringIO
 from pathlib import Path
 from tempfile import TemporaryDirectory
 
@@ -102,6 +104,20 @@ End Sub
         with self.assertRaises(RuntimeError):
             pilot.check_projection_rows(((1.0, pilot.ROOM, pilot.TEST_NAME),),
                                         (pilot.TEST_NAME,), "1", pilot.TEST_NAME)
+
+    def test_registry_diagnoses_mismatch_without_accepting_lookalike(self):
+        orig = Patient("DEMO-P1", "FICTIONAL PATIENT A")
+        new = Patient("1", pilot.TEST_NAME, room="Α01", hospital_mrn=pilot.TEST_MRN,
+                      responsible_doctor=pilot.TEST_DOCTOR, status="παρών")
+        output = StringIO()
+        with redirect_stdout(output), self.assertRaisesRegex(RuntimeError, "room"):
+            pilot.check_registry([orig, new], orig, pilot.TEST_NAME)
+        self.assertIn("REGISTRY_FIELD_MISMATCH=room", output.getvalue())
+        self.assertIn("EXPECTED='A01'", output.getvalue())
+        self.assertIn(r"\u0391", output.getvalue())
+        with redirect_stdout(StringIO()), self.assertRaisesRegex(RuntimeError, "status"):
+            pilot.check_registry([orig, replace(new, room=pilot.ROOM, status="other")],
+                                 orig, pilot.TEST_NAME)
 
 
 if __name__ == "__main__":
