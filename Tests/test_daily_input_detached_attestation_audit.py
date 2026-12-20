@@ -243,3 +243,28 @@ class DetachedAuditTests(unittest.TestCase):
             else:
                 with self.assertRaises(VerifierAttestationError):
                     audit_detached_phase_evidence_files(**{**args,"proof_locators":(("alias.json","claim.json"),)})
+
+    def test_file_identity_handle_path_hardlink_and_mutation(self):
+        import os
+        from pathlib import Path
+        from tempfile import TemporaryDirectory
+        from rehab_excel.daily_input_detached_evidence_files import _snapshot_path,_snapshot_fd,_read
+        with TemporaryDirectory() as d:
+            root=Path(d).resolve()
+            original=root/"original.bin"
+            original.write_bytes(b"abc")
+            before=_snapshot_path(original)
+            with original.open("rb") as stream:
+                self.assertEqual(_snapshot_fd(stream.fileno()),before)
+            self.assertEqual(_read(root,"original.bin",3)[1:],(before,b"abc"))
+            alias=root/"alias.bin"
+            os.link(original,alias)
+            after_link=_snapshot_path(original)
+            self.assertEqual(_snapshot_path(alias),after_link)
+            self.assertEqual(after_link[:2],before[:2])
+            different=root/"different.bin"
+            different.write_bytes(b"abc")
+            self.assertNotEqual(_snapshot_path(different)[:2],before[:2])
+            original.write_bytes(b"abcd")
+            self.assertNotEqual(_snapshot_path(original),after_link)
+            with self.assertRaises(VerifierAttestationError): _read(root,"original.bin",3)

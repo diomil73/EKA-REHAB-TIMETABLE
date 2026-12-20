@@ -493,3 +493,12 @@ Next **new integrated native transport test**, not rerun of Apply/restore/replan
 
 
 **CI verification:** detached signature audit `372dfa709634a3f165aa53033f37a628a1243829` run 50605836190 SUCCESS; file transport `981a728a5fe9c257fa6a74083a963443301e8a95` run 50605956212 SUCCESS; exact native diagnostic code `ed3d7feccdf07e35dcc629e85996a0a3077c3425` run 50606143170 SUCCESS (Windows/Linux full regression and synthetic safety). PC-only native transport command now ready. No operational authority or count uplift.
+
+
+## 20/12/2026 — Native archive report accepted; Windows file-identity transport stop
+
+Operator `DIOMIL_SYNTHETIC_ATTESTATION_8b0b167bf5ac`: cryptography installed successfully (50.0.2; PATH/pip notices do not block import). ACCEPTED_NATIVE_ARCHIVE_SOURCE_BOUND=GREEN, NATIVE_PROPOSED_ARCHIVE_REPORT=GREEN, all original evidence unchanged. Detached transport stopped at comparison of Python lstat against CRT fstat; exact differing field unknown. No Save, positive phase, macro, Apply, operational acceptance or key enrollment. Preserve report, claim, public policy and all original workbooks. Do not rerun native report.
+
+Correction: on Windows use native GetFileInformationByHandleEx FileIdInfo (volume + 128-bit file ID), FileBasicInfo (write/change/creation timestamps + attributes), FileStandardInfo (size, links, directory/delete-pending) from both a read-attributes pathname handle opened with OPEN_REPARSE_POINT and actual read descriptor kernel handle. Reject unidentified/reparse/directory/deleted evidence; no weak fallback. Compare snapshots before open, on descriptor, after bounded read and after audit. POSIX continues stat/fstat. Hard-link alias detection remains file-ID-based; cryptographic artifact digest unchanged. Added direct path/descriptor identity, hard-link, distinct-file, changed-file and size-limit regression; eight local groups pass. Added focused Windows Python 3.14 CI matching operator runtime in addition to existing 3.11 full Windows/Linux suites.
+
+New explicit --preserved-test-output replays original test-only proof at its signed issuance clock solely to diagnose transport, also requires denial at expiry, actual PREPARED prefix rejection and production authorization denial. Does NOT claim fresh attestation, independent trust root or accepted live transaction. No new key, native read, workbook Save, or envelope write; source and original proof SHA256s rechecked. Count 8/72 unchanged. Run only after exact CI GREEN.
