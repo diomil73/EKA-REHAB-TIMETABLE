@@ -330,3 +330,6 @@ Expected: `PRESERVED_NATIVE_REPORT_REBOUND=GREEN`, `HISTORICAL_TEST_CLOCK_ONLY=Y
 ```
 
 Expected: `ACTUAL_DURABLE_PREPARED_NATIVE=GREEN`, `ACTUAL_PREPARED_FIRST_PHASE_REQUEST=GREEN`, `NATIVE_INPUT_LEDGER_REPORT=GREEN`, `ACTUAL_SAVED_REQUEST_REPORT_BOUND=GREEN`, `HYPOTHETICAL_PREFIX_REFUSED=GREEN`, `UNSIGNED_REPORT_NOT_OPERATIONAL=GREEN`, `FICTIONAL_FIRST_SAVED_PHASE_HANDOFF=GREEN`, exit 0. External signature request only, no enrollment or persisted phase.
+
+
+**CI verification:** exact actual saved-phase handoff revision `44e7947f1887903b4367d302ef1f572e5bf7585d` run 50607550795 SUCCESS including Windows/Linux full regression and Windows 3.14. PC native report/request test now ready; no operational authority or count uplift.
