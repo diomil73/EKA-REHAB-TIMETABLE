@@ -304,3 +304,6 @@
 ```
 
 Expected: `PRESERVED_NATIVE_REPORT_REBOUND=GREEN`, `HISTORICAL_TEST_CLOCK_ONLY=YES`, `NATIVE_REPORT_REPEATED=NO`, `NEW_TEST_KEY_GENERATED=NO`, `NATIVE_REPORT_FILE_SIGNATURE_AUDIT=GREEN`, `EXPIRED_TEST_PROOF_DENIED=GREEN`, `ACTUAL_PREPARED_PREFIX_CANNOT_SKIP_PHASES=GREEN`, `UNENROLLED_TEST_KEY_DENIED=GREEN`, `PRODUCTION_PHASE_AUTHORIZATION_DENIED=GREEN`, `FICTIONAL_NATIVE_DETACHED_ARCHIVE_AUDIT=GREEN`, exit 0. No user dependency reinstall necessary. Historical proof test, not fresh or operational authorization.
+
+
+**CI verification:** Windows native handle identity + preserved fictional transport revision `97b531de50d6a6ee412cdea7a5d1b7e6f62ed5c2` run 50606766473 SUCCESS, including dedicated Windows Python 3.14 identity test and existing Windows/Linux full regressions. Operator may now run the preserved-proof command; actual PC transport still pending, native report generation already GREEN. No operational authority/count uplift.
