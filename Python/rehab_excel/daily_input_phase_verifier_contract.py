@@ -315,17 +315,16 @@ def decode_phase_verifier_report(value: str | bytes | dict) -> DailyInputPhaseVe
     return report
 
 
-def validate_phase_verifier_report(
+def validate_phase_verifier_report_binding(
     report: DailyInputPhaseVerifierReport,
     operation: DailyInputOperation,
     *,
     previous_operation: DailyInputOperation | None = None,
-) -> None:
-    """Fail closed unless report matches the exact contract and an implemented verifier.
+) -> PhaseVerifierContract:
+    """Check exact evidence scope/transition without granting phase authorization.
 
-    Even after implementation status changes, this function only validates report
-    structure and binding. Authenticity must come from a separately trusted build
-    manifest/attestation mechanism. No report field is accepted as a caller Boolean.
+    Used by detached signature audits. Implementation status is checked only
+    by the existing production-facing validator below.
     """
     if type(report) is not DailyInputPhaseVerifierReport or type(operation) is not DailyInputOperation:
         raise PhaseVerifierContractError("Invalid report or operation type")
@@ -378,6 +377,19 @@ def validate_phase_verifier_report(
         raise PhaseVerifierContractError("Unexpected PREPARED snapshot digest")
     if report.verification_result != VerificationResult.VERIFIED.value:
         raise PhaseVerifierContractError("Only VERIFIED reports can satisfy a positive phase obligation")
+    return contract
+
+
+def validate_phase_verifier_report(
+    report: DailyInputPhaseVerifierReport,
+    operation: DailyInputOperation,
+    *,
+    previous_operation: DailyInputOperation | None = None,
+) -> None:
+    """Check exact binding AND require an implemented verifier; not authenticity."""
+    contract = validate_phase_verifier_report_binding(
+        report, operation, previous_operation=previous_operation)
+    kind = contract.evidence_kind
     if contract.implementation_status == VerifierImplementationStatus.EXISTING_DIAGNOSTIC_ONLY:
         raise PhaseVerifierNotImplementedError(
             f"Existing diagnostic verifier for {kind.value} is not integrated with the phase report/receipt contract"
@@ -395,3 +407,4 @@ def validate_phase_verifier_report(
 def registered_verifier_contracts() -> tuple[PhaseVerifierContract, ...]:
     """Return immutable contract metadata; this is not an executable verifier registry."""
     return tuple(VERIFIER_CONTRACTS[kind] for kind in EvidenceKind)
+

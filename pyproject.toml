@@ -12,6 +12,9 @@ dependencies = [
 ]
 
 [project.optional-dependencies]
+attestation = [
+    "cryptography>=41,<51",
+]
 windows = [
     "pywin32>=306; platform_system == 'Windows'",
     "olefile>=0.47,<1",
