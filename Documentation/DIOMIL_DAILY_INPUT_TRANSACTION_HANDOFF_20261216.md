@@ -151,3 +151,30 @@
 Συνέχισε από το πρώτο επόμενο βήμα της §5: πλήρης εντοπισμός definitions και callers των `RestoreReplacementTransaction`, `ApplyValidatedDailyInputPayload` και `RenderTherapistWorkloadStrip` σε όλες τις μορφές VBA/source. Μετά παράδωσε συγκεκριμένο call graph και gaps, και προχώρησε στην υλοποίηση χωρίς να περιμένεις έγκριση για read-only εργασία. Σταμάτα μόνο όταν απαιτείται ενέργεια του χρήστη στον υπολογιστή ή ρητή επιχειρησιακή απόφαση.
 
 **Τρέχουσα τελική θέση:** Η ημερήσια Apply/Restore αλυσίδα δεν έχει αποδειχθεί end-to-end. Το Apply gate παραμένει `False`. Δεν υπάρχει operational acceptance.
+
+
+## 20/12/2026 — Τρέχον checkpoint και ακριβής επόμενη ενέργεια
+
+**Υπερισχύει παλαιότερων επόμενων βημάτων του παρόντος αρχείου.**
+- Συνθετικό native roundtrip σήμερα → αύριο → σήμερα, draft/applied separation και ημερομηνιακή/ενδοημερήσια ανανέωση άλλης ειδικότητας έχουν ήδη GREEN evidence (αναλυτικά στον Operation Journal Gate).
+- Το τελευταίο accepted artifact είναι `Excel/previews/DIOMIL_SYNTHETIC_REPLAN_d3659cec0c66/fictional-restored-reconstructed.xlsm` με `replacement-plan.tsv` και `replacement-response.json`. Ο χρήστης ανέφερε `FICTIONAL_RESTORE_AND_REPLAN=GREEN`, `REPLAN_EXIT_CODE=0`, `NEW_PROPOSED_CLOCK=08:30`, `OTHER_DATE_ACTIVE_COVER_PRESERVED=GREEN`, `STALE_CLOCK_NOT_REUSED=GREEN`, `ALL_ORIGINAL_EVIDENCE_UNCHANGED=YES`, `NEW_REPLACEMENT_EXECUTED=NO`. Προηγούμενο native stopped witness και PREPARED evidence: `Excel/previews/DIOMIL_SYNTHETIC_REPLAN_8b39857e5bd6`. Μην επαναλάβεις την αποκατάσταση ή τον solver.
+- Source/CI: commit `7d81b8e043ec7167c832723976a62627de031fc2`, Actions `50528782189` SUCCESS. Νέο fixture-only application code `649864752673c16833ef6fa0ba605529be760121`, Actions `50602489743` SUCCESS (ολοκληρώθηκε). 2 focused local package groups και Python compilation GREEN. Εκκρεμεί actual native εφαρμογή του ήδη υπολογισμένου 08:30.
+- Επόμενο PC-only: σύμφωνα με `POWERSHELL_OPERATOR_EXECUTION_STANDARD.md`, από το repository root, ως **ένα** scriptblock, μόνο εφόσον το προηγούμενο τεστ δεν έχει ήδη εκτελεστεί και το exact executable CI είναι GREEN:
+
+```powershell
+& {
+    $branch = "work/afternoon-medical-scope-20261115"
+    if ((git branch --show-current) -ne $branch) { throw "SAFETY STOP: wrong branch" }
+    if ((git diff --name-only) -or (git diff --cached --name-only)) { throw "SAFETY STOP: tracked changes" }
+    git pull --ff-only origin $branch
+    if ($LASTEXITCODE -ne 0) { throw "SAFETY STOP: git update failed" }
+    python Python/tools/rehearse_fictional_replanned_replacement_native.py --replan-output "Excel/previews/DIOMIL_SYNTHETIC_REPLAN_d3659cec0c66" --prior-output "Excel/previews/DIOMIL_SYNTHETIC_REPLAN_8b39857e5bd6" --confirm-fictional-only
+    $code = $LASTEXITCODE
+    "REPLACEMENT_EXIT_CODE=$code"
+    if ($code -ne 0) { throw "SAFETY STOP: preserve all evidence" }
+}
+```
+
+- Το test χρησιμοποιεί canonical fact validator, formula-aware ημερήσιο MASTER writer, therapist renderer και native patch worker σε νέο συνθετικό αντίγραφο, με μία parent Save. Δεν εκτελεί macros ή παραγωγικό Apply. Το υπάρχον PREPARED journal διατηρείται. Δεν συνιστά installed VBA routing, θετική authenticated journal μετάβαση, τελική επιχειρησιακή αποδοχή ή έγκριση πραγματικών δεδομένων.
+- Επιχειρησιακός κανόνας: προετοιμασία αυριανού προγράμματος από σήμερα πριν ολοκληρωθεί η σημερινή ημέρα, αναθεώρηση αύριο το πρωί και μέσα στην ημέρα από κάθε νέο επαληθευμένο MASTER, με ωράρια όλων των ειδικοτήτων, λοιπές υπάρχουσες δεσμεύσεις και κανόνες αναπληρώσεων. Draft, applied και ιστορικό διαφορετικών ημερομηνιών παραμένουν διακριτά. Μη δημιουργηθεί νέος αλγόριθμος ή αλλαγή πολιτικής χωρίς οδηγία.
+- Αμέσως μετά το native αποτέλεσμα συνέχισε στο επόμενο εφικτό βήμα (Applied Archive + τελική επαλήθευση και πιστοποιημένη lifecycle/rollback ενσωμάτωση), όχι σε επανάληψη προηγούμενων GREEN. Η αρίθμηση 8/72 είναι επίσημα κριτήρια αποδοχής, όχι αριθμός εκτελεσμένων tests. Παραμένει 8/72. Ενημέρωση των οδηγών σε κάθε ουσιαστικό checkpoint, με διάκριση source/CI/native/operational. Μην διακόπτεις την εργασία εκτός αν απαιτηθεί native PC test ή πραγματική απόφαση του χρήστη.
