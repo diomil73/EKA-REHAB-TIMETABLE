@@ -119,6 +119,74 @@ End Sub
             pilot.check_registry([orig, replace(new, room=pilot.ROOM, status="other")],
                                  orig, pilot.TEST_NAME)
 
+    def test_deferred_mrn_is_explicit_and_never_accepted_after_edit(self):
+        orig = Patient("DEMO-P1", "FICTIONAL PATIENT A")
+        new = Patient("1", pilot.TEST_NAME, room=pilot.ROOM, status="παρών",
+                      responsible_doctor=pilot.TEST_DOCTOR)
+        with redirect_stdout(StringIO()):
+            with self.assertRaisesRegex(RuntimeError, "hospital_mrn"):
+                pilot.check_registry([orig, new], orig, pilot.TEST_NAME)
+            self.assertEqual(pilot.check_registry([orig, new], orig, pilot.TEST_NAME,
+                                                  mrn_on_edit=True), "1")
+            for bad in (replace(new, hospital_mrn=pilot.TEST_MRN), replace(new, room="X"),
+                        replace(new, responsible_doctor=None), replace(new, status="other")):
+                with self.assertRaises(RuntimeError):
+                    pilot.check_registry([orig, bad], orig, pilot.TEST_NAME, mrn_on_edit=True)
+            edited = replace(new, display_name=pilot.TEST_EDITED)
+            for deferred in (True, False):
+                with self.assertRaises(RuntimeError):
+                    pilot.check_registry([orig, edited], orig, pilot.TEST_EDITED,
+                                         mrn_on_edit=deferred)
+
+    def test_native_mrn_requires_unique_literal_and_correct_patient(self):
+        from types import SimpleNamespace as Obj
+        cells = {(1, 1): "PatientID", (1, 7): "HospitalMRN", (2, 1): "DEMO-P1",
+                 (3, 1): 1.0, (3, 7): None}
+        formulas = set()
+        def cell(r, c):
+            return Obj(Value2=cells.get((r, c)), HasFormula=(r, c) in formulas,
+                       End=lambda direction: Obj(Column=8, Row=3))
+        sheet = Obj(Cells=cell, Columns=Obj(Count=16384), Rows=Obj(Count=1048576))
+        book = Obj(Worksheets=lambda name: sheet)
+        pilot.native_mrn(book, "1", None)
+        with self.assertRaises(RuntimeError):
+            pilot.native_mrn(book, "1", pilot.TEST_MRN)
+        formulas.add((3, 7))
+        with self.assertRaises(RuntimeError):
+            pilot.native_mrn(book, "1", None)
+        formulas.clear()
+        cells[3, 7] = pilot.TEST_MRN
+        pilot.native_mrn(book, "1", pilot.TEST_MRN)
+        for header in ("ΑΜ Νοσοκομείου", None):
+            cells[1, 8] = header
+            if header is None:
+                del cells[1, 7]
+            with self.assertRaises(RuntimeError):
+                pilot.native_mrn(book, "1", pilot.TEST_MRN)
+
+    def test_master_readback_locates_early_and_late_headers(self):
+        from types import SimpleNamespace as Obj
+        for header in (1, 4):
+            values = {(header, 2): "Θάλαμος", (header, 3): "Ασθενής",
+                      (header + 1, 3): "FICTIONAL PATIENT A",
+                      (header + 1, 4): "08:30\nFICTIONAL PT",
+                      (header + 1, 8): "09:15\nFICTIONAL OT",
+                      (header + 2, 3): pilot.TEST_NAME + "\n" + pilot.TEST_DOCTOR}
+            sheet = Obj(Rows=Obj(Count=1000),
+                        Cells=lambda r, c: Obj(Value2=values.get((r, c)),
+                                               End=lambda direction: Obj(Row=header + 2)))
+            def read_range(address):
+                if address.startswith("A2:"):
+                    return Obj(Value2=((1.0, pilot.ROOM, pilot.TEST_NAME),))
+                self.assertEqual(address, f"C{header+1}:C{header+2}")
+                return Obj(Value2=((values[header+1, 3],), (values[header+2, 3],)))
+            sheet.Range = read_range
+            book = Obj(Worksheets=lambda name: sheet)
+            pilot.native_projection(book, "1", pilot.TEST_NAME)
+            del values[header + 1, 8]
+            with self.assertRaisesRegex(RuntimeError, "treatment lost"):
+                pilot.native_projection(book, "1", pilot.TEST_NAME)
+
 
 if __name__ == "__main__":
     unittest.main()

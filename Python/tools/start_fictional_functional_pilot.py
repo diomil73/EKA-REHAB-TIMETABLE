@@ -347,14 +347,16 @@ def patients(path):
     return read_patient_registry(path)
 
 
-def check_registry(records, original, expected_name):
+def check_registry(records, original, expected_name, *, mrn_on_edit=False):
+    require(not mrn_on_edit or expected_name == TEST_NAME,
+            "A deferred MRN is only valid for the initial registration")
     require(len(records) == 2 and len({r.patient_id for r in records}) == 2,
             "Expected one new unique fictional patient")
     require(original in records, "Original fictional patient changed")
     new = next(r for r in records if r.patient_id != original.patient_id)
     comparisons = {
         "display_name": (new.display_name, expected_name),
-        "hospital_mrn": (new.hospital_mrn, TEST_MRN),
+        "hospital_mrn": (new.hospital_mrn, None if mrn_on_edit else TEST_MRN),
         "responsible_doctor": (new.responsible_doctor, TEST_DOCTOR),
         "room": (new.room, ROOM),
         "infectious": (new.infectious, False),
@@ -372,9 +374,30 @@ def check_registry(records, original, expected_name):
     return new.patient_id
 
 
+def id_text(value):
+    return str(int(value)) if isinstance(value, float) and value.is_integer() else str(value)
+
+
+def native_mrn(book, patient_id, expected):
+    """Distinguish a real blank from a missing header, stale cache or formula."""
+    sheet = book.Worksheets("PATIENTS")
+    last_col = int(sheet.Cells(1, sheet.Columns.Count).End(-4159).Column)
+    aliases = {"hospitalmrn", "ΑΜ Νοσοκομείου".casefold(), "ΑΜΝοσοκομείου".casefold()}
+    columns = [i for i in range(1, last_col + 1)
+               if str(sheet.Cells(1, i).Value2).strip().casefold() in aliases]
+    require(len(columns) == 1 and not sheet.Cells(1, columns[0]).HasFormula,
+            "Missing or ambiguous PATIENTS hospital MRN header")
+    last_row = int(sheet.Cells(sheet.Rows.Count, 1).End(-4162).Row)
+    rows = [r for r in range(2, last_row + 1)
+            if id_text(sheet.Cells(r, 1).Value2) == id_text(patient_id)]
+    require(len(rows) == 1, "Native PATIENTS identity missing or ambiguous")
+    cell = sheet.Cells(rows[0], columns[0])
+    actual = cell.Value2
+    require(not cell.HasFormula and (actual in (None, "") if expected is None else actual == expected),
+            "Native PATIENTS MRN literal differs from the expected saved value")
+
+
 def check_projection_rows(planner_rows, master_cells, patient_id, name):
-    def id_text(value):
-        return str(int(value)) if isinstance(value, float) and value.is_integer() else str(value)
     matching = [r for r in planner_rows if id_text(r[0]) == id_text(patient_id)]
     require(len(matching) == 1 and matching[0][1] == ROOM and matching[0][2] == name,
             "Patient planner did not reflect the saved patient")
@@ -387,11 +410,18 @@ def native_projection(book, patient_id, name):
     planner = book.Worksheets("PATIENT_PLANNER")
     master = book.Worksheets("MASTER_SCHEDULE")
     last = max(2, int(planner.Cells(planner.Rows.Count, 1).End(-4162).Row))
-    last_master = max(5, int(master.Cells(master.Rows.Count, 3).End(-4162).Row))
+    # Same header contract as FindMasterHeaderRow in the registration VBA.
+    headers = [i for i in range(1, 11)
+               if str(master.Cells(i, 2).Value2).strip().casefold() == "Θάλαμος".casefold()
+               and str(master.Cells(i, 3).Value2).strip().casefold() == "Ασθενής".casefold()]
+    require(len(headers) == 1, "MASTER header missing or ambiguous")
+    first = headers[0] + 1
+    last_master = int(master.Cells(master.Rows.Count, 3).End(-4162).Row)
+    require(last_master > first, "Expected two saved MASTER patient rows")
     rows = planner.Range(f"A2:C{last}").Value2
-    cells = tuple(row[0] for row in master.Range(f"C4:C{last_master}").Value2)
+    cells = tuple(row[0] for row in master.Range(f"C{first}:C{last_master}").Value2)
     check_projection_rows(rows, cells, patient_id, name)
-    existing = [i for i in range(5, last_master + 1)
+    existing = [i for i in range(first, last_master + 1)
                 if "FICTIONAL PATIENT A" in str(master.Cells(i, 3).Value2 or "")]
     require(len(existing) == 1, "Original scheduled patient missing from MASTER")
     for col, clock, provider in ((4, "08:30", "FICTIONAL PT"), (8, "09:15", "FICTIONAL OT")):
@@ -399,18 +429,19 @@ def native_projection(book, patient_id, name):
         require(clock in display and provider in display, "Original MASTER treatment lost")
 
 
-def verify_result(path, original, expected_name, menu, original_schedule):
+def verify_result(path, original, expected_name, menu, original_schedule, *, mrn_on_edit=False):
     from rehab_excel.application_contract import assert_application_contract
     from rehab_excel.reader import read_base_schedule
     before = path.read_bytes()
     validate_package(before)
     require(not _read_journal(path), "Unexpected positive journal phase")
-    patient_id = check_registry(patients(path), original, expected_name)
+    patient_id = check_registry(patients(path), original, expected_name, mrn_on_edit=mrn_on_edit)
     require(tuple(read_base_schedule(path)) == original_schedule, "Existing weekly schedule changed")
     # Native independent macro-disabled readback rather than the form success popup.
     assert_application_contract(path)
     def inspect(book):
         inspect_pilot_surface(book, menu)
+        native_mrn(book, patient_id, None if mrn_on_edit else TEST_MRN)
         native_projection(book, patient_id, expected_name)
     open_native(path, read_only=True, action=inspect)
     require(path.read_bytes() == before, "Read-only verification modified the pilot")
@@ -518,7 +549,7 @@ def run(previews, exercise, *, resume_uninstalled=False):
         print("ORIGINAL_BUILD_UNCHANGED=YES", flush=True)
 
 
-def resume_exercise(previews, filename):
+def resume_exercise(previews, filename, *, mrn_on_edit=False):
     """Continue an installed, unaccepted R01 on the same saved workbook."""
     from rehab_excel.application_contract import assert_application_contract
     from rehab_excel.reader import read_base_schedule
@@ -547,7 +578,7 @@ def resume_exercise(previews, filename):
     print("INSTALLATION_REPEATED=NO", flush=True)
     try:
         # Diagnose persisted fields before another Excel launch or any write.
-        new_id = check_registry(patients(path), original[0], TEST_NAME)
+        new_id = check_registry(patients(path), original[0], TEST_NAME, mrn_on_edit=mrn_on_edit)
         snapshot.unchanged()
         def expected_menu(book):
             component = book.VBProject.VBComponents("frmRegistrationMenu")
@@ -555,7 +586,8 @@ def resume_exercise(previews, filename):
                                  tuple(str(c.Name) for c in component.Designer.Controls))
         assert_application_contract(source)
         menu = open_native(source, read_only=True, action=expected_menu)
-        require(verify_result(path, original[0], TEST_NAME, menu, original_schedule) == new_id,
+        require(verify_result(path, original[0], TEST_NAME, menu, original_schedule,
+                              mrn_on_edit=mrn_on_edit) == new_id,
                 "Patient identity changed during readback")
         snapshot.unchanged()
         print("PATIENT_CREATE_NATIVE_READBACK=GREEN", flush=True)
@@ -565,14 +597,25 @@ def resume_exercise(previews, filename):
             stream.write(saved)
         require(backup.read_bytes() == saved, "Pre-edit evidence copy mismatch")
         print("FIRST_WRITE_EVIDENCE_PRESERVED=" + str(backup), flush=True)
-        launch_and_wait(path, "02: Registry > Edit patient: select DEMO PILOT 01, "
-                        "rename to DEMO PILOT 01 UPDATED; keep remaining fields. "
-                        "Save; inspect MASTER; Save & Exit.")
+        instruction = "02: Registry > Edit patient: select DEMO PILOT 01. "
+        if mrn_on_edit:
+            print("INITIAL_OPTIONAL_MRN_BLANK_NATIVE=GREEN", flush=True)
+            instruction += "Enter DEMO-PILOT-01 in the blank Hospital MRN field. "
+        instruction += ("Rename to DEMO PILOT 01 UPDATED. Keep all other fields. "
+                        "Save, inspect MASTER, then Save & Exit.")
+        snapshot.unchanged()
+        launch_and_wait(path, instruction)
         require(verify_result(path, original[0], TEST_EDITED, menu, original_schedule) == new_id,
                 "Patient edit changed stable identity")
         print("PATIENT_EDIT_NATIVE_READBACK=GREEN", flush=True)
+        require(backup.read_bytes() == saved, "First-write evidence changed during edit")
+        evidence.unchanged()
+        if mrn_on_edit:
+            print("DEFERRED_MRN_NATIVE_READBACK=GREEN", flush=True)
         with receipt.open("x", encoding="utf-8") as stream:
-            json.dump({"workbook": filename, "sha256": digest(path.read_bytes()),
+            json.dump({"workbook": filename, "mrn_on_edit": mrn_on_edit,
+                       "preedit_sha256": digest(saved), "preedit_evidence": backup.name,
+                       "sha256": digest(path.read_bytes()),
                        "patient_create": "GREEN", "patient_edit": "GREEN",
                        "production_acceptance": False}, stream, indent=2)
         print("FUNCTIONAL_PILOT_FIRST_TWO_WRITES=GREEN", flush=True)
@@ -589,12 +632,16 @@ def main():
     resume = parser.add_mutually_exclusive_group()
     resume.add_argument("--resume-uninstalled", action="store_true")
     resume.add_argument("--resume-exercise", metavar="PILOT_FILENAME")
+    parser.add_argument("--mrn-on-edit", action="store_true",
+                        help="Resume a confirmed blank initial hospital MRN and require it on edit")
     args = parser.parse_args()
+    if args.mrn_on_edit and not args.resume_exercise:
+        parser.error("--mrn-on-edit requires --resume-exercise")
     try:
         require(sys.platform == "win32", "Native Windows Excel required")
         previews = ROOT / "Excel" / "previews"
         if args.resume_exercise:
-            resume_exercise(previews, args.resume_exercise)
+            resume_exercise(previews, args.resume_exercise, mrn_on_edit=args.mrn_on_edit)
         else:
             run(previews, args.exercise, resume_uninstalled=args.resume_uninstalled)
         return 0
