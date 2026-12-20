@@ -211,7 +211,8 @@ def report_attempts(root, prior):
                 print("R02_BRIDGE=" + info, flush=True)
 
 
-def verify_entries(entries, original, pid, phase, previous_id=None):
+def verify_saved_state(entries, original, pid, phase):
+    """Verify one state. This alone says nothing about a preceding edit."""
     require(tuple(e for e in entries if e.patient_id != pid) == original,
             "The original programme or its assignment IDs changed")
     new = [e for e in entries if e.patient_id == pid]
@@ -222,9 +223,47 @@ def verify_entries(entries, original, pid, phase, previous_id=None):
         describe_entries(entries, pid, phase)
         raise RuntimeError("Unexpected saved schedule for this exercise")
     if phase:
-        key = next(e.base_entry_id for e in new if e.treatment == "ΦΘ")
-        require(phase == 1 or key == previous_id, "The PT edit lost its prior assignment identity")
-        return key
+        return next(e.base_entry_id for e in new if e.treatment == "ΦΘ")
+
+
+def verify_entries(entries, original, pid, phase, previous_id=None):
+    key = verify_saved_state(entries, original, pid, phase)
+    if phase in (2, 3):
+        require(previous_id and key == previous_id, "The PT edit lost its prior assignment identity")
+    return key
+
+
+def move_witnesses(root, evidence, original, pid, pt, ot):
+    """Find the two pre-write states by identity, never by folder order or age."""
+    matches = {1: [], 3: []}
+    for folder in sorted(bridge_attempts(root)):
+        base = root / folder
+        if not (base / "assignment.txt").is_file() or not (base / "before.xlsm").is_file():
+            continue
+        issued = evidence.read(folder + "/assignment.txt", 128)
+        if issued not in (pt.encode("ascii"), ot.encode("ascii")):
+            continue
+        if (base / "check-status.txt").exists():
+            if evidence.read(folder + "/check-status.txt", 1024) != b"ADMITTED":
+                continue
+        locator = folder + "/before.xlsm"
+        raw = evidence.read(locator)
+        r1.validate_package(raw)
+        entries = schedule(root / locator)
+        rows = [e for e in entries if e.patient_id == pid]
+        # The initial PT creation also issued the PT key, with no PT yet.
+        if len(rows) != 1 or rows[0].base_entry_id != pt:
+            continue
+        phase = 1 if issued == pt.encode("ascii") else 3
+        if rows[0].start_time != target_schedule(phase)["ΦΘ"][0]:
+            continue
+        verify_entries(entries, original, pid, phase, pt)
+        matches[phase].append(dict(phase=phase, locator=locator, sha256=r1.digest(raw),
+                                   issued=issued.decode("ascii")))
+    print(f"R02_BEFORE_PT_MOVE={len(matches[1])} R02_BEFORE_OT={len(matches[3])}", flush=True)
+    if len(matches[1]) == len(matches[3]) == 1:
+        return [matches[1][0], matches[3][0]]
+    return []
 
 
 def verify_master(book, entries, pid):
@@ -244,7 +283,8 @@ def verify_master(book, entries, pid):
             require(not cell, "Unexpected treatment in MASTER")
 
 
-def run(root, filename, resume=None, *, recover_first=False):
+def run(root, filename, resume=None, *, recover_first=False, verify_final=False):
+    require(not verify_final or (resume and not recover_first), "Final readback requires only --resume")
     evidence, data = select_parent(root, filename)
     parent = root / filename
     people = r1.patients(parent)
@@ -286,35 +326,90 @@ def run(root, filename, resume=None, *, recover_first=False):
         else:
             require(json.loads(evidence.read(manifest.name, 65536)) == binding, "R02 binding changed")
 
-        def verify(phase, previous_id=None):
+        def verify(phase, previous_id=None, *, candidate=path):
             print("STAGE=READBACK_" + str(phase), flush=True)
             checkpoint = _Evidence(root)
-            raw = checkpoint.read(path.name)
+            raw = checkpoint.read(candidate.relative_to(root).as_posix())
             r1.validate_package(raw)
-            require(not _read_journal(path) and r1.patients(path) == people, "Patient or journal changed")
-            settings = read_settings(path)
+            require(not _read_journal(candidate) and r1.patients(candidate) == people, "Patient or journal changed")
+            settings = read_settings(candidate)
             require(settings.rooms == ROOMS and settings.day_patterns == DAYS,
                     "Unexpected room or day choices")
-            entries = schedule(path)
-            if phase == "PRE_EDIT":
+            entries = schedule(candidate)
+            if phase == "FINAL":
+                key = verify_saved_state(entries, original, pid, 2)
+                describe_entries(entries, pid, 2)
+            elif phase == "PRE_EDIT":
                 require(first_action(entries, original, pid, settings) == "EDIT_PT",
                         "Only one known PT selection can be adjusted")
                 key = next(e.base_entry_id for e in entries if e.patient_id == pid)
             else:
                 key = verify_entries(entries, original, pid, phase, previous_id)
-            if phase in (0, 1, "PRE_EDIT"):
-                inspect_initial_cells(path, pid, entries)
-            assert_application_contract(path)
+            if phase in (0, 1, "PRE_EDIT", "FINAL") or candidate != path:
+                inspect_initial_cells(candidate, pid, entries)
+            assert_application_contract(candidate)
             def inspect(book):
-                inspect_form(book, code, new_menu)
+                if candidate == path:
+                    inspect_form(book, code, new_menu)
+                else:
+                    # SaveCopyAs retains toolbar links to the original pilot filename.
+                    r1.assert_patient_code(book, pilot=True)
+                    for component, source in ((MENU, new_menu), (FORM, code)):
+                        require(r1.form_equivalent(source, r1.code_text(book.VBProject, component)),
+                                "Unexpected R02 snapshot code")
                 r1.native_mrn(book, pid, r1.TEST_MRN)
                 r1.native_projection(book, pid, r1.TEST_EDITED)
                 verify_master(book, entries, pid)
                 print("R02_MASTER_MATCHES_PLANNER=GREEN", flush=True)
-            r1.open_native(path, read_only=True, action=inspect)
+            r1.open_native(candidate, read_only=True, action=inspect)
             checkpoint.unchanged()
             evidence.unchanged()
             return key, raw
+
+        def final_readback():
+            print("INSTALLATION_REPEATED=NO", flush=True)
+            raw = evidence.read(path.name)
+            pt, verified = verify("FINAL")
+            require(raw == verified, "R02 changed during readback")
+            entries = schedule(path)
+            ot = next(e.base_entry_id for e in entries if e.patient_id == pid and e.treatment == "Εργο")
+            require(pt and ot and pt != ot, "Missing or duplicate treatment identity")
+            print("R02_FINAL_NATIVE_READBACK=GREEN", flush=True)
+            if first.exists():
+                saved = json.loads(evidence.read(first.name, 65536))
+                require(saved["assignment"] == pt and re.fullmatch(
+                    re.escape(path.stem) + r"-PT-[0-9a-f]{8}\.xlsm", saved["backup"]),
+                    "PT checkpoint binding differs")
+                history = [dict(phase=1, locator=saved["backup"], sha256=saved["sha256"])]
+            else:
+                history = move_witnesses(root, evidence, original, pid, pt, ot)
+            for item in history:
+                locator = item["locator"]
+                require(r1.digest(evidence.read(locator)) == item["sha256"], "PT checkpoint changed")
+                prior, snapshot = verify(item["phase"], pt, candidate=root / locator)
+                require(prior == pt and r1.digest(snapshot) == item["sha256"], "PT history mismatch")
+            require(evidence.read(path.name) == raw, "R02 changed during history check")
+            evidence.unchanged()
+            result = dict(**binding, sha256=r1.digest(raw), pt_id=pt, ot_id=ot,
+                          final_native_readback=True, history=history)
+            if history:
+                write_json(receipt, dict(**result, pt_create=True, pt_move=True, ot_create=True, stable_id=True))
+                print("PT_MOVE_AND_OT_NATIVE_READBACK=GREEN")
+                print("ORIGINAL_PROGRAMME_AND_STABLE_IDS=GREEN")
+                print("R02_EXERCISE_ACCEPTED=YES")
+            else:
+                report = root / (path.stem + "-final-state-" + result["sha256"][:12] + ".json")
+                if report.exists():
+                    require(json.loads(evidence.read(report.name, 65536)) == result, "Final report differs")
+                else:
+                    write_json(report, result)
+                print("PT_MOVE_HISTORY=NOT_PROVEN")
+                print("R02_EXERCISE_ACCEPTED=NO")
+            print("EXCEL_SAVE_PERFORMED=NO")
+            print("KEEP_R02_PILOT=" + str(path))
+
+        if verify_final:
+            return final_readback()
 
         if not first.exists():
             initial = _Evidence(root)
@@ -322,6 +417,9 @@ def run(root, filename, resume=None, *, recover_first=False):
             r1.validate_package(before)
             entries = schedule(path)
             prior_key = None
+            if resume and sum(e.patient_id == pid for e in entries) == 2:
+                initial.unchanged()
+                return final_readback()
             if resume:
                 print("INSTALLATION_REPEATED=NO", flush=True)
                 describe_entries(entries, pid, 1)
@@ -408,14 +506,18 @@ def main():
     parser.add_argument("--confirm-fictional-only", required=True, action="store_true")
     parser.add_argument("--from-r01", required=True)
     parser.add_argument("--resume", help="R02 workbook filename to recheck after an interrupted exercise")
-    parser.add_argument("--recover-first", action="store_true",
+    mode = parser.add_mutually_exclusive_group()
+    mode.add_argument("--recover-first", action="store_true",
                         help="Check stopped R02, preserve it and open the form only for a missing or shifted PT")
+    mode.add_argument("--verify-final", action="store_true",
+                      help="Read saved PT and OT and look for prior PT evidence without launching the editor")
     args = parser.parse_args()
-    if args.recover_first and not args.resume:
-        parser.error("--recover-first requires --resume")
+    if (args.recover_first or args.verify_final) and not args.resume:
+        parser.error("Recovery and final readback require --resume")
     try:
         require(sys.platform == "win32", "Native Windows Excel required")
-        run(ROOT / "Excel" / "previews", args.from_r01, args.resume, recover_first=args.recover_first)
+        run(ROOT / "Excel" / "previews", args.from_r01, args.resume,
+            recover_first=args.recover_first, verify_final=args.verify_final)
         return 0
     except Exception:
         traceback.print_exc()

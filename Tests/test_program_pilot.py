@@ -205,3 +205,181 @@ class ProgrammeTest(unittest.TestCase):
                 self.assertNotIn("private", status)
                 self.assertEqual((folder / "assignment.txt").exists(), i == 2)
                 self.assertEqual(snap.read_bytes(), b"fixture")
+
+
+class FinalReadbackTest(unittest.TestCase):
+    """Simulate COM only. Keep real evidence tracking, binding and receipt decisions."""
+
+    def setUp(self):
+        from pathlib import Path
+        from tempfile import TemporaryDirectory
+        from rehab_core.models import Patient
+        stack = ExitStack()
+        self.addCleanup(stack.close)
+        self.root = Path(stack.enter_context(TemporaryDirectory()))
+        self.parent = release.PREFIX + "a"*12 + ".xlsm"
+        self.path = self.root / (release.PREFIX + "b"*12 + ".xlsm")
+        (self.root / self.parent).write_bytes(b"parent")
+        self.path.write_bytes(b"final")
+        release.write_json(self.path.with_suffix(".json"), dict(
+            workbook=self.path.name, parent=self.parent, parent_sha256=release.r1.digest(b"parent"),
+            release=2, fictional_only=True, production_acceptance=False))
+        self.receipt = self.root / (self.path.stem + "-exercise-accepted.json")
+        self.pt = "assignment:" + "1"*32
+        self.ot = "assignment:" + "2"*32
+        self.people = [Patient("DEMO-P1","Alice"), Patient("1",release.r1.TEST_EDITED,room="A01",
+                       status="παρών",hospital_mrn=release.r1.TEST_MRN,responsible_doctor=release.r1.TEST_DOCTOR)]
+        fixture = ProgrammeTest()
+        fixture.setUp()
+        stack.callback(fixture.doCleanups)
+        old = release.schedule("fixture")
+        first = replace(old[0], patient_id="1", start_time=time(10), base_entry_id=self.pt)
+        moved = replace(first, start_time=time(10,45))
+        ot = replace(old[1], patient_id="1", start_time=time(10), base_entry_id=self.ot)
+        self.states = {b"parent":old, b"initial":old, b"first":old+(first,),
+                       b"moved":old+(moved,), b"final":old+(moved,ot)}
+        self.opened = []
+
+        def native(path, *, read_only, action):
+            self.assertTrue(read_only)
+            self.opened.append(path.read_bytes())
+            if path.name == self.parent:
+                return "parent_menu"
+            action(SimpleNamespace(VBProject=None))
+
+        for name, value in {
+            "select_parent":lambda *_: (release._Evidence(self.root), b"parent"),
+            "menu_source":str, "schedule":lambda p:self.states[p.read_bytes()],
+            "read_settings":lambda _:SimpleNamespace(rooms=release.ROOMS, day_patterns=release.DAYS),
+            "_read_journal":lambda _:(),
+        }.items():
+            stack.enter_context(patch.object(release, name, value))
+        for name in ("assert_application_contract","inspect_form","inspect_initial_cells","install"):
+            stack.enter_context(patch.object(release, name))
+        self.master = stack.enter_context(patch.object(release, "verify_master"))
+        for name in ("native_mrn","native_projection","assert_patient_code","code_text","validate_package"):
+            stack.enter_context(patch.object(release.r1, name))
+        stack.enter_context(patch.object(release.r1, "form_equivalent", return_value=True))
+        stack.enter_context(patch.object(release.r1, "open_native", native))
+        stack.enter_context(patch.object(release.r1, "patients", return_value=self.people))
+        stack.enter_context(patch.object(release.r1, "launch_and_wait", side_effect=AssertionError("Editor opened")))
+
+    def witness(self, name, data, key, status=None):
+        folder = self.root / ("R02_" + name)
+        folder.mkdir()
+        (folder / "assignment.txt").write_bytes(key.encode("ascii"))
+        (folder / "before.xlsm").write_bytes(data)
+        if status:
+            (folder / "check-status.txt").write_bytes(status)
+
+    def check(self, **options):
+        before = {p:p.read_bytes() for p in self.root.rglob("*") if p.is_file()}
+        try:
+            release.run(self.root, self.parent, self.path.name, **(options or {"verify_final": True}))
+        finally:
+            self.assertEqual(before, {p:p.read_bytes() for p in before})
+            release.install.assert_not_called()
+            release.r1.launch_and_wait.assert_not_called()
+
+    def test_exact_history_in_any_folder_order(self):
+        import json
+        self.witness("z", b"first", self.pt)
+        self.witness("a", b"moved", self.ot, b"ADMITTED")
+        self.witness("b", b"initial", self.pt)
+        self.witness("c", b"irrelevant", "assignment:other123")
+        self.check()
+        receipt = json.loads(self.receipt.read_text())
+        self.assertTrue(receipt["stable_id"] and receipt["pt_move"])
+        self.assertEqual([x["phase"] for x in receipt["history"]], [1,3])
+        self.assertEqual(self.opened,[b"parent",b"final",b"first",b"moved"])
+        self.assertEqual(self.master.call_count, 3)
+        self.assertFalse(list(self.root.glob("*-PT-accepted.json")))
+
+    def test_auto_resume_two_rows_without_history_and_repeat(self):
+        import json
+        self.check(recover_first=True)
+        self.check()
+        reports = list(self.root.glob("*-final-state-*.json"))
+        self.assertEqual(len(reports), 1)
+        result = json.loads(reports[0].read_text())
+        self.assertTrue(result["final_native_readback"])
+        self.assertNotIn("pt_move", result)
+        self.assertFalse(self.receipt.exists())
+        self.assertEqual(self.opened,[b"parent",b"final"]*2)
+
+    def test_ambiguous_or_rejected_snapshots_never_prove_move(self):
+        self.witness("b", b"moved", self.ot)
+        self.witness("a", b"first", self.pt, b"CONFLICT")
+        self.check()
+        self.assertFalse(self.receipt.exists())
+        self.witness("d", b"first", self.pt)
+        self.witness("e", b"first", self.pt)
+        self.check()
+        self.assertFalse(self.receipt.exists())
+
+    def test_wrong_pt_id_is_not_history(self):
+        old = self.states[b"first"]
+        self.states[b"first"] = old[:-1] + (replace(old[-1], base_entry_id=self.ot),)
+        self.witness("a", b"first", self.pt)
+        self.witness("b", b"moved", self.ot)
+        self.check()
+        self.assertFalse(self.receipt.exists())
+
+    def test_an_existing_pt_checkpoint_must_match(self):
+        backup = self.path.stem + "-PT-01234567.xlsm"
+        (self.root / backup).write_bytes(b"first")
+        release.write_json(self.root / (self.path.stem + "-PT-accepted.json"),
+                           dict(backup=backup, sha256=release.r1.digest(b"first"), assignment=self.ot))
+        with self.assertRaisesRegex(RuntimeError, "binding"):
+            self.check()
+        self.assertFalse(self.receipt.exists())
+
+    def test_incomplete_or_unexpected_programme_does_not_open_editor(self):
+        for state in (b"initial", b"first", b"moved"):
+            self.path.write_bytes(state)
+            with self.assertRaisesRegex(RuntimeError,"Unexpected saved"):
+                self.check()
+        self.assertFalse(self.receipt.exists())
+
+    def test_master_mismatch_refuses_final(self):
+        self.master.side_effect = RuntimeError("MASTER mismatch")
+        with self.assertRaisesRegex(RuntimeError,"MASTER mismatch"):
+            self.check()
+        self.assertFalse(self.receipt.exists())
+        self.assertFalse(list(self.root.glob("*-final-state-*.json")))
+
+    def test_no_install_without_a_resume_file(self):
+        with self.assertRaisesRegex(RuntimeError,"requires"):
+            release.run(self.root, self.parent, verify_final=True)
+        self.assertEqual(self.opened, [])
+
+    def test_existing_checkpoint_is_reopened_independently(self):
+        backup = self.path.stem + "-PT-01234567.xlsm"
+        (self.root / backup).write_bytes(b"first")
+        release.write_json(self.root / (self.path.stem + "-PT-accepted.json"),
+                           dict(backup=backup, sha256=release.r1.digest(b"first"), assignment=self.pt))
+        self.check()
+        self.assertEqual(self.opened,[b"parent",b"final",b"first"])
+        self.assertTrue(self.receipt.exists())
+
+    def test_wrong_days_in_final_even_with_two_entries(self):
+        entries = self.states[b"final"]
+        self.states[b"final"] = entries[:-1] + (replace(entries[-1], day_pattern=release.DAYS[1]),)
+        with self.assertRaisesRegex(RuntimeError, "Unexpected saved"):
+            self.check(recover_first=True)
+        self.assertFalse(self.receipt.exists())
+
+
+class MasterReadbackTest(unittest.TestCase):
+    def test_both_specialties_and_provider_in_native_cells(self):
+        row = {3: release.r1.TEST_EDITED, 4:"10:45\nΔε-Τρ\nFICTIONAL PT", 8:"10:00\nΔε-Τρ\nFICTIONAL OT"}
+        sheet = SimpleNamespace(Rows=SimpleNamespace(Count=100))
+        sheet.Cells = lambda r, c: SimpleNamespace(Value2=row.get(c), End=lambda _:SimpleNamespace(Row=1))
+        book = SimpleNamespace(Worksheets=lambda _:sheet)
+        entries = [SimpleNamespace(patient_id="1", treatment=k, start_time=t, day_pattern=release.DAYS[0],
+                                   therapist_id=p) for k,(t,p) in release.target_schedule(2).items()]
+        release.verify_master(book, entries, "1")
+        for value in ("", "10:00\nΔε-Τρ\nFICTIONAL PT", "10:45\nΔε-Τρ\nFICTIONAL OT"):
+            row[8] = value
+            with self.assertRaisesRegex(RuntimeError, "MASTER time"):
+                release.verify_master(book, entries, "1")
