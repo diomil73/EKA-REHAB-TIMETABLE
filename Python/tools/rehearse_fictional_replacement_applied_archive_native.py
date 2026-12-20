@@ -3,6 +3,8 @@
 No solver, replacement stage, production Apply, journal authorization/append,
 or finalization. One parent native Save on an isolated archive witness, then
 reconstruct only the witnessed archive literals on exact original resources.
+An already-current archive uses an exact copy and native no-op readback,
+without any Excel Save or journal phase.
 """
 from __future__ import annotations
 import argparse
@@ -174,7 +176,64 @@ def continue_archive(source,replan,payload,response_path,snapshot,output,hashes,
     update,candidate,drafts,finalized,areas=plan_archive(source,replan,expected)
     changes=exact_archive_changes(update,TODAY)
     print("ACCEPTED_REPLACEMENT_AND_RAW_FORM=GREEN")
+    require(bool(changes) or preserved is None,"unexpected_saved_witness_for_archive_noop")
     output.mkdir(exist_ok=False)
+    corrected=output/"fictional-applied-archive-reconstructed.xlsm"
+
+    def verify_live_input(book):
+        _require_live_raw_form(book,SimpleNamespace(candidate=candidate,therapist_area=areas[0],patient_area=areas[1]))
+        ledger=_snapshot_native_ledger(book.Worksheets("DAILY_CHANGE_LEDGER"),limit=10000)
+        try:
+            verify_day_input(draft=candidate,applied_grid=candidate,ledger_sheet=ledger.active,
+                patients=expected.patients,sessions=expected.sessions,therapist_names=expected.settings.therapist_names)
+        finally:
+            ledger.close()
+
+    if not changes:
+        print("STAGE=NATIVE_APPLIED_ARCHIVE_NOOP",flush=True)
+        copyfile(source,corrected)
+        def noop(book):
+            require(file_sha256(corrected)==hashes[source],"archive_noop_baseline")
+            verify_live_input(book)
+            saved=bool(book.Saved)
+            before=_rows_from_native(book.Worksheets(APPLIED_SHEET),max_rows=10000,sheet_name=APPLIED_SHEET)
+            require(before==update.expected_rows,"archive_noop_prior_rows")
+            changed=stage_applied_archive_rows(book,update=update)
+            require(changed==() and bool(book.Saved)==saved
+                and _rows_from_native(book.Worksheets(APPLIED_SHEET),max_rows=10000,sheet_name=APPLIED_SHEET)==before
+                and read_native_journal_rows(book.Worksheets(JOURNAL_SHEET))==journal
+                and file_sha256(corrected)==hashes[source],"archive_noop_mutation_or_nested_save")
+            verify_live_input(book)
+        _open_native(corrected,read_only=False,action=noop)
+        require(file_sha256(corrected)==hashes[source],"archive_noop_disk_mutation")
+        print("APPLIED_ARCHIVE_ALREADY_MATCHED=YES")
+        print("NATIVE_APPLIED_ARCHIVE_NOOP=GREEN")
+        print("EXCEL_SAVE_PERFORMED=NO")
+        print("ALL_PACKAGE_MEMBERS_BYTE_EXACT=GREEN")
+    else:
+        write_archive_witness(source,output,hashes,preserved=preserved,update=update,changes=changes,
+            expected=expected,master=master,journal=journal,history=history,drafts=drafts,
+            finalized=finalized,verify_live_input=verify_live_input)
+
+    _require_fictional_marker(corrected)
+    assert_application_contract(corrected)
+    _require_same_nonarchive_facts(source,corrected)
+    print("STAGE=INDEPENDENT_APPLIED_ARCHIVE_READBACK",flush=True)
+    verify_archive(corrected,update=update,expected=expected,master=master,journal=journal,
+        history=history,drafts=drafts,finalized=finalized)
+    if not changes:
+        require(file_sha256(corrected)==hashes[source],"archive_noop_final_disk_mutation")
+    print("APPLIED_ARCHIVE_NATIVE_READBACK=GREEN")
+    print("TODAY_APPLIED_INPUT_UPDATED=GREEN" if changes else "TODAY_APPLIED_INPUT_ALREADY_CURRENT=GREEN")
+    print("TOMORROW_APPLIED_AND_DRAFTS_PRESERVED=GREEN")
+    print("REPLACEMENT_AND_MASTER_THERAPIST_PRESERVED=GREEN")
+    print("FINALIZED_HISTORY_AND_PREPARED_JOURNAL_PRESERVED=GREEN")
+    print("NO_NESTED_SAVE=YES")
+
+
+def write_archive_witness(source,output,hashes,*,preserved,update,changes,expected,master,journal,
+                          history,drafts,finalized,verify_live_input):
+    require(bool(changes),"changed_archive_witness_requires_delta")
     witness=output/"fictional-applied-archive-native-witness.xlsm"
     if preserved is not None:
         print("STAGE=REUSE_SAVED_NATIVE_ARCHIVE_WITNESS",flush=True)
@@ -189,13 +248,7 @@ def continue_archive(source,replan,payload,response_path,snapshot,output,hashes,
         copyfile(source,witness)
         def stage(book):
             require(file_sha256(witness)==hashes[source],"archive_witness_baseline")
-            _require_live_raw_form(book,SimpleNamespace(candidate=candidate,therapist_area=areas[0],patient_area=areas[1]))
-            ledger=_snapshot_native_ledger(book.Worksheets("DAILY_CHANGE_LEDGER"),limit=10000)
-            try:
-                verify_day_input(draft=candidate,applied_grid=candidate,ledger_sheet=ledger.active,
-                    patients=expected.patients,sessions=expected.sessions,therapist_names=expected.settings.therapist_names)
-            finally:
-                ledger.close()
+            verify_live_input(book)
             changed=stage_applied_archive_rows(book,update=update)
             expected_addresses={chr(64+col)+str(row) for row,col in changed}
             require(expected_addresses==set(changes) and file_sha256(witness)==hashes[source]
@@ -210,18 +263,6 @@ def continue_archive(source,replan,payload,response_path,snapshot,output,hashes,
     print("NATIVE_ARCHIVE_WITNESS_READBACK=GREEN")
     corrected=output/"fictional-applied-archive-reconstructed.xlsm"
     reconstruct_archive(source,witness,corrected,changes=changes)
-    _require_fictional_marker(corrected)
-    assert_application_contract(corrected)
-    _require_same_nonarchive_facts(source,corrected)
-    print("STAGE=INDEPENDENT_APPLIED_ARCHIVE_READBACK",flush=True)
-    verify_archive(corrected,update=update,expected=expected,master=master,journal=journal,
-        history=history,drafts=drafts,finalized=finalized)
-    print("APPLIED_ARCHIVE_NATIVE_READBACK=GREEN")
-    print("TODAY_APPLIED_INPUT_UPDATED=GREEN")
-    print("TOMORROW_APPLIED_AND_DRAFTS_PRESERVED=GREEN")
-    print("REPLACEMENT_AND_MASTER_THERAPIST_PRESERVED=GREEN")
-    print("FINALIZED_HISTORY_AND_PREPARED_JOURNAL_PRESERVED=GREEN")
-    print("NO_NESTED_SAVE=YES")
 
 
 def main():

@@ -86,3 +86,34 @@ def test_real_inline_archive_workbook_reopens_exact(tmp_path):
         assert reopened["OTHER"]["A2"].value=="=1+2"
     finally:
         reopened.close()
+
+
+def test_exact_archive_noop_and_changed_date_scope():
+    from dataclasses import replace
+    from datetime import date
+    from tools.fictional_applied_archive_package import exact_archive_changes
+    from rehab_excel.daily_input_applied_archive import AppliedArchiveUpdate
+    from rehab_excel.daily_input_day_switch import DailyInputDayDraft
+
+    today, tomorrow = date(2026, 11, 23), date(2026, 11, 24)
+    day = DailyInputDayDraft(today, ((None,) * 6,), ((None,) * 5,))
+    other = day.empty_for(tomorrow)
+    updated = replace(day, therapist_rows=(("DEMO", None, None, None, None, None),))
+    updated_other = replace(updated, service_date=tomorrow)
+    assert exact_archive_changes(AppliedArchiveUpdate((day, other), (day, other)), today) == {}
+    changes = exact_archive_changes(AppliedArchiveUpdate((day, other), (updated, other)), today)
+    assert set(changes) == {"D2", "E2"}
+    for update in (
+        AppliedArchiveUpdate((other,), (other,)),
+        AppliedArchiveUpdate((), ()),
+        AppliedArchiveUpdate((day, other), (day, updated_other)),
+        AppliedArchiveUpdate((day, other), (day,)),
+    ):
+        with pytest.raises(DailyInputDaySwitchError):
+            exact_archive_changes(update, today)
+
+
+def test_empty_literal_delta_preserves_entire_package():
+    old = package()
+    assert exact_literal_package(old, sheet_parts={ARCHIVE, OTHER},
+        archive_part=ARCHIVE, changes={}) == old

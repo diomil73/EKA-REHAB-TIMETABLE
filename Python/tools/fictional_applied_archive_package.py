@@ -26,6 +26,8 @@ SHARED = "xl/sharedStrings.xml"
 def exact_archive_changes(update, today):
     before, after = applied_archive_rows(update.before), update.expected_rows
     _require(len(before) == len(after), "Fictional archive requires unchanged existing chunk layout")
+    _require(any(row[0] == today.isoformat() for row in before),
+             "Fictional archive target date missing")
     result = {}
     for row, (a, b) in enumerate(zip(before, after, strict=True), 2):
         _require(a[:3] == b[:3], "Fictional archive date/chunk identity changed")
@@ -34,7 +36,9 @@ def exact_archive_changes(update, today):
         for col, old, new in zip("DE", a[3:], b[3:], strict=True):
             if old != new:
                 result[col + str(row)] = (old, new)
-    _require(bool(result), "Expected actual fictional applied archive update")
+    # An already-current applied grid is an exact idempotent no-op, not a
+    # reason to manufacture a write. All row identities and dates were checked.
+    _require(bool(result) or before == after, "Invalid archive no-op")
     return result
 
 
