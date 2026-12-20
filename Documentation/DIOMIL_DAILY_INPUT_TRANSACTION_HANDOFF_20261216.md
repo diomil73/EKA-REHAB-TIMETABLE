@@ -178,3 +178,26 @@
 - Το test χρησιμοποιεί canonical fact validator, formula-aware ημερήσιο MASTER writer, therapist renderer και native patch worker σε νέο συνθετικό αντίγραφο, με μία parent Save. Δεν εκτελεί macros ή παραγωγικό Apply. Το υπάρχον PREPARED journal διατηρείται. Δεν συνιστά installed VBA routing, θετική authenticated journal μετάβαση, τελική επιχειρησιακή αποδοχή ή έγκριση πραγματικών δεδομένων.
 - Επιχειρησιακός κανόνας: προετοιμασία αυριανού προγράμματος από σήμερα πριν ολοκληρωθεί η σημερινή ημέρα, αναθεώρηση αύριο το πρωί και μέσα στην ημέρα από κάθε νέο επαληθευμένο MASTER, με ωράρια όλων των ειδικοτήτων, λοιπές υπάρχουσες δεσμεύσεις και κανόνες αναπληρώσεων. Draft, applied και ιστορικό διαφορετικών ημερομηνιών παραμένουν διακριτά. Μη δημιουργηθεί νέος αλγόριθμος ή αλλαγή πολιτικής χωρίς οδηγία.
 - Αμέσως μετά το native αποτέλεσμα συνέχισε στο επόμενο εφικτό βήμα (Applied Archive + τελική επαλήθευση και πιστοποιημένη lifecycle/rollback ενσωμάτωση), όχι σε επανάληψη προηγούμενων GREEN. Η αρίθμηση 8/72 είναι επίσημα κριτήρια αποδοχής, όχι αριθμός εκτελεσμένων tests. Παραμένει 8/72. Ενημέρωση των οδηγών σε κάθε ουσιαστικό checkpoint, με διάκριση source/CI/native/operational. Μην διακόπτεις την εργασία εκτός αν απαιτηθεί native PC test ή πραγματική απόφαση του χρήστη.
+
+
+## 20/12/2026 — Νεότερο αποτέλεσμα: native replacement Save GREEN, resource gate STOP
+
+- Ο χρήστης έλαβε `PRESERVED_PROPOSAL_AND_PATCH_PAYLOAD=GREEN`, `NATIVE_REPLACEMENT_SINGLE_SAVE=GREEN`, `ALL_ORIGINAL_EVIDENCE_UNCHANGED=YES`, exit 2 λόγω `Unexpected drawing/control delta`. Φάκελος `Excel/previews/DIOMIL_SYNTHETIC_REPLACEMENT_344edb161a0e` περιέχει το αποθηκευμένο `fictional-applied-native-witness.xlsm`. Η πραγματική συνθετική εγγραφή και μία αποθήκευση ολοκληρώθηκαν· ανεξάρτητη τελική αποδοχή ΟΧΙ.
+- **Μην επαναλάβεις την εγγραφή ή το Excel Save.** Το νέο mode `--resume-output` χρησιμοποιεί μόνο το αποθηκευμένο witness, δημιουργεί byte-exact αντίγραφο, επαληθεύει independently το νέο fact/άλλη ημέρα/MASTER/THERAPIST_DAILY/journal και ανασυνθέτει μόνο τους αρχικούς ακριβείς πόρους. Περιορισμένη γεωμετρική σύγκριση anchors και shape translation/extent, εκτύπωση μόνο paths/counts. Οποιαδήποτε άλλη αλλαγή σχήματος, macro binding, κειμένου, style ή controls σταματά. Οι προηγούμενοι αυστηροί και παραγωγικοί μηχανισμοί δεν αλλάζουν. Κώδικας `e2d7dd598c0167feba93070115628c33f5d272ec`, τέσσερις focused local ομάδες και compile GREEN, CI υπό επαλήθευση.
+- Ακριβές επόμενο PC βήμα μετά τον έλεγχο CI, **μία** εντολή scriptblock σύμφωνα με τον PowerShell οδηγό:
+
+```powershell
+& {
+    $branch = "work/afternoon-medical-scope-20261115"
+    if ((git branch --show-current) -ne $branch) { throw "SAFETY STOP: wrong branch" }
+    if ((git diff --name-only) -or (git diff --cached --name-only)) { throw "SAFETY STOP: tracked changes" }
+    git pull --ff-only origin $branch
+    if ($LASTEXITCODE -ne 0) { throw "SAFETY STOP: git update failed" }
+    python Python/tools/rehearse_fictional_replanned_replacement_native.py --replan-output "Excel/previews/DIOMIL_SYNTHETIC_REPLAN_d3659cec0c66" --prior-output "Excel/previews/DIOMIL_SYNTHETIC_REPLAN_8b39857e5bd6" --resume-output "Excel/previews/DIOMIL_SYNTHETIC_REPLACEMENT_344edb161a0e" --confirm-fictional-only
+    $code = $LASTEXITCODE
+    "REPLACEMENT_EXIT_CODE=$code"
+    if ($code -ne 0) { throw "SAFETY STOP: preserve all evidence" }
+}
+```
+
+- Μετά GREEN: συνέχισε Applied Archive, journal lifecycle και authenticated owner/rollback, όχι επανάληψη προηγούμενων GREEN. Η ημερομηνιακή και ενδοημερήσια ανανέωση παραμένει υποχρεωτική. Το 8/72 παραμένει, production Apply/Grouped Save locked, operational acceptance NO. Διατήρησε όλες τις αποδείξεις.
