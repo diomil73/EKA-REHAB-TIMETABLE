@@ -281,3 +281,26 @@
 
 
 **CI verification:** detached signature audit `372dfa709634a3f165aa53033f37a628a1243829` run 50605836190 SUCCESS; file transport `981a728a5fe9c257fa6a74083a963443301e8a95` run 50605956212 SUCCESS; exact native diagnostic code `ed3d7feccdf07e35dcc629e85996a0a3077c3425` run 50606143170 SUCCESS (Windows/Linux full regression and synthetic safety). PC-only native transport command now ready. No operational authority or count uplift.
+
+
+## 20/12/2026 — Windows transport identity correction; preserve native report
+
+> **20/12/2026 — Νεότερο checkpoint: native archive report GREEN, Windows file identity safety stop.** `DIOMIL_SYNTHETIC_ATTESTATION_8b0b167bf5ac` exit 2: cryptography 50.0.2 installed, native source/report GREEN, all evidence unchanged. Stop at incompatible lstat/fstat identity comparison, no Excel Save/phase append/Apply. New native Windows path/descriptor FileIdInfo + stable metadata snapshots, no fallback, 8 local groups pass; focused Windows Python 3.14 CI added. Source `97b531de50d6a6ee412cdea7a5d1b7e6f62ed5c2`. Next PC test only preserved fictional signature transport via --preserved-test-output; do NOT regenerate report/key or repeat native Excel. Historical issuance clock strictly test-only, expiry still denied, actual PREPARED and production gates remain closed. Full command in `DIOMIL_DAILY_INPUT_TRANSACTION_HANDOFF_20261216.md`. Count 8/72 unchanged.
+
+**Επόμενο PC τεστ (μόνο μετά CI GREEN):**
+
+```powershell
+& {
+    $branch = "work/afternoon-medical-scope-20261115"
+    if ((git branch --show-current) -ne $branch) { throw "SAFETY STOP: wrong branch" }
+    if ((git diff --name-only) -or (git diff --cached --name-only)) { throw "SAFETY STOP: tracked changes" }
+    git pull --ff-only origin $branch
+    if ($LASTEXITCODE -ne 0) { throw "SAFETY STOP: git update failed" }
+    python Python/tools/rehearse_fictional_archive_detached_audit_native.py --archive-output "Excel/previews/DIOMIL_SYNTHETIC_ARCHIVE_8a46227f65f6" --applied-output "Excel/previews/DIOMIL_SYNTHETIC_REPLACEMENT_010b7d6439e2" --replan-output "Excel/previews/DIOMIL_SYNTHETIC_REPLAN_d3659cec0c66" --preserved-test-output "Excel/previews/DIOMIL_SYNTHETIC_ATTESTATION_8b0b167bf5ac" --confirm-fictional-only
+    $code = $LASTEXITCODE
+    "DETACHED_AUDIT_EXIT_CODE=$code"
+    if ($code -ne 0) { throw "SAFETY STOP: preserve all evidence" }
+}
+```
+
+Expected: `PRESERVED_NATIVE_REPORT_REBOUND=GREEN`, `HISTORICAL_TEST_CLOCK_ONLY=YES`, `NATIVE_REPORT_REPEATED=NO`, `NEW_TEST_KEY_GENERATED=NO`, `NATIVE_REPORT_FILE_SIGNATURE_AUDIT=GREEN`, `EXPIRED_TEST_PROOF_DENIED=GREEN`, `ACTUAL_PREPARED_PREFIX_CANNOT_SKIP_PHASES=GREEN`, `UNENROLLED_TEST_KEY_DENIED=GREEN`, `PRODUCTION_PHASE_AUTHORIZATION_DENIED=GREEN`, `FICTIONAL_NATIVE_DETACHED_ARCHIVE_AUDIT=GREEN`, exit 0. No user dependency reinstall necessary. Historical proof test, not fresh or operational authorization.
