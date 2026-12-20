@@ -278,3 +278,6 @@
 ```
 
 Αναμενόμενα: `NATIVE_PROPOSED_ARCHIVE_REPORT=GREEN`, `NATIVE_REPORT_FILE_SIGNATURE_AUDIT=GREEN`, `ACTUAL_PREPARED_PREFIX_CANNOT_SKIP_PHASES=GREEN`, `UNENROLLED_TEST_KEY_DENIED=GREEN`, `PRODUCTION_PHASE_AUTHORIZATION_DENIED=GREEN`, `PREPARED_JOURNAL_UNCHANGED=GREEN`, `FICTIONAL_NATIVE_DETACHED_ARCHIVE_AUDIT=GREEN`, exit 0. No Excel Save, real attestation or persisted positive journal phases.
+
+
+**CI verification:** detached signature audit `372dfa709634a3f165aa53033f37a628a1243829` run 50605836190 SUCCESS; file transport `981a728a5fe9c257fa6a74083a963443301e8a95` run 50605956212 SUCCESS; exact native diagnostic code `ed3d7feccdf07e35dcc629e85996a0a3077c3425` run 50606143170 SUCCESS (Windows/Linux full regression and synthetic safety). PC-only native transport command now ready. No operational authority or count uplift.
