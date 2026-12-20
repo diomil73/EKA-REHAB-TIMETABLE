@@ -27,3 +27,6 @@ Run from the repo root: `python Python/tools/start_fictional_functional_pilot.py
 
 
 **R01 toolbar safety follow-up:** executable `ffe190d3d06960a21a7a08715e056fa6927f3646` explicitly qualifies every released MASTER/therapist button with the exact current fictional pilot workbook name and verifies the visible action inventory before and after the Save. Unreleased actions remain hidden. Prevents copied button bindings from targeting the immutable original or another open workbook. Seven local tests GREEN. No functional UI acceptance until PC exercise; same resumed file, no new seed.
+
+
+**CI verification:** exact R01 repair executable `ffe190d3d06960a21a7a08715e056fa6927f3646` run 50679516821 SUCCESS, 5/5 jobs including full Windows/Linux regression. PC resume of untouched previous copy ready. No UI write acceptance or production Apply.
