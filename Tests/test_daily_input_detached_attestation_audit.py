@@ -206,3 +206,40 @@ class DetachedAuditTests(unittest.TestCase):
         self.assertEqual(self.audit(tomorrow,rows,(proof,)).operation_id,"tomorrow-op")
         reuse=DailyInputOperation(day.operation_id,"c"*64,"2026-11-26")
         with self.assertRaises(ValueError): self.proof(reuse,rows,k)
+
+    def test_file_transport_exact_report_artifact_and_no_write(self):
+        from pathlib import Path
+        from tempfile import TemporaryDirectory
+        from rehab_excel.daily_input_detached_evidence_files import audit_detached_phase_evidence_files
+        with TemporaryDirectory() as d:
+            root=Path(d).resolve()
+            (root/"synthetic").mkdir()
+            report,claim,artifact=self.proof(self.prepared,(),EvidenceKind.PREPARED_SNAPSHOT)
+            files={"report.json":report+b"\n","claim.json":claim,"synthetic/test.bin":artifact}
+            for p,raw in files.items(): (root/p).write_bytes(raw)
+            policy=canonical(self.policy)
+            args=dict(evidence_root=root,proof_locators=(("report.json","claim.json"),),
+                operation=self.prepared,prior_rows=(),policy_bytes=policy,
+                independently_pinned_policy_sha256=digest(policy),trusted_now_utc=NOW)
+            result=audit_detached_phase_evidence_files(**args)
+            self.assertEqual(result.phase,"PREPARED")
+            self.assertEqual({p:(root/p).read_bytes() for p in files},files)
+            for pair in (("../report.json","claim.json"),("report.json","report.json"),
+                         ("./report.json","claim.json"),("synthetic//test.bin","claim.json")):
+                with self.assertRaises(VerifierAttestationError):
+                    audit_detached_phase_evidence_files(**{**args,"proof_locators":(pair,)})
+            with self.assertRaises(VerifierAttestationError):
+                audit_detached_phase_evidence_files(**{**args,"max_artifact_bytes":1})
+            (root/"synthetic/test.bin").write_bytes(b"tampered")
+            with self.assertRaises(VerifierAttestationError): audit_detached_phase_evidence_files(**args)
+            (root/"synthetic/test.bin").write_bytes(artifact)
+            (root/"report.json").write_bytes(report+b"\n\n")
+            with self.assertRaises(VerifierAttestationError): audit_detached_phase_evidence_files(**args)
+            (root/"report.json").write_bytes(report)
+            try:
+                (root/"alias.json").symlink_to(root/"report.json")
+            except (OSError,NotImplementedError):
+                pass
+            else:
+                with self.assertRaises(VerifierAttestationError):
+                    audit_detached_phase_evidence_files(**{**args,"proof_locators":(("alias.json","claim.json"),)})
