@@ -106,6 +106,32 @@ def allowed_action(action, allowed):
     return not name or name.casefold() in {v.casefold() for v in allowed}
 
 
+def bind_pilot_action(action, allowed, workbook_name):
+    """Return exact current-pilot macro binding or None for an unreleased action."""
+    name = str(action or "").rsplit("!", 1)[-1].strip("' ")
+    if not name:
+        return ""
+    matches = [macro for macro in allowed if name.casefold() == macro.casefold()]
+    if not matches:
+        return None
+    require(re.fullmatch(PREFIX + r"[0-9a-f]{12}\.xlsm", workbook_name) is not None,
+            "Unexpected active pilot workbook name")
+    return "'" + workbook_name + "'!" + matches[0]
+
+
+def verify_pilot_action(action, allowed, workbook_name):
+    raw = str(action or "")
+    if not raw:
+        return True
+    if raw.count("!") != 1:
+        return False
+    scope, macro = raw.split("!")
+    if scope.startswith("'") and scope.endswith("'"):
+        scope = scope[1:-1]
+    return (scope.casefold() == workbook_name.casefold()
+            and macro.casefold() in {item.casefold() for item in allowed})
+
+
 def code_text(project, name):
     module = project.VBComponents(name).CodeModule
     return str(module.Lines(1, module.CountOfLines))
@@ -285,8 +311,12 @@ def install_pilot_surface(book, evidence_path):
         sheet = book.Worksheets(name)
         for i in range(1, int(sheet.Shapes.Count) + 1):
             shape = sheet.Shapes(i)
-            if not allowed_action(shape.OnAction, allowed):
+            binding = bind_pilot_action(shape.OnAction, allowed, str(book.Name))
+            if binding is None:
                 shape.Visible = 0
+            elif binding:
+                shape.OnAction = binding
+                shape.Visible = -1
     inspect_pilot_surface(book, patched)
     book.Worksheets("MASTER_SCHEDULE").Activate()
     book.Save()
@@ -300,10 +330,16 @@ def inspect_pilot_surface(book, menu):
             "Pilot menu changed after Save")
     for name, allowed in (("MASTER_SCHEDULE", MASTER_ALLOWED), ("THERAPIST_DAILY", THERAPIST_ALLOWED)):
         sheet = book.Worksheets(name)
+        visible_actions = set()
         for i in range(1, int(sheet.Shapes.Count) + 1):
             shape = sheet.Shapes(i)
-            require(allowed_action(shape.OnAction, allowed) or int(shape.Visible) == 0,
-                    "Unreleased toolbar action visible")
+            if int(shape.Visible) != 0:
+                require(verify_pilot_action(shape.OnAction, allowed, str(book.Name)),
+                        "Unreleased or incorrectly bound toolbar action visible")
+                if shape.OnAction:
+                    visible_actions.add(str(shape.OnAction).rsplit("!", 1)[-1].casefold())
+        require(visible_actions == {macro.casefold() for macro in allowed},
+                "A released toolbar action is missing or hidden: " + name)
 
 
 def patients(path):

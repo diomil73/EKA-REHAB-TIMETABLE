@@ -20,6 +20,15 @@ class FunctionalPilotReleaseTest(unittest.TestCase):
         self.assertTrue(pilot.allowed_action("'pilot.xlsm'!GoToMaster", pilot.THERAPIST_ALLOWED))
         self.assertFalse(pilot.allowed_action("ApplyDailyInputPreview", pilot.MASTER_ALLOWED))
 
+    def test_visible_action_cannot_target_original_workbook(self):
+        name = pilot.PREFIX + "000000000001.xlsm"
+        allowed = pilot.MASTER_ALLOWED
+        bound = pilot.bind_pilot_action("'old.xlsm'!ToolbarRegistryManagement", allowed, name)
+        self.assertEqual(bound, "'" + name + "'!ToolbarRegistryManagement")
+        self.assertTrue(pilot.verify_pilot_action(bound, allowed, name))
+        self.assertFalse(pilot.verify_pilot_action("'old.xlsm'!ToolbarRegistryManagement", allowed, name))
+        self.assertIsNone(pilot.bind_pilot_action("ApplyDailyInputPreview", allowed, name))
+
     def test_approved_full_registration_form_is_explicitly_bound(self):
         from rehab_excel.patient_registration_form_vba import PATIENT_FORM_CODE
         from rehab_excel.patient_registration_vertical_slice import _vertical_form_code
