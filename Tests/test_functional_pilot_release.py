@@ -1,5 +1,7 @@
 from dataclasses import replace
 import unittest
+from pathlib import Path
+from tempfile import TemporaryDirectory
 
 from rehab_core.models import Patient
 from tools import start_fictional_functional_pilot as pilot
@@ -17,6 +19,36 @@ class FunctionalPilotReleaseTest(unittest.TestCase):
             pilot.restrict_menu(old, ("cmdPatient", "cmdClose"))
         self.assertTrue(pilot.allowed_action("'pilot.xlsm'!GoToMaster", pilot.THERAPIST_ALLOWED))
         self.assertFalse(pilot.allowed_action("ApplyDailyInputPreview", pilot.MASTER_ALLOWED))
+
+    def test_approved_full_registration_form_is_explicitly_bound(self):
+        from rehab_excel.patient_registration_form_vba import PATIENT_FORM_CODE
+        from rehab_excel.patient_registration_vertical_slice import _vertical_form_code
+        code = pilot.approved_new_patient_form()
+        self.assertTrue(pilot.form_equivalent(
+            pilot.procedure(code, "cmdSave_Click"), _vertical_form_code()))
+        self.assertTrue(pilot.form_equivalent("\n".join(line.strip() for line in code.splitlines()), code))
+        self.assertNotEqual(code, PATIENT_FORM_CODE)
+        self.assertFalse(pilot.form_equivalent(code, code.replace("RegisterPatientInWorkbook", "OtherWorker")))
+        self.assertFalse(pilot.form_equivalent(code, code.replace("Patient ID: ", "Patient ID:")))
+        self.assertFalse(pilot.form_equivalent(code, code.replace("ValidateForm()", "True")))
+
+    def test_resume_only_identical_uninstalled_files(self):
+        with TemporaryDirectory() as temp:
+            root = Path(temp)
+            baseline = b"fictional source bytes"
+            first = root / (pilot.PREFIX + "000000000001.xlsm")
+            second = root / (pilot.PREFIX + "000000000002.xlsm")
+            for path in (first, second):
+                path.write_bytes(baseline)
+            changed = root / (pilot.PREFIX + "000000000003.xlsm")
+            changed.write_bytes(b"operator data")
+            self.assertEqual(pilot.select_uninstalled_pilot(root, baseline), first)
+            first.with_suffix(".json").write_text("{}")
+            self.assertEqual(pilot.select_uninstalled_pilot(root, baseline), second)
+            second.with_suffix(".json").write_text("{}")
+            with self.assertRaises(RuntimeError):
+                pilot.select_uninstalled_pilot(root, baseline)
+            self.assertEqual(changed.read_bytes(), b"operator data")
 
     def test_edit_preserves_actual_worker_and_defers_scheduling(self):
         old = '''Option Explicit

@@ -120,6 +120,58 @@ def procedure(source, name):
     return matches[0].group()
 
 
+def approved_new_patient_form():
+    from rehab_excel.patient_registration_form_vba import PATIENT_FORM_CODE
+    from rehab_excel.patient_registration_vertical_slice import _vertical_form_code
+    old = procedure(PATIENT_FORM_CODE, "cmdSave_Click")
+    return PATIENT_FORM_CODE.replace(old, _vertical_form_code().strip(), 1)
+
+
+def form_equivalent(expected, actual):
+    """Allow only native line-margin formatting and outer blank lines.
+
+    Preserve literal content and all non-margin code, including continuation
+    boundaries, internal spaces and comments. The approved handler is installed
+    explicitly, never accepted on the basis of an old mismatching source.
+    """
+    def normalize(source):
+        lines = source.replace("\r\n", "\n").replace("\r", "\n").split("\n")
+        return "\n".join(line.strip() for line in lines).strip("\n")
+    return equivalent_vba_readback(normalize(expected), normalize(actual))
+
+
+def install_approved_new_patient_form(project, evidence_path):
+    """Replace only the new-patient code in the isolated pilot, retain evidence."""
+    component = project.VBComponents("frmNewPatient")
+    expected = approved_new_patient_form()
+    old = code_text(project, "frmNewPatient")
+    # Existing designer must carry the known approved controls, with no unknown
+    # command buttons. Reuse it rather than reconstructing controls or layout.
+    required = {"lblTitle", "lblPatientType", "cboPatientType", "lblPatientID",
+                "txtPatientID", "lblHospitalMRN", "txtHospitalMRN", "lblDisplayName",
+                "txtDisplayName", "lblResponsibleDoctor", "txtResponsibleDoctor",
+                "lblRoom", "cboRoom", "lblInfectious", "chkInfectious", "lblStatus",
+                "cboStatus", "lblInfo", "lblRequired", "cmdCancel", "cmdSave"}
+    controls = component.Designer.Controls
+    require(int(controls.Count) == len(required),
+            "Unexpected new-patient form designer; no automatic replacement")
+    for name in required:
+        require(str(controls(name).Name).casefold() == name.casefold(),
+                "Required new-patient designer control missing")
+    record = {"old_form_source": old, "approved_form_source": expected,
+              "old_sha256": digest(old.encode("utf-8")),
+              "approved_sha256": digest(expected.encode("utf-8"))}
+    with evidence_path.open("x", encoding="utf-8") as stream:
+        json.dump(record, stream, ensure_ascii=False, indent=2)
+    print("ORIGINAL_NEW_PATIENT_SOURCE_PRESERVED=" + str(evidence_path), flush=True)
+    module = component.CodeModule
+    module.DeleteLines(1, module.CountOfLines)
+    module.AddFromString(expected)
+    require(form_equivalent(expected, code_text(project, "frmNewPatient")),
+            "Approved new-patient form failed native code readback")
+    print("APPROVED_NEW_PATIENT_FORM_REINSTALLED=GREEN", flush=True)
+
+
 def pilot_edit_source(source):
     """Existing write remains identical; defer only its unfinished scheduling form launch."""
     old = procedure(source, "cmdSave_Click")
@@ -155,9 +207,9 @@ def pilot_bridge_source(source):
     Next rowIndex''', 1)
 
 
-def assert_patient_code(book, *, pilot=False):
+def assert_patient_code(book, *, pilot=False, check_new_form=True):
     # Same approved implementation already installed by the canonical six-step build.
-    from rehab_excel.patient_registration_vertical_slice import _vertical_module_code, _vertical_form_code
+    from rehab_excel.patient_registration_vertical_slice import _vertical_module_code
     from rehab_excel.patient_edit_form_vba import PATIENT_EDIT_FORM_CODE
     project = book.VBProject
     expected_edit = pilot_edit_source(PATIENT_EDIT_FORM_CODE) if pilot else PATIENT_EDIT_FORM_CODE
@@ -166,9 +218,9 @@ def assert_patient_code(book, *, pilot=False):
                            ("frmEditPatient", expected_edit)):
         require(equivalent_vba_readback(expected, code_text(project, name)),
                 "Installed patient operation differs from approved source: " + name)
-    require(equivalent_vba_readback(_vertical_form_code().strip(),
-                                   procedure(code_text(project, "frmNewPatient"), "cmdSave_Click")),
-            "Installed patient Save handler differs from approved source")
+    if check_new_form:
+        require(form_equivalent(approved_new_patient_form(), code_text(project, "frmNewPatient")),
+                "Installed full new-patient form differs from approved source")
     require("dailyinputjournalapplyenabled = false" in
             code_text(project, "modDailyInputJournal").casefold(), "Daily Apply lock missing")
     if pilot:
@@ -204,9 +256,12 @@ def open_native(path, *, read_only, action):
             excel.Quit()
 
 
-def install_pilot_surface(book):
-    assert_patient_code(book)
+def install_pilot_surface(book, evidence_path):
+    # First verify all unaffected patient write/guard components. The old
+    # new-patient handler is explicitly replaced, not accepted or executed.
+    assert_patient_code(book, check_new_form=False)
     project = book.VBProject
+    install_approved_new_patient_form(project, evidence_path)
     from rehab_excel.patient_edit_form_vba import PATIENT_EDIT_FORM_CODE
     from rehab_excel.patient_registration_vertical_slice import _vertical_module_code
     from rehab_excel.patient_program_master_render_vba import install_patient_program_master_render_module
@@ -232,6 +287,7 @@ def install_pilot_surface(book):
             shape = sheet.Shapes(i)
             if not allowed_action(shape.OnAction, allowed):
                 shape.Visible = 0
+    inspect_pilot_surface(book, patched)
     book.Worksheets("MASTER_SCHEDULE").Activate()
     book.Save()
     require(bool(book.Saved), "Pilot initialization failed to save")
@@ -319,7 +375,31 @@ def launch_and_wait(path, instruction):
     input("After saving and closing the pilot workbook, press Enter here: ")
 
 
-def run(previews, exercise):
+def select_uninstalled_pilot(previews, data):
+    """Resume only a stopped, byte-exact original copy with no release manifest."""
+    eligible = []
+    for path in sorted(previews.glob(PREFIX + "*.xlsm")):
+        if not re.fullmatch(PREFIX + r"[0-9a-f]{12}\.xlsm", path.name):
+            continue
+        if path.is_symlink() or path.with_suffix(".json").exists():
+            continue
+        try:
+            candidate = _Evidence(previews)
+            raw = candidate.read(path.name)
+            candidate.unchanged()
+        except (OSError, ValueError):
+            continue
+        if raw == data:
+            eligible.append(path)
+    require(bool(eligible), "No byte-exact uninstalled stopped pilot found; preserve all files")
+    # Every eligible file is byte-identical to the original and has no release
+    # manifest. If the failed command was pasted twice, select one deterministically
+    # and keep the remaining identical uninstalled copies completely untouched.
+    print("BYTE_EXACT_STOPPED_PILOTS_FOUND=" + str(len(eligible)), flush=True)
+    return eligible[0]
+
+
+def run(previews, exercise, *, resume_uninstalled=False):
     from rehab_excel.application_contract import assert_application_contract
     from rehab_excel.reader import read_base_schedule
     evidence, data = read_source(previews)
@@ -329,15 +409,27 @@ def run(previews, exercise):
     original_schedule = tuple(read_base_schedule(source))
     require(len(original_schedule) == 2, "Unexpected fictional original programme")
     assert_application_contract(source)
-    name = PREFIX + uuid4().hex[:12]
-    path = previews / (name + ".xlsm")
+    if resume_uninstalled:
+        path = select_uninstalled_pilot(previews, data)
+        name = path.stem
+        # Preserve the exact pre-correction workbook, independently of the
+        # canonical source. The chosen candidate is still empty of user edits.
+        backup = previews / (name + "-preinstall-evidence-" + uuid4().hex[:8] + ".xlsm")
+        with backup.open("xb") as stream:
+            stream.write(data)
+        require(backup.read_bytes() == data, "Stopped pilot evidence copy mismatch")
+        print("STOPPED_PILOT_ORIGINAL_PRESERVED=" + str(backup), flush=True)
+    else:
+        name = PREFIX + uuid4().hex[:12]
+        path = previews / (name + ".xlsm")
+        with path.open("xb") as stream:
+            stream.write(data)
     manifest = previews / (name + ".json")
-    # Exclusive copy; never overwrite any accepted workbook or previous pilot.
-    with path.open("xb") as stream:
-        stream.write(data)
+    form_evidence = previews / (name + "-new-patient-source-" + uuid4().hex[:8] + ".json")
+    print("FUNCTIONAL_PILOT_FILE=" + str(path), flush=True)
     try:
         require(path.read_bytes() == data, "Pilot copy mismatch")
-        menu = open_native(path, read_only=False, action=install_pilot_surface)
+        menu = open_native(path, read_only=False, action=lambda book: install_pilot_surface(book, form_evidence))
         assert_application_contract(path)
         open_native(path, read_only=True, action=lambda book: inspect_pilot_surface(book, menu))
         require(not _read_journal(path) and patients(path) == original,
@@ -381,10 +473,11 @@ def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--confirm-fictional-only", required=True, action="store_true")
     parser.add_argument("--exercise", action="store_true")
+    parser.add_argument("--resume-uninstalled", action="store_true")
     args = parser.parse_args()
     try:
         require(sys.platform == "win32", "Native Windows Excel required")
-        run(ROOT / "Excel" / "previews", args.exercise)
+        run(ROOT / "Excel" / "previews", args.exercise, resume_uninstalled=args.resume_uninstalled)
         return 0
     except Exception:
         traceback.print_exc()
