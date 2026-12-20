@@ -250,3 +250,31 @@
 
 
 **CI verification:** executable `0478af17c9fe97819954d0ac66da83b3b3a12923`, run `50604758530` completed SUCCESS; all four Windows/Linux synthetic safety and complete regression jobs passed. Native Excel no-op command is now ready. Operational acceptance remains NO, 8/72 unchanged.
+
+
+## 20/12/2026 — Native Applied Archive no-op accepted; detached evidence transport
+
+> **20/12/2026 — Νεότερο checkpoint: Applied Archive native GREEN, συνέχεια detached evidence transport.** `DIOMIL_SYNTHETIC_ARCHIVE_8a46227f65f6` exit 0: exact no-op, ολόκληρο workbook byte-exact, native independent Applied Archive, σήμερα ήδη ενημερωμένο, αύριο/drafts, replacement 08:30, MASTER/THERAPIST, finalized/PREPARED journal όλα GREEN. Zero Save/positive phase/production Apply. ΜΗΝ επαναλάβεις προηγούμενες εγγραφές. Νέο source-only Ed25519 detached audit και ασφαλής file bridge (7 local unittest groups GREEN), actual native report transport test στο `rehearse_fictional_archive_detached_audit_native.py`, εκτελέσιμο `ed3d7feccdf07e35dcc629e85996a0a3077c3425`, CI υπό επαλήθευση. Test-only ephemeral key, χωρίς enrollment, actual PREPARED prefix δεν επιτρέπει skip, πραγματική production gate παραμένει κλειστή. Πλήρης εντολή στο `DIOMIL_DAILY_INPUT_TRANSACTION_HANDOFF_20261216.md`, όρια στο `DIOMIL_OPERATION_JOURNAL_IMPLEMENTATION_GATE_20261217.md`. Μετά native transport GREEN, πραγματική external trust/owner lifecycle και rollback/UI. 8/72 unchanged· όλα τα evidence διατηρούνται.
+
+**Επόμενο PC τεστ (μετά exact code CI GREEN):**
+
+```powershell
+& {
+    $branch = "work/afternoon-medical-scope-20261115"
+    if ((git branch --show-current) -ne $branch) { throw "SAFETY STOP: wrong branch" }
+    if ((git diff --name-only) -or (git diff --cached --name-only)) { throw "SAFETY STOP: tracked changes" }
+    git pull --ff-only origin $branch
+    if ($LASTEXITCODE -ne 0) { throw "SAFETY STOP: git update failed" }
+    python -c "from cryptography.hazmat.primitives.asymmetric.ed25519 import Ed25519PrivateKey"
+    if ($LASTEXITCODE -ne 0) {
+        python -m pip install "cryptography>=41,<51"
+        if ($LASTEXITCODE -ne 0) { throw "SAFETY STOP: cryptography dependency unavailable" }
+    }
+    python Python/tools/rehearse_fictional_archive_detached_audit_native.py --archive-output "Excel/previews/DIOMIL_SYNTHETIC_ARCHIVE_8a46227f65f6" --applied-output "Excel/previews/DIOMIL_SYNTHETIC_REPLACEMENT_010b7d6439e2" --replan-output "Excel/previews/DIOMIL_SYNTHETIC_REPLAN_d3659cec0c66" --confirm-fictional-only
+    $code = $LASTEXITCODE
+    "DETACHED_AUDIT_EXIT_CODE=$code"
+    if ($code -ne 0) { throw "SAFETY STOP: preserve all evidence" }
+}
+```
+
+Αναμενόμενα: `NATIVE_PROPOSED_ARCHIVE_REPORT=GREEN`, `NATIVE_REPORT_FILE_SIGNATURE_AUDIT=GREEN`, `ACTUAL_PREPARED_PREFIX_CANNOT_SKIP_PHASES=GREEN`, `UNENROLLED_TEST_KEY_DENIED=GREEN`, `PRODUCTION_PHASE_AUTHORIZATION_DENIED=GREEN`, `PREPARED_JOURNAL_UNCHANGED=GREEN`, `FICTIONAL_NATIVE_DETACHED_ARCHIVE_AUDIT=GREEN`, exit 0. No Excel Save, real attestation or persisted positive journal phases.
