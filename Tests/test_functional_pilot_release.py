@@ -1,0 +1,67 @@
+from dataclasses import replace
+import unittest
+
+from rehab_core.models import Patient
+from tools import start_fictional_functional_pilot as pilot
+
+
+class FunctionalPilotReleaseTest(unittest.TestCase):
+    def test_menu_preserves_allowed_and_disables_unreleased(self):
+        old = 'Option Explicit\n\nPrivate Sub UserForm_Initialize()\n    Me.Caption = "Original"\nEnd Sub\n\nPrivate Sub cmdPatient_Click()\n    frmNewPatient.Show\nEnd Sub\n'
+        new = pilot.restrict_menu(old, ("cmdPatient", "cmdEditPatient", "cmdClose", "cmdStudent"))
+        self.assertIn('Me.Controls("cmdStudent").Enabled = False', new)
+        self.assertIn('Me.Controls("cmdStudent").Visible = False', new)
+        self.assertNotIn('Me.Controls("cmdPatient").Enabled', new)
+        self.assertIn('End Sub\n\nPrivate Sub cmdPatient_Click()', new)
+        with self.assertRaises(RuntimeError):
+            pilot.restrict_menu(old, ("cmdPatient", "cmdClose"))
+        self.assertTrue(pilot.allowed_action("'pilot.xlsm'!GoToMaster", pilot.THERAPIST_ALLOWED))
+        self.assertFalse(pilot.allowed_action("ApplyDailyInputPreview", pilot.MASTER_ALLOWED))
+
+    def test_edit_preserves_actual_worker_and_defers_scheduling(self):
+        old = '''Option Explicit
+Private Sub cmdSave_Click()
+    UpdatePatientInWorkbook patientId
+    MsgBox "Οι αλλαγές αποθηκεύτηκαν επιτυχώς."
+    OpenPatientScheduling patientId
+End Sub
+Private Sub cmdCancel_Click()
+    Unload Me
+End Sub
+'''
+        new = pilot.pilot_edit_source(old)
+        self.assertIn("UpdatePatientInWorkbook patientId", new)
+        self.assertNotIn("OpenPatientScheduling", new)
+        self.assertIn("GoToMaster", new)
+        self.assertIn("Private Sub cmdCancel_Click()", new)
+        with self.assertRaises(RuntimeError):
+            pilot.pilot_edit_source(old.replace("OpenPatientScheduling", "Other"))
+
+    def test_renderer_reused_once_before_existing_save(self):
+        marker = '    ws.Range("A" & CStr(headerRow + 1) & ":M" & CStr(Application.Max(headerRow + 1, targetRow - 1))).Calculate'
+        original = "Sub Existing()\n" + marker + "\nEnd Sub\nSub SaveExisting()\n    ThisWorkbook.Save\nEnd Sub"
+        result = pilot.pilot_bridge_source(original)
+        self.assertEqual(result.count("ThisWorkbook.Save"), 1)
+        self.assertEqual(result.count("RefreshMasterPatientProgram"), 1)
+        self.assertIn("For rowIndex = 1 To patientCount", result)
+        with self.assertRaises(RuntimeError):
+            pilot.pilot_bridge_source(original + marker)
+
+    def test_registry_and_projection_readback_require_stable_identity(self):
+        orig = Patient("DEMO-P1", "FICTIONAL PATIENT A")
+        new = Patient("1", pilot.TEST_NAME, room=pilot.ROOM, hospital_mrn=pilot.TEST_MRN,
+                      responsible_doctor=pilot.TEST_DOCTOR, status="παρών")
+        self.assertEqual(pilot.check_registry([orig, new], orig, pilot.TEST_NAME), "1")
+        self.assertEqual(pilot.check_registry([orig, replace(new, display_name=pilot.TEST_EDITED)],
+                                              orig, pilot.TEST_EDITED), "1")
+        with self.assertRaises(RuntimeError):
+            pilot.check_registry([orig, new, new], orig, pilot.TEST_NAME)
+        pilot.check_projection_rows(((1.0, pilot.ROOM, pilot.TEST_NAME),),
+                                    (pilot.TEST_NAME + "\n" + pilot.TEST_DOCTOR,), "1", pilot.TEST_NAME)
+        with self.assertRaises(RuntimeError):
+            pilot.check_projection_rows(((1.0, pilot.ROOM, pilot.TEST_NAME),),
+                                        (pilot.TEST_NAME,), "1", pilot.TEST_NAME)
+
+
+if __name__ == "__main__":
+    unittest.main()

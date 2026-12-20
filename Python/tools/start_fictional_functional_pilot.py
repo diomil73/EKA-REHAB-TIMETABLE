@@ -1,0 +1,400 @@
+"""Start a persistent, editable fictional pilot from the accepted canonical build.
+
+Release 01: existing patient registration and edit forms, MASTER / therapist
+navigation, Save & Exit. No Daily Apply, grouped programme save, replacement
+or finalization is enabled. No real data. The normal Excel security policy
+is not changed; automated installation and checks are macro-disabled.
+"""
+from __future__ import annotations
+
+import argparse
+from hashlib import sha256
+from io import BytesIO
+import json
+import os
+from pathlib import Path
+import re
+import sys
+import traceback
+from uuid import uuid4
+from zipfile import ZipFile
+
+ROOT = Path(__file__).resolve().parents[2]
+sys.path.insert(0, str(ROOT / "Python"))
+
+from openpyxl import load_workbook
+from rehab_excel.daily_input_phase_handoff import _Evidence
+from rehab_excel.daily_input_full_rollback_audit import _read_journal
+from rehab_excel.vba_source_equivalence import equivalent_vba_readback
+
+SOURCE = "DIOMIL_SYNTHETIC_OPEN_DAY_20261219_200206_032/fictional-application.xlsm"
+PREFIX = "DIOMIL_FUNCTIONAL_PILOT_"
+MENU_ALLOWED = {"cmdPatient", "cmdEditPatient", "cmdClose"}
+MASTER_ALLOWED = {"ToolbarRegistryManagement", "ToolbarTherapistDaily", "ExitApplication"}
+THERAPIST_ALLOWED = {"GoToMaster", "ExitApplication"}
+MARKER_SHEET = "_DIOMIL_SYNTHETIC_PROVENANCE"
+TEST_NAME = "DEMO PILOT 01"
+TEST_EDITED = "DEMO PILOT 01 UPDATED"
+TEST_DOCTOR = "DEMO DOCTOR 01"
+TEST_MRN = "DEMO-PILOT-01"
+ROOM = "A01"
+
+
+def require(ok, message):
+    if not ok:
+        raise RuntimeError(message)
+
+
+def digest(data):
+    return sha256(data).hexdigest()
+
+
+def read_source(previews):
+    evidence = _Evidence(previews)
+    data = evidence.read(SOURCE)
+    validate_package(data)
+    require(not _read_journal(BytesIO(data)), "Pilot source must have empty protected journal")
+    evidence.unchanged()
+    return evidence, data
+
+
+def validate_package(data):
+    with ZipFile(BytesIO(data)) as archive:
+        members = archive.namelist()
+        require(len(members) == len(set(members)) and "xl/vbaProject.bin" in members,
+                "Expected complete macro-enabled package")
+        require(not any(n.casefold().startswith(("xl/externallinks/", "xl/querytables/",
+                                                "xl/embeddings/", "xl/macrosheets/",
+                                                "xl/model/"))
+                        or n.casefold() == "xl/connections.xml" for n in members),
+                "External or embedded refresh resource refused")
+    book = load_workbook(BytesIO(data), read_only=True, keep_vba=False, keep_links=False)
+    try:
+        require({MARKER_SHEET, "PATIENTS", "PATIENT_PLANNER", "MASTER_SCHEDULE",
+                 "THERAPIST_DAILY", "DAILY_INPUT_JOURNAL"} <= set(book.sheetnames),
+                "Required native pilot sheets missing")
+        marker = book[MARKER_SHEET]
+        require(marker["A1"].value == "DIOMIL_FICTIONAL_OPEN_DAY_V1"
+                and marker["B1"].value == "NO_CLINICAL_SOURCE", "Fictional marker required")
+    finally:
+        book.close()
+
+
+def restrict_menu(source, control_names):
+    """Hide/disable nonreleased commands in this pilot only; preserve existing handlers."""
+    text = source.replace("\r\n", "\n").replace("\r", "\n").rstrip("\n")
+    names = {n for n in control_names if n.casefold().startswith("cmd")}
+    require(all(re.fullmatch(r"[A-Za-z][A-Za-z0-9_]*", n) for n in names)
+            and {n.casefold() for n in MENU_ALLOWED} <= {n.casefold() for n in names},
+            "Unexpected registration menu controls")
+    pattern = re.compile(r"(?im)^Private Sub UserForm_Initialize\(\)[ \t]*\n.*?^End Sub[ \t]*$", re.S)
+    matches = list(pattern.finditer(text))
+    require(len(matches) == 1, "Registration menu initialization not unique")
+    body = matches[0].group()
+    additions = ['    Me.Caption = "DIOMIL - FICTIONAL PILOT 01"']
+    allow = {n.casefold() for n in MENU_ALLOWED}
+    for name in sorted(names):
+        if name.casefold() not in allow:
+            additions.extend((f'    Me.Controls("{name}").Enabled = False',
+                              f'    Me.Controls("{name}").Visible = False'))
+    patched = re.sub(r"(?im)^End Sub[ \t]*$", "\n".join(additions) + "\nEnd Sub", body)
+    return text[:matches[0].start()] + patched + text[matches[0].end():]
+
+
+def allowed_action(action, allowed):
+    name = str(action or "").rsplit("!", 1)[-1].strip("' ")
+    return not name or name.casefold() in {v.casefold() for v in allowed}
+
+
+def code_text(project, name):
+    module = project.VBComponents(name).CodeModule
+    return str(module.Lines(1, module.CountOfLines))
+
+
+def procedure(source, name):
+    text = source.replace("\r\n", "\n").replace("\r", "\n")
+    pattern = re.compile(r"(?im)^Private Sub " + re.escape(name)
+                         + r"\(\)[ \t]*\n.*?^End Sub[ \t]*$", re.S)
+    matches = list(pattern.finditer(text))
+    require(len(matches) == 1, "Expected exactly one " + name)
+    return matches[0].group()
+
+
+def pilot_edit_source(source):
+    """Existing write remains identical; defer only its unfinished scheduling form launch."""
+    old = procedure(source, "cmdSave_Click")
+    marker = '    MsgBox "Οι αλλαγές αποθηκεύτηκαν επιτυχώς."'
+    index = old.find(marker)
+    require(index > 0 and "UpdatePatientInWorkbook" in old[:index]
+            and "OpenPatientScheduling patientId" in old[index:],
+            "Unexpected edit flow continuation")
+    tail = r'''    On Error Resume Next
+    Unload frmRegistrationMenu
+    On Error GoTo SaveError
+    Unload Me
+    GoToMaster
+    MsgBox "Οι αλλαγές αποθηκεύτηκαν επιτυχώς.", vbInformation, "Επεξεργασία ασθενή"
+    Exit Sub
+
+SaveError:
+    MsgBox "Η ενημέρωση δεν ολοκληρώθηκε: " & Err.Description, vbCritical, "Επεξεργασία ασθενή"
+End Sub'''
+    return source.replace(old, old[:index] + tail, 1)
+
+
+def pilot_bridge_source(source):
+    # The historical fast rebuild writes time-only formulas. Reuse the existing
+    # weekly-aware renderer for every patient before the existing owner Save.
+    marker = '    ws.Range("A" & CStr(headerRow + 1) & ":M" & CStr(Application.Max(headerRow + 1, targetRow - 1))).Calculate'
+    require(source.count(marker) == 1, "MASTER rebuild refresh anchor missing")
+    return source.replace(marker, marker + r'''
+    For rowIndex = 1 To patientCount
+        plannerRow = patientRows(rowIndex)
+        ThisWorkbook.Worksheets("PATIENT_PLANNER").Range("A" & plannerRow & ":E" & plannerRow).Calculate
+        RefreshMasterPatientProgram CStr(patients.Cells(plannerRow, 1).Value2)
+    Next rowIndex''', 1)
+
+
+def assert_patient_code(book, *, pilot=False):
+    # Same approved implementation already installed by the canonical six-step build.
+    from rehab_excel.patient_registration_vertical_slice import _vertical_module_code, _vertical_form_code
+    from rehab_excel.patient_edit_form_vba import PATIENT_EDIT_FORM_CODE
+    project = book.VBProject
+    expected_edit = pilot_edit_source(PATIENT_EDIT_FORM_CODE) if pilot else PATIENT_EDIT_FORM_CODE
+    expected_bridge = pilot_bridge_source(_vertical_module_code()) if pilot else _vertical_module_code()
+    for name, expected in (("modPatientRegistrationBridge", expected_bridge),
+                           ("frmEditPatient", expected_edit)):
+        require(equivalent_vba_readback(expected, code_text(project, name)),
+                "Installed patient operation differs from approved source: " + name)
+    require(equivalent_vba_readback(_vertical_form_code().strip(),
+                                   procedure(code_text(project, "frmNewPatient"), "cmdSave_Click")),
+            "Installed patient Save handler differs from approved source")
+    require("dailyinputjournalapplyenabled = false" in
+            code_text(project, "modDailyInputJournal").casefold(), "Daily Apply lock missing")
+    if pilot:
+        from rehab_excel.patient_program_master_render_vba import MASTER_RENDER_MODULE_NAME, MASTER_RENDER_MODULE_CODE
+        require(equivalent_vba_readback(MASTER_RENDER_MODULE_CODE, code_text(project, MASTER_RENDER_MODULE_NAME)),
+                "Installed existing MASTER program renderer differs")
+    for component, controls in (("frmNewPatient", ("cmdSave", "txtResponsibleDoctor")),
+                                ("frmEditPatient", ("cmdSave",))):
+        for name in controls:
+            project.VBComponents(component).Designer.Controls(name)
+
+
+def open_native(path, *, read_only, action):
+    import win32com.client
+    excel = win32com.client.DispatchEx("Excel.Application")
+    book = None
+    try:
+        excel.AutomationSecurity = 3
+        excel.EnableEvents = False
+        excel.DisplayAlerts = False
+        excel.Visible = False
+        require(int(excel.AutomationSecurity) == 3 and not bool(excel.EnableEvents),
+                "Macro-disabled verification not established")
+        book = excel.Workbooks.Open(str(path), UpdateLinks=0, ReadOnly=read_only,
+                                    AddToMru=False, IgnoreReadOnlyRecommended=True)
+        require(bool(book.ReadOnly) == read_only, "Unexpected workbook open mode")
+        return action(book)
+    finally:
+        try:
+            if book is not None:
+                book.Close(SaveChanges=False)
+        finally:
+            excel.Quit()
+
+
+def install_pilot_surface(book):
+    assert_patient_code(book)
+    project = book.VBProject
+    from rehab_excel.patient_edit_form_vba import PATIENT_EDIT_FORM_CODE
+    from rehab_excel.patient_registration_vertical_slice import _vertical_module_code
+    from rehab_excel.patient_program_master_render_vba import install_patient_program_master_render_module
+    install_patient_program_master_render_module(project)
+    bridge = project.VBComponents("modPatientRegistrationBridge").CodeModule
+    bridge.DeleteLines(1, bridge.CountOfLines)
+    bridge.AddFromString(pilot_bridge_source(_vertical_module_code()))
+    edit_module = project.VBComponents("frmEditPatient").CodeModule
+    edit_module.DeleteLines(1, edit_module.CountOfLines)
+    edit_module.AddFromString(pilot_edit_source(PATIENT_EDIT_FORM_CODE))
+    component = project.VBComponents("frmRegistrationMenu")
+    controls = tuple(str(c.Name) for c in component.Designer.Controls)
+    patched = restrict_menu(code_text(project, "frmRegistrationMenu"), controls)
+    module = component.CodeModule
+    module.DeleteLines(1, module.CountOfLines)
+    module.AddFromString(patched)
+    require(equivalent_vba_readback(patched, code_text(project, "frmRegistrationMenu")),
+            "Pilot menu native readback mismatch")
+    # Keep only released navigation on the landing and therapist screens.
+    for name, allowed in (("MASTER_SCHEDULE", MASTER_ALLOWED), ("THERAPIST_DAILY", THERAPIST_ALLOWED)):
+        sheet = book.Worksheets(name)
+        for i in range(1, int(sheet.Shapes.Count) + 1):
+            shape = sheet.Shapes(i)
+            if not allowed_action(shape.OnAction, allowed):
+                shape.Visible = 0
+    book.Worksheets("MASTER_SCHEDULE").Activate()
+    book.Save()
+    require(bool(book.Saved), "Pilot initialization failed to save")
+    return patched
+
+
+def inspect_pilot_surface(book, menu):
+    assert_patient_code(book, pilot=True)
+    require(equivalent_vba_readback(menu, code_text(book.VBProject, "frmRegistrationMenu")),
+            "Pilot menu changed after Save")
+    for name, allowed in (("MASTER_SCHEDULE", MASTER_ALLOWED), ("THERAPIST_DAILY", THERAPIST_ALLOWED)):
+        sheet = book.Worksheets(name)
+        for i in range(1, int(sheet.Shapes.Count) + 1):
+            shape = sheet.Shapes(i)
+            require(allowed_action(shape.OnAction, allowed) or int(shape.Visible) == 0,
+                    "Unreleased toolbar action visible")
+
+
+def patients(path):
+    from rehab_excel.patient_registry_source import read_patient_registry
+    return read_patient_registry(path)
+
+
+def check_registry(records, original, expected_name):
+    require(len(records) == 2 and len({r.patient_id for r in records}) == 2,
+            "Expected one new unique fictional patient")
+    require(original in records, "Original fictional patient changed")
+    new = next(r for r in records if r.patient_id != original.patient_id)
+    require(new.display_name == expected_name and new.hospital_mrn == TEST_MRN
+            and new.responsible_doctor == TEST_DOCTOR and new.room == ROOM
+            and not new.infectious and not new.is_outpatient and bool(new.status),
+            "Fictional patient registry fields did not persist")
+    return new.patient_id
+
+
+def check_projection_rows(planner_rows, master_cells, patient_id, name):
+    def id_text(value):
+        return str(int(value)) if isinstance(value, float) and value.is_integer() else str(value)
+    matching = [r for r in planner_rows if id_text(r[0]) == id_text(patient_id)]
+    require(len(matching) == 1 and matching[0][1] == ROOM and matching[0][2] == name,
+            "Patient planner did not reflect the saved patient")
+    master_matches = [v for v in master_cells if isinstance(v, str) and name in v]
+    require(len(master_matches) == 1 and TEST_DOCTOR in master_matches[0],
+            "MASTER did not reflect the saved patient and doctor")
+
+
+def native_projection(book, patient_id, name):
+    planner = book.Worksheets("PATIENT_PLANNER")
+    master = book.Worksheets("MASTER_SCHEDULE")
+    last = max(2, int(planner.Cells(planner.Rows.Count, 1).End(-4162).Row))
+    last_master = max(5, int(master.Cells(master.Rows.Count, 3).End(-4162).Row))
+    rows = planner.Range(f"A2:C{last}").Value2
+    cells = tuple(row[0] for row in master.Range(f"C4:C{last_master}").Value2)
+    check_projection_rows(rows, cells, patient_id, name)
+    existing = [i for i in range(5, last_master + 1)
+                if "FICTIONAL PATIENT A" in str(master.Cells(i, 3).Value2 or "")]
+    require(len(existing) == 1, "Original scheduled patient missing from MASTER")
+    for col, clock, provider in ((4, "08:30", "FICTIONAL PT"), (8, "09:15", "FICTIONAL OT")):
+        display = str(master.Cells(existing[0], col).Value2 or "")
+        require(clock in display and provider in display, "Original MASTER treatment lost")
+
+
+def verify_result(path, original, expected_name, menu, original_schedule):
+    from rehab_excel.application_contract import assert_application_contract
+    from rehab_excel.reader import read_base_schedule
+    before = path.read_bytes()
+    validate_package(before)
+    require(not _read_journal(path), "Unexpected positive journal phase")
+    patient_id = check_registry(patients(path), original, expected_name)
+    require(tuple(read_base_schedule(path)) == original_schedule, "Existing weekly schedule changed")
+    # Native independent macro-disabled readback rather than the form success popup.
+    assert_application_contract(path)
+    def inspect(book):
+        inspect_pilot_surface(book, menu)
+        native_projection(book, patient_id, expected_name)
+    open_native(path, read_only=True, action=inspect)
+    require(path.read_bytes() == before, "Read-only verification modified the pilot")
+    return patient_id
+
+
+def launch_and_wait(path, instruction):
+    print("\n" + instruction, flush=True)
+    print("Open ONLY the fictional pilot; use normal Excel per-file macro permission if needed.", flush=True)
+    os.startfile(str(path))
+    input("After saving and closing the pilot workbook, press Enter here: ")
+
+
+def run(previews, exercise):
+    from rehab_excel.application_contract import assert_application_contract
+    from rehab_excel.reader import read_base_schedule
+    evidence, data = read_source(previews)
+    source = previews / SOURCE
+    original = patients(source)
+    require(len(original) == 1 and original[0].patient_id == "DEMO-P1", "Unexpected fictional baseline")
+    original_schedule = tuple(read_base_schedule(source))
+    require(len(original_schedule) == 2, "Unexpected fictional original programme")
+    assert_application_contract(source)
+    name = PREFIX + uuid4().hex[:12]
+    path = previews / (name + ".xlsm")
+    manifest = previews / (name + ".json")
+    # Exclusive copy; never overwrite any accepted workbook or previous pilot.
+    with path.open("xb") as stream:
+        stream.write(data)
+    try:
+        require(path.read_bytes() == data, "Pilot copy mismatch")
+        menu = open_native(path, read_only=False, action=install_pilot_surface)
+        assert_application_contract(path)
+        open_native(path, read_only=True, action=lambda book: inspect_pilot_surface(book, menu))
+        require(not _read_journal(path) and patients(path) == original,
+                "Pilot installation altered existing business facts")
+        validate_package(path.read_bytes())
+        with manifest.open("x", encoding="utf-8") as stream:
+            json.dump({"release": 1, "fictional_only": True, "workbook": path.name,
+                       "source_locator": SOURCE, "source_sha256": digest(data),
+                       "release_initial_sha256": digest(path.read_bytes()),
+                       "enabled": ["patient_create", "patient_edit", "master_navigation",
+                                   "therapist_navigation", "save_exit"],
+                       "blocked": ["daily_apply", "grouped_save", "replacement", "close_day"],
+                       "ui_acceptance": "PENDING"}, stream, indent=2)
+        print("FUNCTIONAL_PILOT_FILE=" + str(path), flush=True)
+        print("FUNCTIONAL_PILOT_INSTALL_AND_NATIVE_REOPEN=GREEN", flush=True)
+        if exercise:
+            launch_and_wait(path, "01: Registry > New patient: inpatient, name DEMO PILOT 01, "
+                            "MRN DEMO-PILOT-01, room A01, doctor DEMO DOCTOR 01, "
+                            "present status, not infectious. Save; return to MASTER; Save & Exit.")
+            new_id = verify_result(path, original[0], TEST_NAME, menu, original_schedule)
+            print("PATIENT_CREATE_NATIVE_READBACK=GREEN", flush=True)
+            launch_and_wait(path, "02: Registry > Edit patient: select DEMO PILOT 01, "
+                            "rename to DEMO PILOT 01 UPDATED; keep remaining fields. "
+                            "Save; inspect MASTER; Save & Exit.")
+            require(verify_result(path, original[0], TEST_EDITED, menu, original_schedule) == new_id,
+                    "Patient edit changed stable identity")
+            print("PATIENT_EDIT_NATIVE_READBACK=GREEN", flush=True)
+            receipt = previews / (name + "-exercise-accepted.json")
+            with receipt.open("x", encoding="utf-8") as stream:
+                json.dump({"workbook": path.name, "sha256": digest(path.read_bytes()),
+                           "patient_create": "GREEN", "patient_edit": "GREEN",
+                           "production_acceptance": False}, stream, indent=2)
+            print("FUNCTIONAL_PILOT_FIRST_TWO_WRITES=GREEN", flush=True)
+        print("KEEP_THIS_PILOT_FOR_NEXT_RELEASE=YES", flush=True)
+    finally:
+        evidence.unchanged()
+        print("ORIGINAL_BUILD_UNCHANGED=YES", flush=True)
+
+
+def main():
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("--confirm-fictional-only", required=True, action="store_true")
+    parser.add_argument("--exercise", action="store_true")
+    args = parser.parse_args()
+    try:
+        require(sys.platform == "win32", "Native Windows Excel required")
+        run(ROOT / "Excel" / "previews", args.exercise)
+        return 0
+    except Exception:
+        traceback.print_exc()
+        print("FUNCTIONAL_PILOT=SAFETY_STOP")
+        print("PRESERVE_ALL_EVIDENCE=YES")
+        return 2
+    finally:
+        print("PRODUCTION_APPLY_INVOKED=NO")
+        print("PRODUCTION_ACCEPTANCE=NO")
+
+
+if __name__ == "__main__":
+    raise SystemExit(main())
