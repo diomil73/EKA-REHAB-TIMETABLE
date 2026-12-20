@@ -58,3 +58,50 @@ def test_only_known_anchor_row_coordinate_drift():
     verify_row_position_only(drawing(1), drawing(2))
     with pytest.raises(DailyInputDaySwitchError):
         verify_row_position_only(drawing(1), drawing(2, col=3))
+
+
+def transformed_drawing(*, offset=0, row_offset=10, size=100, macro="Keep", title="Control",
+                        rotation="0", col=1, row=1):
+    return (f'<x:wsDr xmlns:x="http://schemas.openxmlformats.org/drawingml/2006/spreadsheetDrawing" '
+            'xmlns:a="http://schemas.openxmlformats.org/drawingml/2006/main">'
+            f'<x:twoCellAnchor><x:from><x:col>{col}</x:col><x:colOff>{offset}</x:colOff>'
+            f'<x:row>{row}</x:row><x:rowOff>{row_offset}</x:rowOff></x:from>'
+            '<x:to><x:col>2</x:col><x:row>5</x:row></x:to>'
+            f'<x:sp macro="{macro}"><x:spPr><a:xfrm rot="{rotation}">'
+            f'<a:off x="{offset}" y="2"/><a:ext cx="{size}" cy="20"/></a:xfrm></x:spPr>'
+            f'<x:txBody><a:p><a:r><a:t>{title}</a:t></a:r></a:p></x:txBody></x:sp></x:twoCellAnchor>'
+            '<x:twoCellAnchor><x:from><x:row>8</x:row></x:from>'
+            '<x:to><x:row>9</x:row></x:to></x:twoCellAnchor></x:wsDr>').encode()
+
+
+def test_preserved_geometry_resume_checks_offsets_and_transform_coordinates(capsys):
+    from tools.fictional_applied_replacement_package import verify_anchor_geometry_only
+    verify_anchor_geometry_only(transformed_drawing(), transformed_drawing(offset=12, row_offset=20, size=150, row=2))
+    report = capsys.readouterr().out
+    assert "DRAWING_GEOMETRY_DELTA_COUNT=5" in report
+    assert "DRAWING_OTHER_DELTA_COUNT=0" in report
+    # Default prior path remains deliberately stricter.
+    with pytest.raises(DailyInputDaySwitchError):
+        verify_row_position_only(transformed_drawing(), transformed_drawing(offset=12))
+
+
+def test_preserved_geometry_rejects_nonpositional_shape_edits(capsys):
+    from tools.fictional_applied_replacement_package import verify_anchor_geometry_only
+    original = transformed_drawing()
+    for changed in (
+        transformed_drawing(macro="Other"),
+        transformed_drawing(title="Other"),
+        transformed_drawing(rotation="1"),
+        transformed_drawing(col=16384),
+        transformed_drawing(row=1048576),
+        transformed_drawing(size=-1),
+        original.replace(b'<a:off x="0" y="2"/>', b'<a:off x="0" y="2" z="1"/>'),
+        original.replace(b'<a:off x="0" y="2"/>', b'<a:off x="0" y="2"/><a:off x="0" y="2"/>'),
+    ):
+        with pytest.raises(DailyInputDaySwitchError):
+            verify_anchor_geometry_only(original, changed)
+    report = capsys.readouterr().out
+    assert "DRAWING_OTHER_DELTA=" in report
+    assert "ATTRIBUTE_CHANGED" in report
+    assert "TEXT_CHANGED" in report
+    assert "macro" in report and "Other" not in report

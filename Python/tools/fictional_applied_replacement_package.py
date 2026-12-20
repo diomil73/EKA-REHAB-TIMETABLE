@@ -33,6 +33,83 @@ def verify_row_position_only(before, after):
     _require(ET.tostring(a) == ET.tostring(b), "Unexpected drawing/control delta")
 
 
+A = "{http://schemas.openxmlformats.org/drawingml/2006/main}"
+
+
+def verify_anchor_geometry_only(before, after):
+    """Fixture-only continuation: inspect every node; allow bounded geometry.
+
+    The native drawing is never retained. The final package uses the original
+    drawing bytes; any other XML difference (including shape text, names,
+    links, macro bindings, control IDs, style and nongeometry attributes)
+    remains a hard stop. Report paths and counts, never attribute values.
+    """
+    left, right = ET.fromstring(before), ET.fromstring(after)
+    _require(left.tag == right.tag == XDR + "wsDr", "Unexpected drawing root")
+    _require(len(left.findall(XDR + "twoCellAnchor")) ==
+             len(right.findall(XDR + "twoCellAnchor")) == 2, "Unexpected drawing anchor count")
+    for root in (left, right):
+        for anchor in root.findall(XDR + "twoCellAnchor"):
+            for marker in ("from", "to"):
+                nodes = anchor.findall(XDR + marker)
+                _require(len(nodes) == 1 and len(nodes[0].findall(XDR + "row")) == 1,
+                         "Ambiguous anchor marker")
+    geometry, unexpected = [], []
+
+    def numeric(value, minimum, maximum):
+        return (value is not None and re.fullmatch(r"-?[0-9]+", value)
+                and len(value) <= 21 and minimum <= int(value) <= maximum)
+
+    def visit(x, y, tags, path):
+        if x.tag != y.tag:
+            unexpected.append(path + " TAG_CHANGED")
+            return
+        attrs = set(x.attrib) | set(y.attrib)
+        shape_transform = tags in (
+            (XDR+"wsDr", XDR+"twoCellAnchor", XDR+"sp", XDR+"spPr", A+"xfrm", A+"off"),
+            (XDR+"wsDr", XDR+"twoCellAnchor", XDR+"sp", XDR+"spPr", A+"xfrm", A+"ext"),
+        )
+        for attr in sorted(attrs):
+            if x.get(attr) == y.get(attr):
+                continue
+            bounds = None
+            if shape_transform and x.tag == A+"off" and attr in ("x", "y"):
+                bounds = (-(2**63), 2**63-1)
+            elif shape_transform and x.tag == A+"ext" and attr in ("cx", "cy"):
+                bounds = (0, 2**63-1)
+            label = path + "/@" + attr.rsplit("}", 1)[-1]
+            if bounds and all(numeric(v, *bounds) for v in (x.get(attr), y.get(attr))):
+                geometry.append(label)
+            else:
+                unexpected.append(label + " ATTRIBUTE_CHANGED")
+        if x.text != y.text:
+            bounds = None
+            if (len(tags) == 4 and tags[:2] == (XDR+"wsDr", XDR+"twoCellAnchor")
+                    and tags[2] in (XDR+"from", XDR+"to") and not len(x) and not len(y)):
+                bounds = {
+                    XDR+"row": (0, 1048575), XDR+"col": (0, 16383),
+                    XDR+"rowOff": (0, 2**63-1), XDR+"colOff": (0, 2**63-1),
+                }.get(x.tag)
+            if bounds and all(numeric(v, *bounds) for v in (x.text, y.text)):
+                geometry.append(path)
+            else:
+                unexpected.append(path + " TEXT_CHANGED")
+        if x.tail != y.tail:
+            unexpected.append(path + " TAIL_CHANGED")
+        if len(x) != len(y):
+            unexpected.append(path + " CHILD_COUNT_CHANGED")
+        for index, (xc, yc) in enumerate(zip(x, y), 1):
+            visit(xc, yc, tags + (xc.tag,), path + "/" + xc.tag.rsplit("}",1)[-1] + f"[{index}]")
+    visit(left, right, (left.tag,), "/wsDr")
+    print("DRAWING_GEOMETRY_DELTA_COUNT=" + str(len(geometry)))
+    for path in geometry[:32]:
+        print("DRAWING_GEOMETRY_DELTA=" + path)
+    print("DRAWING_OTHER_DELTA_COUNT=" + str(len(unexpected)))
+    for path in unexpected[:32]:
+        print("DRAWING_OTHER_DELTA=" + path)
+    _require(not unexpected, "Unexpected nongeometry drawing/control delta")
+
+
 def identities(probe, sheet):
     formulas = probe.formula_cells(sheet)
     values = probe.typed_cell_values(sheet)
@@ -40,7 +117,7 @@ def identities(probe, sheet):
             **{k: ("formula", v) for k, v in formulas.items()}}
 
 
-def final_package_map(old, new, *, old_probe, new_probe, approved_cells):
+def final_package_map(old, new, *, old_probe, new_probe, approved_cells, preserved_geometry_resume=False):
     # The accepted source explicitly omits this optional cache. A new native
     # Save may recreate it. Omit only the validated cache + two declarations.
     _require(CHAIN not in old, "Expected accepted cache-free source")
@@ -52,8 +129,12 @@ def final_package_map(old, new, *, old_probe, new_probe, approved_cells):
     allowed_drawings = {n for n in protected if re.fullmatch(r"xl/drawings/drawing[0-9]+\.xml", n)}
     _require(len(allowed_drawings) <= 1 and protected <= allowed_drawings | {VBA_PART},
              "Unexpected replacement protected-resource delta")
-    for drawing in allowed_drawings:
-        verify_row_position_only(old[drawing], new[drawing])
+    for drawing in sorted(allowed_drawings):
+        print("PROTECTED_DRAWING_DELTA=" + drawing)
+        if preserved_geometry_resume is True:
+            verify_anchor_geometry_only(old[drawing], new[drawing])
+        else:
+            verify_row_position_only(old[drawing], new[drawing])
     _require(old_probe.sheet_names == new_probe.sheet_names, "Sheet membership changed")
     sheet_parts = set()
     for sheet in old_probe.sheet_names:
@@ -72,7 +153,7 @@ def final_package_map(old, new, *, old_probe, new_probe, approved_cells):
     return {**new, **{n: old[n] for n in protected}}
 
 
-def reconstruct_applied_witness(source, witness, output, *, approved_cells):
+def reconstruct_applied_witness(source, witness, output, *, approved_cells, preserved_geometry_resume=False):
     source, witness, output = (Path(p) for p in (source, witness, output))
     _require(not any(p.is_symlink() for p in (source, witness, output)) and not output.exists()
              and witness.parent == output.parent and witness.parent.name.startswith("DIOMIL_SYNTHETIC_REPLACEMENT_")
@@ -87,7 +168,8 @@ def reconstruct_applied_witness(source, witness, output, *, approved_cells):
     old, _ = _package_members(source, require_vba=True)
     new, _ = _package_members(witness, require_vba=True)
     expected = final_package_map(old, new, old_probe=WorkbookPackageProbe(source),
-        new_probe=WorkbookPackageProbe(witness), approved_cells=approved_cells)
+        new_probe=WorkbookPackageProbe(witness), approved_cells=approved_cells,
+        preserved_geometry_resume=preserved_geometry_resume)
     inventory = _native_vba_inventory(source)
     _require(bool(inventory) and inventory == _native_vba_inventory(witness), "Native VBA source/type mismatch")
     with ZipFile(witness) as archive, output.open("xb") as stream:

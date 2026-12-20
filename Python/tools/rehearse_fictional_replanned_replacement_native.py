@@ -118,7 +118,7 @@ def verify_final(source, *, expected, master, journal, history):
     return result
 
 
-def run(folder, prior_folder, output):
+def run(folder, prior_folder, output, *, resume_output=None):
     previews = (ROOT / "Excel" / "previews").resolve()
     for raw in (folder, prior_folder):
         require(raw.is_dir() and not raw.is_symlink() and raw.resolve().parent == previews
@@ -130,19 +130,29 @@ def run(folder, prior_folder, output):
     payload, response_path = folder / "replacement-plan.tsv", folder / "replacement-response.json"
     snapshot = prior_folder / "fictional-prepared.xlsm"
     paths = (source, payload, response_path, snapshot)
+    preserved = None
+    if resume_output is not None:
+        raw = Path(resume_output)
+        require(raw.is_dir() and not raw.is_symlink() and raw.resolve().parent == previews
+            and raw.name.startswith("DIOMIL_SYNTHETIC_REPLACEMENT_") and raw.resolve() != output,
+            "isolated_stopped_replacement_required")
+        preserved = raw.resolve() / "fictional-applied-native-witness.xlsm"
+        require(not (raw.resolve() / "fictional-applied-reconstructed.xlsm").exists(),
+                "unexpected_existing_reconstructed_output")
+        paths += (preserved,)
     for path in paths:
         require(path.is_file() and not path.is_symlink(), "missing_evidence")
-    for path in (source, snapshot):
+    for path in (source, snapshot) + ((preserved,) if preserved is not None else ()):
         _require_fictional_marker(path)
     hashes = {p: file_sha256(p) for p in paths}
     try:
-        apply(source, payload, response_path, snapshot, hashes, output)
+        apply(source, payload, response_path, snapshot, hashes, output, preserved=preserved)
     finally:
         require(all(file_sha256(p) == h for p, h in hashes.items()), "original_evidence_changed")
         print("ALL_ORIGINAL_EVIDENCE_UNCHANGED=YES")
 
 
-def apply(source, payload, response_path, snapshot, hashes, output):
+def apply(source, payload, response_path, snapshot, hashes, output, *, preserved=None):
     print("STAGE=BIND_PRESERVED_PROPOSAL", flush=True)
     response = json.loads(response_path.read_text(encoding="utf-8-sig"))
     journal = _read_journal(source)
@@ -205,35 +215,56 @@ def apply(source, payload, response_path, snapshot, hashes, output):
     print("PRESERVED_PROPOSAL_AND_PATCH_PAYLOAD=GREEN")
     output.mkdir(exist_ok=False)
     witness = output / "fictional-applied-native-witness.xlsm"
-    copyfile(source, witness)
-    original = hashes[source]
-    print("STAGE=NATIVE_SINGLE_OWNER_REPLACEMENT", flush=True)
-    def stage(book):
-        require(file_sha256(witness) == original, "witness_baseline")
-        _require_live_grid(book, facts.expected_therapist_grid)
-        row = stage_fact(book, history, fact)
-        stage_master_daily_cells(book, before=before, after=after,
-            projection=facts.expected_projection, status_column=_find_status_column(source))
-        backend = Win32ComExcelBackend()
-        for patch in therapist.patches:
-            cell = book.Worksheets("THERAPIST_DAILY").Range(patch.cell)
-            cell.Font.Strikethrough = False
-            cell.Font.Italic = False
-            cell.Font.Color = backend.palette.default_black
-            backend._apply_patch(book, patch)
-        _require_live_grid(book, grid)
-        require(read_native_journal_rows(book.Worksheets(JOURNAL_SHEET)) == journal
-            and file_sha256(witness) == original and not bool(book.Saved), "nested_save_or_journal_changed")
-        book.Save()
-        require(bool(book.Saved), "parent_save_failed")
-        return row
-    row = _open_native(witness, read_only=False, action=stage)
-    print("NATIVE_REPLACEMENT_SINGLE_SAVE=GREEN")
+    if preserved is not None:
+        print("STAGE=REUSE_SAVED_NATIVE_REPLACEMENT_WITNESS", flush=True)
+        require(file_sha256(preserved) == hashes[preserved] and hashes[preserved] != hashes[source],
+                "not_an_applied_witness")
+        # No stage call, no Excel Save, no global solver. The exact already-saved
+        # witness must independently match the old proposal's expected business
+        # data and historical prefix before reconstructing any resources.
+        copyfile(preserved, witness)
+        require(file_sha256(witness) == hashes[preserved], "preserved_witness_copy_mismatch")
+        verify_final(witness, expected=expected, master=after, journal=journal, history=history + (fact,))
+        def read_row(book):
+            raw, actual = _read_native_history(book.Worksheets(SHEET_NAME))
+            require(actual == history + (fact,) and len(raw) == len(history) + 1
+                and all(r[0] == i for i, r in enumerate(raw, 2)), "preserved_native_append_row_mismatch")
+            return raw[-1][0]
+        row = _open_native(witness, read_only=True, action=read_row)
+        require(file_sha256(witness) == hashes[preserved], "preserved_witness_modified")
+        print("PRESERVED_NATIVE_REPLACEMENT_READBACK=GREEN")
+        print("EXCEL_SAVE_REPEATED=NO")
+    else:
+        copyfile(source, witness)
+        original = hashes[source]
+        print("STAGE=NATIVE_SINGLE_OWNER_REPLACEMENT", flush=True)
+        def stage(book):
+            require(file_sha256(witness) == original, "witness_baseline")
+            _require_live_grid(book, facts.expected_therapist_grid)
+            row = stage_fact(book, history, fact)
+            stage_master_daily_cells(book, before=before, after=after,
+                projection=facts.expected_projection, status_column=_find_status_column(source))
+            backend = Win32ComExcelBackend()
+            for patch in therapist.patches:
+                cell = book.Worksheets("THERAPIST_DAILY").Range(patch.cell)
+                cell.Font.Strikethrough = False
+                cell.Font.Italic = False
+                cell.Font.Color = backend.palette.default_black
+                backend._apply_patch(book, patch)
+            _require_live_grid(book, grid)
+            require(read_native_journal_rows(book.Worksheets(JOURNAL_SHEET)) == journal
+                and file_sha256(witness) == original and not bool(book.Saved), "nested_save_or_journal_changed")
+            book.Save()
+            require(bool(book.Saved), "parent_save_failed")
+            return row
+        row = _open_native(witness, read_only=False, action=stage)
+        print("NATIVE_REPLACEMENT_SINGLE_SAVE=GREEN")
     approved = {"MASTER_SCHEDULE": master_cells,
         "THERAPIST_DAILY": {p.cell for p in therapist.patches},
         SHEET_NAME: {col + str(row) for col in "ABCDEFGHIJ"}}
     corrected = output / "fictional-applied-reconstructed.xlsm"
-    reconstruct_applied_witness(source, witness, corrected, approved_cells=approved)
+    reconstruct_applied_witness(source, witness, corrected, approved_cells=approved,
+        preserved_geometry_resume=preserved is not None)
     print("STAGE=INDEPENDENT_REPLACEMENT_READBACK", flush=True)
     final = verify_final(corrected, expected=expected, master=after, journal=journal, history=history + (fact,))
     require(final.preflight.replacements == (assignment,) and not final.preflight.pending_reconciliation_clocks,
@@ -249,11 +280,12 @@ def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--replan-output", required=True, type=Path)
     parser.add_argument("--prior-output", required=True, type=Path)
+    parser.add_argument("--resume-output", type=Path, help="Reuse a stopped, already saved native witness; never reapply")
     parser.add_argument("--confirm-fictional-only", required=True, action="store_true")
     args = parser.parse_args()
     output = ROOT / "Excel" / "previews" / ("DIOMIL_SYNTHETIC_REPLACEMENT_" + uuid4().hex[:12])
     try:
-        run(args.replan_output, args.prior_output, output)
+        run(args.replan_output, args.prior_output, output, resume_output=args.resume_output)
     except Exception:
         traceback.print_exc()
         print("FICTIONAL_REPLACEMENT_APPLICATION=SAFETY_STOP")
@@ -261,6 +293,9 @@ def main():
         return 2
     finally:
         print("OUTPUT_DIR=" + str(output))
+        if args.resume_output is not None:
+            print("REPLACEMENT_STAGE_REPEATED=NO")
+            print("EXCEL_SAVE_REPEATED=NO")
         print("PRODUCTION_APPLY_INVOKED=NO")
         print("MACROS_EXECUTED=NO")
         print("OPERATIONAL_ACCEPTANCE=NO")
