@@ -247,3 +247,6 @@
 ```
 
 Αναμενόμενα: `APPLIED_ARCHIVE_ALREADY_MATCHED=YES`, `NATIVE_APPLIED_ARCHIVE_NOOP=GREEN`, `EXCEL_SAVE_PERFORMED=NO`, `ALL_PACKAGE_MEMBERS_BYTE_EXACT=GREEN`, `APPLIED_ARCHIVE_NATIVE_READBACK=GREEN`, `TODAY_APPLIED_INPUT_ALREADY_CURRENT=GREEN`, `ARCHIVE_EXIT_CODE=0`. Το νέο artifact δεν είναι απόδειξη αλλαγής archive, μόνο πραγματικού native no-op. Καμία νέα φάση ή operational acceptance.
+
+
+**CI verification:** executable `0478af17c9fe97819954d0ac66da83b3b3a12923`, run `50604758530` completed SUCCESS; all four Windows/Linux synthetic safety and complete regression jobs passed. Native Excel no-op command is now ready. Operational acceptance remains NO, 8/72 unchanged.
