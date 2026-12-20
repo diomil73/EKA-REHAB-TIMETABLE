@@ -307,3 +307,26 @@ Expected: `PRESERVED_NATIVE_REPORT_REBOUND=GREEN`, `HISTORICAL_TEST_CLOCK_ONLY=Y
 
 
 **CI verification:** Windows native handle identity + preserved fictional transport revision `97b531de50d6a6ee412cdea7a5d1b7e6f62ed5c2` run 50606766473 SUCCESS, including dedicated Windows Python 3.14 identity test and existing Windows/Linux full regressions. Operator may now run the preserved-proof command; actual PC transport still pending, native report generation already GREEN. No operational authority/count uplift.
+
+
+## 20/12/2026 — Detached transport accepted; actual first saved phase request
+
+> **20/12/2026 — Νεότερο checkpoint: Windows detached native transport GREEN, πραγματικό PREPARED handoff.** `DIOMIL_SYNTHETIC_ATTESTATION_8b0b167bf5ac` exit 0: preserved report native signature audit passed, expired proof/skip/unenrolled key/production phase denied, no new report/key/Save/journal append/Apply, source evidence unchanged. Do NOT repeat. New actual saved-phase handoff checks durable protected journal bytes and exact owner checkpoint, report scope, candidate/prefix and artifact hashes; 10 local unittest groups pass. Executable `44e7947f1887903b4367d302ef1f572e5bf7585d`. Next PC test only new unsigned request + actual native input/ledger report for immediately legal INPUT_AND_LEDGER_COMMITTED from preserved initial checkpoint, not a fictional phase skip. No key enrollment/authority; external independent trust and full transaction/rollback/UI still open. Full command in `DIOMIL_DAILY_INPUT_TRANSACTION_HANDOFF_20261216.md`. Count 8/72 unchanged.
+
+**Επόμενο PC τεστ (μόνο μετά CI GREEN):**
+
+```powershell
+& {
+    $branch = "work/afternoon-medical-scope-20261115"
+    if ((git branch --show-current) -ne $branch) { throw "SAFETY STOP: wrong branch" }
+    if ((git diff --name-only) -or (git diff --cached --name-only)) { throw "SAFETY STOP: tracked changes" }
+    git pull --ff-only origin $branch
+    if ($LASTEXITCODE -ne 0) { throw "SAFETY STOP: git update failed" }
+    python Python/tools/rehearse_fictional_first_saved_phase_handoff_native.py --prior-output "Excel/previews/DIOMIL_SYNTHETIC_REPLAN_8b39857e5bd6" --confirm-fictional-only
+    $code = $LASTEXITCODE
+    "FIRST_HANDOFF_EXIT_CODE=$code"
+    if ($code -ne 0) { throw "SAFETY STOP: preserve all evidence" }
+}
+```
+
+Expected: `ACTUAL_DURABLE_PREPARED_NATIVE=GREEN`, `ACTUAL_PREPARED_FIRST_PHASE_REQUEST=GREEN`, `NATIVE_INPUT_LEDGER_REPORT=GREEN`, `ACTUAL_SAVED_REQUEST_REPORT_BOUND=GREEN`, `HYPOTHETICAL_PREFIX_REFUSED=GREEN`, `UNSIGNED_REPORT_NOT_OPERATIONAL=GREEN`, `FICTIONAL_FIRST_SAVED_PHASE_HANDOFF=GREEN`, exit 0. External signature request only, no enrollment or persisted phase.
