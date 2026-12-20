@@ -11,6 +11,7 @@ from uuid import uuid4
 ROOT = Path(__file__).resolve().parents[2]
 sys.path.insert(0, str(ROOT / "Python"))
 
+from openpyxl import load_workbook
 from tools import start_fictional_functional_pilot as r1
 from tools.pilot_program_form import FORM, CONTROLS, form_source, menu_source
 from tools.pilot_program_check import DAYS, ROOMS, KINDS, admit, Conflict
@@ -114,16 +115,112 @@ def schedule(path):
     return bind_stable_assignment_ids(path, tuple(read_base_schedule(path)))
 
 
+def target_schedule(phase):
+    return {0: {}, 1: {"ΦΘ": (time(10), "FICTIONAL PT")},
+            3: {"ΦΘ": (time(10, 45), "FICTIONAL PT")},
+            2: {"ΦΘ": (time(10, 45), "FICTIONAL PT"), "Εργο": (time(10), "FICTIONAL OT")}}[phase]
+
+
+def describe_entries(entries, pid, phase):
+    """Report differences in this synthetic exercise, without patient identifiers."""
+    rows = [e for e in entries if e.patient_id == pid]
+    target = target_schedule(phase)
+    print(f"R02_PHASE={phase} SAVED_COUNT={len(rows)} EXPECTED_COUNT={len(target)}", flush=True)
+    for treatment in dict.fromkeys((*target, *(e.treatment for e in rows))):
+        code = {"ΦΘ": "PT", "Εργο": "OT"}.get(treatment, "OTHER")
+        matches = [e for e in rows if e.treatment == treatment]
+        if not matches:
+            print("R02_MISSING=" + code, flush=True)
+        for e in matches:
+            pattern = DAYS.index(e.day_pattern) + 1 if e.day_pattern in DAYS else "UNKNOWN"
+            provider = e.therapist_id if e.therapist_id in ("FICTIONAL PT", "FICTIONAL OT") else "OTHER_OR_EMPTY"
+            print(f"R02_SAVED={code} CLOCK={e.start_time:%H:%M} DAYS_OPTION={pattern} PROVIDER={provider}", flush=True)
+        if treatment not in target:
+            print("R02_EXTRA=" + code, flush=True)
+        elif len(matches) == 1:
+            e = matches[0]
+            clock, label = target[treatment]
+            for field, differs in (("CLOCK", e.start_time != clock), ("DAYS", e.day_pattern != DAYS[0]),
+                                   ("PROVIDER", e.therapist_id != label)):
+                if differs:
+                    print(f"R02_MISMATCH={code}.{field}", flush=True)
+
+
+def first_action(entries, original, pid, settings):
+    """Classify the prior state without treating a different choice as a pass."""
+    require(tuple(e for e in entries if e.patient_id != pid) == original,
+            "The original programme or its assignment IDs changed")
+    new = [e for e in entries if e.patient_id == pid]
+    if not new:
+        return "ADD_PT"
+    require(len(new) == 1 and new[0].treatment == "ΦΘ" and new[0].therapist_id == "FICTIONAL PT"
+            and new[0].day_pattern in DAYS and new[0].start_time in settings.standard_timeslots,
+            "Unrecognized first phase. Preserve the existing programme")
+    return "CONTINUE" if (new[0].start_time, new[0].day_pattern) == (time(10), DAYS[0]) else "EDIT_PT"
+
+
+def inspect_initial_cells(path, pid, entries):
+    """Require the parsed first slot (or absence) to agree with the source cells and ID table."""
+
+    from rehab_excel.reader import _as_time
+    from rehab_excel.stable_recurring_ids import REGISTRY_SHEET
+    wb = load_workbook(path, read_only=True, data_only=True)
+    try:
+        planner = wb["PATIENT_PLANNER"]
+        header = tuple(cell.value for cell in planner[1])
+        rows = [r for r in planner.iter_rows(min_row=2, values_only=True) if r1.id_text(r[0]) == pid]
+        require(len(rows) == 1 and rows[0][2] == r1.TEST_EDITED, "Missing or ambiguous planner patient")
+        for kind, code in zip(KINDS, ("PT", "OT")):
+            fields = [kind + "_" + suffix for suffix in ("Ώρα", "Ημέρες", "Θεραπευτής")]
+            require(all(header.count(key) == 1 for key in fields), "Ambiguous planner headers")
+            values = [rows[0][header.index(key)] for key in fields]
+            filled = [v not in (None, "") for v in values]
+            state = "FULL" if all(filled) else "PARTIAL" if any(filled) else "EMPTY"
+            print("R02_PLANNER_" + code + "=" + state, flush=True)
+            actual = [(_as_time(values[0]), values[1], values[2])] if all(filled) else []
+            expected = [(e.start_time, e.day_pattern, e.therapist_id) for e in entries
+                        if e.patient_id == pid and e.treatment == kind]
+            require(state != "PARTIAL" and actual == expected, "Planner cells differ from scheduling reader")
+        registry = [(str(i), k) for i, patient, k in
+                    wb[REGISTRY_SHEET].iter_rows(min_row=2, max_col=3, values_only=True)
+                    if r1.id_text(patient) == pid]
+        print("R02_ASSIGNMENTS=" + str(len(registry)), flush=True)
+        require(sorted(registry) == sorted((e.base_entry_id, e.treatment) for e in entries
+                                           if e.patient_id == pid), "Orphan or duplicate assignment")
+    finally:
+        wb.close()
+
+
+def bridge_attempts(root):
+    # Folder names alone cannot prove which earlier run created them.
+    return {p.name for p in root.glob("R02_*") if re.fullmatch(r"R02_[A-Za-z0-9._-]+", p.name)
+            and not p.is_symlink() and p.is_dir()}
+
+
+def report_attempts(root, prior):
+    attempts = sorted(bridge_attempts(root) - prior)
+    print("R02_NEW_CHECK_FOLDERS=" + str(len(attempts)), flush=True)
+    for folder in attempts:
+        directory = root / folder
+        print("R02_CHECK=" + folder + " SNAPSHOT=" + str(int((directory / "before.xlsm").is_file()))
+              + " KEY=" + str(int((directory / "assignment.txt").is_file())), flush=True)
+        diagnostic = directory / "check-status.txt"
+        if diagnostic.is_file():
+            info = _Evidence(root).read(folder + "/check-status.txt", 1024).decode("ascii")
+            if re.fullmatch(r"[a-zA-Z0-9_.= -]+", info):
+                print("R02_BRIDGE=" + info, flush=True)
+
+
 def verify_entries(entries, original, pid, phase, previous_id=None):
     require(tuple(e for e in entries if e.patient_id != pid) == original,
             "The original programme or its assignment IDs changed")
     new = [e for e in entries if e.patient_id == pid]
-    target = {0: {}, 1: {"ΦΘ": (time(10), "FICTIONAL PT")},
-              3: {"ΦΘ": (time(10, 45), "FICTIONAL PT")},
-              2: {"ΦΘ": (time(10, 45), "FICTIONAL PT"), "Εργο": (time(10), "FICTIONAL OT")}}[phase]
-    require(len(new) == len(target) and
+    target = target_schedule(phase)
+    if not (len(new) == len(target) and
             {e.treatment: (e.start_time, e.therapist_id) for e in new} == target
-            and all(e.day_pattern == DAYS[0] for e in new), "Unexpected saved schedule for this exercise")
+            and all(e.day_pattern == DAYS[0] for e in new)):
+        describe_entries(entries, pid, phase)
+        raise RuntimeError("Unexpected saved schedule for this exercise")
     if phase:
         key = next(e.base_entry_id for e in new if e.treatment == "ΦΘ")
         require(phase == 1 or key == previous_id, "The PT edit lost its prior assignment identity")
@@ -147,7 +244,7 @@ def verify_master(book, entries, pid):
             require(not cell, "Unexpected treatment in MASTER")
 
 
-def run(root, filename, resume=None):
+def run(root, filename, resume=None, *, recover_first=False):
     evidence, data = select_parent(root, filename)
     parent = root / filename
     people = r1.patients(parent)
@@ -199,13 +296,21 @@ def run(root, filename, resume=None):
             require(settings.rooms == ROOMS and settings.day_patterns == DAYS,
                     "Unexpected room or day choices")
             entries = schedule(path)
-            key = verify_entries(entries, original, pid, phase, previous_id)
+            if phase == "PRE_EDIT":
+                require(first_action(entries, original, pid, settings) == "EDIT_PT",
+                        "Only one known PT selection can be adjusted")
+                key = next(e.base_entry_id for e in entries if e.patient_id == pid)
+            else:
+                key = verify_entries(entries, original, pid, phase, previous_id)
+            if phase in (0, 1, "PRE_EDIT"):
+                inspect_initial_cells(path, pid, entries)
             assert_application_contract(path)
             def inspect(book):
                 inspect_form(book, code, new_menu)
                 r1.native_mrn(book, pid, r1.TEST_MRN)
                 r1.native_projection(book, pid, r1.TEST_EDITED)
                 verify_master(book, entries, pid)
+                print("R02_MASTER_MATCHES_PLANNER=GREEN", flush=True)
             r1.open_native(path, read_only=True, action=inspect)
             checkpoint.unchanged()
             evidence.unchanged()
@@ -213,9 +318,23 @@ def run(root, filename, resume=None):
 
         if not first.exists():
             initial = _Evidence(root)
-            r1.validate_package(initial.read(path.name))
-            if schedule(path) == original:
-                verify(0)
+            before = initial.read(path.name)
+            r1.validate_package(before)
+            entries = schedule(path)
+            prior_key = None
+            if resume:
+                print("INSTALLATION_REPEATED=NO", flush=True)
+                describe_entries(entries, pid, 1)
+            if recover_first:
+                require(resume and not _read_journal(path) and r1.patients(path) == people,
+                        "Expected unchanged installed R02 patients and journal")
+                action = first_action(entries, original, pid, read_settings(path))
+                print("R02_NEXT=" + action, flush=True)
+            else:
+                action = "ADD_PT" if entries == original else "CONTINUE"
+            if action != "CONTINUE":
+                prior_key, preserved = verify(0 if action == "ADD_PT" else "PRE_EDIT")
+                require(preserved == before, "Pilot changed before first action")
                 row = next(i for i, p in enumerate(people, 2) if p.patient_id == pid)
                 try:
                     admit(path, row, 0, 0, 0, 0)
@@ -223,10 +342,27 @@ def run(root, filename, resume=None):
                     print("OCCUPIED_PT_REJECTED=GREEN", flush=True)
                 else:
                     raise RuntimeError("Occupied PT time was not blocked")
-                admit(path, row, 0, 0, 2, 0)
-                print("R02_INSTALL_AND_SCHEDULER=GREEN", flush=True)
-                r1.launch_and_wait(path, "01: Registry > Programme. DEMO PILOT 01 UPDATED, PT, first days, 10:00. Save, close form, inspect MASTER, Save & Exit.")
+                proposed_id = admit(path, row, 0, 0, 2, 0)
+                require(not prior_key or prior_key == proposed_id, "Edited PT identity differs")
+                if resume:
+                    stop = root / (path.stem + "-before-retry-" + uuid4().hex[:8] + ".xlsm")
+                    with stop.open("xb") as stream:
+                        stream.write(before)
+                    require(stop.read_bytes() == before, "Stopped R02 backup differs")
+                    print("R02_ORIGINAL_STOP_PRESERVED=" + stop.name, flush=True)
+                else:
+                    print("R02_INSTALL_AND_SCHEDULER=GREEN", flush=True)
+                initial.unchanged()
+                attempts = bridge_attempts(root)
+                if resume:
+                    print("R02_PRIOR_CHECK_FOLDERS_UNATTRIBUTED=" + str(len(attempts)), flush=True)
+                print("R02_ACTION=" + action, flush=True)
+                r1.launch_and_wait(path, "01: Registry > Programme. DEMO PILOT 01 UPDATED, PT, days option 1 (Mon-Tue), 10:00, FICTIONAL PT. Save programme, close form, inspect MASTER, Save & Exit.")
+                report_attempts(root, attempts)
+                if resume:
+                    require(stop.read_bytes() == before, "Stopped R02 backup changed")
             key, raw = verify(1)
+            require(not prior_key or prior_key == key, "PT correction changed assignment identity")
             backup = root / (path.stem + "-PT-" + uuid4().hex[:8] + ".xlsm")
             with backup.open("xb") as stream:
                 stream.write(raw)
@@ -245,13 +381,17 @@ def run(root, filename, resume=None):
             if active != backup_data:
                 prior, _ = verify(1)
                 require(prior == key, "PT evidence identity mismatch")
+            attempts = bridge_attempts(root)
             r1.launch_and_wait(path, "02: Same patient and days. Move PT to 10:45 and save. Select OT (Ergo), 10:00, same days, save. Close form, inspect MASTER, Save & Exit.")
+            report_attempts(root, attempts)
         elif resume:
             current_entries = schedule(path)
             moved = [e for e in current_entries if e.patient_id == pid]
             if len(moved) == 1 and moved[0].base_entry_id == key and moved[0].start_time == time(10, 45):
                 verify(3, key)
+                attempts = bridge_attempts(root)
                 r1.launch_and_wait(path, "02b: PT already moved. Add OT (Ergo) at 10:00 on first days only. Save & Exit.")
+                report_attempts(root, attempts)
         _, raw = verify(2, key)
         write_json(receipt, dict(**binding, sha256=r1.digest(raw), pt_create=True,
                                 pt_move=True, ot_create=True, stable_id=True))
@@ -268,10 +408,14 @@ def main():
     parser.add_argument("--confirm-fictional-only", required=True, action="store_true")
     parser.add_argument("--from-r01", required=True)
     parser.add_argument("--resume", help="R02 workbook filename to recheck after an interrupted exercise")
+    parser.add_argument("--recover-first", action="store_true",
+                        help="Check stopped R02, preserve it and open the form only for a missing or shifted PT")
     args = parser.parse_args()
+    if args.recover_first and not args.resume:
+        parser.error("--recover-first requires --resume")
     try:
         require(sys.platform == "win32", "Native Windows Excel required")
-        run(ROOT / "Excel" / "previews", args.from_r01, args.resume)
+        run(ROOT / "Excel" / "previews", args.from_r01, args.resume, recover_first=args.recover_first)
         return 0
     except Exception:
         traceback.print_exc()

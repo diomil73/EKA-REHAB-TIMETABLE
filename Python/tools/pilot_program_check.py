@@ -103,16 +103,32 @@ def main(args):
     require(path.parent.parent == (ROOT / "Excel" / "previews").resolve()
             and re.fullmatch(r"R02_[A-Za-z0-9._-]+", path.parent.name)
             and path.name == "before.xlsm", "Unexpected validation path")
-    data = path.read_bytes()
-    validate_package(data)
-    require(not _read_journal(path), "Unexpected journal")
+    def record(status):
+        with path.with_name("check-status.txt").open("x", encoding="ascii") as output:
+            output.write(status)
+
+    step = "SNAPSHOT"
     try:
+        data = path.read_bytes()
+        validate_package(data)
+        require(not _read_journal(path), "Unexpected journal")
+        step = "ADMISSION"
         key = admit(path, *map(int, args[1:]))
+        step = "ISSUE_ID"
+        require(path.read_bytes() == data, "Validation input changed")
+        with path.with_name("assignment.txt").open("x", encoding="ascii") as output:
+            output.write(key)
     except Conflict:
+        record("CONFLICT")
         return 12
-    require(path.read_bytes() == data, "Validation input changed")
-    with path.with_name("assignment.txt").open("x", encoding="ascii") as output:
-        output.write(key)
+    except Exception as exc:
+        # Keep patient values and traceback text out of the report.
+        trace = exc.__traceback__
+        while trace.tb_next is not None:
+            trace = trace.tb_next
+        record(f"{step} ERROR={type(exc).__name__} FUNCTION={trace.tb_frame.f_code.co_name} LINE={trace.tb_lineno}")
+        raise
+    record("ADMITTED")
     return 0
 
 
