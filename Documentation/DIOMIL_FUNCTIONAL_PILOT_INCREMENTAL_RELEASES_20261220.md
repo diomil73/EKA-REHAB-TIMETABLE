@@ -18,3 +18,6 @@ Each next release must use a verified copy of the user's existing pilot as input
 ## R01 exercise
 
 Run from the repo root: `python Python/tools/start_fictional_functional_pilot.py --confirm-fictional-only --exercise`. Creates a new editable workbook only once, then guides the operator through create and edit in the same file. Operator should use only the named fictional data, save and close at each prompt. The command prints actual file path; after a stop preserve it, do not rerun creation by default. Local tests verify exact limited menu and edit continuation, no extra owner Save in renderer hook, and saved registry and projection negative criteria. Actual macro-enabled user action not yet observed.
+
+
+**CI verification:** R01 code `9a4f9bb7471e62ed3aa9f46e6817c211fa1a6dc0` run 50609599222 SUCCESS, 5/5 jobs including Windows/Linux complete regression; local actual canonical VBA generator/patch contract also GREEN. Native editable pilot exercise ready. No UI write acceptance yet; the active workbook is created on the operator PC only.
