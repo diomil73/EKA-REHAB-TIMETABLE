@@ -268,3 +268,106 @@ class DetachedAuditTests(unittest.TestCase):
             original.write_bytes(b"abcd")
             self.assertNotEqual(_snapshot_path(original),after_link)
             with self.assertRaises(VerifierAttestationError): _read(root,"original.bin",3)
+
+    def test_saved_phase_request_actual_prefix_and_external_reply(self):
+        from pathlib import Path
+        from tempfile import TemporaryDirectory
+        from openpyxl import Workbook
+        from rehab_excel.daily_input_journal import JOURNAL_SHEET,JOURNAL_HEADERS
+        from rehab_excel.daily_input_phase_handoff import (
+            build_saved_phase_request,bind_saved_phase_reports,audit_saved_phase_reply,
+        )
+        with TemporaryDirectory() as d:
+            root=Path(d).resolve()
+            rows=append_operation_journal((),self.prepared)
+            op=advance_daily_input_operation(self.prepared,Phase.INPUT_AND_LEDGER_COMMITTED)
+            kind=EvidenceKind.INPUT_AND_LEDGER_REOPEN
+            wb=Workbook()
+            ws=wb.create_sheet(JOURNAL_SHEET)
+            ws.sheet_state="veryHidden"
+            ws.protection.sheet=True
+            ws.append(JOURNAL_HEADERS)
+            for row in rows: ws.append(row)
+            path=root/"checkpoint.xlsm"
+            wb.save(path)
+            wb.close()
+            artifact=path.read_bytes()
+            h=digest(artifact)
+            args=dict(evidence_root=root,operation=op,expected_prior_rows=rows,
+                      checkpoint_locator="checkpoint.xlsm",expected_checkpoint_sha256=h,
+                      expected_artifacts=((kind,"checkpoint.xlsm",h),))
+            request=build_saved_phase_request(**args)
+            report,claim,_=self.proof(op,rows,kind,report_changes={"evidence_artifact":"checkpoint.xlsm","evidence_sha256":h})
+            (root/"report.json").write_bytes(report+b"\n")
+            (root/"claim.json").write_bytes(claim)
+            bound=bind_saved_phase_reports(request_bytes=request,report_locators=("report.json",),**args)
+            self.assertEqual(bound.request_sha256,digest(request))
+            policy=canonical(self.policy)
+            reply=dict(request_bytes=request,proof_locators=(("report.json","claim.json"),),
+                policy_bytes=policy,independently_pinned_policy_sha256=digest(policy),trusted_now_utc=NOW,**args)
+            result=audit_saved_phase_reply(**reply)
+            self.assertEqual(result.phase,op.phase.value)
+            self.assertEqual(path.read_bytes(),artifact)
+            with self.assertRaises(VerifierAttestationError):
+                audit_saved_phase_reply(**{**reply,"request_bytes":request+b"\n"})
+            with self.assertRaises(VerifierAttestationError):
+                build_saved_phase_request(**{**args,"expected_checkpoint_sha256":"0"*64})
+            crossed=advance_daily_input_operation(op,Phase.PROJECTIONS_VERIFIED)
+            with self.assertRaises(VerifierAttestationError):
+                build_saved_phase_request(**{**args,"operation":crossed,
+                  "expected_prior_rows":append_operation_journal(rows,op)})
+            # Valid signature on another copy cannot silently substitute the
+            # artifact locator or bytes requested by the parent owner.
+            (root/"other.xlsm").write_bytes(artifact)
+            with self.assertRaises(VerifierAttestationError):
+                build_saved_phase_request(**{**args,"expected_artifacts":((kind,"other.xlsm",h),)})
+            other_report,other_claim,_=self.proof(op,rows,kind,report_changes={"evidence_artifact":"other.xlsm","evidence_sha256":h})
+            (root/"report.json").write_bytes(other_report)
+            (root/"claim.json").write_bytes(other_claim)
+            with self.assertRaises(VerifierAttestationError): audit_saved_phase_reply(**reply)
+            (root/"report.json").write_bytes(report)
+            (root/"claim.json").write_bytes(claim)
+            path.write_bytes(artifact+b"unexpected")
+            with self.assertRaises(VerifierAttestationError): audit_saved_phase_reply(**reply)
+
+    def test_saved_handoff_pending_operator_dual_obligations(self):
+        from pathlib import Path
+        from tempfile import TemporaryDirectory
+        from openpyxl import Workbook
+        from rehab_excel.daily_input_journal import JOURNAL_HEADERS,JOURNAL_SHEET
+        from rehab_excel.daily_input_phase_handoff import build_saved_phase_request,audit_saved_phase_reply
+        with TemporaryDirectory() as d:
+            root=Path(d).resolve()
+            rows=append_operation_journal((),self.prepared)
+            previous=self.prepared
+            for phase in (Phase.INPUT_AND_LEDGER_COMMITTED,Phase.PROJECTIONS_VERIFIED,Phase.PENDING_OPERATOR_DECISION):
+                previous=advance_daily_input_operation(previous,phase)
+                rows=append_operation_journal(rows,previous)
+            op=advance_daily_input_operation(previous,Phase.REPLACEMENTS_RESOLVED,operator_resolution="manual_completed")
+            workbook=Workbook()
+            ws=workbook.create_sheet(JOURNAL_SHEET);ws.sheet_state="veryHidden";ws.protection.sheet=True
+            ws.append(JOURNAL_HEADERS)
+            for row in rows: ws.append(row)
+            path=root/"checkpoint.xlsm";workbook.save(path);workbook.close()
+            h=digest(path.read_bytes())
+            decision=b"test-only-explicit-decision"
+            (root/"decision.json").write_bytes(decision)
+            kinds=required_evidence_for_transition(previous,op)
+            artifacts=((kinds[0],"decision.json",digest(decision)),(kinds[1],"checkpoint.xlsm",h))
+            args=dict(evidence_root=root,operation=op,expected_prior_rows=rows,checkpoint_locator="checkpoint.xlsm",
+                      expected_checkpoint_sha256=h,expected_artifacts=artifacts)
+            request=build_saved_phase_request(**args)
+            pairs=[]
+            for i,(kind,loc,expected) in enumerate(artifacts):
+                report,claim,_=self.proof(op,rows,kind,report_changes={"evidence_artifact":loc,"evidence_sha256":expected})
+                rp,cp=f"report{i}.json",f"claim{i}.json"
+                (root/rp).write_bytes(report);(root/cp).write_bytes(claim)
+                pairs.append((rp,cp))
+            policy=canonical(self.policy)
+            reply=dict(request_bytes=request,proof_locators=tuple(reversed(pairs)),policy_bytes=policy,
+                       independently_pinned_policy_sha256=digest(policy),trusted_now_utc=NOW,**args)
+            self.assertEqual(len(audit_saved_phase_reply(**reply).report_sha256s),2)
+            with self.assertRaises(VerifierAttestationError):
+                audit_saved_phase_reply(**{**reply,"proof_locators":tuple(pairs[:1])})
+            with self.assertRaises(VerifierAttestationError):
+                build_saved_phase_request(**{**args,"expected_artifacts":artifacts[:1]})
