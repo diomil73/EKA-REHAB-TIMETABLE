@@ -224,3 +224,26 @@
 ```
 
 - Μετά GREEN, προχώρησε στην authenticated full transaction lifecycle, final/readback/rollback και UI integration. Τα προηγούμενα συνθετικά GREEN δεν επαναλαμβάνονται. Η προετοιμασία αύριο από σήμερα και οι αναθεωρήσεις κατά την ημέρα με όλους τους κλάδους παραμένουν κανόνας. Production Apply/Grouped Save locked, 8/72 operational acceptance unchanged. Διατήρηση όλων των untracked τεκμηρίων.
+
+
+## 20/12/2026 — Applied Archive exact no-op
+
+> **20/12/2026 — Νεότερο checkpoint: Applied Archive ήδη ενημερωμένο, native no-op εκκρεμεί.** `DIOMIL_SYNTHETIC_ARCHIVE_99ac285e2284`, exit 2, σταμάτησε στο υποχρεωτικό nonempty archive delta πριν εγγραφή. Canonical planner πέρασε· δεν απαιτείται τεχνητή αλλαγή. Νέο εκτελέσιμο commit `0478af17c9fe97819954d0ac66da83b3b3a12923`: exact date/chunk identity και native protected writer no-op σε byte-exact αντίγραφο, χωρίς Save, ακολούθως independent native readback και πλήρης SHA256 ισότητα. 7 focused local groups + compile GREEN, CI υπό επαλήθευση. **ΜΗΝ επαναλάβεις την αναπλήρωση των 08:30 ούτε το replan/restore.** Επόμενο ίδιο archive command χωρίς --resume-output (δεν δημιουργήθηκε saved witness), στο `DIOMIL_DAILY_INPUT_TRANSACTION_HANDOFF_20261216.md` νεότερη ενότητα. Ακόμη PREPARED, 8/72 unchanged, production Apply/Grouped Save locked. Μετά native GREEN, authenticated transaction lifecycle/final/rollback/UI. Διατήρησε όλα τα evidence.
+
+**Επόμενο PC τεστ (μετά CI GREEN):**
+
+```powershell
+& {
+    $branch = "work/afternoon-medical-scope-20261115"
+    if ((git branch --show-current) -ne $branch) { throw "SAFETY STOP: wrong branch" }
+    if ((git diff --name-only) -or (git diff --cached --name-only)) { throw "SAFETY STOP: tracked changes" }
+    git pull --ff-only origin $branch
+    if ($LASTEXITCODE -ne 0) { throw "SAFETY STOP: git update failed" }
+    python Python/tools/rehearse_fictional_replacement_applied_archive_native.py --applied-output "Excel/previews/DIOMIL_SYNTHETIC_REPLACEMENT_010b7d6439e2" --replan-output "Excel/previews/DIOMIL_SYNTHETIC_REPLAN_d3659cec0c66" --prior-output "Excel/previews/DIOMIL_SYNTHETIC_REPLAN_8b39857e5bd6" --confirm-fictional-only
+    $code = $LASTEXITCODE
+    "ARCHIVE_EXIT_CODE=$code"
+    if ($code -ne 0) { throw "SAFETY STOP: preserve all evidence" }
+}
+```
+
+Αναμενόμενα: `APPLIED_ARCHIVE_ALREADY_MATCHED=YES`, `NATIVE_APPLIED_ARCHIVE_NOOP=GREEN`, `EXCEL_SAVE_PERFORMED=NO`, `ALL_PACKAGE_MEMBERS_BYTE_EXACT=GREEN`, `APPLIED_ARCHIVE_NATIVE_READBACK=GREEN`, `TODAY_APPLIED_INPUT_ALREADY_CURRENT=GREEN`, `ARCHIVE_EXIT_CODE=0`. Το νέο artifact δεν είναι απόδειξη αλλαγής archive, μόνο πραγματικού native no-op. Καμία νέα φάση ή operational acceptance.
