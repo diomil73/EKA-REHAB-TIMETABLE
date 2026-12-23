@@ -324,11 +324,12 @@ def install_pilot_surface(book, evidence_path):
     return patched
 
 
-def inspect_pilot_surface(book, menu):
+def inspect_pilot_surface(book, menu, *, day_actions=None):
     assert_patient_code(book, pilot=True)
     require(equivalent_vba_readback(menu, code_text(book.VBProject, "frmRegistrationMenu")),
             "Pilot menu changed after Save")
-    for name, allowed in (("MASTER_SCHEDULE", MASTER_ALLOWED), ("THERAPIST_DAILY", THERAPIST_ALLOWED)):
+    master, daily = (MASTER_ALLOWED, THERAPIST_ALLOWED) if day_actions is None else day_actions
+    for name, allowed in (("MASTER_SCHEDULE", master), ("THERAPIST_DAILY", daily)):
         sheet = book.Worksheets(name)
         visible_actions = set()
         for i in range(1, int(sheet.Shapes.Count) + 1):

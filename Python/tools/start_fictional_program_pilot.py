@@ -98,8 +98,8 @@ def install(book, menu, code, new_menu):
     require(book.Saved, "R02 install not saved")
 
 
-def inspect_form(book, code, new_menu):
-    r1.inspect_pilot_surface(book, new_menu)
+def inspect_form(book, code, new_menu, *, day_actions=None):
+    r1.inspect_pilot_surface(book, new_menu, day_actions=day_actions)
     project = book.VBProject
     require(r1.form_equivalent(code, r1.code_text(project, FORM)), "R02 form code readback failed")
     project.VBComponents(MENU).Designer.Controls("cmdPilotProgramme")
