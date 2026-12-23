@@ -12,6 +12,10 @@ sys.path.insert(0, str(ROOT / "Python"))
 from openpyxl import load_workbook
 from rehab_core.base_schedule import materialize_sessions_for_date
 from rehab_core.daily_state import build_daily_session_states
+from rehab_core.recurring_conflicts import PHYSIOTHERAPIST_RESOURCE_TREATMENTS, _provider_key
+from rehab_core.students import student_display_state
+from rehab_excel.layout_contract import resolve_therapist_daily_cell_from_cells
+from rehab_excel.patient_centric_preview import render_base_slot
 from rehab_core.recurring_therapy_changes import recurring_entries_on_date, validate_effective_weekly_patient_slots
 from rehab_excel.recurring_change_event_source import read_recurring_change_events
 from rehab_excel.daily_input_therapist_projection_expected import build_therapist_daily_expected_grid
@@ -32,7 +36,11 @@ DAYS = ("Δευτέρα", "Τρίτη", "Τετάρτη", "Πέμπτη", "Πα�
 LABELS = ("Σήμερα", "Αύριο", *DAYS[2:])
 DATES = tuple(staff.ANCHOR + timedelta(days=n) for n in range(5))
 PROVIDERS = ("FICTIONAL PT", "FICTIONAL OT")
-ROSTER = PROVIDERS + ("",) * 16
+ROSTER = PROVIDERS + ("",) * 16  # original R03 and preserved mixed R04 only
+PT_SCOPE = "PT_TEAM_1"
+HEADER_CELLS = tuple(f"{c}{r}" for r in (1, 11) for c in "BCDEFGHIJ")
+MASTER_COLUMNS = {"ΦΘ": "D", "Ρομποτικό": "E", "Πισίνα": "F", "Ανακλινόμενο": "G",
+                  "Εργο": "H", "Λογο": "I", "ΕΦΑ": "J", "Ψυχ": "K"}
 ADDRESSES = tuple(f"{col}{row}" for _, a, b in THERAPIST_DAILY_BLOCKS
                   for row in range(a, b + 1) for col in "BCDEFGHIJ")
 
@@ -43,6 +51,8 @@ class View:
     totals: tuple
     pt: int
     cells: tuple
+    headers: tuple = ()
+    student_positions: tuple = ()
 
     @property
     def date(self):
@@ -56,6 +66,8 @@ class View:
         title = f"{DAYS[self.index]}  {DATES[self.index]:%d/%m/%Y}"
         summary = (f"ΦΘ {self.pt}    Εργο {self.count-self.pt}    Σύνολο {self.count}"
                    if self.count else "Χωρίς προγραμματισμένες συνεδρίες")
+        if self.headers:
+            summary = f"Συνεδρίες ΦΘ   {self.count}" if self.count else "Χωρίς συνεδρίες ΦΘ"
         buttons = tuple(f"{label}  ({n})" for label, n in zip(LABELS, self.totals))
         return (self.date, str(self.count), title, summary, *buttons)
 
@@ -65,7 +77,11 @@ class View:
         for value in values.values():
             require(not value or (value.isprintable() and value.strip() == value
                     and value[0] not in "=+-@'#"), "Unsafe display value")
-        return "\t".join((*self.fields(), *(values[a] for a in ADDRESSES), "END"))
+        extra = ()
+        if self.headers:
+            require(len(self.headers) == 18, "Invalid PT roster width")
+            extra = (*self.headers, *("1" if i in self.student_positions else "0" for i in range(18)))
+        return "\t".join((*self.fields(), *(values[a] for a in ADDRESSES), *extra, "END"))
 
 
 def resolve(action, history):
@@ -81,7 +97,7 @@ def validate_history(rows):
     for day, action, folder, count in rows:
         index = resolve(action, events)
         require(day == DATES[index].isoformat() and re.fullmatch(FOLDER, folder)
-                and folder.casefold() not in seen and count in tuple(map(str, range(15))),
+                and folder.casefold() not in seen and count in tuple(map(str, range(127))),
                 "Invalid view history")
         seen.add(folder.casefold())
         events.append((day, action, folder, count))
@@ -113,27 +129,48 @@ def validate_master(cells, patients, entries):
     require(len(rows) == len(patients) and set(rows) == {p.display_name for p in patients},
             "MASTER and registry patients differ")
     for p in patients:
-        require(not any(str(cells.get(col + rows[p.display_name]) or "").strip() for col in "EFGIJK"),
-                "Unexpected additional specialty in MASTER")
-        for kind, col in zip(r2.KINDS, "DH"):
+        for kind, col in MASTER_COLUMNS.items():
             items = [e for e in entries if e.patient_id == p.patient_id and e.treatment == kind]
             require(len(items) <= 1, "Grouped appointments not supported in R04")
             lines = str(cells.get(col + rows[p.display_name]) or "").strip().splitlines()
             expected = [] if not items else [items[0].start_time.strftime("%H:%M"),
                                               items[0].day_pattern, items[0].therapist_id]
+            if items and items[0].therapist_id is None:
+                expected.pop()
             require(lines == expected, "MASTER and PATIENT_PLANNER differ for " + kind)
 
 
-def validate_layout(probe):
+def validate_layout(probe, *, pt_team=False):
     cells = probe.cell_values(SHEET)
-    require(tuple(cells.get(f"{c}{r}") or "" for r in (1, 11) for c in "BCDEFGHIJ") == ROSTER,
-            "Unexpected therapist headers")
+    if not pt_team:
+        require(tuple(cells.get(a) or "" for a in HEADER_CELLS) == ROSTER,
+                "Unexpected therapist headers")
     for _, first, last in THERAPIST_DAILY_BLOCKS:
         require(tuple(_excel_time(cells.get(f"A{r}")) for r in range(first, last + 1))
                 == THERAPIST_DAILY_TIMES, "Unexpected daily times")
 
 
-def week(entries, people, changes=()):
+def team_headers(state, date):
+    """One header per PT and one numbered position per simultaneous placement.
+
+    The name and colour follow the service date. A supervisor relation alone
+    never assigns a patient to a student.
+    """
+    pts = state.therapists
+    students = sorted(state.students, key=lambda s: int(s.student_id))
+    require(pts and len({s.student_id for s in students}) == len(students), "Invalid team")
+    capacity = max(1, max(sum(s.is_active(d) for s in students) for d in DATES))
+    require(len(pts) + capacity <= 18, "PT and student roster exceeds 18 available columns")
+    active = [student_display_state(s, date) for s in students if s.is_active(date)]
+    labels = (*pts, *(s.label for s in active),
+              *(f"Φοιτ.{i+1}" for i in range(len(active), capacity)))
+    require(all(v and v.isprintable() and v.strip() == v and v[0] not in "=+-@'#"
+                and _provider_key(v) and _provider_key(v) != _provider_key(PROVIDERS[1]) for v in labels)
+            and len({_provider_key(v) for v in labels}) == len(labels), "Unsafe or ambiguous PT team")
+    return labels + ("",) * (18-len(labels)), tuple(range(len(pts), len(pts)+len(active)))
+
+
+def week(entries, people, changes=(), *, team=None):
     available = {p.patient_id for p in people if not p.is_outpatient and p.status == "παρών"}
     require(entries, "Missing source schedule")
     result = []
@@ -141,52 +178,85 @@ def week(entries, people, changes=()):
         effective = recurring_entries_on_date(entries, baseline_date=staff.ANCHOR,
                                               target_date=date, changes=changes)
         validate_effective_weekly_patient_slots(effective)
+        # Check the whole patient timetable before selecting the PT team's work.
         for e in effective:
-            require(e.patient_id in available and e.treatment in r2.KINDS
-                    and e.therapist_id == PROVIDERS[r2.KINDS.index(e.treatment)]
-                    and e.start_time in THERAPIST_DAILY_TIMES and e.day_pattern in r2.DAYS,
+            require(e.patient_id in available and e.treatment in MASTER_COLUMNS,
                     "Unsupported assignment or patient status")
+            if e.treatment in PHYSIOTHERAPIST_RESOURCE_TREATMENTS:
+                require(e.therapist_id in (team.therapists if team else PROVIDERS[:1])
+                        and e.start_time in THERAPIST_DAILY_TIMES, "Unexpected PT resource")
+            elif e.treatment == "Εργο":
+                require(e.therapist_id in (None, PROVIDERS[1]), "Unexpected OT provider")
+            if team is None:
+                require(e.treatment in r2.KINDS and e.therapist_id == PROVIDERS[r2.KINDS.index(e.treatment)]
+                        and e.start_time in THERAPIST_DAILY_TIMES and e.day_pattern in r2.DAYS,
+                        "Unsupported legacy R04 assignment")
         sessions = tuple(materialize_sessions_for_date(effective, date))
-        # R02 permits only individual, aligned slots. OT is also a named resource here.
+        # Check provider bookings on the complete R02 source before projecting PT.
         require(len({(s.therapist_id, s.start_time) for s in sessions}) == len(sessions),
                 "Conflicting appointments for provider")
+        if team is not None:
+            sessions = tuple(s for s in sessions if s.treatment in PHYSIOTHERAPIST_RESOURCE_TREATMENTS)
         result.append((effective, sessions))
     return tuple(result)
 
 
-def facts(path):
+def facts(path, *, pt_team=False):
     require(not r2._read_journal(path), "Unexpected daily operation")
     people, entries = tuple(r1.patients(path)), tuple(r2.schedule(path))
     state, events, settings = staff.read_staff(path)
     probe = WorkbookPackageProbe(path)
-    validate_layout(probe)
+    validate_layout(probe, pt_team=pt_team)
     validate_master(probe.cell_values("MASTER_SCHEDULE"), people, entries)
     changes = read_recurring_change_events(path, entries=entries, baseline_date=staff.ANCHOR)
     return people, entries, state, events, settings, changes
 
 
-def project(path, data, index):
+def project(path, data, index, *, pt_team=False):
     people, entries, state, _, _, changes = data
-    daily = week(entries, people, changes)
+    daily = week(entries, people, changes, team=state if pt_team else None)
     entries, sessions = daily[index]
     date = DATES[index]
+    headers, green = team_headers(state, date) if pt_team else ((), ())
     if sessions:
         ids = {s.session_id.rsplit("@", 1)[0] for s in sessions}
+        if pt_team:
+            layout = WorkbookPackageProbe(path).cell_values(SHEET)
+            if tuple(layout.get(a) or "" for a in HEADER_CELLS) != headers:
+                # The roster changed. Compute against the desired daily headers.
+                # The saved result is checked against the canonical renderer below.
+                layout.update(zip(HEADER_CELLS, headers))
+                patients = {p.patient_id: p for p in people}
+                by_id = {e.base_entry_id: e for e in entries}
+                values = {}
+                for session in sessions:
+                    item = by_id[session.session_id.rsplit("@", 1)[0]]
+                    key = resolve_therapist_daily_cell_from_cells(layout, item.therapist_id, item.start_time)
+                    require(key in ADDRESSES and key not in values, "Ambiguous PT clock")
+                    values[key] = render_base_slot(item.therapist_id, item.start_time, (item,), patients).text
+                cells = tuple(TherapistDailyCellExpectation(a, values.get(a)) for a in ADDRESSES)
+                return View(index, tuple(len(s) for _, s in daily), len(sessions), cells, headers, green)
         grid = build_therapist_daily_expected_grid(
-            path, service_date=date, expected_provider_headers=ROSTER,
+            path, service_date=date, expected_provider_headers=headers or ROSTER,
             base_entries=tuple(e for e in entries if e.base_entry_id in ids),
             sessions=sessions, states=tuple(build_daily_session_states(sessions, target_date=date)),
-            patients=people, students=state.students, provider_labels={p: p for p in PROVIDERS})
+            patients=people, students=state.students, provider_labels={p: p for p in (state.therapists if pt_team else PROVIDERS)})
         require(grid.occupied_cells == len(sessions)
                 and {a.assignment_id for a in grid.expected_assignments} == ids,
                 "Daily assignment loss")
         cells = grid.cells
     else:
         cells = tuple(TherapistDailyCellExpectation(a, None) for a in ADDRESSES)
-    return View(index, tuple(len(s) for _, s in daily), sum(s.treatment == "ΦΘ" for s in sessions), cells)
+    return View(index, tuple(len(s) for _, s in daily),
+                sum(s.treatment in PHYSIOTHERAPIST_RESOURCE_TREATMENTS for s in sessions),
+                cells, headers, green)
 
 
 def check_saved(path, view):
+    if view.headers:
+        cells = WorkbookPackageProbe(path).cell_values(SHEET)
+        require(tuple(cells.get(a) or "" for a in HEADER_CELLS) == view.headers,
+                "Saved PT roster differs from selected day")
     sheet = load_workbook(path, read_only=True, data_only=False)
     try:
         actual = {c.coordinate: c.value for row in sheet[SHEET].iter_rows(max_row=18, max_col=10)
@@ -197,7 +267,7 @@ def check_saved(path, view):
         sheet.close()
 
 
-def main(folder):
+def main(folder, *, pt_team=False):
     root = ROOT / "Excel" / "previews"
     require(folder.parent.resolve() == root.resolve() and re.fullmatch(FOLDER, folder.name), "R04 path")
     evidence = r2._Evidence(root)
@@ -206,7 +276,8 @@ def main(folder):
     r1.validate_package(evidence.read(prefix + before.name))
     try:
         action = evidence.read(prefix + "request.txt", 64).decode("utf-8-sig")
-        view = project(before, facts(before), resolve(action, history(before)))
+        view = project(before, facts(before, pt_team=pt_team), resolve(action, history(before)),
+                       pt_team=pt_team)
         answer = view.wire()
         evidence.unchanged()
         with (folder / "plan.txt").open("x", encoding="utf-8-sig") as out:
@@ -221,6 +292,6 @@ def main(folder):
 
 
 if __name__ == "__main__":
-    if len(sys.argv) != 2:
+    if len(sys.argv) != 2 and not (len(sys.argv) == 3 and sys.argv[2] == "--pt-team"):
         raise SystemExit(2)
-    raise SystemExit(main(Path(sys.argv[1])))
+    raise SystemExit(main(Path(sys.argv[1]), pt_team=len(sys.argv) == 3))

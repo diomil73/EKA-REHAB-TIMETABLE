@@ -1,5 +1,9 @@
 """R04 integration with the existing readers, stable IDs and dated renderer."""
 import json
+from dataclasses import replace
+from io import StringIO
+from contextlib import redirect_stdout
+from rehab_core.models import Student
 from pathlib import Path
 from tempfile import TemporaryDirectory
 import unittest
@@ -158,7 +162,7 @@ class DayPilotTest(unittest.TestCase):
         for i, (action, _) in enumerate(release.STEPS):
             index = day.resolve(action, events)
             self.assertEqual(index, (0, 1, 1, 2, 0)[i])
-            events.append((day.DATES[index].isoformat(), action, "R04_" + str(i), "0" if index == 2 else "4"))
+            events.append((day.DATES[index].isoformat(), action, "R04_" + str(i), "0" if index == 2 else "2"))
             self.assertEqual(release.progress(day.validate_history(events)), i+1)
         self.assertEqual(release.progress(events[:2]+events[3:]), 2)
         with self.assertRaises(RuntimeError):
@@ -185,7 +189,7 @@ class DayPilotTest(unittest.TestCase):
         for i in range(2):
             stem = day.r1.PREFIX + str(i)*12
             (self.root / (stem+".json")).write_text(json.dumps(
-                dict(release=4, parent="R03",parent_sha256="hash")), encoding="utf-8")
+                dict(release=4, scope=day.PT_SCOPE, parent="R03",parent_sha256="hash")), encoding="utf-8")
             if i == 0:
                 self.assertEqual(release.successor(self.root, "R03", "hash"), stem+".xlsm")
         with self.assertRaisesRegex(RuntimeError, "Several"):
@@ -193,12 +197,13 @@ class DayPilotTest(unittest.TestCase):
 
     def test_full_snapshot_chain_and_tamper(self):
         data = day.facts(self.path)
+        self.wb[day.SHEET]["C1"] = "Φοιτ.1"
         for i, (action, _) in enumerate(release.STEPS):
             folder = self.root / f"R04_{i}"
             folder.mkdir()
             path = folder / "before.xlsm"
             self.wb.save(path)
-            view = day.project(path, data, day.resolve(action, day.history(path)))
+            view = day.project(path, data, day.resolve(action, day.history(path)), pt_team=True)
             (folder/"request.txt").write_text(action, encoding="utf-8-sig")
             (folder/"plan.txt").write_text(view.wire(), encoding="utf-8-sig")
             self.wb[day.LOG].append([view.date, action, folder.name, str(view.count)])
@@ -212,3 +217,113 @@ class DayPilotTest(unittest.TestCase):
             (self.root/"R04_2"/"request.txt").write_text("TODAY", encoding="utf-8")
             with self.assertRaisesRegex(RuntimeError, "Saved action"):
                 release.verify_events(self.root, events, data, day.r2._Evidence(self.root))
+
+    def pt(self, index, state=None):
+        data = list(day.facts(self.path, pt_team=True))
+        if state is not None:
+            data[2] = state
+        return day.project(self.path, tuple(data), index, pt_team=True)
+
+    def test_pt_display_filters_ot_after_all_specialty_checks(self):
+        for i in range(5):
+            view = self.pt(i)
+            self.assertEqual(view.totals, (2, 2, 0, 0, 0))
+            parts = view.wire().split("\t")
+            self.assertEqual(len(parts), 172)
+            self.assertEqual(parts[135:137], ["FICTIONAL PT", "Φοιτ.1"])
+            self.assertNotIn("FICTIONAL OT", parts)
+            self.assertNotIn("Εργο", parts[3])
+            self.assertEqual(parts[153:171], ["0"]*18)
+            actual = {c.cell:c.value for c in view.cells if c.value}
+            self.assertEqual(actual, {"B2":"FICTIONAL PATIENT A","B5":"DEMO PILOT 01 UPDATED"} if i < 2 else {})
+        self.assertEqual(self.wb["MASTER_SCHEDULE"]["H5"].value, "10:00\nΔε-Τρ\nFICTIONAL OT")
+
+    def test_only_ot_on_tuesday_is_blank_for_pt_but_cannot_be_double_booked(self):
+        for row in (2, 3):
+            self.wb["PATIENT_PLANNER"][f"D{row}"] = "Δε-Τε-Πα"
+            cell = self.wb["MASTER_SCHEDULE"][f"D{row+2}"]
+            cell.value = cell.value.replace("Δε-Τρ","Δε-Τε-Πα")
+        self.wb.save(self.path)
+        self.assertEqual(self.pt(1).count, 0)
+        self.assertEqual(self.pt(1).totals, (2, 0, 2, 0, 2))
+        self.change("10:00", "Τρ-Πε")
+        with self.assertRaises(RecurringTherapyChangeError):
+            self.pt(1)
+
+    def test_hidden_specialties_still_block_pt_and_stale_master(self):
+        self.wb["MASTER_SCHEDULE"]["H5"] = "11:30\nΔε-Τρ\nFICTIONAL OT"
+        self.wb.save(self.path)
+        with self.assertRaisesRegex(RuntimeError, "MASTER"):
+            self.pt(0)
+        people, entries, state, *_ = self.base_facts()
+        item = entries[0]
+        for kind in ("Λογο", "ΕΦΑ", "Ψυχ", "Ανακλινόμενο", "Πισίνα"):
+            extra = replace(item, base_entry_id="assignment:example123", treatment=kind, therapist_id=None)
+            with self.assertRaises(RecurringTherapyChangeError):
+                day.week((*entries, extra), people, team=state)
+
+    def base_facts(self):
+        self.wb["MASTER_SCHEDULE"]["H5"] = "10:00\nΔε-Τρ\nFICTIONAL OT"
+        self.wb.save(self.path)
+        return day.facts(self.path)
+
+    def test_date_bound_student_labels_and_no_invented_supervision_assignments(self):
+        student = Student("2", "DEMO STUDENT 02", day.DATES[1], day.DATES[2], "FICTIONAL PT")
+        team = day.staff.Staff(students=(student,))
+        for i in (0,1,2,3):
+            view = self.pt(i, team)
+            self.assertEqual(view.headers[1], student.display_name if i in (1,2) else "Φοιτ.1")
+            self.assertEqual(view.wire().split("\t")[154], "1" if i in (1,2) else "0")
+            self.assertTrue(all(c.value is None for c in view.cells if c.cell.startswith("C")))
+        self.assertEqual(self.pt(1, team).count, 2)
+
+    def test_multiple_pt_resources_and_student_capacity(self):
+        state = day.staff.Staff(therapists=("FICTIONAL PT", "SECOND PT"))
+        data = list(day.facts(self.path))
+        data[2] = state
+        data[1] = tuple(replace(e, therapist_id="SECOND PT") if e.patient_id=="P2" and e.treatment=="ΦΘ"
+                        else e for e in data[1])
+        view = day.project(self.path, tuple(data), 0, pt_team=True)
+        self.assertEqual(view.headers[:3], ("FICTIONAL PT","SECOND PT","Φοιτ.1"))
+        self.assertEqual({c.cell for c in view.cells if c.value}, {"B2","C5"})
+        with self.assertRaisesRegex(RuntimeError, "18"):
+            day.team_headers(replace(state, therapists=tuple(f"PT{i}" for i in range(19))), day.DATES[0])
+        with self.assertRaisesRegex(RuntimeError, "ambiguous"):
+            day.team_headers(replace(state, therapists=("FICTIONAL PT","FICTIONAL OT")), day.DATES[0])
+
+    def test_legacy_trace_is_readonly_and_does_not_count_as_pt_acceptance(self):
+        prior = day.r1.PREFIX + "999e655e2dae.xlsm"
+        parent = day.r1.PREFIX + "c283cf6a9898.xlsm"
+        data = day.facts(self.path)
+        for i, action in enumerate(("TODAY","WED","TODAY","REFRESH")):
+            view = self.view(2 if action == "WED" else 0)
+            self.wb[day.LOG].append([view.date, action, f"R04_case{i}", str(view.count)])
+        for c in view.cells:
+            self.wb[day.SHEET][c.cell].value = c.value
+        path = self.root / prior
+        self.wb.save(path)
+        old = path.read_bytes()
+        path.with_suffix(".json").write_text(json.dumps(dict(week=day.DATES[0].isoformat(), release=4,
+            workbook=prior, fictional_only=True, parent=parent, parent_sha256=day.r1.digest(b"parent"),
+            production_acceptance=False)), encoding="utf-8")
+        trace = StringIO()
+        with patch.object(day.r1,"validate_package"), redirect_stdout(trace):
+            release.inspect_prior(self.root, prior, parent, b"parent", data, day.r2._Evidence(self.root))
+        self.assertIn("PRIOR_R04_RECORDED_VIEWS=4",trace.getvalue())
+        self.assertIn("PRIOR_R04_MATCHED_STEPS=1",trace.getvalue())
+        self.assertIn("PRIOR_R04_NEXT_EXPECTED=TOMORROW",trace.getvalue())
+        self.assertEqual(old,path.read_bytes())
+        self.assertIsNone(release.successor(self.root, parent, day.r1.digest(b"parent")))
+        with self.assertRaises(RuntimeError):
+            release.progress(day.history(path))
+
+    def test_check_button_runs_actual_same_actions(self):
+        code = controls.source("python")
+        self.assertIn('Array("TOMORROW", "REFRESH", "WED", "TODAY")', code)
+        self.assertIn("RenderPilotDay CStr(item)", code)
+        self.assertIn("If Not dayOK Then Exit Sub", code)
+        self.assertIn(" --pt-team",code)
+        self.assertIn("UBound(parts) <> 171",code)
+        self.assertIn("slot.Font.Color = RGB(129, 255, 160)",code)
+        self.assertIn(controls.CHECK, controls.ALLOWED[1])
+        self.assertNotIn(controls.CHECK, day.r1.THERAPIST_ALLOWED)
