@@ -61,6 +61,7 @@ def bind_parent(root, filename):
         menu = r1.code_text(book.VBProject, r2.MENU)
         r2.inspect_form(book, r2.form_source(sys.executable), menu)
         verify_projection(book, pid, entries)
+        forms.check_menu_controls(menu_controls(book.VBProject), installed=False)
         return menu
     menu = r1.open_native(path, read_only=True, action=inspect)
     evidence.unchanged()
@@ -74,8 +75,26 @@ def verify_projection(book, pid, entries):
     r2.verify_master(book, entries, pid)
 
 
+def menu_controls(project):
+    return tuple(str(c.Name) for c in project.VBComponents(r2.MENU).Designer.Controls)
+
+
+def install_staff_buttons(project, menu):
+    before = menu_controls(project)
+    forms.check_menu_controls(before, installed=False)
+    component = project.VBComponents(r2.MENU)
+    designer = component.Designer
+    for name, caption, *_ in forms.BUTTONS:
+        button = designer.Controls.Add("Forms.CommandButton.1", name, True)
+        button.Caption = caption
+    expected = set(before) | {name for name, *_ in forms.BUTTONS}
+    require(set(menu_controls(project)) == expected, "Unexpected staff menu designer change")
+    replace_code(component, menu)
+
+
 def check_staff_code(book, menu):
     project = book.VBProject
+    forms.check_menu_controls(menu_controls(project), installed=True)
     for name, source in ((forms.MODULE, forms.worker_source(sys.executable)),
                          (FORMS[0], forms.form_source(False)), (FORMS[1], forms.form_source(True)),
                          (r2.MENU, menu)):
@@ -127,7 +146,8 @@ def install(book, old, menu):
                 ctl.Style = 2
             ctl.Font.Size = 10
         replace_code(component, forms.form_source(name == FORMS[1]))
-    replace_code(project.VBComponents(r2.MENU), menu)
+    print("STAGE=R03_ADD_DEDICATED_MENU_BUTTONS", flush=True)
+    install_staff_buttons(project, menu)
     for name, allowed in (("MASTER_SCHEDULE", r1.MASTER_ALLOWED), ("THERAPIST_DAILY", r1.THERAPIST_ALLOWED)):
         sheet = book.Worksheets(name)
         for i in range(1, int(sheet.Shapes.Count)+1):
@@ -188,6 +208,7 @@ def existing_successor(root, parent, digest):
 
 def run(root, filename, resume=None):
     evidence, data, people, pid, entries, settings, old_menu = bind_parent(root, filename)
+    print("STAGE=R03_EXTEND_ACCEPTED_MENU", flush=True)
     menu = forms.menu_source(old_menu)
     if resume is None:
         resume = existing_successor(root, filename, r1.digest(data))

@@ -1,4 +1,6 @@
 """R03 uses the installed form designers. Only the fictional copy receives these handlers."""
+import re
+
 from rehab_excel.therapist_registration_form_vba import THERAPIST_FORM_CODE, THERAPIST_FORM_NAME
 from rehab_excel.student_registration_form_vba import STUDENT_FORM_CODE, STUDENT_FORM_NAME
 
@@ -6,23 +8,65 @@ MODULE = "modPilotStaff"
 EXTRA = (("CommandButton", "cmdDemo"), ("ComboBox", "cboLeave"), ("CommandButton", "cmdLeave"))
 
 
+# Do not repurpose the old disabled registration commands. Their designer
+# names and case formatting are not the interface of the R02 pilot.
+BUTTONS = (("cmdPilotStaffPT", "Φυσικοθεραπευτές", THERAPIST_FORM_NAME, 200),
+           ("cmdPilotStaffStudent", "Φοιτητές", STUDENT_FORM_NAME, 246))
+
+
+def check_menu_controls(names, *, installed):
+    keys = [name.casefold() for name in names]
+    required = {"cmdpatient", "cmdeditpatient", "cmdpilotprogramme", "cmdclose"}
+    if not required.issubset(keys) or len(keys) != len(set(keys)):
+        raise ValueError("Missing or duplicate R02 menu controls")
+    for name, *_ in BUTTONS:
+        if (name.casefold() in keys) != installed:
+            raise ValueError("Unexpected R03 control inventory: " + name)
+
+
 def menu_source(old):
-    text = old.replace("\r\n", "\n").replace("\r", "\n")
-    for name in ("cmdTherapist", "cmdStudent"):
-        for prop in ("Enabled", "Visible"):
-            line = f'Me.Controls("{name}").{prop} = False'
-            if text.count(line) != 1:
-                raise ValueError("Unexpected restricted R02 staff menu")
-            text = text.replace(line, line.replace("False", "True"))
-    if text.count("cmdClose.Top = 215") != 1:
-        raise ValueError("Unexpected R02 menu layout")
-    return text.replace("cmdClose.Top = 215", '''Me.Caption = "DIOMIL - FICTIONAL PILOT 03"
-    Me.Height = 395
-    cmdTherapist.Caption = "Φυσικοθεραπευτές"
-    cmdTherapist.Top = 200
-    cmdStudent.Caption = "Φοιτητές"
-    cmdStudent.Top = 246
-    cmdClose.Top = 305''')
+    """Extend only the R02 initializer and append two independent modal handlers."""
+    text = old.replace("\r\n", "\n").replace("\r", "\n").rstrip("\n")
+    for name, *_ in BUTTONS:
+        if name.casefold() in text.casefold():
+            raise ValueError("R03 staff menu already present: " + name)
+    starts = list(re.finditer(
+        r"(?im)^[ \t]*Private[ \t]+Sub[ \t]+UserForm_Initialize\([ \t]*\)[ \t]*$", text))
+    if len(starts) != 1:
+        raise ValueError("R02 menu initialization not unique")
+    pos = starts[0].end()
+    end = re.search(r"(?im)^[ \t]*End[ \t]+Sub[ \t]*$", text[pos:])
+    if end is None:
+        raise ValueError("Unterminated R02 menu initialization")
+    insert = pos + end.start()
+    init = text[pos:insert]
+    if (re.search(r"(?im)^[ \t]*(?:Private|Public|End)[ \t]+(?:Sub|Function)\b", init)
+            or len(re.findall(r"(?im)^[ \t]*With[ \t]+cmdPilotProgramme[ \t]*$", init)) != 1
+            or len(re.findall(r'(?im)^[ \t]*Me\.Caption[ \t]*=[ \t]*"DIOMIL - FICTIONAL PILOT 02"[ \t]*$', init)) != 1):
+        raise ValueError("Expected the accepted R02 programme menu")
+    layout = ['    Me.Caption = "DIOMIL - FICTIONAL PILOT 03"', '    Me.Height = 395']
+    handlers = []
+    for name, caption, form, top in BUTTONS:
+        layout.append(f'''    With {name}
+        .Caption = "{caption}"
+        .Left = cmdPatient.Left
+        .Top = {top}
+        .Width = cmdPatient.Width
+        .Height = cmdPatient.Height
+        .Font.Size = 11
+        .Font.Bold = True
+        .Enabled = True
+        .Visible = True
+    End With''')
+        handlers.append(f'''Private Sub {name}_Click()
+    On Error GoTo Failed
+    {form}.Show vbModal
+    Exit Sub
+Failed:
+    MsgBox Err.Description, vbExclamation, "{caption}"
+End Sub''')
+    layout.append("    cmdClose.Top = 305")
+    return text[:insert] + "\n".join(layout) + "\n" + text[insert:] + "\n\n" + "\n\n".join(handlers)
 
 
 def form_source(student):

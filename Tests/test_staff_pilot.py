@@ -105,10 +105,60 @@ class StaffRulesTest(unittest.TestCase):
         old = release.r2.menu_source(release.r1.restrict_menu(source,names))
         upgraded = forms.menu_source(old)
         self.assertIn('Me.Controls("cmdOther").Visible = False',upgraded)
-        self.assertIn('Me.Controls("cmdStudent").Enabled = True',upgraded)
+        self.assertIn('Me.Controls("cmdStudent").Enabled = False',upgraded)
+        self.assertIn('Me.Controls("cmdTherapist").Visible = False',upgraded)
         self.assertIn("frmPilotProgramme.Show vbModal",upgraded)
         with self.assertRaises(ValueError):
             forms.menu_source(upgraded)
+
+    def test_staff_buttons_do_not_depend_on_legacy_spelling_or_controls(self):
+        source = "Private Sub UserForm_Initialize()\nEnd Sub"
+        for extra in (set(), {"cmdTherapist","cmdStudent"}, {"cmdStaffOther"}):
+            old = release.r2.menu_source(release.r1.restrict_menu(source,release.r1.MENU_ALLOWED | extra))
+            old = old.replace("Me.Controls", "Me.controls").replace("Enabled = False", "enabled=False")
+            old = old.replace("cmdClose.Top = 215","cmdclose.top=215")
+            new = forms.menu_source(old.replace("\n","\r\n"))
+            start = old.index("End Sub")
+            self.assertTrue(new.startswith(old[:start]))
+            self.assertIn(old[start:], new)
+            for name, caption, form, top in forms.BUTTONS:
+                body = release.r1.procedure(new, name + "_Click")
+                self.assertIn(form + ".Show vbModal", body)
+                self.assertIn("With " + name,new)
+                self.assertIn(f".Top = {top}",new)
+                self.assertIn(caption,new)
+
+    def test_missing_ambiguous_or_unrelated_initializer_is_refused(self):
+        source = "Private Sub UserForm_Initialize()\nEnd Sub"
+        old = release.r2.menu_source(source)
+        for bad in (source, old + "\n" + source, old.replace("End Sub","",1),
+                    old.replace("With cmdPilotProgramme", "' With cmdPilotProgramme"),
+                    old + "\nPrivate Sub CMDPILOTSTAFFPT_Click()\nEnd Sub"):
+            with self.assertRaises(ValueError):
+                forms.menu_source(bad)
+
+    def test_designer_preserves_all_existing_controls_and_refuses_collisions(self):
+        from types import SimpleNamespace
+        class Controls(list):
+            def Add(self, kind, name, visible):
+                self.append(SimpleNamespace(Name=name,kind=kind,visible=visible))
+                return self[-1]
+        old = ["cmdPatient","cmdEditPatient","cmdPilotProgramme","cmdClose","cmdHidden"]
+        controls = Controls(SimpleNamespace(Name=n) for n in old)
+        menu = SimpleNamespace(Designer=SimpleNamespace(Controls=controls))
+        project = SimpleNamespace(VBComponents=lambda name:menu)
+        with patch.object(release,"replace_code") as write:
+            release.install_staff_buttons(project,"menu")
+            write.assert_called_once_with(menu,"menu")
+            forms.check_menu_controls(release.menu_controls(project), installed=True)
+            self.assertEqual(list(release.menu_controls(project))[:len(old)],old)
+            self.assertEqual([x.Caption for x in controls[-2:]],[b[1] for b in forms.BUTTONS])
+            with self.assertRaises(ValueError):
+                release.install_staff_buttons(project,"menu")
+            self.assertEqual(len(controls),len(old)+2)
+        for bad in (old[1:], old+["CMDPILOTSTAFFPT"],old+["cmdclose"]):
+            with self.assertRaises(ValueError):
+                forms.check_menu_controls(bad, installed=False)
 
 
 class StaffStorageTest(unittest.TestCase):
