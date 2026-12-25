@@ -112,6 +112,12 @@ def main(folder, *, engine=None):
         if engine:
             engine.check_parent(evidence, root, rows)
             day.check_saved(path, engine.project(path, facts, rows))
+            if request.startswith("OPTIONS|") and hasattr(engine, "choices"):
+                prompt = engine.choices(facts, rows, request)
+                evidence.unchanged()
+                with (folder / "options.txt").open("x", encoding="utf-8-sig", newline="") as out:
+                    out.write(prompt)
+                return 0
             answer = engine.project(path, facts, rows, request).wire()
             message = engine.preview(facts, rows, request)
             if message:
