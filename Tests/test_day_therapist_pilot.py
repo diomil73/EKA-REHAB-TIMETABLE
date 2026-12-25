@@ -117,3 +117,19 @@ class TestTherapistDay(unittest.TestCase):
             self.assertEqual("Απουσία ΦΘ" in guide, done == 0)
             self.assertNotIn("B1", guide)
             self.assertNotIn("WED", guide)
+
+
+class ToolbarLayoutTest(unittest.TestCase):
+    def test_refresh_and_history_have_separate_positions(self):
+        shapes = {name: SimpleNamespace(Visible=True) for row in release.TOOLBAR_ROWS for name, _ in row}
+        self.assertEqual(len(shapes), 18)
+        sheet = SimpleNamespace(Shapes=shapes.__getitem__,
+                                Range=lambda a: SimpleNamespace(Top={"A9":256, "A11":332}[a]))
+        release.layout_day_toolbar(sheet)
+        refresh, history = shapes["R04Button5"], shapes["R04DHistory"]
+        self.assertEqual(refresh.Top, history.Top)
+        self.assertLess(refresh.Left + refresh.Width, history.Left)
+        self.assertLess(history.Left + history.Width, shapes["R04BMove"].Left)
+        shapes["R04DHistory"] = refresh
+        with self.assertRaisesRegex(RuntimeError, "overlap"):
+            release.layout_day_toolbar(sheet)

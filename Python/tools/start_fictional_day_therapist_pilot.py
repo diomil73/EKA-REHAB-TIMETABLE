@@ -60,6 +60,41 @@ def inspect(book, menu):
     parent.inspect(book, menu, allowed=ALLOWED, code=source(), extra=r4c.panel.EXTRA + EXTRA)
 
 
+# Only apply on a fresh child copy, never on a previously accepted workbook.
+TOOLBAR_ROWS = (
+    tuple((f"R04Button{i}", 77) for i in range(5)) +
+    (("R04Button5", 78), ("R04DHistory", 73), ("R04BMove", 100), ("R04CABSENT", 96), ("R04DAway", 90)),
+    (("R04Label0", 150), ("R04Label1", 117), ("R04Check", 115),
+     ("ekaToolbar_BackToMaster", 80), ("ekaToolbar_ExitApp", 80),
+     ("R04CCANCEL", 96), ("R04CRESTORE", 96), ("R04DBack", 90)),
+)
+
+
+def layout_day_toolbar(sheet):
+    top = float(sheet.Range("A9").Top)
+    bottom = float(sheet.Range("A11").Top)
+    bounds = []
+    for row, buttons in enumerate(TOOLBAR_ROWS):
+        left = 4
+        for name, width in buttons:
+            shape = sheet.Shapes(name)
+            shape.Placement = 3
+            shape.Width, shape.Height = width, 24
+            shape.Left, shape.Top = left, top + 6 + 38 * row
+            left += width + 4
+    for buttons in TOOLBAR_ROWS:
+        for name, _ in buttons:
+            shape = sheet.Shapes(name)
+            x, y = float(shape.Left), float(shape.Top)
+            right, base = x + float(shape.Width), y + float(shape.Height)
+            require(shape.Visible and top <= y < base <= bottom and 0 <= x < right <= 865,
+                    "Invalid daily control bounds: " + name)
+            for other, x0, y0, x1, y1 in bounds:
+                require(right <= x0 or x1 <= x or base <= y0 or y1 <= y,
+                        f"Daily controls overlap: {other} / {name}")
+            bounds.append((name, x, y, right, base))
+
+
 def install(book, menu):
     project = book.VBProject
     require(r1.form_equivalent(r4c.source(), r1.code_text(project, controls.MODULE)), "Unexpected R04C")
@@ -76,11 +111,12 @@ def install(book, menu):
     for i in range(1, 9):
         sheet.Shapes("R04CUndo"+str(i)).TextFrame2.TextRange.Text = "Αναίρεση γραμμής"
     sheet.Shapes("R04CPatientAll").TextFrame2.TextRange.Text = "Όλες οι αλλαγές ασθενών"
-    for (name, macro), caption, left, offset in zip(EXTRA,
-            ("Απουσία ΦΘ", "Επιστροφή ΦΘ", "Ιστορικό"), (774, 774, 476), (0, 38, 0)):
+    for (name, macro), caption in zip(EXTRA,
+            ("Απουσία ΦΘ", "Επιστροφή ΦΘ", "Ιστορικό")):
         controls._add_navigation_button(sheet, name=name, caption=caption,
             macro=r1.bind_pilot_action(macro, ALLOWED[1], str(book.Name)),
-            left=left, top=float(sheet.Range("A9").Top)+6+offset, width=90)
+            left=4, top=float(sheet.Range("A9").Top)+6, width=90)
+    layout_day_toolbar(sheet)
     inspect(book, menu)
     book.Worksheets("MASTER_SCHEDULE").Activate()
     book.Save()
