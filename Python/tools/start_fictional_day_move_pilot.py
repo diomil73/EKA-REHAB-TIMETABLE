@@ -76,11 +76,38 @@ def bind(root, name):
     return evidence, data, facts, menu, pid, rows
 
 
+def verify_module(expected, actual, release):
+    """Keep strict literal/structure checks. Report location without dumping workbook code."""
+    if r1.form_equivalent(expected, actual):
+        return
+
+    def lines(source):
+        return [s.strip() for s in source.replace("\r\n", "\n").replace("\r", "\n").strip().split("\n")]
+
+    left, right = lines(expected), lines(actual)
+    for i in range(max(len(left), len(right))):
+        old = left[i] if i < len(left) else ""
+        new = right[i] if i < len(right) else ""
+        if not r1.form_equivalent(old, new):
+            pos = next((j for j, (a, b) in enumerate(zip(old, new)) if a.casefold() != b.casefold()),
+                       min(len(old), len(new)))
+            if old.casefold() == new.casefold():
+                pos = next((j for j, (a, b) in enumerate(zip(old, new)) if a != b), pos)
+
+            def point(line):
+                return f"U+{ord(line[pos]):04X}" if pos < len(line) else "EOL"
+
+            raise RuntimeError(f"{release} VBA readback mismatch MODULE={controls.MODULE} "
+                               f"LINE={i+1} COLUMN={pos+1} EXPECTED={point(old)} ACTUAL={point(new)} "
+                               f"LINES={len(left)}/{len(right)}")
+    raise RuntimeError(f"{release} VBA readback mismatch MODULE={controls.MODULE} LINES={len(left)}/{len(right)}")
+
+
 def inspect(book, menu, *, allowed=ALLOWED, code=None, extra=()):
     r3.check_staff_code(book, menu)
     r2.inspect_form(book, r2.form_source(sys.executable), menu, day_actions=allowed)
-    require(r1.form_equivalent(code or source(), r1.code_text(book.VBProject, controls.MODULE)),
-            "R04B VBA readback mismatch")
+    verify_module(code or source(), r1.code_text(book.VBProject, controls.MODULE),
+                  "R04C" if code is not None else "R04B")
     sheet = book.Worksheets(day.SHEET)
     buttons = [("R04Button" + str(i), m) for i, m in enumerate(controls.MACROS)]
     for name, macro in buttons + [("R04Check", controls.CHECK), ("R04BMove", MACRO)] + list(extra):

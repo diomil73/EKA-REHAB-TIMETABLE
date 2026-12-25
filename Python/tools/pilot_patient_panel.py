@@ -21,15 +21,19 @@ Private Sub PatientDayEdit(ByVal kind As String)
             "5 Δεν προσήλθε σε συνεδρία", "Κατάσταση ασθενούς")
         target = "DAY"
         Select Case answer
-            Case "1": kind = "TRANSFER"
-            Case "2": kind = "LEAVE"
-            Case "3": kind = "MEDICAL"
+            Case "1"
+                kind = "TRANSFER"
+            Case "2"
+                kind = "LEAVE"
+            Case "3"
+                kind = "MEDICAL"
             Case "4", "5"
                 kind = IIf(answer = "4", "MEDICAL", "NOSHOW")
                 target = Trim$(InputBox("Ώρα έναρξης π.χ. 10:00. Για ιατρικό διάστημα π.χ. 09:50-10:30", _
                     "Επιλογή ώρας", ActiveSheet.Cells(chosen.Row, 1).Text))
                 If Not (target Like "##:##" Or (answer = "4" And target Like "##:##-##:##")) Then Exit Sub
-            Case Else: Exit Sub
+            Case Else
+                Exit Sub
         End Select
     ElseIf kind = "CANCEL" Then
         kind = "DEPT"
@@ -37,14 +41,19 @@ Private Sub PatientDayEdit(ByVal kind As String)
             "3 Ρομποτική" & vbCrLf & "4 ΦΘ και Ρομποτική" & vbCrLf & "5 Συνεδρία συγκεκριμένης ώρας", _
             "Αναβολή από το τμήμα")
         Select Case answer
-            Case "1": target = "HERE"
-            Case "2": target = "PT"
-            Case "3": target = "ROBOT"
-            Case "4": target = "BOTH"
+            Case "1"
+                target = "HERE"
+            Case "2"
+                target = "PT"
+            Case "3"
+                target = "ROBOT"
+            Case "4"
+                target = "BOTH"
             Case "5"
                 target = Trim$(InputBox("Ώρα έναρξης θεραπείας π.χ. 10:00"))
                 If Not target Like "##:##" Then Exit Sub
-            Case Else: Exit Sub
+            Case Else
+                Exit Sub
         End Select
     End If
     RenderPilotDay kind & "|" & chosen.Address(False, False) & "|" & target
@@ -61,7 +70,7 @@ Public Sub PatientMark()
     Dim n As Long
     If dayBusy Then Exit Sub
     n = CLng(Right$(CStr(Application.Caller), 1))
-    If ActiveSheet.Cells(21+n, 6).Value2 <> "Ενεργή αλλαγή" Then Exit Sub
+    If ActiveSheet.Cells(21 + n, 6).Value2 <> "Ενεργή αλλαγή" Then Exit Sub
     With ActiveSheet.Shapes("R04CPick" & n).TextFrame2.TextRange
         .Text = IIf(.Text = "X", "-", "X")
     End With
@@ -84,7 +93,7 @@ Private Sub PatientBatch(ByVal which As Long)
     If dayBusy Then Exit Sub
     For i = 1 To 8
         selected = which = -1 Or which = i Or (which = 0 And ActiveSheet.Shapes("R04CPick" & i).TextFrame2.TextRange.Text = "X")
-        flags = flags & IIf(selected And ActiveSheet.Cells(21+i, 6).Value2 = "Ενεργή αλλαγή", "1", "0")
+        flags = flags & IIf(selected And ActiveSheet.Cells(21 + i, 6).Value2 = "Ενεργή αλλαγή", "1", "0")
     Next i
     If InStr(flags, "1") > 0 Then RenderPilotDay "UNDO|" & flags
 End Sub

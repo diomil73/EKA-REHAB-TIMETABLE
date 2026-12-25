@@ -179,3 +179,18 @@ class TestPatientDay(unittest.TestCase):
             (stage/"request.txt").write_text("TRANSFER|B6|DAY", encoding="utf-8-sig")
             with self.assertRaisesRegex(RuntimeError, "calculated programme differs"):
                 release.verify(path, self.facts, None, None, BASE)
+
+    def test_native_editor_operator_spacing(self):
+        code = release.source()
+        formatted = code.replace("21+n", "21 + n").replace("21+i", "21 + i")
+        self.assertIn("Cells(21 + n, 6)", code)
+        self.assertIn("Cells(21 + i, 6)", code)
+        self.assertNotIn('Case "1":', code)
+        release.parent.verify_module(code, formatted.replace("\n", "\r\n"), "R04C")
+
+    def test_module_mismatch_reports_location_and_rejects_changed_literal(self):
+        code = release.source()
+        for old, new in (("21 + n", "21+n"), ('"TRANSFER"', '"transfer"'), ("21 + i", "22 + i")):
+            line = code[:code.index(old)].count("\n")+1
+            with self.assertRaisesRegex(RuntimeError, f"R04C VBA readback mismatch MODULE=modPilotDay LINE={line} COLUMN="):
+                release.parent.verify_module(code, code.replace(old, new, 1), "R04C")
