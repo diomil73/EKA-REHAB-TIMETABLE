@@ -202,7 +202,8 @@ def verify_grid(path, facts, menu, pid, original, *, engine=moves, inspector=ins
     r1.open_native(path, read_only=True, action=check)
     result = r4.verify_therapist_daily_native_readonly(path, expected_provider_headers=view.headers,
                                                        expected_cells=view.cells)
-    require(result.workbook_sha256 == r1.digest(raw) and result.occupied_grid_cells == view.count,
+    occupied = view.count + getattr(view, "route_labels", 0)
+    require(result.workbook_sha256 == r1.digest(raw) and result.occupied_grid_cells == occupied,
             "Final saved projection differs")
     snapshots = []
     for i in range(len(original), len(rows)):
