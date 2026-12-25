@@ -70,30 +70,58 @@ TOOLBAR_ROWS = (
 )
 
 
+def _toolbar_rows(sheet):
+    top, middle, bottom = (float(sheet.Range(cell).Top) for cell in ("A9", "A10", "A11"))
+    require(middle - top >= 28 and bottom - middle >= 28,
+            f"Daily toolbar rows too short: {top:.2f}/{middle:.2f}/{bottom:.2f}")
+    return ((top, middle), (middle, bottom))
+
+
+def _position(shape, axis, target):
+    # Some Excel configurations round absolute assignments on scaled sheets.
+    setattr(shape, axis, target)
+    for _ in range(2):
+        delta = target - float(getattr(shape, axis))
+        if abs(delta) <= 0.75:
+            return
+        getattr(shape, "Increment" + axis)(delta)
+
+
 def layout_day_toolbar(sheet):
-    top = float(sheet.Range("A9").Top)
-    for row, buttons in enumerate(TOOLBAR_ROWS):
+    sheet.Activate()
+    for address in ("A9", "A10"):
+        row = sheet.Range(address).EntireRow
+        row.Hidden = False
+        row.RowHeight = 38
+    for (top, bottom), buttons in zip(_toolbar_rows(sheet), TOOLBAR_ROWS):
         left = 4
         for name, width in buttons:
             shape = sheet.Shapes(name)
             shape.Placement = 3
-            shape.Width, shape.Height = width, 24
-            shape.Left, shape.Top = left, top + 6 + 38 * row
+            shape.Visible = -1
+            shape.LockAspectRatio = 0
+            shape.Width = width
+            shape.Height = 24
+            _position(shape, "Left", left)
+            _position(shape, "Top", (top + bottom - float(shape.Height)) / 2)
             left += width + 4
     check_day_toolbar(sheet)
 
 
 def check_day_toolbar(sheet):
-    top = float(sheet.Range("A9").Top)
-    bottom = float(sheet.Range("A11").Top)
+    sheet.Activate()
     bounds = []
-    for buttons in TOOLBAR_ROWS:
-        for name, _ in buttons:
+    for (top, bottom), buttons in zip(_toolbar_rows(sheet), TOOLBAR_ROWS):
+        for name, width in buttons:
             shape = sheet.Shapes(name)
             x, y = float(shape.Left), float(shape.Top)
-            right, base = x + float(shape.Width), y + float(shape.Height)
-            require(shape.Visible and top <= y < base <= bottom and 0 <= x < right <= 865,
-                    "Invalid daily control bounds: " + name)
+            w, h = float(shape.Width), float(shape.Height)
+            right, base = x + w, y + h
+            require(shape.Visible and top <= y < base <= bottom and 0 <= x < right <= 865
+                    and abs(w-width) <= 1 and abs(h-24) <= 1,
+                    f"Invalid daily control bounds: {name} visible={shape.Visible} "
+                    f"x={x:.2f} y={y:.2f} width={w:.2f} height={h:.2f} "
+                    f"row_top={top:.2f} row_bottom={bottom:.2f}")
             for other, x0, y0, x1, y1 in bounds:
                 require(right <= x0 or x1 <= x or base <= y0 or y1 <= y,
                         f"Daily controls overlap: {other} / {name}")

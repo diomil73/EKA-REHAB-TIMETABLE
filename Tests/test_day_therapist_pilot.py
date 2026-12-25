@@ -123,13 +123,47 @@ class ToolbarLayoutTest(unittest.TestCase):
     def test_refresh_and_history_have_separate_positions(self):
         shapes = {name: SimpleNamespace(Visible=True) for row in release.TOOLBAR_ROWS for name, _ in row}
         self.assertEqual(len(shapes), 18)
-        sheet = SimpleNamespace(Shapes=shapes.__getitem__,
-                                Range=lambda a: SimpleNamespace(Top={"A9":256, "A11":332}[a]))
+        sheet = SimpleNamespace(Shapes=shapes.__getitem__, Activate=lambda: None,
+                                Range=lambda a: SimpleNamespace(Top={"A9":256, "A10":294, "A11":332}[a],
+                                                                 EntireRow=SimpleNamespace()))
         release.layout_day_toolbar(sheet)
         refresh, history = shapes["R04Button5"], shapes["R04DHistory"]
         self.assertEqual(refresh.Top, history.Top)
         self.assertLess(refresh.Left + refresh.Width, history.Left)
         self.assertLess(history.Left + history.Width, shapes["R04BMove"].Left)
-        shapes["R04DHistory"] = refresh
+        history.Left = refresh.Left
         with self.assertRaisesRegex(RuntimeError, "overlap"):
-            release.layout_day_toolbar(sheet)
+            release.check_day_toolbar(sheet)
+
+    def test_scaled_inactive_sheet_and_hidden_rows(self):
+        class ShiftedShape:
+            @property
+            def Top(self):
+                return self.y
+
+            @Top.setter
+            def Top(self, value):
+                self.y = value - 17
+
+            def IncrementTop(self, delta):
+                self.y += delta
+
+        shapes = {name: ShiftedShape() for row in release.TOOLBAR_ROWS for name, _ in row}
+        rows = {a: SimpleNamespace(Hidden=True, RowHeight=0) for a in ("A9", "A10", "A11")}
+        sheet = SimpleNamespace(Shapes=shapes.__getitem__, active=False)
+
+        def cell(a):
+            self.assertTrue(sheet.active)
+            y = 257.25 + sum(r.RowHeight for key, r in rows.items()
+                             if int(key[1:]) < int(a[1:]) and not r.Hidden)
+            return SimpleNamespace(Top=y, EntireRow=rows[a])
+
+        sheet.Activate = lambda: setattr(sheet, "active", True)
+        sheet.Range = cell
+        release.layout_day_toolbar(sheet)
+        first = shapes["R04Button0"]
+        self.assertEqual(first.Top, 264.25)
+        self.assertTrue(first.Visible)
+        first.y -= 17
+        with self.assertRaisesRegex(RuntimeError, r"R04Button0 visible=.*row_top=257.25"):
+            release.check_day_toolbar(sheet)
