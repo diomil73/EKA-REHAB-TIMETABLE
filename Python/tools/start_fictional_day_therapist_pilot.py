@@ -72,8 +72,6 @@ TOOLBAR_ROWS = (
 
 def layout_day_toolbar(sheet):
     top = float(sheet.Range("A9").Top)
-    bottom = float(sheet.Range("A11").Top)
-    bounds = []
     for row, buttons in enumerate(TOOLBAR_ROWS):
         left = 4
         for name, width in buttons:
@@ -82,6 +80,13 @@ def layout_day_toolbar(sheet):
             shape.Width, shape.Height = width, 24
             shape.Left, shape.Top = left, top + 6 + 38 * row
             left += width + 4
+    check_day_toolbar(sheet)
+
+
+def check_day_toolbar(sheet):
+    top = float(sheet.Range("A9").Top)
+    bottom = float(sheet.Range("A11").Top)
+    bounds = []
     for buttons in TOOLBAR_ROWS:
         for name, _ in buttons:
             shape = sheet.Shapes(name)
