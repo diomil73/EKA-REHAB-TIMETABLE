@@ -215,6 +215,11 @@ def facts(path, *, pt_team=False):
 def project(path, data, index, *, pt_team=False):
     people, entries, state, _, _, changes = data
     daily = week(entries, people, changes, team=state if pt_team else None)
+    return render(path, people, state, daily, index, pt_team=pt_team)
+
+
+def render(path, people, state, daily, index, *, pt_team):
+    """Render a validated week, including a pilot-only date-specific projection."""
     entries, sessions = daily[index]
     date = DATES[index]
     headers, green = team_headers(state, date) if pt_team else ((), ())
