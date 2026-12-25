@@ -76,14 +76,14 @@ def bind(root, name):
     return evidence, data, facts, menu, pid, rows
 
 
-def inspect(book, menu):
+def inspect(book, menu, *, allowed=ALLOWED, code=None, extra=()):
     r3.check_staff_code(book, menu)
-    r2.inspect_form(book, r2.form_source(sys.executable), menu, day_actions=ALLOWED)
-    require(r1.form_equivalent(source(), r1.code_text(book.VBProject, controls.MODULE)),
+    r2.inspect_form(book, r2.form_source(sys.executable), menu, day_actions=allowed)
+    require(r1.form_equivalent(code or source(), r1.code_text(book.VBProject, controls.MODULE)),
             "R04B VBA readback mismatch")
     sheet = book.Worksheets(day.SHEET)
     buttons = [("R04Button" + str(i), m) for i, m in enumerate(controls.MACROS)]
-    for name, macro in buttons + [("R04Check", controls.CHECK), ("R04BMove", MACRO)]:
+    for name, macro in buttons + [("R04Check", controls.CHECK), ("R04BMove", MACRO)] + list(extra):
         shape = sheet.Shapes(name)
         require(int(shape.Visible) and shape.OnAction and
                 r1.verify_pilot_action(shape.OnAction, {macro}, str(book.Name)), "Wrong button " + name)
@@ -152,19 +152,19 @@ def progress(rows):
     return completed
 
 
-def verify(path, facts, menu, pid, original):
+def verify_grid(path, facts, menu, pid, original, *, engine=moves, inspector=inspect):
     evidence = r2._Evidence(path.parent)
     raw = evidence.read(path.name)
     r1.validate_package(raw)
     require(day.facts(path, pt_team=True) == facts, "Underlying schedule, registry or staff changed")
-    rows = moves.history(path)
+    rows = engine.history(path)
     require(rows[:len(original)] == original, "R04 history changed")
-    view = moves.project(path, facts, rows)
+    view = engine.project(path, facts, rows)
     day.check_saved(path, view)
     r2.assert_application_contract(path)
 
     def check(book):
-        inspect(book, menu)
+        inspector(book, menu)
         r3.native_staff(book, *facts[2:5])
         r3.verify_projection(book, pid, facts[1])
         sheet = book.Worksheets(day.SHEET)
@@ -185,23 +185,28 @@ def verify(path, facts, menu, pid, original):
         a, b = evidence.read(prefix+"before.xlsm"), evidence.read(prefix+"staged.xlsm")
         for file, binary, events in ((before, a, rows[:i]), (staged, b, rows[:i+1])):
             r1.validate_package(binary)
-            require(moves.history(file) == events and day.facts(file, pt_team=True) == facts,
+            require(engine.history(file) == events and day.facts(file, pt_team=True) == facts,
                     "Unexpected changes in R04B evidence")
-            day.check_saved(file, moves.project(file, facts, events))
-        expected = moves.project(before, facts, rows[:i], action)
+            day.check_saved(file, engine.project(file, facts, events))
+        expected = engine.project(before, facts, rows[:i], action)
         require((date, count) == (expected.date, str(expected.count))
                 and evidence.read(prefix+"request.txt", 64).decode("utf-8-sig") == action
                 and evidence.read(prefix+"plan.txt", 65536).decode("utf-8-sig") == expected.wire(),
                 "Saved move or calculated programme differs")
         snapshots.append(dict(folder=folder, date=date, action=action,
                               before_sha256=r1.digest(a), staged_sha256=r1.digest(b)))
+    evidence.unchanged()
+    return raw, snapshots, rows, view
+
+
+def verify(path, facts, menu, pid, original):
+    raw, snapshots, rows, view = verify_grid(path, facts, menu, pid, original)
     done = report_steps(rows[len(original):], "R04B")
     if done == len(STEPS):
         _, week = moves.replay(facts, rows)
         baseline = day.week(facts[1], facts[0], facts[5], team=facts[2])
         require(week[1:] == baseline[1:] and week[0] == moves.move(
                 baseline[0], day.DATES[0], view.headers, "B5", "11:30"), "Other changes found")
-    evidence.unchanged()
     return raw, snapshots, done
 
 

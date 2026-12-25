@@ -19,15 +19,18 @@ CLOCKS = {t.strftime("%H:%M"): t for t in day.THERAPIST_DAILY_TIMES}
 MOVE = re.compile(r"MOVE\|([B-J](?:[2-8]|1[2-8]))\|([0-9]{2}:[0-9]{2})")
 
 
-def history(path):
+def history(path, *, normalize=None):
     book = day.load_workbook(path, read_only=True, data_only=False)
     try:
         log = book[day.LOG]
         require(log.sheet_state == "veryHidden" and tuple(c.value for c in log[1]) == day.HEADERS,
                 "Unexpected date log")
         rows = tuple(log.iter_rows(min_row=2, values_only=True))
-        day.validate_history((date, "REFRESH" if MOVE.fullmatch(action) else action, folder, count)
-                             for date, action, folder, count in rows)
+        if normalize:
+            day.validate_history(normalize(rows))
+        else:
+            day.validate_history((date, "REFRESH" if MOVE.fullmatch(action) else action, folder, count)
+                                 for date, action, folder, count in rows)
         return rows
     finally:
         book.close()
@@ -86,7 +89,7 @@ def project(path, facts, rows, request=None):
     return day.render(path, facts[0], facts[2], week, index, pt_team=True)
 
 
-def main(folder):
+def main(folder, *, engine=None):
     root = ROOT / "Excel" / "previews"
     require(folder.parent.resolve() == root.resolve() and re.fullmatch(day.FOLDER, folder.name), "R04B path")
     evidence = day.r2._Evidence(root)
@@ -96,7 +99,7 @@ def main(folder):
         path = folder / "before.xlsm"
         request = evidence.read(prefix + "request.txt", 64).decode("utf-8-sig")
         facts = day.facts(path, pt_team=True)
-        rows = history(path)
+        rows = engine.history(path) if engine else history(path)
         parent = root / PARENT
         accepted = json.loads(evidence.read(parent.stem + "-exercise-accepted.json", 65536))
         require(accepted.get("scope") == day.PT_SCOPE and accepted.get("workbook") == PARENT
@@ -106,9 +109,18 @@ def main(folder):
         prior = day.history(parent)
         require(prior and rows[:len(prior)] == prior and facts == day.facts(parent, pt_team=True),
                 "R04B requires unchanged accepted programme and history")
-        if request.startswith("MOVE"):
+        if engine:
+            engine.check_parent(evidence, root, rows)
+            day.check_saved(path, engine.project(path, facts, rows))
+            answer = engine.project(path, facts, rows, request).wire()
+            message = engine.preview(facts, rows, request)
+            if message:
+                with (folder / "preview.txt").open("x", encoding="utf-8-sig", newline="") as out:
+                    out.write(message)
+        else:
+            answer = project(path, facts, rows, request).wire()
+        if not engine and request.startswith("MOVE"):
             day.check_saved(path, project(path, facts, rows))
-        answer = project(path, facts, rows, request).wire()
         evidence.unchanged()
         with (folder / "plan.txt").open("x", encoding="utf-8-sig") as out:
             out.write(answer)
