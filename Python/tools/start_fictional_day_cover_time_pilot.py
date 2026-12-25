@@ -17,6 +17,10 @@ r4d, r1, r2, r3, day = r4e.r4d, r4e.r1, r4e.r2, r4e.r3, r4e.day
 parent, patient, controls, require = r4e.parent, r4e.patient, r4e.controls, r4e.require
 STEPS = ("WINDOW|B1|08:30-11:30", "COVER|B5|11:30", "REFRESH", "RETURN|B1|10:45", "CLEAR|B1|DAY")
 EXPECTED = (2,1,1,1,0)
+DATES = (1,) * len(STEPS)
+COVERS = (0,1,1,0,0)
+SCOPE, VERSION, PREVIOUS = "PT_COVER_TIME_1", "5B", "R05A"
+ACCEPTED = "R05B_COVER_TIME_EXERCISE_ACCEPTED=YES"
 BUTTON, MACRO = r05a.BUTTON, r05a.MACRO
 ALLOWED = r05a.ALLOWED
 PICK = r"""
@@ -47,8 +51,8 @@ def source():
     return code
 
 
-def inspect(book, menu):
-    parent.inspect(book, menu, allowed=ALLOWED, code=source(),
+def inspect(book, menu, *, build=source):
+    parent.inspect(book, menu, allowed=ALLOWED, code=build(),
                    extra=r4d.r4c.panel.EXTRA + r4d.EXTRA + ((BUTTON, MACRO),))
     sheet = book.Worksheets(day.SHEET)
     r4d.check_day_toolbar(sheet)
@@ -58,37 +62,39 @@ def inspect(book, menu):
             "Cover control outside panel")
 
 
-def install(book, menu):
+def install(book, menu, *, prior=r05a, build=source, inspector=inspect):
     project = book.VBProject
-    require(r1.form_equivalent(r05a.source(), r1.code_text(project, controls.MODULE)), "Unexpected R05A")
+    require(r1.form_equivalent(prior.source(), r1.code_text(project, controls.MODULE)), "Unexpected parent")
     for name, allowed in zip(("MASTER_SCHEDULE", day.SHEET), r05a.ALLOWED):
         sheet = book.Worksheets(name)
         for i in range(1, int(sheet.Shapes.Count)+1):
             shape = sheet.Shapes(i)
             if int(shape.Visible) and shape.OnAction:
                 binding = r1.bind_pilot_action(shape.OnAction, allowed, str(book.Name))
-                require(binding, "Unexpected R05A control")
+                require(binding, "Unexpected parent control")
                 shape.OnAction = binding
-    r3.replace_code(project.VBComponents(controls.MODULE), source())
+    r3.replace_code(project.VBComponents(controls.MODULE), build())
     r4d.layout_day_toolbar(sheet)
-    inspect(book, menu)
+    inspector(book, menu)
     book.Worksheets("MASTER_SCHEDULE").Activate()
     book.Save()
-    require(book.Saved, "R05B install save failed")
+    require(book.Saved, "Cover install save failed")
 
 
-def bind(root, name):
-    require(name == engine.PARENT, "Expected accepted R05A pilot")
-    evidence, prior, facts, menu, pid, original = r05a.bind(root, engine.cover.PARENT)
-    manifest = dict(scope="PT_COVER_1", release="5A", parent=engine.cover.PARENT,
+def bind(root, name, *, previous=r05a, expected_name=engine.PARENT,
+         grandparent=engine.cover.PARENT, scope="PT_COVER_1", version="5A"):
+
+    require(name == expected_name, "Expected accepted parent pilot")
+    evidence, prior, facts, menu, pid, original = previous.bind(root, grandparent)
+    manifest = dict(scope=scope, release=version, parent=grandparent,
                     parent_sha256=r1.digest(prior), fictional_only=True, production_acceptance=False,
                     workbook=name)
     stem = Path(name).stem
-    require(json.loads(evidence.read(stem+".json", 65536)) == manifest, "Wrong R05A manifest")
+    require(json.loads(evidence.read(stem+".json", 65536)) == manifest, "Wrong parent manifest")
     raw = evidence.read(name)
     receipt = json.loads(evidence.read(stem+"-exercise-accepted.json", 65536))
-    require(receipt.get("sha256") == r1.digest(raw), "R05A digest mismatch")
-    saved, snapshots, done = r05a.verify(root/name, facts, menu, pid, original)
+    require(receipt.get("sha256") == r1.digest(raw), "Parent digest mismatch")
+    saved, snapshots, done = previous.verify(root/name, facts, menu, pid, original)
     rows = engine.history(root/name)
     audit = engine.replay(facts, rows)[1]
     events = [dict(decision=decision, session=a.target_session_id, date=a.replacement_date.isoformat(),
@@ -96,15 +102,17 @@ def bind(root, name):
               for decision,a in audit]
     expected = dict(**manifest, cover_events=events, sha256=r1.digest(raw), history=snapshots,
                     reviewed_return=True, weekly_unchanged=True)
-    require(raw == saved and done == 5 and json.dumps(receipt, sort_keys=True) == json.dumps(expected, sort_keys=True),
-            "Incomplete R05A acceptance")
+    require(raw == saved and done == len(previous.STEPS) and json.dumps(receipt, sort_keys=True) == json.dumps(expected, sort_keys=True),
+            "Incomplete parent acceptance")
     evidence.unchanged()
     return evidence, raw, facts, menu, pid, rows
 
 
-def verify(path, facts, menu, pid, original):
+def verify(path, facts, menu, pid, original, *, spec=None):
+    spec = spec or sys.modules[__name__]
+    steps = spec.STEPS
     raw, snapshots, rows, view = parent.verify_grid(path, facts, menu, pid, original,
-                                                     engine=engine, inspector=inspect)
+                                                     engine=engine, inspector=spec.inspect)
     patient.check_panel(path, view)
     done = 0
     evidence = r2._Evidence(path.parent)
@@ -124,16 +132,18 @@ def verify(path, facts, menu, pid, original):
             actual = evidence.read(folder+"/preview.txt", 4096).decode("utf-8-sig")
             require(actual == message, "Saved confirmation differs from dated preview")
         covers = engine.replay(facts, rows[:i+1])[0]
-        print(f"R05B_EVENT={date} {action} PENDING={state.pending_count} COVERS={len(covers)}")
-        if action == STEPS[0]:
+        print(f"R0{spec.VERSION}_EVENT={date} {action} PENDING={state.pending_count} COVERS={len(covers)}")
+        if action == steps[0]:
             done = 0
-        if done < len(STEPS) and action == STEPS[done] and date == day.DATES[1].isoformat():
-            require(state.pending_count == EXPECTED[done] and len(covers) == int(done in (1,2)),
+        if done < len(steps) and action == steps[done] and date == day.DATES[spec.DATES[done]].isoformat():
+            require(state.pending_count == spec.EXPECTED[done]
+                    and len(covers) == spec.COVERS[done]
+                    and state.route_labels == (spec.COVERS[done] if spec.DATES[done] == 1 else 0),
                     "Unexpected coverage or pending count")
             done += 1
         elif action not in (*day.ACTIONS, "REFRESH"):
             done = 0
-    if done == len(STEPS):
+    if done == len(steps):
         clean = engine.plain(rows)
         _, windows, pending, _ = engine.interval.replay(facts, clean)
         _, week, active, _ = patient.replay(facts, engine.interval.base.stripped(engine.interval.normalized(clean)))
@@ -153,10 +163,12 @@ def operator_guide(provider, done):
     return "\n".join(("MASTER → Ημερήσιο πρόγραμμα → Τρίτη 24/11", *steps[done:], "MASTER → Save & Exit"))
 
 
-def run(root, name, resume):
-    evidence, data, facts, menu, pid, original = bind(root, name)
+def run(root, name, resume, *, spec=None):
+    spec = spec or sys.modules[__name__]
+    label = "R0" + spec.VERSION
+    evidence, data, facts, menu, pid, original = spec.bind(root, name)
     try:
-        base = dict(scope="PT_COVER_TIME_1", release="5B", parent=name, parent_sha256=r1.digest(data),
+        base = dict(scope=spec.SCOPE, release=spec.VERSION, parent=name, parent_sha256=r1.digest(data),
                     fictional_only=True, production_acceptance=False)
         matches = []
         for candidate in root.glob(r1.PREFIX + "*.json"):
@@ -166,12 +178,12 @@ def run(root, name, resume):
                 if meta == dict(base, workbook=filename):
                     matches.append(filename)
         if resume:
-            require(resume in matches, "Unknown R05B copy")
+            require(resume in matches, f"Unknown {label} copy")
         else:
             require(len(matches) <= 1, "Multiple copies. Specify --resume")
             resume = next(iter(matches), None)
         path = root / (resume or r1.PREFIX + uuid4().hex[:12] + ".xlsm")
-        print("R05B_PILOT_FILE=" + str(path), flush=True)
+        print(f"{label}_PILOT_FILE=" + str(path), flush=True)
         binding = dict(**base, workbook=path.name)
         receipt = root / (path.stem + "-exercise-accepted.json")
         manifest = path.with_suffix(".json")
@@ -180,18 +192,18 @@ def run(root, name, resume):
             with path.open("xb") as stream:
                 stream.write(data)
             require(path.read_bytes() == data, "Copy differs")
-            r1.open_native(path, read_only=False, action=lambda book: install(book, menu))
+            r1.open_native(path, read_only=False, action=lambda book: spec.install(book, menu))
             r2.write_json(manifest, binding)
-        require(json.loads(evidence.read(manifest.name, 65536)) == binding, "R05B manifest differs")
-        raw, snapshots, done = verify(path, facts, menu, pid, original)
-        print(f"R05B_INSTALL_AND_REOPEN=GREEN COMPLETED_STEPS={done}/5", flush=True)
-        if done < len(STEPS):
+        require(json.loads(evidence.read(manifest.name, 65536)) == binding, f"{label} manifest differs")
+        raw, snapshots, done = spec.verify(path, facts, menu, pid, original)
+        print(f"{label}_INSTALL_AND_REOPEN=GREEN COMPLETED_STEPS={done}/{len(spec.STEPS)}", flush=True)
+        if done < len(spec.STEPS):
             require(not receipt.exists(), "Previously accepted file differs")
             evidence.unchanged()
             provider = day.team_headers(facts[2], day.DATES[1])[0][0]
-            r1.launch_and_wait(path, operator_guide(provider, done))
-            raw, snapshots, done = verify(path, facts, menu, pid, original)
-        require(done == len(STEPS), "Partial R05B. Preserve all evidence.")
+            r1.launch_and_wait(path, spec.operator_guide(provider, done))
+            raw, snapshots, done = spec.verify(path, facts, menu, pid, original)
+        require(done == len(spec.STEPS), f"Partial {label}. Preserve all evidence.")
         evidence.unchanged()
         audit = engine.replay(facts, engine.history(path))[1]
         events = [dict(decision=decision, session=a.target_session_id, date=a.replacement_date.isoformat(),
@@ -200,14 +212,14 @@ def run(root, name, resume):
         result = dict(**binding, cover_events=events, sha256=r1.digest(raw), history=snapshots,
                       reviewed_return=True, weekly_unchanged=True)
         if receipt.exists():
-            require(json.loads(evidence.read(receipt.name, 65536)) == result, "R05B receipt differs")
+            require(json.loads(evidence.read(receipt.name, 65536)) == result, f"{label} receipt differs")
         else:
             r2.write_json(receipt, result)
-        print("R05B_COVER_TIME_EXERCISE_ACCEPTED=YES")
-        print("KEEP_R05B_PILOT=" + str(path))
+        print(spec.ACCEPTED)
+        print(f"KEEP_{label}_PILOT=" + str(path))
     finally:
         evidence.unchanged()
-        print("ACCEPTED_R05A_UNCHANGED=YES")
+        print(f"ACCEPTED_{spec.PREVIOUS}_UNCHANGED=YES")
 
 
 def main():
