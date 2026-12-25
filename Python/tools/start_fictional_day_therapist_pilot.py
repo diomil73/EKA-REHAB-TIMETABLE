@@ -143,6 +143,16 @@ def verify(path, facts, menu, pid, original):
     return raw, snapshots, done
 
 
+def operator_guide(provider, done):
+    header = f'Πατήστε το όνομα «{provider}» στην πρώτη μπλε κεφαλίδα δεξιά από τις ώρες'
+    steps = (header + " → Απουσία ΦΘ → Ναι",
+             "Δευτέρα (23/11) → καμία εκκρεμότητα",
+             "Σήμερα (24/11) → δύο εκκρεμότητες",
+             "Ανανέωση → παραμένουν δύο",
+             header + " → Επιστροφή ΦΘ → Ναι")
+    return "\n".join(("MASTER → Ημερήσιο πρόγραμμα", *steps[done:], "MASTER → Save & Exit"))
+
+
 def run(root, name, resume):
     evidence, data, facts, menu, pid, original = bind(root, name)
     try:
@@ -178,10 +188,8 @@ def run(root, name, resume):
         if done < len(STEPS):
             require(not receipt.exists(), "Previously accepted file differs")
             evidence.unchanged()
-            guide = ("B1 Away > Monday > Today > Refresh > B1 Return",
-                     "Monday > Today > Refresh > B1 Return", "Today > Refresh > B1 Return",
-                     "Refresh > B1 Return", "B1 Return")
-            r1.launch_and_wait(path, "Daily programme > " + guide[done] + " > MASTER > Save & Exit")
+            provider = day.team_headers(facts[2], day.DATES[1])[0][0]
+            r1.launch_and_wait(path, operator_guide(provider, done))
             raw, snapshots, done = verify(path, facts, menu, pid, original)
         require(done == len(STEPS), "Partial R04D. Preserve all evidence.")
         evidence.unchanged()

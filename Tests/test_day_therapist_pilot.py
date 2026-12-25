@@ -107,3 +107,13 @@ class TestTherapistDay(unittest.TestCase):
              patch.object(day.r1,"open_native"), \
              patch.object(release.parent.r4,"verify_therapist_daily_native_readonly", return_value=native):
             self.assertEqual(release.verify(self.path,self.facts,None,None,ORIGINAL)[2],5)
+
+    def test_operator_guide_uses_visible_header_on_resume(self):
+        provider = day.team_headers(self.facts[2], day.DATES[1])[0][0]
+        for done in range(5):
+            guide = release.operator_guide(provider, done)
+            self.assertIn(provider, guide)
+            self.assertIn("Επιστροφή ΦΘ", guide)
+            self.assertEqual("Απουσία ΦΘ" in guide, done == 0)
+            self.assertNotIn("B1", guide)
+            self.assertNotIn("WED", guide)
