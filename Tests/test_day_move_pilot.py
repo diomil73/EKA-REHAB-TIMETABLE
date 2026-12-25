@@ -133,3 +133,40 @@ class MoveTest(unittest.TestCase):
             parent.write_bytes(raw + b"tamper")
             self.assertEqual(moves.main(folder), 2)
             self.assertFalse(plan.exists())
+
+    def test_literal_clocks_survive_save_and_move(self):
+        from types import SimpleNamespace
+        cells = {}
+        for _, first, last in day.THERAPIST_DAILY_BLOCKS:
+            for i, t in enumerate(day.THERAPIST_DAILY_TIMES, first):
+                label = t.strftime("%H:%M")
+                cells[f"A{i}"] = SimpleNamespace(HasFormula=False,
+                    Value2=(t.hour * 60 + t.minute) / 1440, Text=label)
+        sheet = SimpleNamespace(Range=cells.__getitem__)
+        release.daily_clocks(sheet, install=True)
+        for address, cell in cells.items():
+            self.assertEqual(cell.NumberFormat, "@")
+            self.wb[day.SHEET][address] = cell.Value2
+        self.wb.save(self.path)
+        self.assertEqual(day.facts(self.path, pt_team=True), self.facts)
+        self.assertEqual(self.cells((TODAY, MOVE))["B6"], "DEMO PILOT 01 UPDATED")
+        release.daily_clocks(sheet)
+        cells["A15"].Text = "hh:mm"
+        with self.assertRaisesRegex(RuntimeError, "A15"):
+            release.daily_clocks(sheet)
+
+    def test_clock_mismatch_is_not_overwritten(self):
+        from types import SimpleNamespace
+        cell = SimpleNamespace(HasFormula=False, Value2="09:15")
+        with self.assertRaisesRegex(RuntimeError, "Unexpected clock at A2"):
+            release.daily_clocks(SimpleNamespace(Range=lambda _: cell), install=True)
+        self.assertEqual(cell.Value2, "09:15")
+
+    def test_partial_diagnostic(self):
+        from contextlib import redirect_stdout
+        from io import StringIO
+        output = StringIO()
+        with redirect_stdout(output):
+            self.assertEqual(release.report_steps((TODAY, *STEPS[:2]), "PREVIOUS_R04B"), 2)
+        self.assertIn("PREVIOUS_R04B_EVENT=2026-11-23 MOVE|B5|11:30", output.getvalue())
+        self.assertIn("PREVIOUS_R04B_COMPLETED=2/4 NEXT=TODAY", output.getvalue())

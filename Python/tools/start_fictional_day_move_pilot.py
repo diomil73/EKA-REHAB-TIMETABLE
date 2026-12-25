@@ -89,6 +89,30 @@ def inspect(book, menu):
                 r1.verify_pilot_action(shape.OnAction, {macro}, str(book.Name)), "Wrong button " + name)
 
 
+def daily_clocks(sheet, *, install=False):
+    """Use literal display labels only in this fictional grid, independent of Excel locale."""
+    for _, first, last in day.THERAPIST_DAILY_BLOCKS:
+        for row, clock in zip(range(first, last + 1), day.THERAPIST_DAILY_TIMES, strict=True):
+            address = f"A{row}"
+            cell = sheet.Range(address)
+            label = clock.strftime("%H:%M")
+            require(not cell.HasFormula and day._excel_time(cell.Value2) == clock,
+                    f"Unexpected clock at {address}")
+            if install:
+                cell.NumberFormat = "@"
+                cell.Value2 = label
+            require(cell.Value2 == label and cell.Text == label,
+                    f"Clock display at {address}: expected {label}, got {cell.Text!r}")
+
+
+def report_steps(rows, prefix):
+    for date, action, _, _ in rows:
+        print(f"{prefix}_EVENT={date} {action}", flush=True)
+    done = progress(rows)
+    print(f"{prefix}_COMPLETED={done}/4 NEXT={STEPS[done] if done < 4 else 'DONE'}", flush=True)
+    return done
+
+
 def install(book, menu):
     project = book.VBProject
     require(r1.form_equivalent(controls.source(sys.executable), r1.code_text(project, controls.MODULE)),
@@ -101,6 +125,7 @@ def install(book, menu):
                 binding = r1.bind_pilot_action(shape.OnAction, allowed, str(book.Name))
                 require(binding, "Unexpected R04 control")
                 shape.OnAction = binding
+    daily_clocks(sheet, install=True)
     r3.replace_code(project.VBComponents(controls.MODULE), source())
     controls._add_navigation_button(sheet, name="R04BMove", caption="Αλλαγή ώρας",
         macro=r1.bind_pilot_action(MACRO, ALLOWED[1], str(book.Name)),
@@ -143,6 +168,7 @@ def verify(path, facts, menu, pid, original):
         r3.native_staff(book, *facts[2:5])
         r3.verify_projection(book, pid, facts[1])
         sheet = book.Worksheets(day.SHEET)
+        daily_clocks(sheet)
         names = ["R04Label0", "R04Label1"] + ["R04Button" + str(i) for i in range(5)]
         require(tuple(str(sheet.Shapes(n).TextFrame2.TextRange.Text) for n in names)
                 == view.fields()[2:], "R04B date labels differ")
@@ -169,7 +195,7 @@ def verify(path, facts, menu, pid, original):
                 "Saved move or calculated programme differs")
         snapshots.append(dict(folder=folder, date=date, action=action,
                               before_sha256=r1.digest(a), staged_sha256=r1.digest(b)))
-    done = progress(rows[len(original):])
+    done = report_steps(rows[len(original):], "R04B")
     if done == len(STEPS):
         _, week = moves.replay(facts, rows)
         baseline = day.week(facts[1], facts[0], facts[5], team=facts[2])
@@ -182,13 +208,22 @@ def verify(path, facts, menu, pid, original):
 def run(root, name, resume):
     evidence, data, facts, menu, pid, original = bind(root, name)
     try:
-        base = dict(scope="PT_MOVE_1", release="4B", parent=name, parent_sha256=r1.digest(data),
+        base = dict(scope="PT_MOVE_2", release="4B", parent=name, parent_sha256=r1.digest(data),
                     fictional_only=True, production_acceptance=False)
         matches = []
         for candidate in root.glob(r1.PREFIX + "*.json"):
             filename = candidate.with_suffix(".xlsm").name
             if re.fullmatch(r3.FILENAME, filename):
                 meta = json.loads(r2._Evidence(root).read(candidate.name, 65536))
+                if meta == dict(base, scope="PT_MOVE_1", workbook=filename):
+                    # Read only the old log for diagnosis. Never use it to authorize the new copy.
+                    print("PRESERVED_R04B=" + filename, flush=True)
+                    old = r2._Evidence(root)
+                    old.read(filename)
+                    rows = moves.history(root / filename)
+                    old.unchanged()
+                    require(rows[:len(original)] == original, "Old R04 history differs")
+                    report_steps(rows[len(original):], "PREVIOUS_R04B")
                 if meta.get("scope") == base["scope"] and meta.get("parent") == name:
                     matches.append(filename)
         if resume:
@@ -212,6 +247,7 @@ def run(root, name, resume):
         require(json.loads(evidence.read(manifest.name, 65536)) == binding, "R04B manifest differs")
         raw, snapshots, done = verify(path, facts, menu, pid, original)
         print(f"R04B_INSTALL_AND_REOPEN=GREEN COMPLETED_STEPS={done}", flush=True)
+        print("R04B_CLOCK_DISPLAY=OK A5=10:45 A6=11:30", flush=True)
         if done < len(STEPS):
             evidence.unchanged()
             instructions = ("B5 > Change time 11:30 > Tomorrow > Today > Refresh",
