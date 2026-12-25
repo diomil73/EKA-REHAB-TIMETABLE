@@ -1,4 +1,4 @@
-"""R05A/B: explicit fictional PT cover, reviewed again on return."""
+"""R05: explicit fictional PT cover, reviewed again on return."""
 from dataclasses import dataclass, replace
 import json
 from pathlib import Path
@@ -14,11 +14,12 @@ from rehab_core.replacements import find_replacement_candidates
 day, patient, moves, require = interval.day, interval.patient, interval.moves, interval.require
 PARENT = "DIOMIL_FUNCTIONAL_PILOT_ce7190acf2e3.xlsm"
 COVER = "DEMO COVER PT"
+WITHDRAW = re.compile(r"WITHDRAW\|D([2-8])")
 EDIT = re.compile(r"COVER\|([B-J](?:[2-8]|1[2-8]))(?:\|([0-9]{2}:[0-9]{2}))?")
 
 
 def plain(rows):
-    return tuple((d, "REFRESH" if EDIT.fullmatch(a) else a, f, n) for d, a, f, n in rows)
+    return tuple((d, "REFRESH" if EDIT.fullmatch(a) or WITHDRAW.fullmatch(a) else a, f, n) for d, a, f, n in rows)
 
 
 def history(path):
@@ -82,7 +83,10 @@ def replay(facts, rows, request=None):
     active, audit = {}, []
     for pos, (_, cmd, _, _) in enumerate(events):
         match = EDIT.fullmatch(cmd)
-        if not match and not active:
+        withdraw = WITHDRAW.fullmatch(cmd)
+        if cmd.startswith("WITHDRAW"):
+            require(withdraw, "Επιλέξτε ενεργή αναπλήρωση.")
+        if not match and not withdraw and not active:
             continue
         if not match and cmd in (*day.ACTIONS, "REFRESH", "ASOF24"):
             continue
@@ -92,6 +96,13 @@ def replay(facts, rows, request=None):
         headers = headers_for(facts, date)
         _, week, effects, _ = patient.replay(facts, interval.base.stripped(interval.normalized(prefix)))
         eligible = {s.session_id:s for s in pending}
+        if withdraw:
+            clock = day.THERAPIST_DAILY_TIMES[int(withdraw[1])-2]
+            targets = [sid for sid, item in active.items()
+                       if item.replacement_date == date and item.replacement_time == clock
+                       and item.replacement_therapist_id == COVER and sid in eligible]
+            require(len(targets) == 1, "Επιλέξτε ενεργή αναπλήρωση της συγκεκριμένης ημέρας.")
+            audit.append(("WITHDRAW", active.pop(targets[0])))
         if match:
             source = [s for s in pending if patient.address(headers, s) == match[1]]
             require(len(source) == 1 and source[0].session_id not in active,
@@ -149,7 +160,7 @@ def project(path, facts, rows, request=None):
 
 def preview(facts, rows, request):
     require(not interval.base.EDIT.fullmatch(request), "Use interval controls")
-    base = interval.preview(facts, plain(rows), request) if not EDIT.fullmatch(request) else None
+    base = interval.preview(facts, plain(rows), request) if not (EDIT.fullmatch(request) or WITHDRAW.fullmatch(request)) else None
     prior = len(replay(facts, rows)[1])
     changes = replay(facts, rows, request)[1][prior:]
     if not changes:
@@ -157,6 +168,13 @@ def preview(facts, rows, request):
     names = {p.patient_id:p.display_name for p in facts[0]}
     lines = [base.removesuffix("Επιβεβαίωση;") if base else "Έγκριση προσωρινής αναπλήρωσης"]
     for op, a in changes:
+        if op == "WITHDRAW":
+            lines = ["Αναίρεση μίας αναπλήρωσης",
+                     f"{a.replacement_date:%d/%m/%Y} · {names[a.patient_id]}",
+                     f"Αποδέσμευση {COVER} {a.replacement_time:%H:%M}",
+                     f"Επιστροφή σε εκκρεμότητα · {a.original_therapist_id} {a.original_clock}",
+                     "Η απουσία ΦΘ παραμένει. Η συνεδρία δεν ακυρώνεται."]
+            continue
         route = (a.original_therapist_id, COVER) if op == "ACCEPT" else (COVER, a.original_therapist_id)
         lines.append(f"{a.replacement_date:%d/%m/%Y} {a.replacement_time:%H:%M} · {names[a.patient_id]}")
         if moves.CLOCKS[a.original_clock] != a.replacement_time:
