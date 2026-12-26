@@ -14,6 +14,9 @@ def project(path, facts, rows, request=None, *, clinics=None):
     rows = tuple(rows)
     if request is not None:
         check_pilot_request(rows, request, day.DATES, day.ACTIONS)
+    from tools.pilot_registry_day import resolve
+    source_people = facts[0]
+    facts, rows, request = resolve(facts, rows, request)
     grid = cover.project(path, facts, rows, request)
     events = rows if request is None else rows + ((None, request, None, None),)
     clean = cover.plain(events)
@@ -29,8 +32,10 @@ def project(path, facts, rows, request=None, *, clinics=None):
             and grid.pending_count == len(waiting) - len(active), "Inconsistent cover state")
     # Include every specialty, even when the PT grid for this date is empty.
     slots = planned(week[idx][0], date)
-    registry = {p.patient_id: p for p in facts[0]}
-    require(len(registry) == len(facts[0]), "Duplicate patient ID")
+    # Admissions effective on Tuesday must not change Monday's census.
+    people = source_people if idx == 0 else facts[0]
+    registry = {p.patient_id: p for p in people}
+    require(len(registry) == len(people), "Duplicate patient ID")
     status = {pid: p.status for pid, p in registry.items()}
     hidden, effective = set(), []
     for s in slots:

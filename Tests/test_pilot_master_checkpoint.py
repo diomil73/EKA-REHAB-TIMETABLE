@@ -144,6 +144,92 @@ class TestCheckpoint(unittest.TestCase):
         with self.assertRaises(RuntimeError):
             cp.read_book(self.path.read_bytes(),"demo",source.BASE)
 
+    def test_registry_admission_survives_daily_move_and_reopening(self):
+        from tools import pilot_registry_day as reg
+        source_bytes = self.path.read_bytes()
+        original = self.facts
+        self.facts, base = reg.prepare(original)
+        self.assertIn("Ασθενής DEMO 003", reg.preview(self.facts, "ADMIT|A02|0|0|1|5"))
+        steps = ("ADMIT|A02|0|0|1|5", "MOVE|B3|11:30", "TOMORROW", "TODAY", "REFRESH")
+        dest, expected = self.snapshot(steps, base=base)
+        self.assertTrue(dest.name.startswith("EKA_R08_"))
+        rows, grid, master = cp.resume(dest, self.path, cp.digest(source_bytes), base, self.facts, advance)
+        self.assertEqual((rows, grid, master), expected)
+        reg.check_example(grid, master, "11:30")
+        _, tomorrow, next_master = advance(self.path, self.facts, rows, "TOMORROW")
+        reg.check_example(tomorrow, next_master, "09:15")
+        _, monday, previous = advance(self.path, self.facts, rows, "WED")
+        self.assertEqual(monday.count, 2)
+        self.assertEqual(len(previous), 2)
+        self.assertEqual(original, reg.day.facts(self.path, pt_team=True))
+        self.assertEqual(self.path.read_bytes(), source_bytes)
+        with self.assertRaises(RuntimeError):
+            self.restore(dest)
+
+    def test_registry_dialog_selection_and_cancellation(self):
+        import sys
+        from unittest.mock import patch
+        from tools import pilot_registry_day as reg
+        tk, panel, ttk = MagicMock(), MagicMock(), MagicMock()
+        window = tk.Toplevel.return_value
+        window.winfo_screenwidth.return_value = 1600
+        window.winfo_screenheight.return_value = 900
+        window.winfo_reqwidth.return_value = 360
+        window.winfo_reqheight.return_value = 300
+        for button, expected in (("Προεπισκόπηση", "ADMIT|A02|0|0|1|5"), ("Ακύρωση", None)):
+            fields = [MagicMock() for _ in range(5)]
+            ttk.Combobox.side_effect = fields
+            for field, index in zip(fields, [1, 0, 0, 1, 6]):
+                field.current.return_value = index
+            def click(dialog):
+                actions = {c.kwargs["text"]: c.kwargs["command"] for c in ttk.Button.call_args_list}
+                actions[button]()
+            panel.wait_window.side_effect = click
+            with patch.dict(sys.modules, {"tkinter": MagicMock(ttk=ttk)}):
+                self.assertEqual(reg.dialog(tk, panel, self.facts), expected)
+
+    def test_registry_smaller_view_clears_previous_patient(self):
+        from tools import pilot_registry_day as reg
+        from tools import start_fictional_live_master as live
+        facts, base = reg.prepare(self.facts)
+        rows, _, _ = advance(self.path, facts, base, "ADMIT|A02|0|0|1|5")
+        _, grid, master = advance(self.path, facts, rows, "WED")
+        book, sheet, pt = MagicMock(), MagicMock(), MagicMock()
+        book.Worksheets.side_effect = [sheet, pt]
+        sheet.UsedRange.Row = 1
+        sheet.UsedRange.Rows.Count = 5
+        ranges = {}
+        sheet.Range.side_effect = lambda addr: ranges.setdefault(addr, MagicMock())
+        live.render(book, grid, master)
+        ranges["A5:L5"].Clear.assert_called_once()
+
+    def test_registry_rejects_bad_choices_and_conflicts(self):
+        from tools import pilot_registry_day as reg
+        facts, base = reg.prepare(self.facts)
+        for cmd in ("ADMIT|A01|0|0|0|-", "ADMIT|A01|0|0|1|1", "ADMIT|A01|0|0|1|2",
+                    "ADMIT|A01|0|0|1|1|extra", "ADMIT|Z01|0|0|1|-", "ADMIT|A01|0|1|1|-"):
+            with self.subTest(cmd=cmd), self.assertRaises((RuntimeError, ValueError)):
+                advance(self.path, facts, base, cmd)
+        rows, _, _ = advance(self.path, facts, base, "TOMORROW")
+        with self.assertRaisesRegex(RuntimeError, "Σήμερα"):
+            advance(self.path, facts, rows, "ADMIT|A01|0|0|1|-")
+        self.assertEqual(len(facts[0]), 2)
+
+    def test_registry_multiple_patients_cover_restore_and_replay(self):
+        from tools import pilot_registry_day as reg
+        self.facts, base = reg.prepare(self.facts)
+        commands = ("ADMIT|B02|1|0|1|-", "WINDOW|B1|09:15-10:00", "COVER|B3|09:15",
+                    "WITHDRAW|D3", "CLEAR|B1|DAY", "ADMIT|B01|0|0|2|-", "NOSHOW|B4|HERE")
+        dest, expected = self.snapshot(commands, base=base)
+        rows, grid, master = cp.resume(dest, self.path, cp.digest(self.path.read_bytes()),
+                                       base, self.facts, advance)
+        self.assertEqual((rows, grid, master), expected)
+        self.assertEqual(len(master), 4)
+        self.assertEqual(master[-1]["status"], "ΦΘ 10:00 — Δεν προσήλθε")
+        _, _, after = advance(self.path, self.facts, rows, "RESTORE|B4|HERE")
+        self.assertEqual(after[-1]["treatments"]["ΦΘ"][0]["time"], "10:00")
+        self.assertEqual(after[-2]["treatments"]["ΦΘ"][0]["time"], "09:15")
+
     def test_windows_sequence_with_simulated_excel(self):
         self.simulated_excel(False)
 
@@ -151,7 +237,11 @@ class TestCheckpoint(unittest.TestCase):
         self.simulated_excel(True)
         self.assertEqual(len(list(self.path.parent.glob("EKA_R07_*.xlsx"))),1)
 
-    def simulated_excel(self, scaled):
+    def test_registry_windows_sequence_with_simulated_excel(self):
+        self.simulated_excel(True, registration=True)
+        self.assertEqual(len(list(self.path.parent.glob("EKA_R08_*.xlsx"))), 1)
+
+    def simulated_excel(self, scaled, registration=False):
         import sys
         from unittest.mock import patch
         from tools import start_fictional_live_master as launcher
@@ -207,7 +297,7 @@ class TestCheckpoint(unittest.TestCase):
         with patch.dict(sys.modules,{"win32com":app,"win32com.client":client}), \
              patch.object(launcher,"PARENT",self.path.name), patch.object(launcher,"bind",return_value=bound), \
              patch("builtins.print"):
-            launcher.native_check(self.path.parent, scaled=scaled)
+            launcher.native_check(self.path.parent, scaled=scaled, registration=registration)
         self.assertEqual(excel.Workbooks.Add.call_count,3)
         excel.Quit.assert_called_once()
         saved.Close.assert_called_once_with(SaveChanges=False)

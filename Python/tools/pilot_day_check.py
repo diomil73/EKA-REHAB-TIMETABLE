@@ -168,7 +168,10 @@ def team_headers(state, date):
     require(all(v and v.isprintable() and v.strip() == v and v[0] not in "=+-@'#"
                 and _provider_key(v) and _provider_key(v) != _provider_key(PROVIDERS[1]) for v in labels)
             and len({_provider_key(v) for v in labels}) == len(labels), "Unsafe or ambiguous PT team")
-    if getattr(state, "reserve_demo_cover", False):
+    if getattr(state, "registry_demo", False):
+        # The verified R05D pilot already reserves D for the cover provider.
+        require(len(labels) <= 2, "Απαιτείται η ελεύθερη στήλη D της R05D.")
+    elif getattr(state, "reserve_demo_cover", False):
         require(len(labels) == 17 and not students, "Expected 16 PTs and one student position")
         labels = (*labels[:2], "", *labels[2:])
     return labels + ("",) * (18-len(labels)), tuple(range(len(pts), len(pts)+len(active)))

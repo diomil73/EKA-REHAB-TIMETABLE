@@ -131,9 +131,10 @@ def decorate(sheet, pt, grid, last):
     sheet.Range(f"D3:K{last}").ColumnWidth = 12
     sheet.Columns(6).ColumnWidth = 15
     sheet.Columns(11).ColumnWidth = 16
-    sheet.Range("A3:B52").Interior.Color = 0xF5EFE1
-    sheet.Range("A53:B102").Interior.Color = 0xE8F4E0
-    sheet.Range("A53:L53").Borders.Item(8).Weight = 3
+    sheet.Range(f"A3:B{min(52,last)}").Interior.Color = 0xF5EFE1
+    if last >= 53:
+        sheet.Range(f"A53:B{last}").Interior.Color = 0xE8F4E0
+        sheet.Range("A53:L53").Borders.Item(8).Weight = 3
     if pt is None:
         return
     pt.Range("A1:K18").RowHeight = 34

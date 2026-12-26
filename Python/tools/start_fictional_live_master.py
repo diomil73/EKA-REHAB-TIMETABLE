@@ -1,4 +1,4 @@
-"""R06B. Two resumable Excel views driven by verified R05D data. No production writes."""
+"""Fictional R06B, R07 and R08 daily views. No production writes."""
 import argparse
 from contextlib import ExitStack
 import time
@@ -11,6 +11,7 @@ sys.path.insert(0, str(ROOT / "Python"))
 from tools import start_fictional_day_cover_withdraw_pilot as accepted
 from tools import pilot_master_checkpoint as checkpoint
 from tools import pilot_large_day as large
+from tools import pilot_registry_day as registry
 from tools.pilot_live_master import day, project, matrices, cover, require
 
 PARENT = "DIOMIL_FUNCTIONAL_PILOT_2e44411efaab.xlsm"
@@ -103,6 +104,12 @@ def _draw(book, grid, master, master_only):
         for ws, address, values in tables:
             ws.Unprotect()
             cleanup.callback(retry_display, lambda ws=ws: ws.Protect(), "PROTECT")
+            if ws is sheet and grid.large_demo and last < 102:
+                # A smaller R08 checkpoint must remove rows from the previous view.
+                used = ws.UsedRange
+                end = int(used.Row) + int(used.Rows.Count) - 1
+                if end > last:
+                    ws.Range(f"A{last+1}:L{end}").Clear()
             cells = ws.Range(address)
             cells.NumberFormat = "@"
             cells.Value2 = values
@@ -159,7 +166,7 @@ def initialize(book, parent_hash, base, rows, grid, master):
     return sheet, pt
 
 
-def native_check(root, *, scaled=False):
+def native_check(root, *, scaled=False, registration=False):
     """Run on Windows without user input. Leave the verified snapshot for review."""
     import win32com.client
     excel = win32com.client.DispatchEx("Excel.Application")
@@ -170,15 +177,24 @@ def native_check(root, *, scaled=False):
         excel.Visible = False
         require(int(excel.AutomationSecurity) == 3 and not excel.EnableEvents, "Excel isolation failed")
         checkpoint.preflight(excel)
-        evidence, raw, facts, _, _, base = (large.bind if scaled else bind)(root)
+        if registration:
+            evidence, raw, facts, _, _, base = registry.bind(root, bind, PARENT)
+        else:
+            evidence, raw, facts, _, _, base = (large.bind if scaled else bind)(root)
         base = tuple(base)
-        parent_hash, path = checkpoint.digest(raw), root / (large.SEED if scaled else PARENT)
+        parent_hash, path = checkpoint.digest(raw), root / (large.SEED if scaled and not registration else PARENT)
         book = checkpoint.new_book(excel)
         try:
             rows = base
             grid, master = project(path, facts, rows)
             initialize(book, parent_hash, base, rows, grid, master)
-            if scaled:
+            if registration:
+                for cmd, clock in (("ADMIT|A02|0|0|1|5", "09:15"), ("MOVE|B3|11:30", "11:30"),
+                                   ("TOMORROW", "09:15"), ("TODAY", "11:30")):
+                    rows, grid, master = advance(path, facts, rows, cmd)
+                    registry.check_example(grid, master, clock)
+                    render(book, grid, master)
+            elif scaled:
                 # Exercise the new toolbar operations on the synthetic census only.
                 # Preserve the original cover/withdraw snapshot at the end.
                 from tools.pilot_live_master import missed_sessions
@@ -197,10 +213,11 @@ def native_check(root, *, scaled=False):
                     rows, grid, master = advance(path, facts, rows, cmd)
                     require(grid.index == expected_day, "Unexpected demo day")
                     render(book, grid, master)
-            for cmd in ("TODAY", *accepted.STEPS[:4]):
-                rows, grid, master = advance(path, facts, rows, cmd)
-                render(book, grid, master)
-            require((grid.pending_count,grid.route_labels) == (1,1), "Unexpected withdrawal")
+            if not registration:
+                for cmd in ("TODAY", *accepted.STEPS[:4]):
+                    rows, grid, master = advance(path, facts, rows, cmd)
+                    render(book, grid, master)
+                require((grid.pending_count,grid.route_labels) == (1,1), "Unexpected withdrawal")
             dest = checkpoint.save(book, path, parent_hash, base, rows, grid, master)
         finally:
             book.Close(SaveChanges=False)
@@ -221,16 +238,27 @@ def native_check(root, *, scaled=False):
         try:
             rows, grid, master = replayed
             initialize(book, parent_hash, base, rows, grid, master)
-            for cmd, expected in zip(accepted.STEPS[4:], ((1,1),(0,2),(0,0)), strict=True):
-                rows, grid, master = advance(path, facts, rows, cmd)
-                require((grid.pending_count,grid.route_labels) == expected, "Unexpected resume totals")
+            if registration:
+                registry.check_example(grid, master, "11:30")
+                rows, grid, master = advance(path, facts, rows, "TOMORROW")
+                registry.check_example(grid, master, "09:15")
                 render(book, grid, master)
+            else:
+                for cmd, expected in zip(accepted.STEPS[4:], ((1,1),(0,2),(0,0)), strict=True):
+                    rows, grid, master = advance(path, facts, rows, cmd)
+                    require((grid.pending_count,grid.route_labels) == expected, "Unexpected resume totals")
+                    render(book, grid, master)
         finally:
             book.Close(SaveChanges=False)
         require(checkpoint.digest(path.read_bytes()) == parent_hash, "R05D changed")
         evidence.unchanged()
     finally:
         excel.Quit()
+    if registration:
+        print("R08_REGISTRY=PASS PATIENTS=3 PT=YES OT=YES DAILY_MOVE=YES WEEKLY_UNCHANGED=YES")
+        print("R08_SNAPSHOT=" + str(dest))
+        print("R08_NATIVE_REOPEN=PASS R05D_UNCHANGED=YES PRODUCTION_APPLY_INVOKED=NO")
+        return
     if scaled:
         print("R07_ABSENCE_REPLAY=PASS ACTIONS=5 NAVIGATION=PASS")
         print("R07_SNAPSHOT=" + str(dest))
@@ -399,7 +427,7 @@ class ApplicationView:
                 print(f"R07_RESTORE_WARNING={key} {exc}", flush=True)
 
 
-def application_bar(tk, panel, status, execute, stop, bounds):
+def application_bar(tk, panel, status, execute, stop, bounds, *, registration=False):
     """Keep the operators' controls outside the public schedule cells."""
     panel.withdraw()
     panel.overrideredirect(True)
@@ -425,6 +453,10 @@ def application_bar(tk, panel, status, execute, stop, bounds):
     grip.bind("<B1-Motion>", drag)
     tk.Label(panel, textvariable=status, font=("Segoe UI", 9), fg="#FFFFFF",
              bg="#173652", width=31, anchor="w").pack(side="left", padx=4)
+    if registration:
+        tk.Button(panel, text="Νέος ασθενής", command=lambda: execute("ADMIT"),
+                  bg="#106C68", fg="white", relief="flat", font=("Segoe UI", 10, "bold"),
+                  pady=4).pack(side="left", padx=2)
     for label, fn, color in (("MASTER", lambda: execute("MASTER"), "#28577C"),
                               ("PT DAILY", lambda: execute("PT_DAILY"), "#106C68"),
                               ("Έξοδος", stop, "#713C45")):
@@ -547,17 +579,20 @@ def choose_absence(tk, panel, menu, address):
     return large.absence_command(menu, address, choice)
 
 
-def run(root, *, scaled=False):
+def run(root, *, scaled=False, registration=False):
     import tkinter as tk
     from tkinter import messagebox, simpledialog, filedialog
     import win32com.client
-    evidence, raw, facts, _, _, rows = (large.bind if scaled else bind)(root)
+    if registration:
+        evidence, raw, facts, _, _, rows = registry.bind(root, bind, PARENT)
+    else:
+        evidence, raw, facts, _, _, rows = (large.bind if scaled else bind)(root)
     base = saved = rows = tuple(rows)
     parent_hash = checkpoint.digest(raw)
-    path = root / (large.SEED if scaled else PARENT)
+    path = root / (large.SEED if scaled and not registration else PARENT)
     grid, master = project(path, facts, rows)
     panel = tk.Tk()
-    version = "R07" if scaled else "R06B"
+    version = "R08" if registration else "R07" if scaled else "R06B"
     panel.title("ΕΚΑ  •  " + version + " • Δοκιμή ΦΘ")
     panel.attributes("-topmost", True)
     excel = win32com.client.DispatchEx("Excel.Application")
@@ -611,7 +646,7 @@ def run(root, *, scaled=False):
         def reopen():
             nonlocal rows, grid, master, saved
             name = filedialog.askopenfilename(parent=panel, initialdir=str(root),
-                title="Συνέχεια δοκιμής", filetypes=[("ΕΚΑ "+version,checkpoint.prefix(path)+"*.xlsx")])
+                title="Συνέχεια δοκιμής", filetypes=[("ΕΚΑ "+version,checkpoint.prefix(path, base)+"*.xlsx")])
             if not name:
                 return
             try:
@@ -641,8 +676,14 @@ def run(root, *, scaled=False):
                 if op in ("MASTER", "PT_DAILY"):
                     book.Worksheets(op).Activate()
                     return
+                current, daily, _ = registry.resolve(facts, rows)
                 command = op
-                if op not in (*day.ACTIONS, "REFRESH"):
+                if registration and op == "ADMIT":
+                    require(grid.index == 1, "Επιστρέψτε στο Σήμερα για νέα εγγραφή.")
+                    command = registry.dialog(tk, panel, current)
+                    if command is None:
+                        return
+                elif op not in (*day.ACTIONS, "REFRESH"):
                     require(excel.ActiveWorkbook.FullName == book.FullName and
                             book.ActiveSheet.Name == pt.Name, "Επιλέξτε πρώτα θέση στο PT DAILY.")
                     cell = excel.ActiveCell
@@ -663,7 +704,7 @@ def run(root, *, scaled=False):
                     elif op != "WITHDRAW":
                         prompt = "Ώρα ΩΩ:ΛΛ"
                         if op == "COVER":
-                            prompt = accepted.engine.choices(facts, rows, "OPTIONS|" + addr)
+                            prompt = accepted.engine.choices(current, daily, "OPTIONS|" + addr)
                         if op in ("WINDOW","MEDICAL"):
                             prompt = "Από–έως σε μορφή ΩΩ:ΛΛ-ΩΩ:ΛΛ"
                         if scaled and len(prompt) <= 255:
@@ -679,7 +720,8 @@ def run(root, *, scaled=False):
                         require(fullmatch(fmt, value), "Ελέγξτε την ώρα ή το διάστημα.")
                         command += "|" + value
                 new_rows, new_grid, new_master = advance(path, facts, rows, command)
-                message = cover.preview(facts, rows, command)
+                message = (registry.preview(current, command) if op == "ADMIT"
+                           else cover.preview(current, daily, command))
                 if op == "MOVE":
                     message = f"Μετακίνηση της επιλεγμένης συνεδρίας στις {value};"
                 if message and not messagebox.askyesno("Επιβεβαίωση", message, parent=panel):
@@ -692,10 +734,10 @@ def run(root, *, scaled=False):
                 rows, grid, master = new_rows, new_grid, new_master
                 status.set("Χωρίς αποθήκευση • " + grid.date)
                 if scaled:
-                    print(f"R07_EVENT={op} PENDING={grid.pending_count} COVERS={grid.route_labels}", flush=True)
+                    print(f"{version}_EVENT={op} PENDING={grid.pending_count} COVERS={grid.route_labels}", flush=True)
             except Exception as exc:
                 if scaled:
-                    print(f"R07_ACTION_ERROR={op} {exc}", flush=True)
+                    print(f"{version}_ACTION_ERROR={op} {exc}", flush=True)
                 messagebox.showerror("Δεν ολοκληρώθηκε η αλλαγή", str(exc), parent=panel)
 
         def stop():
@@ -715,7 +757,7 @@ def run(root, *, scaled=False):
                 panel.after(350, check_view)
 
             panel.after(350, check_view)
-            application_bar(tk, panel, status, execute, stop, bounds)
+            application_bar(tk, panel, status, execute, stop, bounds, registration=registration)
             large.attach(panel, excel, book, pt, execute, save, reopen, status)
         else:
             tk.Label(panel, textvariable=status, pady=6).grid(row=0,columnspan=2)
@@ -751,13 +793,18 @@ if __name__ == "__main__":
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--confirm-fictional-only", required=True, action="store_true")
     parser.add_argument("--check-excel", action="store_true", help="Run the native save/reopen check")
+    parser.add_argument("--registry-demo", action="store_true", help="R08 verified R05D registry and weekly programme")
     parser.add_argument("--large-demo", action="store_true", help="R07 synthetic 100 patient day")
     parser.add_argument("--master-only", action="store_true", help="R07 synthetic read-only MASTER without PT controls")
     args = parser.parse_args()
+    if args.registry_demo and (args.large_demo or args.master_only):
+        parser.error("--registry-demo is a separate fictional session")
     if args.master_only and args.check_excel:
         parser.error("--master-only is an interactive preview")
     require(sys.platform == "win32", "Requires desktop Excel for Windows")
-    if args.master_only:
+    if args.registry_demo:
+        (native_check if args.check_excel else run)(ROOT / "Excel" / "previews", scaled=True, registration=True)
+    elif args.master_only:
         run_observer(ROOT / "Excel" / "previews")
     else:
         (native_check if args.check_excel else run)(ROOT / "Excel" / "previews", scaled=args.large_demo)

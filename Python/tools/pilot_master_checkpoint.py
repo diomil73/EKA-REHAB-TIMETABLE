@@ -9,6 +9,7 @@ from uuid import uuid4
 from zipfile import ZipFile
 
 from openpyxl import Workbook, load_workbook
+from tools import pilot_registry_day as registry
 from tools.pilot_live_master import day, matrices, project, require
 
 LOG = "R06B_EVENTS"
@@ -85,7 +86,7 @@ def title(grid):
 
 def journal(parent_hash, base, rows):
     require(tuple(rows[:len(base)]) == tuple(base), "Άλλαξε το αρχικό ιστορικό.")
-    return ((VERSION, parent_hash, str(len(base))), ("Ημέρα", "Ενέργεια", "Πλήθος"),
+    return (("R08_FICTIONAL_ONLY" if registry.enabled(base) else VERSION, parent_hash, str(len(base))), ("Ημέρα", "Ενέργεια", "Πλήθος"),
             *((date, action, count) for date, action, _, count in rows[len(base):]))
 
 
@@ -119,14 +120,20 @@ def read_book(data, parent_hash, base):
         large_demo = bool(base and base[0][1] == "ASOF24")
         for date, cmd, count in values[2:]:
             require(isinstance(cmd, str) and (cmd in (*day.ACTIONS, "REFRESH") or ACTION.fullmatch(cmd)
-                    or (large_demo and R07_ABSENCE.fullmatch(cmd)))
+                    or (large_demo and R07_ABSENCE.fullmatch(cmd))
+                    or (registry.enabled(base) and registry.ADMIT.fullmatch(cmd)))
                     and date in {d.isoformat() for d in day.DATES}
                     and isinstance(count,str) and count.isdecimal(), "Άγνωστη ενέργεια.")
         sheets = []
         for name, width, limit in (("MASTER",12,10000),("PT_DAILY",11,18)):
             ws = book[name]
             require(ws.max_column == width and ws.max_row <= limit, "Λάθος διαστάσεις πίνακα.")
-            sheets.append(tuple(tuple("" if x is None else x for x in row) for row in ws.values))
+            values_read = [tuple("" if x is None else x for x in row) for row in ws.values]
+            if registry.enabled(base) and name == "MASTER":
+                # Excel may retain cleared row dimensions when opening a smaller registry.
+                while values_read and all(x == "" for x in values_read[-1]):
+                    values_read.pop()
+            sheets.append(tuple(values_read))
         return tuple(values), tuple(sheets)
     finally:
         book.close()
@@ -155,7 +162,9 @@ def verify_views(sheets, grid, master, *, legacy_toolbar=False):
             "Οι αποθηκευμένες προβολές διαφέρουν από το ιστορικό.")
 
 
-def prefix(path):
+def prefix(path, base=()):
+    if registry.enabled(base):
+        return "EKA_R08_"
     from tools.pilot_large_day import SEED
     return "EKA_R07_" if path.name == SEED else "EKA_R06B_"
 
@@ -173,7 +182,7 @@ def save(book, path, parent_hash, base, rows, grid, master):
         require(values == log, "Ατελής αποθήκευση κινήσεων.")
         verify_views(sheets, grid, master)
         stamp = datetime.now().strftime("%Y%m%d_%H%M%S")
-        dest = path.parent / f"{prefix(path)}{stamp}_{uuid4().hex[:8]}_{digest(data)[:16]}.xlsx"
+        dest = path.parent / f"{prefix(path, base)}{stamp}_{uuid4().hex[:8]}_{digest(data)[:16]}.xlsx"
         # Publish only a complete, verified file, without replacing an earlier save.
         if sys.platform == "win32":
             temp.rename(dest)  # Windows rename fails if the destination exists.
@@ -183,7 +192,7 @@ def save(book, path, parent_hash, base, rows, grid, master):
 
 
 def resume(file, path, parent_hash, base, facts, advance):
-    start = prefix(path)
+    start = prefix(path, base)
     require(file.name.startswith(start), "Άλλη έκδοση δοκιμής.")
     match = NAME.fullmatch("EKA_R06B_" + file.name[len(start):])
     require(match and not file.is_symlink() and file.resolve().parent == path.resolve().parent
@@ -197,7 +206,7 @@ def resume(file, path, parent_hash, base, facts, advance):
     for date, cmd, count in log[2:]:
         rows, grid, master = advance(path, facts, rows, cmd)
         require((date,count) == (grid.date,str(grid.count)), "Διαφορετική ημέρα ή πλήθος.")
-    verify_views(sheets, grid, master, legacy_toolbar=True)
+    verify_views(sheets, grid, master, legacy_toolbar=not registry.enabled(base))
     if grid.large_demo and grid.index > 2:
         # Validate the original history first, then navigate to demo today.
         return advance(path, facts, rows, "TODAY")
