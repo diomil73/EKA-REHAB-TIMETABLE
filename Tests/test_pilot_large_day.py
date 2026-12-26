@@ -101,6 +101,38 @@ class LargeTest(unittest.TestCase):
             position_master(window,sheet)
             self.assertEqual((window.ScrollColumn,window.ScrollRow,window.Zoom),(3,66,92))
 
+    def test_restore_down_repairs_chrome_without_navigation(self):
+        from tools.start_fictional_live_master import ApplicationView
+        from unittest.mock import MagicMock
+        from types import SimpleNamespace
+        book = MagicMock(Name="Demo")
+        window = book.Windows.return_value
+        window.Zoom, window.ScrollRow = 82, 12
+        app = SimpleNamespace(WindowState=-4140, ActiveWorkbook=book,
+                              DisplayFullScreen=False, DisplayFormulaBar=True,
+                              DisplayStatusBar=True, Caption="Excel", StatusBar=False)
+        view = ApplicationView(app, book)
+        view.maintain()
+        self.assertFalse(app.DisplayFullScreen)
+        self.assertEqual(app.WindowState, -4140)
+        app.WindowState = -4143
+        app.ActiveWorkbook = SimpleNamespace(Name="Other")
+        view.maintain()
+        self.assertFalse(app.DisplayFullScreen)
+        app.ActiveWorkbook = book
+        view.maintain()
+        self.assertTrue(app.DisplayFullScreen)
+        self.assertFalse(app.DisplayFormulaBar or app.DisplayStatusBar)
+        self.assertFalse(window.DisplayGridlines or window.DisplayHeadings or window.DisplayWorkbookTabs)
+        app.WindowState = -4137
+        view.maintain()
+        window.DisplayHeadings = True
+        view.maintain()
+        self.assertFalse(window.DisplayHeadings)
+        self.assertEqual((window.Zoom, window.ScrollRow), (82, 12))
+        window.Activate.assert_not_called()
+        book.Activate.assert_not_called()
+
     def test_application_view_and_snapshot(self):
         from tools.start_fictional_live_master import ApplicationView
         from unittest.mock import MagicMock, patch
