@@ -366,3 +366,60 @@ class LargeTest(unittest.TestCase):
         with self.assertRaises(RuntimeError):
             master_preview(excel,None,None)
         book.Close.assert_called_once_with(SaveChanges=False)
+
+class ToolbarPollingTest(unittest.TestCase):
+    def setUp(self):
+        from unittest.mock import MagicMock
+        self.excel, self.panel, self.status, self.execute = [MagicMock() for _ in range(4)]
+        book = self.excel.ActiveWorkbook
+        book.ActiveSheet.Name = "PT_DAILY"
+        self.pt = MagicMock()
+        self.select = self.pt.Range.return_value.Select
+        self.select.side_effect = lambda: self.point(1, 9)
+        large.attach(self.panel, self.excel, book, self.pt, self.execute, None, None, self.status)
+
+    def point(self, col, row):
+        self.excel.ActiveCell.Column = col
+        self.excel.ActiveCell.Row = row
+
+    def tick(self):
+        self.panel.after.call_args.args[1]()
+
+    def busy(self, code=-2146777998):
+        exc = RuntimeError("OLE busy")
+        exc.hresult = code
+        return exc
+
+    def test_three_rejections_then_one_day_change(self):
+        self.point(6, 9)
+        self.select.side_effect = [self.busy(), self.busy(-2147418111), self.busy()]
+        for _ in range(3):
+            self.tick()
+        self.execute.assert_not_called()
+        self.status.set.assert_not_called()
+        self.select.side_effect = lambda: self.point(1, 9)
+        self.tick()
+        self.tick()
+        self.execute.assert_called_once_with("TOMORROW")
+
+    def test_busy_read_keeps_armed_absence(self):
+        from unittest.mock import PropertyMock, patch
+        self.point(1, 10)
+        self.tick()
+        with patch.object(type(self.excel), "ActiveCell", new_callable=PropertyMock,
+                          side_effect=self.busy(), create=True):
+            for _ in range(5):
+                self.tick()
+        self.status.set.assert_called_with("Αναμονή απόκρισης του Excel…")
+        self.point(2, 1)
+        self.tick()
+        self.tick()
+        self.execute.assert_called_once_with("WINDOW")
+
+    def test_failure_after_dispatch_is_not_replayed(self):
+        self.point(6, 9)
+        self.execute.side_effect = self.busy()
+        self.tick()
+        self.tick()
+        self.execute.assert_called_once_with("TOMORROW")
+        self.status.set.assert_called_with("Excel • OLE busy")
