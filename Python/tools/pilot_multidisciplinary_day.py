@@ -67,12 +67,55 @@ def simulate(actions):
     return dict(history=history, affected=affected, counts=counts)
 
 
+def patient_rows(sessions, day, affected, *, pending=(), search="", names=None,
+                 treatment=None, changes_only=False, pending_only=False):
+    """Filter patient rows, keeping the complete day for each matching patient."""
+    names = names or {}
+    pending = set(pending)
+    query = search.strip().casefold()
+    seen, groups = set(), {}
+    for slot in sessions:
+        if slot.day != day:
+            continue
+        if slot.session_id in seen:
+            raise ValueError("Duplicate daily session")
+        seen.add(slot.session_id)
+        groups.setdefault(slot.patient_id, []).append(slot)
+    result = []
+    for pid, slots in sorted(groups.items()):
+        name = names.get(pid, pid)
+        if query not in name.casefold() and query not in pid.casefold():
+            continue
+        cells, changes, waiting = {}, [], []
+        matches = False
+        for slot in sorted(slots, key=lambda x: (x.start, x.session_id)):
+            sid = slot.session_id
+            changed, unresolved = sid in affected, sid in pending
+            if changed:
+                changes.append(sid)
+            if unresolved:
+                waiting.append(sid)
+            if ((treatment is None or treatment == slot.treatment)
+                    and (not changes_only or changed) and (not pending_only or unresolved)):
+                matches = True
+            cells.setdefault(slot.treatment, []).append(dict(
+                id=sid, time=slot.start.strftime("%H:%M"), programme=slot.programme.value,
+                reason=affected.get(sid), pending=unresolved))
+        if matches:
+            result.append(dict(patient_id=pid, name=name, treatments=cells,
+                               total=len(slots), changed=len(changes), pending=len(waiting)))
+    return result
+
+
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--json", action="store_true")
     args = parser.parse_args()
     cases = [dict(title=name, **simulate(actions)) for name, actions in CASES]
     if args.json:
+        slots = schedule()
+        for case in cases:
+            case["patients"] = patient_rows(slots, DAY, case["affected"])
         print(json.dumps(dict(day=DAY.isoformat(), plan=PLAN, cases=cases)))
     else:
         for case in cases:
