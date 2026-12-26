@@ -1,0 +1,121 @@
+"""R06B: immutable fictional Excel checkpoints, replayed against the verified R05D."""
+from datetime import datetime
+from io import BytesIO
+from pathlib import Path
+import re
+import sys
+from tempfile import TemporaryDirectory
+from uuid import uuid4
+from zipfile import ZipFile
+
+from openpyxl import load_workbook
+from tools.pilot_live_master import day, matrices, project, require
+
+LOG = "R06B_EVENTS"
+VERSION = "R06B_FICTIONAL_ONLY"
+NAME = re.compile(r"EKA_R06B_\d{8}_\d{6}_[a-f0-9]{8}_([a-f0-9]{16})\.xlsx")
+CLOCK = r"(?:[01][0-9]|2[0-3]):[0-5][0-9]"
+SLOT = r"[B-J](?:[2-8]|1[2-8])"
+HEAD = r"[B-J](?:1|11)"
+ACTION = re.compile(
+    rf"WINDOW\|{HEAD}\|{CLOCK}-{CLOCK}|RETURN\|{HEAD}\|{CLOCK}|CLEAR\|{HEAD}\|DAY"
+    rf"|MOVE\|{SLOT}\|{CLOCK}|COVER\|{SLOT}\|{CLOCK}|WITHDRAW\|{SLOT}"
+    rf"|TRANSFER\|{SLOT}\|DAY|RESTORE\|{SLOT}\|HERE|MEDICAL\|{SLOT}\|{CLOCK}-{CLOCK}")
+digest = day.r1.digest
+
+
+def title(grid):
+    return "Ημερήσιο πρόγραμμα   •   " + grid.fields()[2] + "   •   Εικονικό δείγμα"
+
+
+def journal(parent_hash, base, rows):
+    require(tuple(rows[:len(base)]) == tuple(base), "Άλλαξε το αρχικό ιστορικό.")
+    return ((VERSION, parent_hash, str(len(base))), ("Ημέρα", "Ενέργεια", "Πλήθος"),
+            *((date, action, count) for date, action, _, count in rows[len(base):]))
+
+
+def write_journal(ws, values):
+    ws.Unprotect()
+    ws.UsedRange.ClearContents()
+    target = ws.Range(f"A1:C{len(values)}")
+    target.NumberFormat = "@"
+    target.Value2 = values
+    ws.Protect()
+    ws.Visible = 2  # xlSheetVeryHidden
+
+
+def read_book(data, parent_hash, base):
+    require(len(data) <= 8_000_000, "Υπερβολικά μεγάλο αρχείο.")
+    with ZipFile(BytesIO(data)) as archive:
+        require(sum(i.file_size for i in archive.infolist()) <= 32_000_000
+                and not any("vbaproject" in n.lower() or "externalLinks/" in n
+                            for n in archive.namelist()), "Μη αναμενόμενο περιεχόμενο Excel.")
+    book = load_workbook(BytesIO(data), read_only=True, keep_links=False)
+    try:
+        require(book.sheetnames == ["MASTER", "PT_DAILY", LOG]
+                and book[LOG].sheet_state == "veryHidden"
+                and all(book[n].sheet_state == "visible" for n in ("MASTER","PT_DAILY")),
+                "Μη αναμενόμενα φύλλα.")
+        log = book[LOG]
+        require(log.max_column == 3 and log.max_row <= 10000, "Μη έγκυρο ιστορικό.")
+        values = list(log.values)
+        while values and values[-1] == (None,None,None):
+            values.pop()
+        require(tuple(values[:2]) == journal(parent_hash, base, base),
+                "Το αντίγραφο ανήκει σε διαφορετική δοκιμή.")
+        for date, cmd, count in values[2:]:
+            require(isinstance(cmd, str) and (cmd in (*day.ACTIONS, "REFRESH") or ACTION.fullmatch(cmd))
+                    and date in {d.isoformat() for d in day.DATES}
+                    and isinstance(count,str) and count.isdecimal(), "Άγνωστη ενέργεια.")
+        sheets = []
+        for name, width, limit in (("MASTER",12,10000),("PT_DAILY",11,18)):
+            ws = book[name]
+            require(ws.max_column == width and ws.max_row <= limit, "Λάθος διαστάσεις πίνακα.")
+            sheets.append(tuple(tuple("" if x is None else x for x in row) for row in ws.values))
+        return tuple(values), tuple(sheets)
+    finally:
+        book.close()
+
+
+def verify_views(sheets, grid, master):
+    data, work = matrices(grid, master)
+    require(sheets == (((title(grid),) + ("",)*11, *data), work),
+            "Οι αποθηκευμένες προβολές διαφέρουν από το ιστορικό.")
+
+
+def save(book, path, parent_hash, base, rows, grid, master):
+    require(digest(path.read_bytes()) == parent_hash, "Άλλαξε το αρχικό βιβλίο.")
+    values = journal(parent_hash, base, rows)
+    write_journal(book.Worksheets(LOG), values)
+    with TemporaryDirectory(dir=path.parent, prefix="R06B_") as folder:
+        temp = Path(folder) / "check.xlsx"
+        book.SaveCopyAs(str(temp))
+        data = temp.read_bytes()
+        log, sheets = read_book(data, parent_hash, base)
+        require(values == log, "Ατελής αποθήκευση κινήσεων.")
+        verify_views(sheets, grid, master)
+        stamp = datetime.now().strftime("%Y%m%d_%H%M%S")
+        dest = path.parent / f"EKA_R06B_{stamp}_{uuid4().hex[:8]}_{digest(data)[:16]}.xlsx"
+        # Publish only a complete, verified file, without replacing an earlier save.
+        if sys.platform == "win32":
+            temp.rename(dest)  # Windows rename fails if the destination exists.
+        else:
+            dest.hardlink_to(temp)
+        return dest
+
+
+def resume(file, path, parent_hash, base, facts, advance):
+    match = NAME.fullmatch(file.name)
+    require(match and not file.is_symlink() and file.resolve().parent == path.resolve().parent
+            and file.stat().st_size <= 8_000_000, "Επιλέξτε αντίγραφο R06B από το Excel/previews.")
+    require(digest(path.read_bytes()) == parent_hash, "Άλλαξε το αρχικό βιβλίο.")
+    data = file.read_bytes()
+    require(digest(data)[:16] == match[1], "Το αρχείο τροποποιήθηκε μετά την αποθήκευση.")
+    log, sheets = read_book(data, parent_hash, base)
+    rows = tuple(base)
+    grid, master = project(path, facts, rows)
+    for date, cmd, count in log[2:]:
+        rows, grid, master = advance(path, facts, rows, cmd)
+        require((date,count) == (grid.date,str(grid.count)), "Διαφορετική ημέρα ή πλήθος.")
+    verify_views(sheets, grid, master)
+    return rows, grid, master
