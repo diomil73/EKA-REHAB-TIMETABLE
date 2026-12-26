@@ -105,7 +105,7 @@ def decorate(sheet, pt, grid, last):
     sheet.Range("A2:L2").RowHeight = 31
     sheet.Range(f"A3:L{last}").RowHeight = 34
     sheet.Columns(1).ColumnWidth = 10
-    sheet.Columns(12).ColumnWidth = 13
+    sheet.Columns(12).ColumnWidth = 27
     sheet.Columns(2).ColumnWidth = 19
     sheet.Columns(3).ColumnWidth = 18
     sheet.Range(f"D3:K{last}").ColumnWidth = 12
