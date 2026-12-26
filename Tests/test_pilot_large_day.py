@@ -134,3 +134,14 @@ class LargeTest(unittest.TestCase):
         self.assertFalse(window.DisplayWorkbookTabs)
         view.restore()
         self.assertEqual(vars(app),original)
+
+    def test_entire_pt_team_can_open_the_daily_grid(self):
+        from rehab_core.application_access_policy import AccessRole
+        from rehab_core.workbook_access_surfaces import can_view_workbook_sheet, can_invoke_read_macro
+        for role in AccessRole:
+            allowed = role in (AccessRole.SUPERUSER, AccessRole.PHYSIOTHERAPIST)
+            for name in ("PT_DAILY", "THERAPIST_DAILY"):
+                self.assertEqual(can_view_workbook_sheet(role, name), allowed, (role, name))
+            self.assertEqual(can_invoke_read_macro(role, "ToolbarTherapistDaily"), allowed)
+        for report in ("PATIENT_HISTORY_REPORT", "THERAPIST_HISTORY_REPORT"):
+            self.assertFalse(can_view_workbook_sheet(AccessRole.PHYSIOTHERAPIST, report))
