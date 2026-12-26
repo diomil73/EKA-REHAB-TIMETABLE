@@ -135,19 +135,18 @@ def verify_views(sheets, grid, master, *, legacy_toolbar=False):
     if legacy_toolbar and grid.large_demo and sheets[1][8][6:8] == ("Πέμπτη", "Παρασκευή"):
         old_row = work[8][:6] + ("Πέμπτη", "Παρασκευή") + work[8][8:]
         work = work[:8] + (old_row,) + work[9:]
-    # Earlier R07 snapshots omitted all deferred appointments. Match that
-    # complete projection only on import, then redraw using the current style.
-    if legacy_toolbar and grid.large_demo and any("deferred" in row for row in master):
-        old_data, _ = matrices(grid, [dict(row, deferred={}) for row in master])
-        if sheets[0][1:] == old_data:
-            data = old_data
-        elif sheets[0][1:] != data:
-            # One intermediate build displayed medical time windows only.
-            medical = [dict(row, deferred={
-                kind: [v for v in values if v.get("medical_window")]
-                for kind, values in row.get("deferred", {}).items()
-            }) for row in master]
-            data, _ = matrices(grid, medical)
+    # Match complete previous display formats only, never individual edited cells.
+    if legacy_toolbar and grid.large_demo and sheets[0][1:] != data:
+        prior = [dict(row, status=row["legacy_status"]) for row in master]
+        medical = [dict(row, deferred={
+            kind: [v for v in values if v.get("medical_window")]
+            for kind, values in row.get("deferred", {}).items()
+        }) for row in prior]
+        for version in (prior, medical, [dict(row, deferred={}) for row in prior]):
+            old_data, _ = matrices(grid, version)
+            if sheets[0][1:] == old_data:
+                data = old_data
+                break
     require(sheets == (((title(grid),) + ("",)*11, *data), work),
             "Οι αποθηκευμένες προβολές διαφέρουν από το ιστορικό.")
 
