@@ -137,6 +137,12 @@ def _draw(book, grid, master, master_only):
             large.decorate(sheet, pt, grid, last)
             style_doctors(sheet, data)
             style_deferrals(sheet, master)
+            for index, row in enumerate(master, 3):
+                if row.get("deferred"):
+                    sheet.Range(f"L{index}").EntireRow.AutoFit()
+                    line = sheet.Range(f"L{index}")
+                    if line.RowHeight < 34:
+                        line.RowHeight = 34
         if pt is not None:
             for addr in grid.struck:
                 pt.Range(addr).Font.Strikethrough = True
