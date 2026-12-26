@@ -135,6 +135,12 @@ def verify_views(sheets, grid, master, *, legacy_toolbar=False):
     if legacy_toolbar and grid.large_demo and sheets[1][8][6:8] == ("Πέμπτη", "Παρασκευή"):
         old_row = work[8][:6] + ("Πέμπτη", "Παρασκευή") + work[8][8:]
         work = work[:8] + (old_row,) + work[9:]
+    # Earlier R07 snapshots omitted all deferred appointments. Match that
+    # complete projection only on import, then redraw using the current style.
+    if legacy_toolbar and grid.large_demo and any("deferred" in row for row in master):
+        old_data, _ = matrices(grid, [dict(row, deferred={}) for row in master])
+        if sheets[0][1:] == old_data:
+            data = old_data
     require(sheets == (((title(grid),) + ("",)*11, *data), work),
             "Οι αποθηκευμένες προβολές διαφέρουν από το ιστορικό.")
 
