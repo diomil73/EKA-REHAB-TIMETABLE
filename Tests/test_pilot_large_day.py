@@ -142,7 +142,7 @@ class LargeTest(unittest.TestCase):
         app.ActiveWorkbook = book
         ribbon = app.CommandBars.return_value
         ribbon.Visible = True
-        app.ExecuteExcel4Macro.side_effect = lambda cmd: setattr(ribbon, "Visible", "TRUE" in cmd)
+        app.ExecuteExcel4Macro.side_effect = lambda cmd: setattr(ribbon, "Visible", cmd.endswith("1)"))
         view = ApplicationView(app, book)
         view.show(MagicMock(), None)
         self.assertFalse(ribbon.Visible)
@@ -154,7 +154,33 @@ class LargeTest(unittest.TestCase):
         view.restore()
         self.assertTrue(ribbon.Visible)
         self.assertEqual(app.ExecuteExcel4Macro.call_args_list, [
-            call('SHOW.TOOLBAR("Ribbon",FALSE)'), call('SHOW.TOOLBAR("Ribbon",TRUE)')])
+            call('SHOW.TOOLBAR("Ribbon",0)'), call('SHOW.TOOLBAR("Ribbon",1)')])
+
+    def test_ribbon_locale_and_formula_rejection(self):
+        from tools.start_fictional_live_master import ApplicationView
+        from unittest.mock import MagicMock, call
+        for rejected in (False, True):
+            app = MagicMock()
+            app.International.return_value = ";"
+            ribbon = app.CommandBars.return_value
+            ribbon.Visible = True
+            def command(cmd):
+                if rejected and ";" in cmd:
+                    exc = RuntimeError("formula")
+                    exc.excepinfo = (0, "Excel", "formula", None, 0, -2146827284)
+                    raise exc
+                ribbon.Visible = cmd.endswith("1)")
+            app.ExecuteExcel4Macro.side_effect = command
+            view = ApplicationView(app, MagicMock())
+            view._hide_ribbon()
+            self.assertFalse(ribbon.Visible)
+            view.restore()
+            self.assertTrue(ribbon.Visible)
+            calls = [call('SHOW.TOOLBAR("Ribbon";0)')]
+            if rejected:
+                calls.append(call('SHOW.TOOLBAR("Ribbon",0)'))
+            calls.append(call('SHOW.TOOLBAR("Ribbon",1)' if rejected else 'SHOW.TOOLBAR("Ribbon";1)'))
+            self.assertEqual(app.ExecuteExcel4Macro.call_args_list, calls)
 
     def test_application_view_and_snapshot(self):
         from tools.start_fictional_live_master import ApplicationView
@@ -192,11 +218,15 @@ class LargeTest(unittest.TestCase):
         app.DisplayFullScreen = False
         app.WindowState = -4143
         app.ActiveWorkbook = book
+        app.CommandBars.GetPressedMso.side_effect = [False, True]
         view.maintain()
+        view.maintain()
+        app.CommandBars.ExecuteMso.assert_called_once_with("MinimizeRibbon")
         self.assertEqual(app.WindowState, -4143)
         self.assertFalse(app.DisplayFullScreen)
         del app.ActiveWorkbook
         view.restore()
+        self.assertEqual(app.CommandBars.ExecuteMso.call_count, 2)
         self.assertEqual(vars(app),original)
 
     def test_entire_pt_team_can_open_the_daily_grid(self):
