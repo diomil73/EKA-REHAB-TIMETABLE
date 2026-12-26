@@ -127,6 +127,7 @@ def replay(facts, rows, request=None):
 class CoverView(interval.base.TherapistView):
     # A pointer in the old column is visible, but is not a second booking.
     route_labels: int = 0
+    large_demo: bool = False
 
 
 def project(path, facts, rows, request=None):
@@ -142,12 +143,17 @@ def project(path, facts, rows, request=None):
         if a.replacement_date != date:
             continue
         row = 2 + day.THERAPIST_DAILY_TIMES.index(a.replacement_time)
-        origin = chr(66+headers.index(a.original_therapist_id)) + str(2 + day.THERAPIST_DAILY_TIMES.index(moves.CLOCKS[a.original_clock]))
+        position = headers.index(a.original_therapist_id)
+        origin = chr(66 + position % 9) + str(2 + 10*(position//9)
+                    + day.THERAPIST_DAILY_TIMES.index(moves.CLOCKS[a.original_clock]))
         dest = "D"+str(row)
         require(origin in struck and not values[dest] and values[origin].startswith("ΕΚΚΡΕΜΕΙ · "),
                 "Unexpected coverage grid")
         values[dest] = "ΑΝΑΠΛ. · " + values[origin].removeprefix("ΕΚΚΡΕΜΕΙ · ")
+        name = values[origin].removeprefix("ΕΚΚΡΕΜΕΙ · ")
         values[origin] = "Προς " + COVER
+        if getattr(facts[2], "reserve_demo_cover", False):
+            values[origin] = name + " → " + COVER
         if moves.CLOCKS[a.original_clock] != a.replacement_time:
             values[origin] += f" {a.replacement_time:%H:%M}"
             struck.discard(origin)
@@ -155,7 +161,8 @@ def project(path, facts, rows, request=None):
     view = replace(view, headers=headers, pending_count=view.pending_count-count,
                    cells=tuple(replace(c, value=values[c.cell]) for c in view.cells),
                    struck=tuple(sorted(struck)))
-    return CoverView(**vars(view), route_labels=count)
+    return CoverView(**vars(view), route_labels=count,
+                     large_demo=getattr(facts[2], "reserve_demo_cover", False))
 
 
 def preview(facts, rows, request):
