@@ -129,8 +129,12 @@ def read_book(data, parent_hash, base):
         book.close()
 
 
-def verify_views(sheets, grid, master):
+def verify_views(sheets, grid, master, *, legacy_toolbar=False):
     data, work = matrices(grid, master)
+    # Accept only the exact old R07 toolbar on import. Compare all other cells.
+    if legacy_toolbar and grid.large_demo and sheets[1][8][6:8] == ("Πέμπτη", "Παρασκευή"):
+        old_row = work[8][:6] + ("Πέμπτη", "Παρασκευή") + work[8][8:]
+        work = work[:8] + (old_row,) + work[9:]
     require(sheets == (((title(grid),) + ("",)*11, *data), work),
             "Οι αποθηκευμένες προβολές διαφέρουν από το ιστορικό.")
 
@@ -177,5 +181,8 @@ def resume(file, path, parent_hash, base, facts, advance):
     for date, cmd, count in log[2:]:
         rows, grid, master = advance(path, facts, rows, cmd)
         require((date,count) == (grid.date,str(grid.count)), "Διαφορετική ημέρα ή πλήθος.")
-    verify_views(sheets, grid, master)
+    verify_views(sheets, grid, master, legacy_toolbar=True)
+    if grid.large_demo and grid.index > 2:
+        # Validate the original history first, then navigate to demo today.
+        return advance(path, facts, rows, "TODAY")
     return rows, grid, master
