@@ -158,10 +158,11 @@ class LargeTest(unittest.TestCase):
             data, work = matrices(grid, master)
             self.assertEqual(data[2][2], "11:30\nΦΘ 01")
             self.assertEqual(data, matrices(grid, before)[0])
-            self.assertEqual(data[1][2], "")
+            self.assertEqual(data[1][2], "08:30\nΦΘ 01")
             sheet = MagicMock()
             style_deferrals(sheet, master)
-            sheet.Cells.assert_called_once_with(4, 3)
+            sheet.Cells.assert_any_call(3, 3)
+            sheet.Cells.assert_any_call(4, 3)
             self.assertIs(sheet.Cells.return_value.Font.Strikethrough, True)
             self.assertEqual(sheet.Cells.return_value.Font.Color, 0x0000CC)
         old, _ = matrices(grid, [dict(r, deferred={}) for r in master])
@@ -175,6 +176,34 @@ class LargeTest(unittest.TestCase):
         self.assertEqual(today, master)
         _, restored = self.step("RESTORE|B6|HERE")
         self.assertEqual(restored, before)
+
+    def test_all_day_and_single_absences_keep_only_assigned_slots(self):
+        for op in ("TRANSFER|B5|DAY", "LEAVE|B5|DAY", "MEDICAL|B5|DAY",
+                   "MEDICAL|B5|HERE", "DEPT|B5|HERE", "NOSHOW|B5|HERE"):
+            with self.subTest(op=op):
+                self.rows = self.base
+                _, initial = project(self.path, self.facts, self.base)
+                grid, master = self.step(op)
+                expected = {k for k, v in initial[1]["treatments"].items() if v}
+                if not op.endswith("DAY"):
+                    expected = {"ΦΘ"}
+                self.assertEqual(set(master[1]["deferred"]), expected)
+                self.assertTrue(all(not master[1]["treatments"][k] for k in expected))
+                self.assertEqual(matrices(grid, master)[0][2][2:-1],
+                                 matrices(grid, initial)[0][2][2:-1])
+                self.assertEqual(master[0], initial[0])
+                self.assertEqual(self.step("RESTORE|B5|HERE")[1], initial)
+
+    def test_pending_cover_withdrawal_and_return_master_marks(self):
+        for cmd, marked, value in [
+            ("WINDOW|B1|08:30-11:30", True, "10:45\nΦΘ 01"),
+            ("COVER|B5|11:30", False, "11:30\nDEMO COVER PT"),
+            ("WITHDRAW|D6", True, "10:45\nΦΘ 01"),
+            ("CLEAR|B1|DAY", False, "10:45\nΦΘ 01"),
+        ]:
+            grid, master = self.step(cmd)
+            self.assertEqual("ΦΘ" in master[1].get("deferred", {}), marked)
+            self.assertEqual(matrices(grid, master)[0][2][2], value)
 
     def test_strike_only_one_of_two_appointments_in_one_cell(self):
         from tools.start_fictional_live_master import style_deferrals
