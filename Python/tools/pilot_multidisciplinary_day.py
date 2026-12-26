@@ -14,6 +14,7 @@ from rehab_core.application_access_policy import (
 from rehab_core.models import Patient
 from rehab_core.patient_schedule import _duration_minutes
 from rehab_core.programme_scope_policy import PlannedSession, Programme, conflicting_session_pairs
+from tools.pilot_daily_scope import check_daily_edit
 from tools.pilot_patient_effects import decide, LABELS
 
 DAY = date(2026, 11, 24)
@@ -127,13 +128,14 @@ def project_case(case, role):
     return result
 
 
-def simulate(actions, *, role):
+def simulate(actions, *, role, today=DAY):
     """Check every target before applying a simulated change."""
     if type(role) is not AccessRole:
         raise PermissionError("Unknown role")
     slots = {s.session_id: s for s in schedule()}
     current, history = {}, []
     for number, (sid, command, selector) in enumerate(actions, 1):
+        check_daily_edit(today, slots[sid].day)
         proposed = current.copy()
         effect = decide(tuple(slots.values()), slots[sid], command, selector, proposed, number)
         if not all(can_edit_scope(role, COLUMNS[column(s)]) for s in effect.sessions):
