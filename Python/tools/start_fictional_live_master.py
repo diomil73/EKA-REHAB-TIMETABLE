@@ -1,4 +1,4 @@
-"""R06A. Two disposable Excel views driven by verified R05D data. No production writes."""
+"""R06B. Two resumable Excel views driven by verified R05D data. No production writes."""
 import argparse
 from pathlib import Path
 import sys
@@ -7,6 +7,7 @@ from re import fullmatch
 ROOT = Path(__file__).resolve().parents[2]
 sys.path.insert(0, str(ROOT / "Python"))
 from tools import start_fictional_day_cover_withdraw_pilot as accepted
+from tools import pilot_master_checkpoint as checkpoint
 from tools.pilot_live_master import day, project, matrices, cover, require
 
 PARENT = "DIOMIL_FUNCTIONAL_PILOT_2e44411efaab.xlsm"
@@ -49,7 +50,7 @@ def render(book, grid, master):
             cells.Font.Color = 0x523518
             cells.Font.Bold = False
             cells.Font.Strikethrough = False
-        sheet.Range("A1").Value2 = "Ημερήσιο πρόγραμμα   •   " + grid.fields()[2] + "   •   Εικονικό δείγμα"
+        sheet.Range("A1").Value2 = checkpoint.title(grid)
         sheet.Columns(2).ColumnWidth = 28
         sheet.Range(f"B3:B{last}").Font.Bold = True
         for col, color in zip("CDEFGHIJK", (0xF9EBDC,0xF5E9E8,0xF4EFDB,0xF6EFE8,0xDDF2E7,
@@ -69,15 +70,86 @@ def render(book, grid, master):
         app.ScreenUpdating = True
 
 
+def initialize(book, parent_hash, base, rows, grid, master):
+    sheet = book.Worksheets(1)
+    sheet.Name = "MASTER"
+    pt = book.Worksheets.Add(After=sheet)
+    pt.Name = "PT_DAILY"
+    log = book.Worksheets.Add(After=pt)
+    log.Name = checkpoint.LOG
+    sheet.Activate()
+    checkpoint.write_journal(log, checkpoint.journal(parent_hash, base, rows))
+    sheet.Range("A1:L1").Merge()
+    render(book, grid, master)
+    return sheet, pt
+
+
+def native_check(root):
+    """Run on Windows without user input. Leave the verified snapshot for review."""
+    import win32com.client
+    evidence, raw, facts, _, _, base = bind(root)
+    base = tuple(base)
+    parent_hash, path = checkpoint.digest(raw), root / PARENT
+    excel = win32com.client.DispatchEx("Excel.Application")
+    try:
+        excel.AutomationSecurity = 3
+        excel.EnableEvents = False
+        excel.DisplayAlerts = False
+        excel.Visible = False
+        require(int(excel.AutomationSecurity) == 3 and not excel.EnableEvents, "Excel isolation failed")
+        book = excel.Workbooks.Add(-4167)
+        try:
+            rows = base
+            grid, master = project(path, facts, rows)
+            initialize(book, parent_hash, base, rows, grid, master)
+            for cmd in ("TODAY", *accepted.STEPS[:4]):
+                rows, grid, master = advance(path, facts, rows, cmd)
+                render(book, grid, master)
+            require((grid.pending_count,grid.route_labels) == (1,1), "Unexpected withdrawal")
+            dest = checkpoint.save(book, path, parent_hash, base, rows, grid, master)
+        finally:
+            book.Close(SaveChanges=False)
+        replayed = checkpoint.resume(dest, path, parent_hash, base, facts, advance)
+        require(replayed == (rows, grid, master), "Resume differs from saved state")
+        saved_book = excel.Workbooks.Open(str(dest), UpdateLinks=0, ReadOnly=True, AddToMru=False)
+        try:
+            require(saved_book.ReadOnly, "Read-only verification required")
+            ranges = (("MASTER", f"A1:L{len(master)+2}"), ("PT_DAILY", "A1:K18"))
+            sheets = tuple(tuple(tuple("" if v is None else str(v) for v in row)
+                                 for row in saved_book.Worksheets(name).Range(addr).Value2)
+                           for name, addr in ranges)
+            checkpoint.verify_views(sheets, grid, master)
+        finally:
+            saved_book.Close(SaveChanges=False)
+        book = excel.Workbooks.Add(-4167)
+        try:
+            rows, grid, master = replayed
+            initialize(book, parent_hash, base, rows, grid, master)
+            for cmd, expected in zip(accepted.STEPS[4:], ((1,1),(0,2),(0,0)), strict=True):
+                rows, grid, master = advance(path, facts, rows, cmd)
+                require((grid.pending_count,grid.route_labels) == expected, "Unexpected resume totals")
+                render(book, grid, master)
+        finally:
+            book.Close(SaveChanges=False)
+        require(checkpoint.digest(path.read_bytes()) == parent_hash, "R05D changed")
+        evidence.unchanged()
+    finally:
+        excel.Quit()
+    print("R06B_SNAPSHOT=" + str(dest))
+    print("R06B_NATIVE_REOPEN=PASS R05D_UNCHANGED=YES PRODUCTION_APPLY_INVOKED=NO")
+
+
 def run(root):
     import tkinter as tk
-    from tkinter import messagebox, simpledialog
+    from tkinter import messagebox, simpledialog, filedialog
     import win32com.client
-    evidence, _, facts, _, _, rows = bind(root)
+    evidence, raw, facts, _, _, rows = bind(root)
+    base = saved = rows = tuple(rows)
+    parent_hash = checkpoint.digest(raw)
     path = root / PARENT
     grid, master = project(path, facts, rows)
     panel = tk.Tk()
-    panel.title("ΕΚΑ  •  Προσωρινή δοκιμή ΦΘ")
+    panel.title("ΕΚΑ  •  R06B • Δοκιμή ΦΘ")
     panel.attributes("-topmost", True)
     excel = win32com.client.DispatchEx("Excel.Application")
     book = None
@@ -86,12 +158,7 @@ def run(root):
         excel.EnableEvents = False
         require(int(excel.AutomationSecurity) == 3 and not excel.EnableEvents, "Excel isolation failed")
         book = excel.Workbooks.Add(-4167)
-        sheet = book.Worksheets(1)
-        sheet.Name = "MASTER"
-        pt = book.Worksheets.Add(After=sheet)
-        pt.Name = "PT_DAILY"
-        sheet.Range("A1:L1").Merge()
-        render(book, grid, master)
+        sheet, pt = initialize(book, parent_hash, base, rows, grid, master)
         excel.Visible = True
         for ws in (sheet, pt):
             ws.Activate()
@@ -99,6 +166,52 @@ def run(root):
         sheet.Activate()
         excel.ActiveWindow.SplitRow = 2
         excel.ActiveWindow.FreezePanes = True
+
+        status = tk.StringVar(value="Εικονική ημέρα • R05D")
+
+        def save():
+            nonlocal saved
+            try:
+                evidence.unchanged()
+                dest = checkpoint.save(book, path, parent_hash, base, rows, grid, master)
+                saved = rows
+                status.set("Αποθηκεύτηκε • " + grid.date)
+                print("R06B_SAVED=" + str(dest), flush=True)
+                messagebox.showinfo("Αποθήκευση δοκιμής", str(dest), parent=panel)
+                return True
+            except Exception as exc:
+                messagebox.showerror("Αποτυχία αποθήκευσης", str(exc), parent=panel)
+                return False
+
+        def leave_current():
+            if rows == saved:
+                return True
+            answer = messagebox.askyesnocancel("Εκκρεμείς αλλαγές",
+                "Να αποθηκευτεί η τρέχουσα δοκιμή πριν συνεχίσετε;", parent=panel)
+            return answer is False or (answer is True and save())
+
+        def reopen():
+            nonlocal rows, grid, master, saved
+            name = filedialog.askopenfilename(parent=panel, initialdir=str(root),
+                title="Συνέχεια δοκιμής", filetypes=[("ΕΚΑ R06B","EKA_R06B_*.xlsx")])
+            if not name:
+                return
+            try:
+                evidence.unchanged()
+                restored = checkpoint.resume(Path(name), path, parent_hash, base, facts, advance)
+                if not leave_current():
+                    return
+                try:
+                    render(book, restored[1], restored[2])
+                except Exception:
+                    render(book, grid, master)
+                    raise
+                rows, grid, master = restored
+                saved = rows
+                status.set("Επαναφορά • " + grid.date)
+                print("R06B_RESUMED=" + name, flush=True)
+            except Exception as exc:
+                messagebox.showerror("Αποτυχία επαναφοράς", str(exc), parent=panel)
 
         def execute(op):
             nonlocal rows, grid, master
@@ -147,10 +260,11 @@ def run(root):
                     render(book, grid, master)
                     raise
                 rows, grid, master = new_rows, new_grid, new_master
+                status.set("Χωρίς αποθήκευση • " + grid.date)
             except Exception as exc:
                 messagebox.showerror("Δεν ολοκληρώθηκε η αλλαγή", str(exc), parent=panel)
 
-        tk.Label(panel, text="Εικονική ημέρα • Χωρίς αποθήκευση", pady=6).grid(row=0,columnspan=2)
+        tk.Label(panel, textvariable=status, pady=6).grid(row=0,columnspan=2)
         buttons = [("MASTER","MASTER"),("PT DAILY","PT_DAILY"),("Σήμερα","TODAY"),
                    ("Αύριο","TOMORROW"),("Δευτέρα","WED"),("Πέμπτη","THU"),("Παρασκευή","FRI"),
                    ("Ανανέωση","REFRESH"),("Απουσία ΦΘ","WINDOW"),("Πρόωρη επιστροφή","RETURN"),
@@ -161,10 +275,12 @@ def run(root):
             tk.Button(panel,text=label,width=19,command=lambda action=op: execute(action)).grid(
                 row=1+i//2,column=i%2,sticky="ew")
         def stop():
-            if messagebox.askyesno("Κλείσιμο δοκιμής","Κλείσιμο χωρίς αποθήκευση αλλαγών;",parent=panel):
+            if leave_current():
                 panel.quit()
         panel.protocol("WM_DELETE_WINDOW",stop)
         tk.Button(panel,text="Κλείσιμο",command=stop).grid(row=9,column=1,sticky="ew")
+        tk.Button(panel,text="Αποθήκευση δοκιμής",command=save).grid(row=10,column=0,sticky="ew")
+        tk.Button(panel,text="Άνοιγμα δοκιμής",command=reopen).grid(row=10,column=1,sticky="ew")
         panel.mainloop()
     finally:
         panel.destroy()
@@ -182,6 +298,7 @@ def run(root):
 if __name__ == "__main__":
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--confirm-fictional-only", required=True, action="store_true")
-    parser.parse_args()
+    parser.add_argument("--check-excel", action="store_true", help="Run the native save/reopen check")
+    args = parser.parse_args()
     require(sys.platform == "win32", "Requires desktop Excel for Windows")
-    run(ROOT / "Excel" / "previews")
+    (native_check if args.check_excel else run)(ROOT / "Excel" / "previews")
