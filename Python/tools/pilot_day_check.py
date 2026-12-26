@@ -2,6 +2,7 @@
 from dataclasses import dataclass
 from datetime import timedelta
 from pathlib import Path
+from functools import lru_cache
 import re
 import sys
 import traceback
@@ -167,10 +168,19 @@ def team_headers(state, date):
     require(all(v and v.isprintable() and v.strip() == v and v[0] not in "=+-@'#"
                 and _provider_key(v) and _provider_key(v) != _provider_key(PROVIDERS[1]) for v in labels)
             and len({_provider_key(v) for v in labels}) == len(labels), "Unsafe or ambiguous PT team")
+    if getattr(state, "reserve_demo_cover", False):
+        require(len(labels) == 17 and not students, "Expected 16 PTs and one student position")
+        labels = (*labels[:2], "", *labels[2:])
     return labels + ("",) * (18-len(labels)), tuple(range(len(pts), len(pts)+len(active)))
 
 
 def week(entries, people, changes=(), *, team=None):
+    if getattr(team, "reserve_demo_cover", False):
+        return _large_week(entries, people, changes, team=team)
+    return _week(entries, people, changes, team=team)
+
+
+def _week(entries, people, changes=(), *, team=None):
     available = {p.patient_id for p in people if not p.is_outpatient and p.status == "παρών"}
     require(entries, "Missing source schedule")
     result = []
@@ -201,6 +211,9 @@ def week(entries, people, changes=(), *, team=None):
     return tuple(result)
 
 
+_large_week = lru_cache(maxsize=1)(_week)
+
+
 def facts(path, *, pt_team=False):
     require(not r2._read_journal(path), "Unexpected daily operation")
     people, entries = tuple(r1.patients(path)), tuple(r2.schedule(path))
@@ -226,7 +239,11 @@ def render(path, people, state, daily, index, *, pt_team):
     if sessions:
         ids = {s.session_id.rsplit("@", 1)[0] for s in sessions}
         if pt_team:
-            layout = WorkbookPackageProbe(path).cell_values(SHEET)
+            if getattr(state, "reserve_demo_cover", False):
+                layout = {f"A{start+i}": t for start in (2,12)
+                          for i,t in enumerate(THERAPIST_DAILY_TIMES)}
+            else:
+                layout = WorkbookPackageProbe(path).cell_values(SHEET)
             if tuple(layout.get(a) or "" for a in HEADER_CELLS) != headers:
                 # The roster changed. Compute against the desired daily headers.
                 # The saved result is checked against the canonical renderer below.
