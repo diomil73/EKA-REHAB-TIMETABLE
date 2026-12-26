@@ -91,7 +91,7 @@ class LargeTest(unittest.TestCase):
             def Zoom(self, value):
                 self.current = self.fit if value is True else value
 
-        for fit, expected in ((55,65),(73,73),(110,85)):
+        for fit, expected in ((55,65),(73,73),(110,110)):
             sheet, window = MagicMock(), Window(fit)
             position_master(window, sheet, fit=True)
             self.assertEqual((window.Zoom,window.SplitColumn,window.SplitRow),(expected,2,2))
@@ -145,3 +145,22 @@ class LargeTest(unittest.TestCase):
             self.assertEqual(can_invoke_read_macro(role, "ToolbarTherapistDaily"), allowed)
         for report in ("PATIENT_HISTORY_REPORT", "THERAPIST_HISTORY_REPORT"):
             self.assertFalse(can_view_workbook_sheet(AccessRole.PHYSIOTHERAPIST, report))
+
+    def test_sidebar_uses_monitor_work_area(self):
+        from tools.start_fictional_live_master import rail_geometry
+        for bounds in ((0,0,1920,1020),(-1920,0,0,1020),(64,40,1366,768)):
+            width,x,y,fraction = rail_geometry(bounds)
+            self.assertLess(x+width,bounds[2])
+            self.assertTrue(bounds[1]<y<bounds[3])
+            self.assertLess((bounds[2]-bounds[0])*fraction,x-bounds[0])
+
+    def test_doctor_style_preserves_patient(self):
+        from tools.start_fictional_live_master import style_doctors
+        from unittest.mock import MagicMock
+        sheet = MagicMock()
+        style_doctors(sheet, [(),("Α01","Ασθενής 001\n✚ Ιατρός 01"),("Α02","Ασθενής 002")])
+        sheet.Cells.assert_called_once_with(3,2)
+        getter = sheet.Cells.return_value.GetCharacters
+        getter.assert_called_once_with(len("Ασθενής 001")+2,len("✚ Ιατρός 01"))
+        self.assertEqual(getter.return_value.Font.Size,9)
+        self.assertFalse(getter.return_value.Font.Bold)
