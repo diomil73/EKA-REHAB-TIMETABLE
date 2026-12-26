@@ -8,6 +8,7 @@ ROOT = Path(__file__).resolve().parents[2]
 sys.path.insert(0, str(ROOT / "Python"))
 from tools import start_fictional_day_cover_withdraw_pilot as accepted
 from tools import pilot_master_checkpoint as checkpoint
+from tools import pilot_large_day as large
 from tools.pilot_live_master import day, project, matrices, cover, require
 
 PARENT = "DIOMIL_FUNCTIONAL_PILOT_2e44411efaab.xlsm"
@@ -49,6 +50,7 @@ def render(book, grid, master):
             cells.Interior.Color = 0xFAF5EF
             cells.Font.Color = 0x523518
             cells.Font.Bold = False
+            cells.Font.Italic = False
             cells.Font.Strikethrough = False
         sheet.Range("A1").Value2 = checkpoint.title(grid)
         sheet.Columns(2).ColumnWidth = 28
@@ -62,6 +64,8 @@ def render(book, grid, master):
             block.Interior.Color = 0x603C1C
             block.Font.Color = 0xFFFFFF
             block.Font.Bold = True
+        if grid.large_demo:
+            large.decorate(sheet, pt, grid, last)
         for addr in grid.struck:
             pt.Range(addr).Font.Strikethrough = True
         for ws in (sheet, pt):
@@ -81,7 +85,7 @@ def initialize(book, parent_hash, base, rows, grid, master):
     return sheet, pt
 
 
-def native_check(root):
+def native_check(root, *, scaled=False):
     """Run on Windows without user input. Leave the verified snapshot for review."""
     import win32com.client
     excel = win32com.client.DispatchEx("Excel.Application")
@@ -92,9 +96,9 @@ def native_check(root):
         excel.Visible = False
         require(int(excel.AutomationSecurity) == 3 and not excel.EnableEvents, "Excel isolation failed")
         checkpoint.preflight(excel)
-        evidence, raw, facts, _, _, base = bind(root)
+        evidence, raw, facts, _, _, base = (large.bind if scaled else bind)(root)
         base = tuple(base)
-        parent_hash, path = checkpoint.digest(raw), root / PARENT
+        parent_hash, path = checkpoint.digest(raw), root / (large.SEED if scaled else PARENT)
         book = checkpoint.new_book(excel)
         try:
             rows = base
@@ -134,21 +138,26 @@ def native_check(root):
         evidence.unchanged()
     finally:
         excel.Quit()
+    if scaled:
+        print("R07_SNAPSHOT=" + str(dest))
+        print("R07_NATIVE_REOPEN=PASS PRODUCTION_APPLY_INVOKED=NO")
+        return
     print("R06B_SNAPSHOT=" + str(dest))
     print("R06B_NATIVE_REOPEN=PASS R05D_UNCHANGED=YES PRODUCTION_APPLY_INVOKED=NO")
 
 
-def run(root):
+def run(root, *, scaled=False):
     import tkinter as tk
     from tkinter import messagebox, simpledialog, filedialog
     import win32com.client
-    evidence, raw, facts, _, _, rows = bind(root)
+    evidence, raw, facts, _, _, rows = (large.bind if scaled else bind)(root)
     base = saved = rows = tuple(rows)
     parent_hash = checkpoint.digest(raw)
-    path = root / PARENT
+    path = root / (large.SEED if scaled else PARENT)
     grid, master = project(path, facts, rows)
     panel = tk.Tk()
-    panel.title("ΕΚΑ  •  R06B • Δοκιμή ΦΘ")
+    version = "R07" if scaled else "R06B"
+    panel.title("ΕΚΑ  •  " + version + " • Δοκιμή ΦΘ")
     panel.attributes("-topmost", True)
     excel = win32com.client.DispatchEx("Excel.Application")
     book = None
@@ -161,12 +170,16 @@ def run(root):
         excel.Visible = True
         for ws in (sheet, pt):
             ws.Activate()
-            excel.ActiveWindow.Zoom = 80
+            excel.ActiveWindow.Zoom = 75 if scaled else 80
+            if scaled:
+                excel.ActiveWindow.DisplayGridlines = False
         sheet.Activate()
+        if scaled:
+            excel.ActiveWindow.SplitColumn = 2
         excel.ActiveWindow.SplitRow = 2
         excel.ActiveWindow.FreezePanes = True
 
-        status = tk.StringVar(value="Εικονική ημέρα • R05D")
+        status = tk.StringVar(value="PT DAILY • Επιλέξτε ενέργεια" if scaled else "Εικονική ημέρα • R05D")
 
         def save():
             nonlocal saved
@@ -175,7 +188,7 @@ def run(root):
                 dest = checkpoint.save(book, path, parent_hash, base, rows, grid, master)
                 saved = rows
                 status.set("Αποθηκεύτηκε • " + grid.date)
-                print("R06B_SAVED=" + str(dest), flush=True)
+                print(version + "_SAVED=" + str(dest), flush=True)
                 messagebox.showinfo("Αποθήκευση δοκιμής", str(dest), parent=panel)
                 return True
             except Exception as exc:
@@ -192,7 +205,7 @@ def run(root):
         def reopen():
             nonlocal rows, grid, master, saved
             name = filedialog.askopenfilename(parent=panel, initialdir=str(root),
-                title="Συνέχεια δοκιμής", filetypes=[("ΕΚΑ R06B","EKA_R06B_*.xlsx")])
+                title="Συνέχεια δοκιμής", filetypes=[("ΕΚΑ "+version,checkpoint.prefix(path)+"*.xlsx")])
             if not name:
                 return
             try:
@@ -208,7 +221,7 @@ def run(root):
                 rows, grid, master = restored
                 saved = rows
                 status.set("Επαναφορά • " + grid.date)
-                print("R06B_RESUMED=" + name, flush=True)
+                print(version + "_RESUMED=" + name, flush=True)
             except Exception as exc:
                 messagebox.showerror("Αποτυχία επαναφοράς", str(exc), parent=panel)
 
@@ -280,6 +293,12 @@ def run(root):
         tk.Button(panel,text="Κλείσιμο",command=stop).grid(row=9,column=1,sticky="ew")
         tk.Button(panel,text="Αποθήκευση δοκιμής",command=save).grid(row=10,column=0,sticky="ew")
         tk.Button(panel,text="Άνοιγμα δοκιμής",command=reopen).grid(row=10,column=1,sticky="ew")
+        if scaled:
+            for child in panel.winfo_children():
+                if isinstance(child, tk.Button) and child.cget("text") not in ("Κλείσιμο","PT DAILY"):
+                    child.grid_remove()
+            panel.geometry("-12-60")
+            large.attach(panel, excel, book, pt, execute, save, reopen, status)
         panel.mainloop()
     finally:
         panel.destroy()
@@ -298,6 +317,7 @@ if __name__ == "__main__":
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--confirm-fictional-only", required=True, action="store_true")
     parser.add_argument("--check-excel", action="store_true", help="Run the native save/reopen check")
+    parser.add_argument("--large-demo", action="store_true", help="R07 synthetic 100 patient day")
     args = parser.parse_args()
     require(sys.platform == "win32", "Requires desktop Excel for Windows")
-    (native_check if args.check_excel else run)(ROOT / "Excel" / "previews")
+    (native_check if args.check_excel else run)(ROOT / "Excel" / "previews", scaled=args.large_demo)
