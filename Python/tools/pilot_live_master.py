@@ -57,7 +57,32 @@ def project(path, facts, rows, request=None, *, clinics=None):
               for pid, p in registry.items()}
     master = public.master_rows(effective, date, hidden, roster=roster,
                                 role=public.AccessRole.OBSERVER, registry=registry)
+    if grid.large_demo:
+        # Keep visible history separate from active treatment and conflict lists.
+        by_patient = dict(zip(roster, master, strict=True))
+        for slot in effective:
+            effect = effects.get(slot.session_id)
+            if effect and effect.operation == "MEDICAL" and effect.scope == "TIME_WINDOW":
+                marks = by_patient[slot.patient_id].setdefault("deferred", {})
+                marks.setdefault(public.column(slot), []).append(
+                    dict(time=slot.start.strftime("%H:%M"), therapist=slot.therapist_id))
     return grid, master
+
+
+def treatment_display(row, kind):
+    """Return display text and the spans of deferred sessions in Excel UTF-16 units."""
+    items = [(v, False) for v in row["treatments"][kind]]
+    items.extend((v, True) for v in row.get("deferred", {}).get(kind, ()))
+    lines, spans = [], []
+    offset = 1
+    for value, deferred in sorted(items, key=lambda pair: pair[0]["time"]):
+        label = value["time"] + ("\n" + value["therapist"] if value["therapist"] else "")
+        lines.append(label)
+        length = len(label.encode("utf-16-le")) // 2
+        if deferred:
+            spans.append((offset, length))
+        offset += length + 1
+    return "\n".join(lines), spans
 
 
 def matrices(grid, master):
@@ -67,9 +92,7 @@ def matrices(grid, master):
     for row in master:
         cells = []
         for kind in public.COLUMNS:
-            values = row["treatments"][kind]
-            cells.append("\n".join(v["time"] + ("\n" + v["therapist"] if v["therapist"] else "")
-                                   for v in values))
+            cells.append(treatment_display(row, kind)[0])
         output.append((row["room"] or "", row["patient"], *cells, row["status"] or ""))
     daily = [[""] * 11 for _ in range(18)]
     entries = {c.cell: c.value or "" for c in grid.cells}
