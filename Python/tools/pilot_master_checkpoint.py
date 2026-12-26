@@ -8,7 +8,7 @@ from tempfile import TemporaryDirectory
 from uuid import uuid4
 from zipfile import ZipFile
 
-from openpyxl import load_workbook
+from openpyxl import Workbook, load_workbook
 from tools.pilot_live_master import day, matrices, project, require
 
 LOG = "R06B_EVENTS"
@@ -22,6 +22,60 @@ ACTION = re.compile(
     rf"|MOVE\|{SLOT}\|{CLOCK}|COVER\|{SLOT}\|{CLOCK}|WITHDRAW\|{SLOT}"
     rf"|TRANSFER\|{SLOT}\|DAY|RESTORE\|{SLOT}\|HERE|MEDICAL\|{SLOT}\|{CLOCK}-{CLOCK}")
 digest = day.r1.digest
+
+
+LAYOUT = (("MASTER", "visible"), ("PT_DAILY", "visible"), (LOG, "veryHidden"))
+
+
+def check_layout(actual, stage):
+    details = ", ".join(f"{name!r}={state}" for name, state in actual)
+    require(tuple(actual) == LAYOUT, f"R06B_LAYOUT [{stage}] {details}. "
+            f"Αναμένονται MASTER=visible, PT_DAILY=visible, {LOG}=veryHidden.")
+
+
+def new_book(excel):
+    """Use one explicit macro-free template independent of local Excel defaults."""
+    with TemporaryDirectory(prefix="EKA_R06B_") as folder:
+        template = Path(folder) / "EKA_R06B.xltx"
+        wb = Workbook()
+        try:
+            wb.template = True
+            wb.active.title = "MASTER"
+            wb.create_sheet("PT_DAILY")
+            wb.create_sheet(LOG).sheet_state = "veryHidden"
+            wb.save(template)
+        finally:
+            wb.close()
+        return excel.Workbooks.Add(str(template))
+
+
+def native_layout(book, stage):
+    states = {-1:"visible", 0:"hidden", 2:"veryHidden"}
+    actual = []
+    for i in range(1, int(book.Sheets.Count)+1):
+        ws = book.Sheets(i)
+        value = int(ws.Visible)
+        actual.append((str(ws.Name), states.get(value, f"Visible({value})")))
+    check_layout(actual, stage)
+
+
+def preflight(excel):
+    """Check Excel's actual saved sheet metadata before replaying the long R05D chain."""
+    book = new_book(excel)
+    try:
+        native_layout(book, "preflight/template")
+        write_journal(book.Worksheets(LOG), journal("preflight", (), ()))
+        with TemporaryDirectory(prefix="EKA_layout_") as folder:
+            dest = Path(folder) / "probe.xlsx"
+            book.SaveCopyAs(str(dest))
+            wb = load_workbook(dest, read_only=True, keep_links=False)
+            try:
+                check_layout([(n, wb[n].sheet_state) for n in wb.sheetnames], "preflight/XLSX")
+            finally:
+                wb.close()
+    finally:
+        book.Close(SaveChanges=False)
+    print("R06B_LAYOUT_PREFLIGHT=PASS", flush=True)
 
 
 def title(grid):
@@ -41,7 +95,8 @@ def write_journal(ws, values):
     target.NumberFormat = "@"
     target.Value2 = values
     ws.Protect()
-    ws.Visible = 2  # xlSheetVeryHidden
+    if int(ws.Visible) != 2:
+        ws.Visible = 2  # xlSheetVeryHidden
 
 
 def read_book(data, parent_hash, base):
@@ -52,10 +107,7 @@ def read_book(data, parent_hash, base):
                             for n in archive.namelist()), "Μη αναμενόμενο περιεχόμενο Excel.")
     book = load_workbook(BytesIO(data), read_only=True, keep_links=False)
     try:
-        require(book.sheetnames == ["MASTER", "PT_DAILY", LOG]
-                and book[LOG].sheet_state == "veryHidden"
-                and all(book[n].sheet_state == "visible" for n in ("MASTER","PT_DAILY")),
-                "Μη αναμενόμενα φύλλα.")
+        check_layout([(n, book[n].sheet_state) for n in book.sheetnames], "XLSX")
         log = book[LOG]
         require(log.max_column == 3 and log.max_row <= 10000, "Μη έγκυρο ιστορικό.")
         values = list(log.values)
@@ -86,6 +138,7 @@ def verify_views(sheets, grid, master):
 def save(book, path, parent_hash, base, rows, grid, master):
     require(digest(path.read_bytes()) == parent_hash, "Άλλαξε το αρχικό βιβλίο.")
     values = journal(parent_hash, base, rows)
+    native_layout(book, "before save")
     write_journal(book.Worksheets(LOG), values)
     with TemporaryDirectory(dir=path.parent, prefix="R06B_") as folder:
         temp = Path(folder) / "check.xlsx"
