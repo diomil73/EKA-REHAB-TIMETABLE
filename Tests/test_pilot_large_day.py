@@ -104,6 +104,46 @@ class LargeTest(unittest.TestCase):
             grid, _ = self.step(cmd)
             self.assertEqual((grid.pending_count, grid.route_labels), (expected, 0))
 
+    def test_tomorrow_busy_retries_same_projection(self):
+        from tools import start_fictional_live_master as live
+        from unittest.mock import patch
+        def busy(code):
+            exc = RuntimeError("Excel busy")
+            exc.hresult = code
+            return exc
+        original = self.rows
+        with patch.object(live, "_draw", side_effect=[busy(-2147418111), busy(-2146777998), None]) as draw, \
+                patch.object(live.time, "sleep") as pause:
+            grid, master = self.step("TOMORROW")
+            live.render(None, grid, master)
+            self.assertEqual(len(self.rows), len(original) + 1)
+            self.assertEqual(draw.call_count, 3)
+            self.assertEqual(pause.call_count, 2)
+            for args in draw.call_args_list:
+                self.assertIs(args.args[1], grid)
+                self.assertIs(args.args[2], master)
+        for error, count in [(busy(-2146777998), len(live.RETRY_DELAYS)+1),
+                             (ValueError("Invalid data"), 1)]:
+            with patch.object(live, "_draw", side_effect=error) as draw, patch.object(live.time, "sleep"):
+                with self.assertRaises(type(error)):
+                    live.render(None, grid, master)
+                self.assertEqual(draw.call_count, count)
+
+    def test_failed_draw_reprotects_both_sheets(self):
+        from tools import start_fictional_live_master as live
+        from unittest.mock import MagicMock, patch
+        grid, master = self.step("TOMORROW")
+        book, sheet, pt = MagicMock(), MagicMock(), MagicMock()
+        book.Application.ScreenUpdating = True
+        book.Worksheets.side_effect = [sheet, pt]
+        pt.Range.side_effect = ValueError("failed draw")
+        with patch.object(live, "matrices", return_value=((("A",),), ())):
+            with self.assertRaisesRegex(ValueError, "failed draw"):
+                live.render(book, grid, master)
+        for ws in (sheet, pt):
+            ws.Protect.assert_called_once_with()
+        self.assertTrue(book.Application.ScreenUpdating)
+
     def test_isolation(self):
         self.assertEqual(checkpoint.prefix(self.path),"EKA_R07_")
         self.path.write_bytes(b"changed")
