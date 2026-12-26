@@ -68,8 +68,39 @@ def project(path, facts, rows, request=None, *, clinics=None):
                 marks = by_patient[slot.patient_id].setdefault("deferred", {})
                 marks.setdefault(public.column(slot), []).append(
                     dict(time=slot.start.strftime("%H:%M"), therapist=slot.therapist_id,
-                         medical_window=medical_window))
+                         medical_window=medical_window, session_id=slot.session_id,
+                         patient_id=slot.patient_id, service_date=date.isoformat(),
+                         treatment=slot.treatment, scope=effect.scope if effect else "SESSION",
+                         reason_code=effect.operation if effect else "PENDING_COVER"))
+        for row in master:
+            row["legacy_status"] = row["status"]
+            row["status"] = treatment_status(row)
     return grid, master
+
+
+def treatment_status(row):
+    """Report treatment exceptions without inferring attendance from admission."""
+    reasons = {**LABELS, "TRANSFER": "Διακομιδή",
+               "PENDING_COVER": "Εκκρεμεί αναπλήρωση"}
+    groups = {}
+    for kind, marks in row.get("deferred", {}).items():
+        for mark in marks:
+            reason = reasons[mark["reason_code"]]
+            if mark["scope"] == "FULL_DAY":
+                return reason + " — Όλη η ημέρα"
+            groups.setdefault(reason, []).append(f'{kind} {mark["time"]}')
+    if groups:
+        return "\n".join(", ".join(slots) + " — " + reason
+                         for reason, slots in groups.items())
+    return "Στο πρόγραμμα" if any(row["treatments"].values()) else "Χωρίς θεραπείες"
+
+
+def missed_sessions(master):
+    """One reason per explicitly missed session in this projection, not per event."""
+    return {mark["session_id"]: (mark["patient_id"], mark["service_date"],
+                                 mark["treatment"], mark["reason_code"])
+            for row in master for marks in row.get("deferred", {}).values()
+            for mark in marks if mark["reason_code"] != "PENDING_COVER"}
 
 
 def treatment_display(row, kind):
