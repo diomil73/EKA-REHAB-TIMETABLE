@@ -84,6 +84,26 @@ class LargeTest(unittest.TestCase):
         self.assertEqual(step(None,"B2"),(None,None))
         self.assertEqual(step(None,"F9"),(None,"TOMORROW"))
 
+    def test_navigation_limit_and_legacy_toolbar(self):
+        for addr in ("G9", "H9"):
+            self.assertEqual(large.toolbar_transition(None, addr), (None, None))
+        self.assertFalse({"THU", "FRI"} & {op for _, op in large.COMMANDS.values()})
+        grid, master = self.step("WINDOW|B1|08:30-11:30")
+        grid, master = self.step("RETURN|B1|10:45")
+        data, work = matrices(grid, master)
+        self.assertEqual(work[8][6:8], ("", ""))
+        header = (checkpoint.title(grid),) + ("",)*11
+        old = work[8][:6] + ("Πέμπτη", "Παρασκευή") + work[8][8:]
+        sheets = ((header, *data), work[:8] + (old,) + work[9:])
+        checkpoint.verify_views(sheets, grid, master, legacy_toolbar=True)
+        with self.assertRaises(RuntimeError):
+            checkpoint.verify_views(sheets, grid, master)
+        with self.assertRaises(RuntimeError):
+            checkpoint.verify_views(((header, *data[:-1]), sheets[1]), grid, master, legacy_toolbar=True)
+        for cmd, expected in (("TOMORROW",0), ("TODAY",1), ("REFRESH",1)):
+            grid, _ = self.step(cmd)
+            self.assertEqual((grid.pending_count, grid.route_labels), (expected, 0))
+
     def test_isolation(self):
         self.assertEqual(checkpoint.prefix(self.path),"EKA_R07_")
         self.path.write_bytes(b"changed")
