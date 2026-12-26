@@ -27,6 +27,26 @@ def advance(path, facts, rows, cmd):
     return updated, grid, master
 
 
+def style_doctors(sheet, data):
+    """Style only the second line. Excel uses a one-based character offset."""
+    for row, values in enumerate(data[1:], 3):
+        name, _, doctor = values[1].partition("\n")
+        if not doctor:
+            continue
+        cell = sheet.Cells(row, 2)
+        start = len(name.encode("utf-16-le")) // 2 + 2
+        try:
+            getter = getattr(cell, "GetCharacters", None) or cell.Characters
+            font = getter(start, len(doctor)).Font
+            font.Bold = False
+            font.Size = 9
+            font.Color = 0x705238
+        except Exception as exc:
+            # COM wrappers vary by installed Excel/pywin32 version.
+            print(f"R07_DOCTOR_STYLE_WARNING={exc}", flush=True)
+            return
+
+
 def render(book, grid, master):
     data, work = matrices(grid, master)
     sheet, pt = book.Worksheets("MASTER"), book.Worksheets("PT_DAILY")
@@ -66,6 +86,7 @@ def render(book, grid, master):
             block.Font.Bold = True
         if grid.large_demo:
             large.decorate(sheet, pt, grid, last)
+            style_doctors(sheet, data)
         for addr in grid.struck:
             pt.Range(addr).Font.Strikethrough = True
         for ws in (sheet, pt):
@@ -146,7 +167,7 @@ def native_check(root, *, scaled=False):
     print("R06B_NATIVE_REOPEN=PASS R05D_UNCHANGED=YES PRODUCTION_APPLY_INVOKED=NO")
 
 
-def position_master(window, sheet, *, fit=False):
+def position_master(window, sheet, *, fit=False, fraction=1.0):
     """Fit the twelve columns at startup. Keep user zoom on toolbar returns."""
     sheet.Activate()
     if fit:
@@ -157,13 +178,20 @@ def position_master(window, sheet, *, fit=False):
         window.ScrollRow = 1
         sheet.Range("A1:L2").Select()
         window.Zoom = True  # Excel fits the selected range to the active window.
-        window.Zoom = max(65, min(85, int(window.Zoom)))
+        window.Zoom = max(65, min(110, int(window.Zoom * fraction)))
         sheet.Range("C3").Select()
         window.SplitColumn = 2
         window.SplitRow = 2
         window.FreezePanes = True
         window.ScrollRow = 3
     window.ScrollColumn = 3
+
+
+def rail_geometry(bounds):
+    # Work excludes the Windows taskbar and other reserved desktop space.
+    left, top, right, bottom = bounds
+    width = max(146, min(194, (right-left)//10))
+    return width, right-width-10, top+(bottom-top)//2, 1-(width+40)/(right-left)
 
 
 class ApplicationView:
@@ -175,12 +203,13 @@ class ApplicationView:
                          ("DisplayFullScreen", "DisplayFormulaBar", "DisplayStatusBar",
                           "WindowState", "Caption", "StatusBar")}
 
-    def show(self, sheet, pt):
+    def show(self, sheet, pt, *, fraction=1.0):
         app, window = self.excel, self.window
         window.Activate()
         app.WindowState = -4137  # xlMaximized
         app.DisplayFullScreen = True
-        app.Caption = "ΕΚΑ   •   Ημερήσιο πρόγραμμα"
+        app.Caption = "ΕΚΑ"
+        window.Caption = "Ημερήσιο πρόγραμμα"
         app.DisplayFormulaBar = False
         app.DisplayStatusBar = False
         window.DisplayWorkbookTabs = False
@@ -189,13 +218,16 @@ class ApplicationView:
             window.DisplayHeadings = False
             window.DisplayGridlines = False
         # Fit the complete PT day including the last two appointments.
+        pt.Range("A1:K1").Select()
+        window.Zoom = True
+        width_zoom = int(window.Zoom * fraction)
         pt.Range("A1:K18").Select()
         window.Zoom = True
-        window.Zoom = max(65, min(100, int(window.Zoom * 0.94)))
+        window.Zoom = max(65, min(100, width_zoom, int(window.Zoom * 0.94)))
         pt.Range("A1").Select()
         window.ScrollColumn = 1
         window.ScrollRow = 1
-        position_master(window, sheet, fit=True)
+        position_master(window, sheet, fit=True, fraction=fraction)
 
     def save(self, book, *args):
         # A standalone snapshot must remain navigable without our application bar.
@@ -214,35 +246,41 @@ class ApplicationView:
                 print(f"R07_RESTORE_WARNING={key} {exc}", flush=True)
 
 
-def application_bar(tk, panel, status, execute, stop):
+def application_bar(tk, panel, status, execute, stop, bounds):
     """Keep the operators' controls outside the public schedule cells."""
     panel.withdraw()
     panel.overrideredirect(True)
-    panel.configure(bg="#173652", padx=4, pady=4)
-    grip = tk.Label(panel, text="⁝  ΕΚΑ", bg="#173652", fg="#FFFFFF",
-                    font=("Segoe UI", 10, "bold"), cursor="fleur", padx=7)
-    grip.pack(side="left")
+    width, x, middle, _ = rail_geometry(bounds)
+    left, top, right, bottom = bounds
+    panel.configure(bg="#173652", padx=6, pady=6)
+    grip = tk.Label(panel, text="⁝    Ε Κ Α    ⁝", bg="#173652", fg="#FFFFFF",
+                    font=("Segoe UI", 12, "bold"), cursor="fleur", pady=6)
+    grip.pack(fill="x")
     offset = [0, 0]
+
+    def move(px, py):
+        px = max(left, min(px, right-width))
+        py = max(top, min(py, bottom-panel.winfo_reqheight()))
+        panel.geometry(f"{width}x{panel.winfo_reqheight()}+{px}+{py}")
 
     def drag_start(event):
         offset[:] = [event.x_root - panel.winfo_x(), event.y_root - panel.winfo_y()]
 
     def drag(event):
-        x = max(0, min(event.x_root - offset[0], panel.winfo_screenwidth()-panel.winfo_width()))
-        y = max(0, min(event.y_root - offset[1], panel.winfo_screenheight()-panel.winfo_height()))
-        panel.geometry(f"+{x}+{y}")
+        move(event.x_root - offset[0], event.y_root - offset[1])
 
     grip.bind("<ButtonPress-1>", drag_start)
     grip.bind("<B1-Motion>", drag)
     tk.Label(panel, textvariable=status, font=("Segoe UI", 9), fg="#FFFFFF",
-             bg="#173652", width=31, anchor="w").pack(side="left", padx=4)
+             bg="#173652", wraplength=width-20, height=3).pack(fill="x", pady=3)
     for label, fn, color in (("MASTER", lambda: execute("MASTER"), "#28577C"),
                               ("PT DAILY", lambda: execute("PT_DAILY"), "#106C68"),
                               ("Έξοδος", stop, "#713C45")):
         tk.Button(panel, text=label, command=fn, relief="flat", borderwidth=0,
                   fg="white", bg=color, activebackground="#375B74", activeforeground="white",
-                  font=("Segoe UI", 9, "bold"), padx=10, pady=4).pack(side="left", padx=1)
-    panel.geometry("-8-8")
+                  font=("Segoe UI", 10, "bold"), pady=7).pack(fill="x", pady=2)
+    panel.update_idletasks()
+    move(x, middle-panel.winfo_reqheight()//2)
     panel.deiconify()
     panel.lift()
 
@@ -272,7 +310,10 @@ def run(root, *, scaled=False):
         excel.Visible = True
         if scaled:
             view = ApplicationView(excel, book)
-            view.show(sheet, pt)
+            import win32api
+            monitor = win32api.MonitorFromWindow(excel.Hwnd, 2)
+            bounds = win32api.GetMonitorInfo(monitor)["Work"]
+            view.show(sheet, pt, fraction=rail_geometry(bounds)[3])
         else:
             for ws in (sheet, pt):
                 ws.Activate()
@@ -281,7 +322,7 @@ def run(root, *, scaled=False):
             excel.ActiveWindow.SplitRow = 2
             excel.ActiveWindow.FreezePanes = True
 
-        status = tk.StringVar(value="PT DAILY • Επιλέξτε ενέργεια" if scaled else "Εικονική ημέρα • R05D")
+        status = tk.StringVar(value="Ημερήσιο πρόγραμμα" if scaled else "Εικονική ημέρα • R05D")
 
         def save():
             nonlocal saved
@@ -388,7 +429,7 @@ def run(root, *, scaled=False):
                 panel.quit()
         panel.protocol("WM_DELETE_WINDOW",stop)
         if scaled:
-            application_bar(tk, panel, status, execute, stop)
+            application_bar(tk, panel, status, execute, stop, bounds)
             large.attach(panel, excel, book, pt, execute, save, reopen, status)
         else:
             tk.Label(panel, textvariable=status, pady=6).grid(row=0,columnspan=2)
