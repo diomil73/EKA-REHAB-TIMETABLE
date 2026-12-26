@@ -166,6 +166,87 @@ def position_master(window, sheet, *, fit=False):
     window.ScrollColumn = 3
 
 
+class ApplicationView:
+    """Only for the isolated interactive Excel process created by DispatchEx."""
+    def __init__(self, excel, book):
+        self.excel = excel
+        self.window = book.Windows(1)
+        self.original = {key: getattr(excel, key) for key in
+                         ("DisplayFullScreen", "DisplayFormulaBar", "DisplayStatusBar",
+                          "WindowState", "Caption", "StatusBar")}
+
+    def show(self, sheet, pt):
+        app, window = self.excel, self.window
+        window.Activate()
+        app.WindowState = -4137  # xlMaximized
+        app.DisplayFullScreen = True
+        app.Caption = "ΕΚΑ   •   Ημερήσιο πρόγραμμα"
+        app.DisplayFormulaBar = False
+        app.DisplayStatusBar = False
+        window.DisplayWorkbookTabs = False
+        for ws in (sheet, pt):
+            ws.Activate()
+            window.DisplayHeadings = False
+            window.DisplayGridlines = False
+        # Fit the complete PT day including the last two appointments.
+        pt.Range("A1:K18").Select()
+        window.Zoom = True
+        window.Zoom = max(65, min(100, int(window.Zoom * 0.94)))
+        pt.Range("A1").Select()
+        window.ScrollColumn = 1
+        window.ScrollRow = 1
+        position_master(window, sheet, fit=True)
+
+    def save(self, book, *args):
+        # A standalone snapshot must remain navigable without our application bar.
+        try:
+            self.window.DisplayWorkbookTabs = True
+            return checkpoint.save(book, *args)
+        finally:
+            self.window.DisplayWorkbookTabs = False
+
+    def restore(self):
+        # Leave full screen before restoring normal-view options.
+        for key, value in self.original.items():
+            try:
+                setattr(self.excel, key, value)
+            except Exception as exc:
+                print(f"R07_RESTORE_WARNING={key} {exc}", flush=True)
+
+
+def application_bar(tk, panel, status, execute, stop):
+    """Keep the operators' controls outside the public schedule cells."""
+    panel.withdraw()
+    panel.overrideredirect(True)
+    panel.configure(bg="#173652", padx=4, pady=4)
+    grip = tk.Label(panel, text="⁝  ΕΚΑ", bg="#173652", fg="#FFFFFF",
+                    font=("Segoe UI", 10, "bold"), cursor="fleur", padx=7)
+    grip.pack(side="left")
+    offset = [0, 0]
+
+    def drag_start(event):
+        offset[:] = [event.x_root - panel.winfo_x(), event.y_root - panel.winfo_y()]
+
+    def drag(event):
+        x = max(0, min(event.x_root - offset[0], panel.winfo_screenwidth()-panel.winfo_width()))
+        y = max(0, min(event.y_root - offset[1], panel.winfo_screenheight()-panel.winfo_height()))
+        panel.geometry(f"+{x}+{y}")
+
+    grip.bind("<ButtonPress-1>", drag_start)
+    grip.bind("<B1-Motion>", drag)
+    tk.Label(panel, textvariable=status, font=("Segoe UI", 9), fg="#FFFFFF",
+             bg="#173652", width=31, anchor="w").pack(side="left", padx=4)
+    for label, fn, color in (("MASTER", lambda: execute("MASTER"), "#28577C"),
+                              ("PT DAILY", lambda: execute("PT_DAILY"), "#106C68"),
+                              ("Έξοδος", stop, "#713C45")):
+        tk.Button(panel, text=label, command=fn, relief="flat", borderwidth=0,
+                  fg="white", bg=color, activebackground="#375B74", activeforeground="white",
+                  font=("Segoe UI", 9, "bold"), padx=10, pady=4).pack(side="left", padx=1)
+    panel.geometry("-8-8")
+    panel.deiconify()
+    panel.lift()
+
+
 def run(root, *, scaled=False):
     import tkinter as tk
     from tkinter import messagebox, simpledialog, filedialog
@@ -181,6 +262,7 @@ def run(root, *, scaled=False):
     panel.attributes("-topmost", True)
     excel = win32com.client.DispatchEx("Excel.Application")
     book = None
+    view = None
     try:
         excel.AutomationSecurity = 3
         excel.EnableEvents = False
@@ -188,15 +270,14 @@ def run(root, *, scaled=False):
         book = checkpoint.new_book(excel)
         sheet, pt = initialize(book, parent_hash, base, rows, grid, master)
         excel.Visible = True
-        for ws in (sheet, pt):
-            ws.Activate()
-            excel.ActiveWindow.Zoom = 75 if scaled else 80
-            if scaled:
-                excel.ActiveWindow.DisplayGridlines = False
-        sheet.Activate()
         if scaled:
-            position_master(excel.ActiveWindow, sheet, fit=True)
+            view = ApplicationView(excel, book)
+            view.show(sheet, pt)
         else:
+            for ws in (sheet, pt):
+                ws.Activate()
+                excel.ActiveWindow.Zoom = 80
+            sheet.Activate()
             excel.ActiveWindow.SplitRow = 2
             excel.ActiveWindow.FreezePanes = True
 
@@ -206,7 +287,8 @@ def run(root, *, scaled=False):
             nonlocal saved
             try:
                 evidence.unchanged()
-                dest = checkpoint.save(book, path, parent_hash, base, rows, grid, master)
+                writer = view.save if scaled else checkpoint.save
+                dest = writer(book, path, parent_hash, base, rows, grid, master)
                 saved = rows
                 status.set("Αποθηκεύτηκε • " + grid.date)
                 print(version + "_SAVED=" + str(dest), flush=True)
@@ -301,31 +383,31 @@ def run(root, *, scaled=False):
             except Exception as exc:
                 messagebox.showerror("Δεν ολοκληρώθηκε η αλλαγή", str(exc), parent=panel)
 
-        tk.Label(panel, textvariable=status, pady=6).grid(row=0,columnspan=2)
-        buttons = [("MASTER","MASTER"),("PT DAILY","PT_DAILY"),("Σήμερα","TODAY"),
-                   ("Αύριο","TOMORROW"),("Δευτέρα","WED"),("Πέμπτη","THU"),("Παρασκευή","FRI"),
-                   ("Ανανέωση","REFRESH"),("Απουσία ΦΘ","WINDOW"),("Πρόωρη επιστροφή","RETURN"),
-                   ("Επιστροφή ΦΘ","CLEAR"),("Αναπλήρωση","COVER"),("Ανάκληση","WITHDRAW"),
-                   ("Μετακίνηση","MOVE"),("Διακομιδή","TRANSFER"),("Επαναφορά","RESTORE"),
-                   ("Ιατρική αναβολή","MEDICAL")]
-        for i,(label,op) in enumerate(buttons):
-            tk.Button(panel,text=label,width=19,command=lambda action=op: execute(action)).grid(
-                row=1+i//2,column=i%2,sticky="ew")
         def stop():
             if leave_current():
                 panel.quit()
         panel.protocol("WM_DELETE_WINDOW",stop)
-        tk.Button(panel,text="Κλείσιμο",command=stop).grid(row=9,column=1,sticky="ew")
-        tk.Button(panel,text="Αποθήκευση δοκιμής",command=save).grid(row=10,column=0,sticky="ew")
-        tk.Button(panel,text="Άνοιγμα δοκιμής",command=reopen).grid(row=10,column=1,sticky="ew")
         if scaled:
-            for child in panel.winfo_children():
-                if isinstance(child, tk.Button) and child.cget("text") not in ("Κλείσιμο","PT DAILY"):
-                    child.grid_remove()
-            panel.geometry("-12-60")
+            application_bar(tk, panel, status, execute, stop)
             large.attach(panel, excel, book, pt, execute, save, reopen, status)
+        else:
+            tk.Label(panel, textvariable=status, pady=6).grid(row=0,columnspan=2)
+            buttons = [("MASTER","MASTER"),("PT DAILY","PT_DAILY"),("Σήμερα","TODAY"),
+                       ("Αύριο","TOMORROW"),("Δευτέρα","WED"),("Πέμπτη","THU"),("Παρασκευή","FRI"),
+                       ("Ανανέωση","REFRESH"),("Απουσία ΦΘ","WINDOW"),("Πρόωρη επιστροφή","RETURN"),
+                       ("Επιστροφή ΦΘ","CLEAR"),("Αναπλήρωση","COVER"),("Ανάκληση","WITHDRAW"),
+                       ("Μετακίνηση","MOVE"),("Διακομιδή","TRANSFER"),("Επαναφορά","RESTORE"),
+                       ("Ιατρική αναβολή","MEDICAL")]
+            for i,(label,op) in enumerate(buttons):
+                tk.Button(panel,text=label,width=19,command=lambda action=op: execute(action)).grid(
+                    row=1+i//2,column=i%2,sticky="ew")
+            tk.Button(panel,text="Κλείσιμο",command=stop).grid(row=9,column=1,sticky="ew")
+            tk.Button(panel,text="Αποθήκευση δοκιμής",command=save).grid(row=10,column=0,sticky="ew")
+            tk.Button(panel,text="Άνοιγμα δοκιμής",command=reopen).grid(row=10,column=1,sticky="ew")
         panel.mainloop()
     finally:
+        if view is not None:
+            view.restore()
         panel.destroy()
         try:
             if book is not None and excel.Workbooks.Count:
