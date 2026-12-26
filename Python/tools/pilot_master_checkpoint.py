@@ -141,6 +141,13 @@ def verify_views(sheets, grid, master, *, legacy_toolbar=False):
         old_data, _ = matrices(grid, [dict(row, deferred={}) for row in master])
         if sheets[0][1:] == old_data:
             data = old_data
+        elif sheets[0][1:] != data:
+            # One intermediate build displayed medical time windows only.
+            medical = [dict(row, deferred={
+                kind: [v for v in values if v.get("medical_window")]
+                for kind, values in row.get("deferred", {}).items()
+            }) for row in master]
+            data, _ = matrices(grid, medical)
     require(sheets == (((title(grid),) + ("",)*11, *data), work),
             "Οι αποθηκευμένες προβολές διαφέρουν από το ιστορικό.")
 
