@@ -144,6 +144,50 @@ class LargeTest(unittest.TestCase):
             ws.Protect.assert_called_once_with()
         self.assertTrue(book.Application.ScreenUpdating)
 
+    def test_master_medical_window_keeps_moved_time_as_inactive(self):
+        from tools.start_fictional_live_master import style_deferrals
+        from unittest.mock import MagicMock
+        self.step("WINDOW|B1|08:30-11:30")
+        self.step("RETURN|B1|10:45")
+        _, before = self.step("MOVE|B5|11:30")
+        for cmd in ("MEDICAL|B6|11:30-12:15", "REFRESH"):
+            grid, master = self.step(cmd)
+            self.assertEqual((grid.pending_count, grid.route_labels), (1, 0))
+            self.assertFalse(master[1]["treatments"]["ΦΘ"])
+            self.assertEqual(master[1]["status"], "παρών")
+            data, work = matrices(grid, master)
+            self.assertEqual(data[2][2], "11:30\nΦΘ 01")
+            self.assertEqual(data, matrices(grid, before)[0])
+            self.assertEqual(data[1][2], "")
+            sheet = MagicMock()
+            style_deferrals(sheet, master)
+            sheet.Cells.assert_called_once_with(4, 3)
+            self.assertIs(sheet.Cells.return_value.Font.Strikethrough, True)
+            self.assertEqual(sheet.Cells.return_value.Font.Color, 0x0000CC)
+        old, _ = matrices(grid, [dict(r, deferred={}) for r in master])
+        sheets = (((checkpoint.title(grid),) + ("",)*11, *old), work)
+        checkpoint.verify_views(sheets, grid, master, legacy_toolbar=True)
+        with self.assertRaises(RuntimeError):
+            checkpoint.verify_views(sheets, grid, master)
+        _, tomorrow = self.step("TOMORROW")
+        self.assertNotIn("deferred", tomorrow[1])
+        _, today = self.step("TODAY")
+        self.assertEqual(today, master)
+        _, restored = self.step("RESTORE|B6|HERE")
+        self.assertEqual(restored, before)
+
+    def test_strike_only_one_of_two_appointments_in_one_cell(self):
+        from tools.start_fictional_live_master import style_deferrals
+        from unittest.mock import MagicMock
+        sheet = MagicMock()
+        row = dict(treatments={"ΦΘ":[dict(time="08:30", therapist="ΦΘ 01")]},
+                   deferred={"ΦΘ":[dict(time="11:30", therapist="ΦΘ 02")]})
+        style_deferrals(sheet, [row])
+        cell = sheet.Cells.return_value
+        cell.GetCharacters.assert_called_once_with(13, 11)
+        self.assertIs(cell.GetCharacters.return_value.Font.Strikethrough, True)
+        self.assertIsNot(cell.Font.Strikethrough, True)
+
     def test_isolation(self):
         self.assertEqual(checkpoint.prefix(self.path),"EKA_R07_")
         self.path.write_bytes(b"changed")
