@@ -62,10 +62,13 @@ def project(path, facts, rows, request=None, *, clinics=None):
         by_patient = dict(zip(roster, master, strict=True))
         for slot in effective:
             effect = effects.get(slot.session_id)
-            if effect and effect.operation == "MEDICAL" and effect.scope == "TIME_WINDOW":
+            if slot.session_id in hidden:
+                medical_window = bool(effect and effect.operation == "MEDICAL"
+                                      and effect.scope == "TIME_WINDOW")
                 marks = by_patient[slot.patient_id].setdefault("deferred", {})
                 marks.setdefault(public.column(slot), []).append(
-                    dict(time=slot.start.strftime("%H:%M"), therapist=slot.therapist_id))
+                    dict(time=slot.start.strftime("%H:%M"), therapist=slot.therapist_id,
+                         medical_window=medical_window))
     return grid, master
 
 
