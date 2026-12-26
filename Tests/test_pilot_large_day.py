@@ -121,7 +121,8 @@ class LargeTest(unittest.TestCase):
         self.assertFalse(app.DisplayFullScreen)
         app.ActiveWorkbook = book
         view.maintain()
-        self.assertTrue(app.DisplayFullScreen)
+        self.assertFalse(app.DisplayFullScreen)
+        self.assertEqual(app.WindowState, -4143)
         self.assertFalse(app.DisplayFormulaBar or app.DisplayStatusBar)
         self.assertFalse(window.DisplayGridlines or window.DisplayHeadings or window.DisplayWorkbookTabs)
         app.WindowState = -4137
@@ -133,6 +134,28 @@ class LargeTest(unittest.TestCase):
         window.Activate.assert_not_called()
         book.Activate.assert_not_called()
 
+    def test_windowed_ribbon_is_hidden_once_and_restored_on_exit(self):
+        from tools.start_fictional_live_master import ApplicationView
+        from unittest.mock import MagicMock, call
+        app, book = MagicMock(), MagicMock()
+        app.DisplayFullScreen = False
+        app.ActiveWorkbook = book
+        ribbon = app.CommandBars.return_value
+        ribbon.Visible = True
+        app.ExecuteExcel4Macro.side_effect = lambda cmd: setattr(ribbon, "Visible", "TRUE" in cmd)
+        view = ApplicationView(app, book)
+        view.show(MagicMock(), None)
+        self.assertFalse(ribbon.Visible)
+        for state in (-4143, -4143, -4140, -4143, -4137):
+            app.WindowState = state
+            view.maintain()
+            self.assertEqual(app.WindowState, state)
+            self.assertFalse(app.DisplayFullScreen)
+        view.restore()
+        self.assertTrue(ribbon.Visible)
+        self.assertEqual(app.ExecuteExcel4Macro.call_args_list, [
+            call('SHOW.TOOLBAR("Ribbon",FALSE)'), call('SHOW.TOOLBAR("Ribbon",TRUE)')])
+
     def test_application_view_and_snapshot(self):
         from tools.start_fictional_live_master import ApplicationView
         from unittest.mock import MagicMock, patch
@@ -140,6 +163,8 @@ class LargeTest(unittest.TestCase):
         app = SimpleNamespace(WindowState=-4143, DisplayFullScreen=False,
                               DisplayFormulaBar=True, DisplayStatusBar=True,
                               Caption="Excel", StatusBar=False)
+        app.CommandBars = MagicMock()
+        app.ExecuteExcel4Macro = MagicMock(side_effect=RuntimeError("Unavailable"))
         original = vars(app).copy()
         book, sheet, pt = MagicMock(), MagicMock(), MagicMock()
         window = book.Windows.return_value
@@ -164,6 +189,13 @@ class LargeTest(unittest.TestCase):
             with self.assertRaises(RuntimeError):
                 view.save(book)
         self.assertFalse(window.DisplayWorkbookTabs)
+        app.DisplayFullScreen = False
+        app.WindowState = -4143
+        app.ActiveWorkbook = book
+        view.maintain()
+        self.assertEqual(app.WindowState, -4143)
+        self.assertFalse(app.DisplayFullScreen)
+        del app.ActiveWorkbook
         view.restore()
         self.assertEqual(vars(app),original)
 
