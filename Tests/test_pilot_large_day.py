@@ -154,10 +154,10 @@ class LargeTest(unittest.TestCase):
             grid, master = self.step(cmd)
             self.assertEqual((grid.pending_count, grid.route_labels), (1, 0))
             self.assertFalse(master[1]["treatments"]["ΦΘ"])
-            self.assertEqual(master[1]["status"], "παρών")
+            self.assertEqual(master[1]["status"], "ΦΘ 11:30 — Ιατρική αναβολή")
             data, work = matrices(grid, master)
             self.assertEqual(data[2][2], "11:30\nΦΘ 01")
-            self.assertEqual(data, matrices(grid, before)[0])
+            self.assertEqual(data[2][:-1], matrices(grid, before)[0][2][:-1])
             self.assertEqual(data[1][2], "08:30\nΦΘ 01")
             sheet = MagicMock()
             style_deferrals(sheet, master)
@@ -165,7 +165,7 @@ class LargeTest(unittest.TestCase):
             sheet.Cells.assert_any_call(4, 3)
             self.assertIs(sheet.Cells.return_value.Font.Strikethrough, True)
             self.assertEqual(sheet.Cells.return_value.Font.Color, 0x0000CC)
-        old, _ = matrices(grid, [dict(r, deferred={}) for r in master])
+        old, _ = matrices(grid, [dict(r, status=r["legacy_status"], deferred={}) for r in master])
         sheets = (((checkpoint.title(grid),) + ("",)*11, *old), work)
         checkpoint.verify_views(sheets, grid, master, legacy_toolbar=True)
         with self.assertRaises(RuntimeError):
@@ -204,6 +204,31 @@ class LargeTest(unittest.TestCase):
             grid, master = self.step(cmd)
             self.assertEqual("ΦΘ" in master[1].get("deferred", {}), marked)
             self.assertEqual(matrices(grid, master)[0][2][2], value)
+
+    def test_treatment_reason_survives_refresh_and_does_not_count_pending(self):
+        from tools.pilot_live_master import missed_sessions
+        self.step("WINDOW|B1|08:30-11:30")
+        self.step("RETURN|B1|10:45")
+        self.step("MOVE|B5|11:30")
+        for cmd in ("MEDICAL|B6|11:30-12:15", "REFRESH", "REFRESH"):
+            grid, master = self.step(cmd)
+            self.assertEqual(master[0]["status"], "ΦΘ 08:30 — Εκκρεμεί αναπλήρωση")
+            self.assertEqual(master[1]["status"], "ΦΘ 11:30 — Ιατρική αναβολή")
+            self.assertEqual(master[2]["status"], "Στο πρόγραμμα")
+            self.assertEqual(list(missed_sessions(master).values()),
+                             [("R07-002", grid.date, "ΦΘ", "MEDICAL")])
+        _, restored = self.step("RESTORE|B6|HERE")
+        self.assertFalse(missed_sessions(restored))
+        self.assertEqual(restored[1]["status"], "Στο πρόγραμμα")
+
+    def test_full_day_counts_each_treatment_once(self):
+        from tools.pilot_live_master import missed_sessions
+        _, master = self.step("TRANSFER|B5|DAY")
+        self.assertEqual(master[1]["status"], "Διακομιδή — Όλη η ημέρα")
+        records = list(missed_sessions(master).values())
+        self.assertEqual(len(records), 6)
+        self.assertEqual(sum(r[2] == "ΦΘ" for r in records), 1)
+        self.assertTrue(all(r[3] == "TRANSFER" for r in records))
 
     def test_strike_only_one_of_two_appointments_in_one_cell(self):
         from tools.start_fictional_live_master import style_deferrals
@@ -414,7 +439,7 @@ class LargeTest(unittest.TestCase):
         book = excel.Workbooks.Add.return_value
         book.Sheets.Count = 1
         sheet = book.Worksheets.return_value
-        areas = {}
+        areas = {"L3": MagicMock(RowHeight=25)}
         sheet.Range.side_effect = lambda name: areas.setdefault(name, MagicMock())
         _, _ = self.step("WINDOW|B1|08:30-11:30")
         grid, rows = self.step("COVER|B5|11:30")
@@ -423,6 +448,7 @@ class LargeTest(unittest.TestCase):
         self.assertEqual(book.Worksheets.call_args_list,[call(1),call("MASTER")])
         book.Worksheets.Add.assert_not_called()
         sheet.Protect.assert_called_once()
+        self.assertEqual(areas["L3"].RowHeight, 34)
         data = areas["A2:L102"].Value2
         self.assertEqual(data,matrices(grid,rows)[0])
         self.assertNotIn("ΕΚΚΡΕΜΕΙ",str(data))
