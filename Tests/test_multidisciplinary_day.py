@@ -125,3 +125,38 @@ class TestCommonMaster(unittest.TestCase):
         self.assertNotIn("work", result)
         self.assertFalse(result["master"][0]["treatments"]["Ρομποτικό"])
         self.assertEqual(result["master"], project_case(case, AccessRole.SUPERUSER)["master"])
+
+
+class TestPatientIdentity(unittest.TestCase):
+    def test_registry_identity_without_schedule_or_extra_metadata(self):
+        from tools.pilot_multidisciplinary_day import DAY, Patient, master_rows
+        roster = {pid: ("Α", "01", "DEMO", "παρών") for pid in ("A", "B")}
+        registry = {"B": Patient("B", "DEMO", responsible_doctor=" Ιατρός Β ",
+                                 hospital_mrn="PRIVATE"),
+                    "A": Patient("A", "DEMO", responsible_doctor="  ")}
+        for role in AccessRole:
+            rows = master_rows([], DAY, {}, roster=roster, role=role, registry=registry)
+            self.assertEqual([r["patient"] for r in rows], ["DEMO", "DEMO\n✚ Ιατρός Β"])
+            self.assertNotIn("PRIVATE", str(rows))
+        registry["A"] = registry["B"]
+        with self.assertRaises(ValueError):
+            master_rows([], DAY, {}, roster=roster, role=AccessRole.OBSERVER, registry=registry)
+
+    def test_doctor_edit_keeps_same_slots(self):
+        from tools.pilot_multidisciplinary_day import DAY, Patient, master_rows
+        roster = {pid: ("Α", "01", "DEMO "+pid, "παρών") for pid in ("A", "B")}
+        def render(doctor):
+            return master_rows(schedule(), DAY, {}, roster=roster, role=AccessRole.OBSERVER,
+                               registry={"A": Patient("A", "DEMO A", responsible_doctor=doctor)})
+        before, after = render("Ιατρός 1"), render("Ιατρός 2")
+        self.assertEqual(before[0]["patient"], "DEMO A\n✚ Ιατρός 1")
+        self.assertEqual(after[0]["patient"], "DEMO A\n✚ Ιατρός 2")
+        self.assertEqual(before[0]["treatments"], after[0]["treatments"])
+        self.assertEqual(before[1], after[1])
+        self.assertIsNone(after[1]["treatments"]["Ανακλινόμενο"][0]["therapist"])
+
+    def test_all_scenarios_keep_doctor_line(self):
+        from tools.pilot_multidisciplinary_day import preview_for_role
+        for _, actions in CASES:
+            rows = preview_for_role(actions, AccessRole.SUPERUSER)["master"]
+            self.assertEqual(rows[0]["patient"], "DEMO A\n✚ Ιατρός A")
