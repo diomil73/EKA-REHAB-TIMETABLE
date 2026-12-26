@@ -74,3 +74,29 @@ class LargeTest(unittest.TestCase):
         self.path.write_bytes(b"changed")
         with self.assertRaises(RuntimeError):
             large.bind(self.path.parent)
+
+    def test_master_initial_position_and_return(self):
+        from tools.start_fictional_live_master import position_master
+        from unittest.mock import MagicMock
+
+        class Window:
+            def __init__(self, fit):
+                self.fit = fit
+
+            @property
+            def Zoom(self):
+                return self.current
+
+            @Zoom.setter
+            def Zoom(self, value):
+                self.current = self.fit if value is True else value
+
+        for fit, expected in ((55,65),(73,73),(110,85)):
+            sheet, window = MagicMock(), Window(fit)
+            position_master(window, sheet, fit=True)
+            self.assertEqual((window.Zoom,window.SplitColumn,window.SplitRow),(expected,2,2))
+            self.assertTrue(window.FreezePanes)
+            self.assertEqual((window.ScrollColumn,window.ScrollRow),(3,3))
+            window.ScrollColumn,window.ScrollRow,window.Zoom = 5,66,92
+            position_master(window,sheet)
+            self.assertEqual((window.ScrollColumn,window.ScrollRow,window.Zoom),(3,66,92))
