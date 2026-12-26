@@ -1,13 +1,26 @@
 """Portable R06B tests. The workbook serializer stands in for Excel SaveCopyAs."""
 import unittest
 from unittest.mock import MagicMock
-from openpyxl import Workbook
+from openpyxl import Workbook, load_workbook
 from tools import pilot_master_checkpoint as cp
 from tools.start_fictional_live_master import advance
 try:
     from Tests import test_day_cover_withdraw_pilot as source
 except ModuleNotFoundError:
     import test_day_cover_withdraw_pilot as source
+
+
+def com_layout(book, sheets):
+    book.Sheets.Count = len(sheets)
+    book.Sheets.side_effect = lambda i: sheets[i-1]
+    book.Worksheets.side_effect = lambda name: next(s for s in sheets if s.Name == name)
+
+
+def com_sheet(name, state):
+    ws = MagicMock()
+    ws.Name = name
+    ws.Visible = {"visible": -1, "hidden": 0, "veryHidden": 2}[state]
+    return ws
 
 
 class TestCheckpoint(unittest.TestCase):
@@ -20,6 +33,7 @@ class TestCheckpoint(unittest.TestCase):
             rows, grid, master = advance(self.path, self.facts, rows, cmd)
         parent = cp.digest(self.path.read_bytes())
         mock = MagicMock()
+        com_layout(mock, [com_sheet(*pair) for pair in cp.LAYOUT])
 
         def serialize(name):
             w = Workbook()
@@ -36,7 +50,7 @@ class TestCheckpoint(unittest.TestCase):
                 pt["B2"] = "DRIFT"
             log = w.create_sheet(cp.LOG)
             log.sheet_state = "veryHidden"
-            for row in mock.Worksheets.return_value.Range.return_value.Value2:
+            for row in mock.Worksheets(cp.LOG).Range.return_value.Value2:
                 log.append(row)
             w.save(name)
             w.close()
@@ -96,15 +110,25 @@ class TestCheckpoint(unittest.TestCase):
         saved = excel.Workbooks.Open.return_value
         app = MagicMock(client=client)
 
-        def new_book(_):
+        def new_book(template):
             book = MagicMock()
-            master, pt, log = MagicMock(), MagicMock(), MagicMock()
+            wb = load_workbook(template)
+            self.assertTrue(wb.template)
+            sheets = [com_sheet(s.title,s.sheet_state) for s in wb]
+            wb.close()
+            com_layout(book, sheets)
+            master, pt, log = sheets
             title = MagicMock()
             master.Range.side_effect = lambda addr: title if addr == "A1" else master.Range.return_value
-            book.Worksheets.side_effect = lambda name: {1: master,2: pt,cp.LOG:log}[name]
-            book.Worksheets.Add.side_effect = [pt,log]
             def serialize(name):
                 wb = Workbook()
+                if name.endswith("probe.xlsx"):
+                    wb.active.title = "MASTER"
+                    wb.create_sheet("PT_DAILY")
+                    wb.create_sheet(cp.LOG).sheet_state = "veryHidden"
+                    wb.save(name)
+                    wb.close()
+                    return
                 wb.active.title = "MASTER"
                 data = master.Range.return_value.Value2
                 daily = pt.Range.return_value.Value2
@@ -119,10 +143,10 @@ class TestCheckpoint(unittest.TestCase):
                     sheet.append(row)
                 sheet.sheet_state = "veryHidden"
                 wb.save(name)
-                saved.Worksheets.side_effect = lambda key: wb_sheet(wb[key])
+                com_layout(saved, [wb_sheet(s) for s in wb])
                 saved.ReadOnly = True
             def wb_sheet(sheet):
-                ws = MagicMock()
+                ws = com_sheet(sheet.title,sheet.sheet_state)
                 ws.Range.return_value.Value2 = tuple(sheet.values)
                 return ws
             book.SaveCopyAs.side_effect = serialize
@@ -134,5 +158,18 @@ class TestCheckpoint(unittest.TestCase):
              patch.object(launcher,"PARENT",self.path.name), patch.object(launcher,"bind",return_value=bound), \
              patch("builtins.print"):
             launcher.native_check(self.path.parent)
+        self.assertEqual(excel.Workbooks.Add.call_count,3)
         excel.Quit.assert_called_once()
         saved.Close.assert_called_once_with(SaveChanges=False)
+
+    def test_strict_sheet_diagnostics(self):
+        for bad in (cp.LAYOUT[::-1], cp.LAYOUT[:-1], (*cp.LAYOUT,("Extra","visible")),
+                    (*cp.LAYOUT[:2],(cp.LOG,"hidden")), (*cp.LAYOUT[:2],(cp.LOG,"visible")),
+                    (("MASTER","hidden"),*cp.LAYOUT[1:])):
+            with self.subTest(layout=bad):
+                book = MagicMock()
+                com_layout(book,[com_sheet(*pair) for pair in bad])
+                with self.assertRaisesRegex(RuntimeError, "R06B_LAYOUT.*before save"):
+                    cp.native_layout(book, "before save")
+                with self.assertRaisesRegex(RuntimeError, "R06B_LAYOUT.*XLSX"):
+                    cp.check_layout(bad,"XLSX")
