@@ -71,6 +71,22 @@ def render(book, grid, master, *, master_only=False):
     return retry_display(lambda: _draw(book, grid, master, master_only), grid.date)
 
 
+def style_deferrals(sheet, master):
+    from tools.pilot_live_master import public, treatment_display
+    for index, row in enumerate(master, 3):
+        for kind in row.get("deferred", {}):
+            cell = sheet.Cells(index, 3 + list(public.COLUMNS).index(kind))
+            text, spans = treatment_display(row, kind)
+            for start, length in spans:
+                if start == 1 and length == len(text.encode("utf-16-le")) // 2:
+                    font = cell.Font
+                else:
+                    getter = getattr(cell, "GetCharacters", None) or cell.Characters
+                    font = getter(start, length).Font
+                font.Color = 0x0000CC  # Excel RGB(204, 0, 0)
+                font.Strikethrough = True
+
+
 def _draw(book, grid, master, master_only):
     data, work = matrices(grid, master)
     sheet = book.Worksheets("MASTER")
@@ -120,6 +136,7 @@ def _draw(book, grid, master, master_only):
         if grid.large_demo:
             large.decorate(sheet, pt, grid, last)
             style_doctors(sheet, data)
+            style_deferrals(sheet, master)
         if pt is not None:
             for addr in grid.struck:
                 pt.Range(addr).Font.Strikethrough = True
