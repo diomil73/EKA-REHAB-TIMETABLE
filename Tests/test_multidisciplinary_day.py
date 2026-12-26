@@ -1,5 +1,5 @@
 import unittest
-from tools.pilot_multidisciplinary_day import CASES, simulate, schedule
+from tools.pilot_multidisciplinary_day import CASES, simulate, schedule, AccessRole
 
 
 class TestDayPreview(unittest.TestCase):
@@ -8,7 +8,7 @@ class TestDayPreview(unittest.TestCase):
         self.assertEqual(len(expected), len(CASES))
         for (_, actions), ids in zip(CASES, expected):
             with self.subTest(actions=actions):
-                result = simulate(actions)
+                result = simulate(actions, role=AccessRole.SUPERUSER)
                 self.assertEqual(set(result["affected"]), set(ids.split()))
                 counts = result["counts"]
                 self.assertEqual(len(counts), 8)
@@ -18,15 +18,15 @@ class TestDayPreview(unittest.TestCase):
                     self.assertEqual(row["affected"], len(set(slots) & set(ids.split())))
 
     def test_undo_preserves_other_reason(self):
-        result = simulate(CASES[7][1])
+        result = simulate(CASES[7][1], role=AccessRole.SUPERUSER)
         self.assertEqual(result["affected"], {"SL": "Δεν προσήλθε"})
         self.assertEqual(result["history"][-1], ("RESTORE", ["OT"]))
-        self.assertEqual(len(simulate(CASES[8][1])["history"]), 2)
+        self.assertEqual(len(simulate(CASES[8][1], role=AccessRole.SUPERUSER)["history"]), 2)
 
     def test_overlapping_changes_are_rejected(self):
         with self.assertRaises(ValueError):
-            simulate(CASES[1][1] + CASES[4][1])
-        self.assertFalse(simulate(())["affected"])
+            simulate(CASES[1][1] + CASES[4][1], role=AccessRole.SUPERUSER)
+        self.assertFalse(simulate((), role=AccessRole.SUPERUSER)["affected"])
 
 
 class TestPatientRows(unittest.TestCase):
@@ -62,3 +62,66 @@ class TestPatientRows(unittest.TestCase):
         self.assertFalse(patient_rows(schedule(), DAY + timedelta(days=1), {}))
         with self.assertRaises(ValueError):
             patient_rows(schedule() * 2, DAY, {})
+
+
+class TestCommonMaster(unittest.TestCase):
+    def test_same_day_and_no_working_fields(self):
+        from tools.pilot_multidisciplinary_day import AccessRole, preview_for_role
+        common = preview_for_role((), AccessRole.SUPERUSER)["master"]
+        self.assertEqual(set(common[0]), {"clinic","room","patient","status","treatments"})
+        cells = common[0]["treatments"]
+        self.assertEqual(cells["ΦΘ"][0]["time"], "08:30")
+        self.assertEqual(cells["Απογευματινό"][0]["time"], "16:00")
+        for role in AccessRole:
+            result = preview_for_role((), role)
+            self.assertEqual(result["master"], common)
+            if role in (AccessRole.OBSERVER, AccessRole.ADMINISTRATOR_OBSERVER):
+                self.assertEqual(set(result), {"day", "master"})
+        with self.assertRaises(PermissionError):
+            preview_for_role((), "superuser")
+
+    def test_matrix(self):
+        from tools.pilot_multidisciplinary_day import AccessRole as R, preview_for_role
+        scopes = {R.PHYSIOTHERAPIST: {"PT","RB","B1","B2","PM"},
+                  R.OCCUPATIONAL_THERAPIST: {"OT"}, R.SPEECH_THERAPIST: {"SL"},
+                  R.SPECIAL_PE_INSTRUCTOR: {"B3"}, R.PSYCHOLOGIST: {"B4"}}
+        for role in R:
+            visible = preview_for_role((), role).get("work", [])
+            ids = {x["id"] for r in visible for cell in r["treatments"].values() for x in cell}
+            allowed = {s.session_id for s in schedule()} if role is R.SUPERUSER else scopes.get(role, set())
+            self.assertEqual(ids, allowed)
+            for s in schedule():
+                action = ((s.session_id, "DEPT", "HERE"),)
+                if s.session_id in allowed:
+                    self.assertIn(s.session_id, simulate(action, role=role)["affected"])
+                else:
+                    with self.assertRaises(PermissionError):
+                        simulate(action, role=role)
+
+    def test_cross_specialty_and_restore(self):
+        from tools.pilot_multidisciplinary_day import AccessRole as R, preview_for_role
+        for n in (3, 4):
+            with self.assertRaises(PermissionError):
+                preview_for_role(CASES[n][1], R.PHYSIOTHERAPIST)
+        master = preview_for_role(CASES[4][1], R.SUPERUSER)["master"]
+        self.assertFalse(any(master[0]["treatments"].values()))
+        self.assertEqual(master[0]["status"], "Διακομισμένος")
+        self.assertEqual(preview_for_role(CASES[8][1], R.SUPERUSER)["master"],
+                         preview_for_role((), R.OBSERVER)["master"])
+
+    def test_census_and_date(self):
+        from datetime import timedelta
+        from tools.pilot_multidisciplinary_day import DAY, AccessRole, master_rows
+        roster = {"A": ("A", "01", "DEMO A", "παρών"), "B": ("A", "02", "DEMO B", "παρών")}
+        rows = master_rows(schedule(), DAY + timedelta(days=1), {}, roster=roster,
+                           role=AccessRole.OBSERVER)
+        self.assertEqual(len(rows), 2)
+        self.assertFalse(any(any(r["treatments"].values()) for r in rows))
+
+    def test_existing_change_visible_without_replaying_edit(self):
+        from tools.pilot_multidisciplinary_day import project_case
+        case = simulate(CASES[1][1], role=AccessRole.PHYSIOTHERAPIST)
+        result = project_case(case, AccessRole.OBSERVER)
+        self.assertNotIn("work", result)
+        self.assertFalse(result["master"][0]["treatments"]["Ρομποτικό"])
+        self.assertEqual(result["master"], project_case(case, AccessRole.SUPERUSER)["master"])
