@@ -89,7 +89,10 @@ def replay(facts, rows, request=None):
                     if effect.scope == "TIME_WINDOW" and effect.sessions[0].patient_id == found[0].patient_id and effect.sessions[0].day == service:
                         raise ValueError("Αναιρέστε πρώτα την ιατρική αναβολή ώρας.")
             else:
-                schedule = effects.planned(pair[0], service)
+                # Absences affect only the selected patient. Use the current
+                # entries so a prior MOVE is respected on every replay.
+                entries = (e for e in pair[0] if e.patient_id == found[0].patient_id)
+                schedule = effects.planned(entries, service)
                 anchor = next(s for s in schedule if s.session_id == sid)
                 edits.append(effects.decide(schedule, anchor, edit[2], edit[4], active, len(edits)+1))
         if date is not None:
@@ -97,15 +100,18 @@ def replay(facts, rows, request=None):
     return index, tuple(week), active, edits
 
 
-def visible(edits, date):
+def visible(edits, date, *, recent_only=False):
     result = [e for e in edits if e.operation != "RESTORE" and e.sessions[0].day == date]
+    if recent_only:
+        # Only the legacy display has eight rows. Replay keeps every event.
+        return result[-8:]
     require(len(result) <= 8, "Το δοκιμαστικό πλαίσιο χωρά οκτώ αλλαγές ανά ημέρα.")
     return result
 
 
 def panel(facts, edits, active, date):
     values = []
-    for e in visible(edits, date):
+    for e in visible(edits, date, recent_only=getattr(facts[2], "reserve_demo_cover", False)):
         name = next(p.display_name for p in facts[0] if p.patient_id == e.sessions[0].patient_id)
         origin = ", ".join(f"{s.treatment} {s.start:%H:%M}" for s in e.sessions)
         status = "Ενεργή αλλαγή" if active.get(e.sessions[0].session_id) == e else "Επαναφέρθηκε"

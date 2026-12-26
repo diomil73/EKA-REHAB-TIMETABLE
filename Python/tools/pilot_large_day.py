@@ -67,6 +67,7 @@ def bind(root):
 COMMANDS = {
     "D9": ("Δευτέρα","WED"), "E9": ("Τρίτη · Σήμερα","TODAY"),
     "F9": ("Τετάρτη · Αύριο","TOMORROW"),
+    "G9": ("Όλη η ημέρα","ABSENCE_DAY"), "H9": ("Μία συνεδρία","ABSENCE_SESSION"),
     "I9": ("Ανανέωση","REFRESH"),
     "J9": ("MASTER","MASTER"), "K9": ("Ακύρωση επιλογής","CANCEL"),
     "A10": ("Απουσία ΦΘ","WINDOW"), "B10": ("Πρόωρη επιστροφή","RETURN"),
@@ -76,7 +77,26 @@ COMMANDS = {
     "I10": ("Επαναφορά","RESTORE"), "J10": ("Αποθήκευση","SAVE"), "K10": ("Άνοιγμα","OPEN")
 }
 HEAD_OPS = ("WINDOW","RETURN","CLEAR")
-CELL_OPS = ("COVER","WITHDRAW","MOVE","TRANSFER","MEDICAL","RESTORE")
+ABSENCE_CHOICES = {
+    "ABSENCE_DAY": (("Προσωρινό εξιτήριο", "LEAVE", "DAY"),
+                    ("Ιατρική αναβολή", "MEDICAL", "DAY")),
+    "ABSENCE_SESSION": (("Ιατρική αναβολή", "MEDICAL", "HERE"),
+                        ("Αναβολή τμήματος", "DEPT", "HERE"),
+                        ("Δεν προσήλθε", "NOSHOW", "HERE")),
+}
+
+
+def absence_command(menu, address, choice):
+    day.require(address in day.ADDRESSES, "Επιλέξτε θέση θεραπείας.")
+    if choice is None:
+        return None
+    for label, action, scope in ABSENCE_CHOICES[menu]:
+        if choice == label:
+            return f"{action}|{address}|{scope}"
+    raise ValueError("Άγνωστη αιτία.")
+
+
+CELL_OPS = ("COVER","WITHDRAW","MOVE","TRANSFER","MEDICAL","RESTORE", *ABSENCE_CHOICES)
 
 
 def toolbar_transition(armed, address):
@@ -124,7 +144,7 @@ def decorate(sheet, pt, grid, last):
     pt.Range("A9:K10").Font.Bold = True
     pt.Range("A9:K10").Font.Color = 0xFFFFFF
     pt.Range("D9:K9").Interior.Color = 0x83512B
-    pt.Range("G9:H9").Interior.Color = 0xDACEBF
+    pt.Range("G9:H9").Interior.Color = 0x635F0B
     pt.Range("A10:I10").Interior.Color = 0x635F0B
     pt.Range("J10:K10").Interior.Color = 0x503329
     pt.Range("A1:A18").ColumnWidth = 14

@@ -21,6 +21,7 @@ ACTION = re.compile(
     rf"WINDOW\|{HEAD}\|{CLOCK}-{CLOCK}|RETURN\|{HEAD}\|{CLOCK}|CLEAR\|{HEAD}\|DAY"
     rf"|MOVE\|{SLOT}\|{CLOCK}|COVER\|{SLOT}\|{CLOCK}|WITHDRAW\|{SLOT}"
     rf"|TRANSFER\|{SLOT}\|DAY|RESTORE\|{SLOT}\|HERE|MEDICAL\|{SLOT}\|{CLOCK}-{CLOCK}")
+R07_ABSENCE = re.compile(rf"(?:LEAVE|MEDICAL)\|{SLOT}\|DAY|(?:MEDICAL|DEPT|NOSHOW)\|{SLOT}\|HERE")
 digest = day.r1.digest
 
 
@@ -115,8 +116,10 @@ def read_book(data, parent_hash, base):
             values.pop()
         require(tuple(values[:2]) == journal(parent_hash, base, base),
                 "Το αντίγραφο ανήκει σε διαφορετική δοκιμή.")
+        large_demo = bool(base and base[0][1] == "ASOF24")
         for date, cmd, count in values[2:]:
-            require(isinstance(cmd, str) and (cmd in (*day.ACTIONS, "REFRESH") or ACTION.fullmatch(cmd))
+            require(isinstance(cmd, str) and (cmd in (*day.ACTIONS, "REFRESH") or ACTION.fullmatch(cmd)
+                    or (large_demo and R07_ABSENCE.fullmatch(cmd)))
                     and date in {d.isoformat() for d in day.DATES}
                     and isinstance(count,str) and count.isdecimal(), "Άγνωστη ενέργεια.")
         sheets = []
@@ -131,9 +134,10 @@ def read_book(data, parent_hash, base):
 
 def verify_views(sheets, grid, master, *, legacy_toolbar=False):
     data, work = matrices(grid, master)
-    # Accept only the exact old R07 toolbar on import. Compare all other cells.
-    if legacy_toolbar and grid.large_demo and sheets[1][8][6:8] == ("Πέμπτη", "Παρασκευή"):
-        old_row = work[8][:6] + ("Πέμπτη", "Παρασκευή") + work[8][8:]
+    # Both previous R07 toolbar layouts are import-only. Compare all other cells.
+    buttons = sheets[1][8][6:8] if len(sheets[1]) > 8 else None
+    if legacy_toolbar and grid.large_demo and buttons in (("", ""), ("Πέμπτη", "Παρασκευή")):
+        old_row = work[8][:6] + buttons + work[8][8:]
         work = work[:8] + (old_row,) + work[9:]
     # Match complete previous display formats only, never individual edited cells.
     if legacy_toolbar and grid.large_demo and sheets[0][1:] != data:

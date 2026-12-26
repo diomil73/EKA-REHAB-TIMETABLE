@@ -18,6 +18,36 @@ class LargeTest(unittest.TestCase):
         self.rows, grid, master = advance(self.path,self.facts,self.rows,cmd)
         return grid, master
 
+    def test_ninth_absence_preserves_first_and_restore(self):
+        from tools.pilot_live_master import missed_sessions
+        cells = ("B2", "B5", "C2", "C3", "C4", "C5", "C6", "C7", "C8")
+        date = self.base[0][0]
+        self.rows += tuple((date, f"NOSHOW|{cell}|HERE", f"R04_memory{i}", "100")
+                           for i, cell in enumerate(cells[:-1], 1))
+        grid, master = self.step("NOSHOW|C8|HERE")
+        self.assertEqual(len(missed_sessions(master)), 9)
+        self.assertEqual(len(grid.history_fields), 40)
+        self.assertEqual(len(checkpoint.journal("demo", self.base, self.rows)), 11)
+        self.assertIn("B2", grid.struck)
+        self.assertIn("C8", grid.struck)
+        restored, after = self.step("RESTORE|B2|HERE")
+        self.assertNotIn("B2", restored.struck)
+        self.assertIn("C8", restored.struck)
+        self.assertEqual(len(missed_sessions(after)), 8)
+
+    def test_absence_dialog_selection_and_cancel(self):
+        from unittest.mock import MagicMock
+        from tools.start_fictional_live_master import choose_absence
+        for button, expected in (("Δεν προσήλθε", "NOSHOW|B5|HERE"), ("Ακύρωση", None)):
+            tk, panel = MagicMock(), MagicMock()
+            panel.winfo_rooty.return_value = 500
+            tk.Toplevel.return_value.winfo_reqheight.return_value = 220
+            def click(dialog):
+                actions = {c.kwargs["text"]: c.kwargs["command"] for c in tk.Button.call_args_list}
+                actions[button]()
+            panel.wait_window.side_effect = click
+            self.assertEqual(choose_absence(tk, panel, "ABSENCE_SESSION", "B5"), expected)
+
     def test_scale_and_week(self):
         for cmd, count in (("TODAY",600),("TOMORROW",500),("WED",500),("THU",600),("FRI",500)):
             grid, master = self.step(cmd)
@@ -85,14 +115,30 @@ class LargeTest(unittest.TestCase):
         self.assertEqual(step(None,"F9"),(None,"TOMORROW"))
 
     def test_navigation_limit_and_legacy_toolbar(self):
-        for addr in ("G9", "H9"):
-            self.assertEqual(large.toolbar_transition(None, addr), (None, None))
+        for addr, menu in (("G9", "ABSENCE_DAY"), ("H9", "ABSENCE_SESSION")):
+            self.assertEqual(large.toolbar_transition(None, addr), (menu, None))
+            self.assertEqual(large.toolbar_transition(menu, "B12"), (None, menu))
+            self.assertEqual(large.toolbar_transition(menu, "B11"), (None, None))
+            self.assertIsNone(large.absence_command(menu, "B5", None))
+            for label, action, scope in large.ABSENCE_CHOICES[menu]:
+                cmd = large.absence_command(menu, "B5", label)
+                self.assertEqual(cmd, f"{action}|B5|{scope}")
+                self.assertTrue(checkpoint.R07_ABSENCE.fullmatch(cmd))
         self.assertFalse({"THU", "FRI"} & {op for _, op in large.COMMANDS.values()})
         grid, master = self.step("WINDOW|B1|08:30-11:30")
         grid, master = self.step("RETURN|B1|10:45")
         data, work = matrices(grid, master)
-        self.assertEqual(work[8][6:8], ("", ""))
+        self.assertEqual(work[8][6:8], ("Όλη η ημέρα", "Μία συνεδρία"))
         header = (checkpoint.title(grid),) + ("",)*11
+        blank = work[8][:6] + ("", "") + work[8][8:]
+        previous = ((header, *data), work[:8] + (blank,) + work[9:])
+        checkpoint.verify_views(previous, grid, master, legacy_toolbar=True)
+        with self.assertRaises(RuntimeError):
+            checkpoint.verify_views(previous, grid, master)
+        mixed = work[8][:6] + ("", "Παρασκευή") + work[8][8:]
+        with self.assertRaises(RuntimeError):
+            checkpoint.verify_views(((header, *data), work[:8] + (mixed,) + work[9:]),
+                                    grid, master, legacy_toolbar=True)
         old = work[8][:6] + ("Πέμπτη", "Παρασκευή") + work[8][8:]
         sheets = ((header, *data), work[:8] + (old,) + work[9:])
         checkpoint.verify_views(sheets, grid, master, legacy_toolbar=True)

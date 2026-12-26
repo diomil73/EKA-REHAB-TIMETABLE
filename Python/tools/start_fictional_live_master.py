@@ -178,6 +178,25 @@ def native_check(root, *, scaled=False):
             rows = base
             grid, master = project(path, facts, rows)
             initialize(book, parent_hash, base, rows, grid, master)
+            if scaled:
+                # Exercise the new toolbar operations on the synthetic census only.
+                # Preserve the original cover/withdraw snapshot at the end.
+                from tools.pilot_live_master import missed_sessions
+                original = matrices(grid, master)
+                for menu, choices in large.ABSENCE_CHOICES.items():
+                    for label, _, scope in choices:
+                        cmd = large.absence_command(menu, "B5", label)
+                        rows, grid, master = advance(path, facts, rows, cmd)
+                        require(len(missed_sessions(master)) == (6 if scope == "DAY" else 1),
+                                "Unexpected absence scope")
+                        render(book, grid, master)
+                        rows, grid, master = advance(path, facts, rows, "RESTORE|B5|HERE")
+                        require(matrices(grid, master) == original, "Incomplete absence restore")
+                        render(book, grid, master)
+                for cmd, expected_day in (("TOMORROW", 2), ("TODAY", 1), ("REFRESH", 1)):
+                    rows, grid, master = advance(path, facts, rows, cmd)
+                    require(grid.index == expected_day, "Unexpected demo day")
+                    render(book, grid, master)
             for cmd in ("TODAY", *accepted.STEPS[:4]):
                 rows, grid, master = advance(path, facts, rows, cmd)
                 render(book, grid, master)
@@ -213,6 +232,7 @@ def native_check(root, *, scaled=False):
     finally:
         excel.Quit()
     if scaled:
+        print("R07_ABSENCE_REPLAY=PASS ACTIONS=5 NAVIGATION=PASS")
         print("R07_SNAPSHOT=" + str(dest))
         print("R07_NATIVE_REOPEN=PASS PRODUCTION_APPLY_INVOKED=NO")
         return
@@ -492,6 +512,41 @@ def session_input(excel, op, prompt, missing):
     return value.strip().replace("–", "-")
 
 
+def choose_absence(tk, panel, menu, address):
+    """Choose one reason, keeping the original cell fixed until preview."""
+    dialog = tk.Toplevel(panel)
+    dialog.withdraw()
+    dialog.transient(panel)
+    dialog.title("ΕΚΑ • PT DAILY")
+    dialog.resizable(False, False)
+    dialog.attributes("-topmost", True)
+    choice = None
+
+    def select(label):
+        nonlocal choice
+        choice = label
+        dialog.destroy()
+
+    scope = "Όλες οι θεραπείες της ημέρας" if menu == "ABSENCE_DAY" else "Μόνο η επιλεγμένη συνεδρία"
+    tk.Label(dialog, text=scope, font=("Segoe UI", 11, "bold"), pady=10).pack()
+    for label, _, _ in large.ABSENCE_CHOICES[menu]:
+        tk.Button(dialog, text=label, command=lambda value=label: select(value),
+                  width=30, font=("Segoe UI", 10)).pack(fill="x", padx=14, pady=3)
+    tk.Button(dialog, text="Ακύρωση", command=dialog.destroy).pack(fill="x", padx=14, pady=10)
+    dialog.bind("<Escape>", lambda event: dialog.destroy())
+    dialog.update_idletasks()
+    x = panel.winfo_rootx() + (panel.winfo_width() - dialog.winfo_reqwidth()) // 2
+    y = panel.winfo_rooty() - dialog.winfo_reqheight() - 40
+    if y < 0:
+        y = panel.winfo_rooty() + panel.winfo_height() + 10
+    dialog.geometry(f"+{x}+{y}")
+    dialog.deiconify()
+    dialog.wait_visibility()
+    dialog.grab_set()
+    panel.wait_window(dialog)
+    return large.absence_command(menu, address, choice)
+
+
 def run(root, *, scaled=False):
     import tkinter as tk
     from tkinter import messagebox, simpledialog, filedialog
@@ -596,7 +651,12 @@ def run(root, *, scaled=False):
                     require(addr in (day.HEADER_CELLS if op in ("WINDOW","CLEAR","RETURN")
                                      else day.ADDRESSES), "Επιλέξτε όνομα ΦΘ ή συνεδρία αντίστοιχα.")
                     command += "|" + addr
-                    if op in ("CLEAR","TRANSFER"):
+                    if scaled and op in large.ABSENCE_CHOICES:
+                        command = choose_absence(tk, panel, op, addr)
+                        if command is None:
+                            return
+                        op = command.split("|", 1)[0]
+                    elif op in ("CLEAR","TRANSFER"):
                         command += "|DAY"
                     elif op == "RESTORE":
                         command += "|HERE"

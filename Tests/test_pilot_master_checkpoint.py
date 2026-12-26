@@ -26,8 +26,8 @@ def com_sheet(name, state):
 class TestCheckpoint(unittest.TestCase):
     setUp = source.TestWithdraw.setUp
 
-    def snapshot(self, steps=(), corrupt=False):
-        rows = source.BASE
+    def snapshot(self, steps=(), corrupt=False, base=source.BASE):
+        rows = base
         grid, master = cp.project(self.path, self.facts, rows)
         for cmd in steps:
             rows, grid, master = advance(self.path, self.facts, rows, cmd)
@@ -56,12 +56,55 @@ class TestCheckpoint(unittest.TestCase):
             w.close()
 
         mock.SaveCopyAs.side_effect = serialize
-        dest = cp.save(mock, self.path, parent, source.BASE, rows, grid, master)
+        dest = cp.save(mock, self.path, parent, base, rows, grid, master)
         self.assertEqual(cp.digest(self.path.read_bytes()),parent)
         return dest, (rows, grid, master)
 
     def restore(self, dest):
         return cp.resume(dest,self.path,cp.digest(self.path.read_bytes()),source.BASE,self.facts,advance)
+
+    def test_large_absences_save_resume_restore(self):
+        from tools import pilot_large_day as large
+        from tools.pilot_live_master import cover
+        _, raw, self.facts, _, _, base = large.bind(self.path.parent)
+        self.path = self.path.parent / large.SEED
+        initial = cp.project(self.path, self.facts, base)
+        for cmd in ("LEAVE|B5|DAY", "MEDICAL|B5|DAY", "MEDICAL|B5|HERE",
+                    "NOSHOW|B5|HERE", "DEPT|B5|HERE"):
+            with self.subTest(cmd=cmd):
+                preview = cover.preview(self.facts, base, cmd)
+                self.assertIn("Ασθενής 002", preview)
+                dest, expected = self.snapshot((cmd, "REFRESH"), base=base)
+                actual = cp.resume(dest, self.path, cp.digest(raw), base, self.facts, advance)
+                self.assertEqual(actual, expected)
+                self.assertEqual(len(actual[2][1]["deferred"]), 6 if cmd.endswith("DAY") else 1)
+                rows, grid, master = advance(self.path, self.facts, actual[0], "RESTORE|B5|HERE")
+                self.assertEqual(cp.matrices(grid, master), cp.matrices(*initial))
+                self.assertEqual(master, initial[1])
+                self.assertEqual(rows[:-1], actual[0])
+                self.assertEqual(rows[-1][1], "RESTORE|B5|HERE")
+
+    def test_large_nine_absences_reopen_and_move(self):
+        from tools import pilot_large_day as large
+        from tools.pilot_live_master import missed_sessions
+        _, raw, self.facts, _, _, base = large.bind(self.path.parent)
+        self.path = self.path.parent / large.SEED
+        commands = ("MOVE|B5|11:30",) + tuple(f"NOSHOW|{cell}|HERE" for cell in
+                    ("B6", "B2", "C2", "C3", "C4", "C5", "C6", "C7", "C8"))
+        dest, expected = self.snapshot(commands, base=base)
+        actual = cp.resume(dest, self.path, cp.digest(raw), base, self.facts, advance)
+        self.assertEqual(actual, expected)
+        self.assertEqual(len(missed_sessions(actual[2])), 9)
+        self.assertEqual(actual[2][1]["status"], "ΦΘ 11:30 — Δεν προσήλθε")
+        _, _, master = advance(self.path, self.facts, actual[0], "RESTORE|B6|HERE")
+        self.assertEqual(master[1]["treatments"]["ΦΘ"][0]["time"], "11:30")
+        self.assertEqual(len(missed_sessions(master)), 8)
+
+    def test_absence_commands_reject_unlisted_scopes(self):
+        for cmd in ("LEAVE|B5|HERE", "DEPT|B5|DAY", "NOSHOW|B5|DAY",
+                    "MEDICAL|B9|DAY", "UNKNOWN|B5|HERE", "LEAVE|B5|DAY|EXTRA"):
+            self.assertIsNone(cp.R07_ABSENCE.fullmatch(cmd))
+            self.assertIsNone(cp.ACTION.fullmatch(cmd))
 
     def test_withdraw_save_resume_and_rebook(self):
         dest, expected = self.snapshot(source.release.STEPS[:4])
