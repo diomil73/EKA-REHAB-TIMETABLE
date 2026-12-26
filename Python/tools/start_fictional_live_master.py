@@ -49,7 +49,7 @@ def style_doctors(sheet, data):
             return
 
 
-EXCEL_BUSY = {-2147418111, -2146777998, -2147417846}
+EXCEL_BUSY = large.EXCEL_BUSY
 RETRY_DELAYS = (0.10, 0.20, 0.40, 0.80, 1.20)
 
 
