@@ -100,3 +100,37 @@ class LargeTest(unittest.TestCase):
             window.ScrollColumn,window.ScrollRow,window.Zoom = 5,66,92
             position_master(window,sheet)
             self.assertEqual((window.ScrollColumn,window.ScrollRow,window.Zoom),(3,66,92))
+
+    def test_application_view_and_snapshot(self):
+        from tools.start_fictional_live_master import ApplicationView
+        from unittest.mock import MagicMock, patch
+        from types import SimpleNamespace
+        app = SimpleNamespace(WindowState=-4143, DisplayFullScreen=False,
+                              DisplayFormulaBar=True, DisplayStatusBar=True,
+                              Caption="Excel", StatusBar=False)
+        original = vars(app).copy()
+        book, sheet, pt = MagicMock(), MagicMock(), MagicMock()
+        window = book.Windows.return_value
+        view = ApplicationView(app, book)
+        states = []
+        sheet.Activate.side_effect = lambda: states.append(("master", window.DisplayHeadings))
+        pt.Activate.side_effect = lambda: states.append(("pt", window.DisplayHeadings))
+        view.show(sheet,pt)
+        self.assertTrue(app.DisplayFullScreen)
+        self.assertFalse(app.DisplayFormulaBar or app.DisplayStatusBar)
+        self.assertFalse(window.DisplayGridlines or window.DisplayHeadings or window.DisplayWorkbookTabs)
+        self.assertEqual(states[1:], [("pt",False),("master",False)])
+        pt.Range.assert_any_call("A1:K18")
+        self.assertEqual((window.SplitColumn,window.SplitRow),(2,2))
+        def save(*args):
+            self.assertTrue(window.DisplayWorkbookTabs)
+            return "copy"
+        with patch.object(checkpoint,"save",side_effect=save):
+            self.assertEqual(view.save(book),"copy")
+        self.assertFalse(window.DisplayWorkbookTabs)
+        with patch.object(checkpoint,"save",side_effect=RuntimeError("write error")):
+            with self.assertRaises(RuntimeError):
+                view.save(book)
+        self.assertFalse(window.DisplayWorkbookTabs)
+        view.restore()
+        self.assertEqual(vars(app),original)
