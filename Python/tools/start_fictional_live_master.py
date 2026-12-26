@@ -206,11 +206,37 @@ class ApplicationView:
     def __init__(self, excel, book):
         self.excel = excel
         self.book = book
-        self._restore_ribbon = False
+        self._ribbon_separator = None
+        self._collapsed = False
+        self._fallback_pending = False
         self.window = book.Windows(1)
         self.original = {key: getattr(excel, key) for key in
                          ("DisplayFullScreen", "DisplayFormulaBar", "DisplayStatusBar",
                           "WindowState", "Caption", "StatusBar")}
+
+    def _hide_ribbon(self):
+        app = self.excel
+        ribbon = app.CommandBars("Ribbon")
+        if not ribbon.Visible:
+            return
+        try:
+            local = app.International(5)  # xlListSeparator
+        except Exception:
+            local = ","
+        # Only fixed syntax variants. Do not interpolate arbitrary locale text.
+        for sep in ((";", ",") if local == ";" else (",", ";")):
+            try:
+                app.ExecuteExcel4Macro(f'SHOW.TOOLBAR("Ribbon"{sep}0)')
+            except Exception as exc:
+                if getattr(exc, "excepinfo", None) and exc.excepinfo[-1] == -2146827284:
+                    continue  # Excel rejected this formula syntax.
+                raise
+            self._ribbon_separator = sep
+            if not ribbon.Visible:
+                mode = "SEMICOLON" if sep == ";" else "COMMA"
+                print(f"R07_RIBBON=HIDDEN_{mode}", flush=True)
+                return
+        raise RuntimeError("Excel did not hide the ribbon")
 
     def show(self, sheet, pt, *, fraction=1.0):
         app, window = self.excel, self.window
@@ -219,12 +245,9 @@ class ApplicationView:
         # Stay in a normal resizable Excel window. Full screen forces maximize
         # on Restore Down. Only use it at launch if ribbon control is unavailable.
         try:
-            if app.CommandBars("Ribbon").Visible:
-                app.ExecuteExcel4Macro('SHOW.TOOLBAR("Ribbon",FALSE)')
-                self._restore_ribbon = True
-            if app.CommandBars("Ribbon").Visible:
-                raise RuntimeError("Ribbon still visible")
+            self._hide_ribbon()
         except Exception as exc:
+            self._fallback_pending = True
             print(f"R07_WINDOWED_RIBBON_UNAVAILABLE={exc}", flush=True)
             app.DisplayFullScreen = True
         app.Caption = "ΕΚΑ"
@@ -259,6 +282,19 @@ class ApplicationView:
         active = app.ActiveWorkbook
         if active is None or active.Name != self.book.Name:
             return
+        # If full hiding failed, collapse commands once after Restore Down.
+        # Tabs may remain visible. Never toggle on every mouse movement.
+        if (self._fallback_pending
+                and app.WindowState == -4143 and not app.DisplayFullScreen):
+            try:
+                bars = app.CommandBars
+                if bars("Ribbon").Visible and not bars.GetPressedMso("MinimizeRibbon"):
+                    bars.ExecuteMso("MinimizeRibbon")
+                    self._collapsed = True
+                    print("R07_RIBBON=COLLAPSED", flush=True)
+            except Exception as exc:
+                print(f"R07_RIBBON_FALLBACK={exc}", flush=True)
+            self._fallback_pending = False
         # Never change WindowState or DisplayFullScreen during user interaction.
         for target, key in ((app, "DisplayFormulaBar"), (app, "DisplayStatusBar"),
                             (window, "DisplayWorkbookTabs"), (window, "DisplayHeadings"),
@@ -275,10 +311,18 @@ class ApplicationView:
             self.window.DisplayWorkbookTabs = False
 
     def restore(self):
-        if self._restore_ribbon:
+        if self._collapsed:
             try:
-                self.excel.ExecuteExcel4Macro('SHOW.TOOLBAR("Ribbon",TRUE)')
-                self._restore_ribbon = False
+                bars = self.excel.CommandBars
+                if bars.GetPressedMso("MinimizeRibbon"):
+                    bars.ExecuteMso("MinimizeRibbon")
+                self._collapsed = False
+            except Exception as exc:
+                print(f"R07_RESTORE_WARNING=Collapse {exc}", flush=True)
+        if self._ribbon_separator is not None:
+            try:
+                self.excel.ExecuteExcel4Macro(f'SHOW.TOOLBAR("Ribbon"{self._ribbon_separator}1)')
+                self._ribbon_separator = None
             except Exception as exc:
                 print(f"R07_RESTORE_WARNING=Ribbon {exc}", flush=True)
         # Leave full screen before restoring normal-view options.
