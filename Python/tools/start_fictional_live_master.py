@@ -1,5 +1,7 @@
 """R06B. Two resumable Excel views driven by verified R05D data. No production writes."""
 import argparse
+from contextlib import ExitStack
+import time
 from pathlib import Path
 import sys
 from re import fullmatch
@@ -47,19 +49,44 @@ def style_doctors(sheet, data):
             return
 
 
+EXCEL_BUSY = {-2147418111, -2146777998, -2147417846}
+RETRY_DELAYS = (0.10, 0.20, 0.40, 0.80, 1.20)
+
+
+def retry_display(action, stage):
+    """Retry only repeatable display operations, never an event or a dialog."""
+    for attempt in range(len(RETRY_DELAYS) + 1):
+        try:
+            return action()
+        except Exception as exc:
+            code = getattr(exc, "hresult", None)
+            if code not in EXCEL_BUSY or attempt == len(RETRY_DELAYS):
+                raise
+            print(f"EXCEL_RETRY={stage} ATTEMPT={attempt+1} HRESULT={code}", flush=True)
+            time.sleep(RETRY_DELAYS[attempt])
+
+
 def render(book, grid, master, *, master_only=False):
+    # A retry reuses the already computed projection, including the same event log.
+    return retry_display(lambda: _draw(book, grid, master, master_only), grid.date)
+
+
+def _draw(book, grid, master, master_only):
     data, work = matrices(grid, master)
     sheet = book.Worksheets("MASTER")
     pt = None if master_only else book.Worksheets("PT_DAILY")
     last = len(data)+1
     app = book.Application
-    app.ScreenUpdating = False
-    try:
+    with ExitStack() as cleanup:
+        previous = app.ScreenUpdating
+        cleanup.callback(retry_display, lambda: setattr(app, "ScreenUpdating", previous), "SCREEN")
+        app.ScreenUpdating = False
         tables = [(sheet, f"A2:L{last}", data)]
         if pt is not None:
             tables.append((pt, "A1:K18", work))
         for ws, address, values in tables:
             ws.Unprotect()
+            cleanup.callback(retry_display, lambda ws=ws: ws.Protect(), "PROTECT")
             cells = ws.Range(address)
             cells.NumberFormat = "@"
             cells.Value2 = values
@@ -96,10 +123,6 @@ def render(book, grid, master, *, master_only=False):
         if pt is not None:
             for addr in grid.struck:
                 pt.Range(addr).Font.Strikethrough = True
-        for ws, _, _ in tables:
-            ws.Protect()
-    finally:
-        app.ScreenUpdating = True
 
 
 def initialize(book, parent_hash, base, rows, grid, master):
@@ -391,7 +414,6 @@ def master_preview(excel, grid, master):
 
 def run_observer(root):
     """Synthetic presentation only. This switch is not an authentication mechanism."""
-    import time
     import pythoncom
     import win32com.client
     evidence, _, facts, _, _, rows = large.bind(root)
@@ -417,7 +439,7 @@ def run_observer(root):
                 if exc.hresult in (-2147417848, -2147023174, -2147023170):
                     excel = None  # The user closed the Excel process.
                     break
-                if exc.hresult not in (-2147418111, -2147417846):
+                if exc.hresult not in EXCEL_BUSY:
                     raise
             time.sleep(0.35)
     finally:
