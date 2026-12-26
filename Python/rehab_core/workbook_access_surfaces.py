@@ -17,6 +17,7 @@ from rehab_core.application_access_policy import (
 SHEET_READ_RESOURCES: dict[str, ReadResource] = {
     "MASTER_SCHEDULE": ReadResource.MASTER,
     "THERAPIST_DAILY": ReadResource.DAILY_THERAPIST,
+    "PT_DAILY": ReadResource.DAILY_THERAPIST,  # R06B and R07
     "REPLACEMENTS": ReadResource.THERAPY_REPLACEMENT,
     "PATIENT_HISTORY_REPORT": ReadResource.PATIENT_STATISTICS,
     "THERAPIST_HISTORY_REPORT": ReadResource.THERAPIST_STATISTICS,
