@@ -435,6 +435,18 @@ def run_observer(root):
             evidence.unchanged()
 
 
+def session_input(excel, op, prompt, missing):
+    """Keep keyboard input in an Excel-owned modal dialog, away from locked cells."""
+    default = "08:30-11:30" if op == "WINDOW" else ""
+    title = "ΕΚΑ • Απουσία ΦΘ" if op == "WINDOW" else "ΕΚΑ • PT DAILY"
+    # Positional arguments also work with late-bound DispatchEx. Type 2 is text.
+    value = excel.InputBox(prompt, title, default, missing, missing, missing, missing, 2)
+    if value is False or value is None:
+        return None
+    require(isinstance(value, str), "Δεν ήταν δυνατή η ανάγνωση της ώρας.")
+    return value.strip().replace("–", "-")
+
+
 def run(root, *, scaled=False):
     import tkinter as tk
     from tkinter import messagebox, simpledialog, filedialog
@@ -549,7 +561,10 @@ def run(root, *, scaled=False):
                             prompt = accepted.engine.choices(facts, rows, "OPTIONS|" + addr)
                         if op in ("WINDOW","MEDICAL"):
                             prompt = "Από–έως σε μορφή ΩΩ:ΛΛ-ΩΩ:ΛΛ"
-                        value = simpledialog.askstring("ΕΚΑ", prompt, parent=panel)
+                        if scaled and len(prompt) <= 255:
+                            value = session_input(excel, op, prompt, pythoncom.Missing)
+                        else:
+                            value = simpledialog.askstring("ΕΚΑ", prompt, parent=panel)
                         if not value:
                             return
                         value = value.strip().replace("–","-")
@@ -571,7 +586,11 @@ def run(root, *, scaled=False):
                     raise
                 rows, grid, master = new_rows, new_grid, new_master
                 status.set("Χωρίς αποθήκευση • " + grid.date)
+                if scaled:
+                    print(f"R07_EVENT={op} PENDING={grid.pending_count} COVERS={grid.route_labels}", flush=True)
             except Exception as exc:
+                if scaled:
+                    print(f"R07_ACTION_ERROR={op} {exc}", flush=True)
                 messagebox.showerror("Δεν ολοκληρώθηκε η αλλαγή", str(exc), parent=panel)
 
         def stop():
