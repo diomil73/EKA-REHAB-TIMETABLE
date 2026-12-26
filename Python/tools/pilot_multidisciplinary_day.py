@@ -11,6 +11,7 @@ if __package__ in (None, ""):
 from rehab_core.application_access_policy import (
     AccessRole, ReadResource, WriteScope, can_edit_scope, can_view_resource,
 )
+from rehab_core.models import Patient
 from rehab_core.patient_schedule import _duration_minutes
 from rehab_core.programme_scope_policy import PlannedSession, Programme, conflicting_session_pairs
 from tools.pilot_patient_effects import decide, LABELS
@@ -49,7 +50,7 @@ def schedule():
         end = datetime.combine(DAY, start) + timedelta(minutes=_duration_minutes(kind))
         programme = Programme.AFTERNOON if sid == "PM" else Programme.MORNING
         sessions.append(PlannedSession(sid, patient, DAY, programme, kind, start,
-                                       end.time(), "DEMO-" + kind))
+                                       end.time(), None if kind == "Ανακλινόμενο" else "DEMO-" + kind))
     if conflicting_session_pairs(sessions):
         raise ValueError("Conflicting demo slots")
     return tuple(sessions)
@@ -69,11 +70,23 @@ def column(slot):
     return "Απογευματινό" if slot.programme is Programme.AFTERNOON else slot.treatment
 
 
-def master_rows(sessions, day, affected, *, roster, role):
+def patient_cell(pid, name, registry):
+    """Match the two-line identity in master_projection_writer, by PatientID only."""
+    patient = registry.get(pid) if registry is not None else None
+    if patient is None:
+        return name
+    if patient.patient_id != pid:
+        raise ValueError("Patient identity mismatch")
+    doctor = (patient.responsible_doctor or "").strip()
+    return f"{name}\n✚ {doctor}" if doctor else name
+
+
+def master_rows(sessions, day, affected, *, roster, role, registry=None):
     """Common preview. Roster is the selected day's clinic/room ordered census."""
     if not can_view_resource(role, ReadResource.MASTER):
         raise PermissionError("No master access")
-    rows = {pid: dict(clinic=clinic, room=room, patient=name, status=status,
+    rows = {pid: dict(clinic=clinic, room=room, patient=patient_cell(pid, name, registry),
+                      status=status,
                       treatments={key: [] for key in COLUMNS})
             for pid, (clinic, room, name, status) in roster.items()}
     seen = set()
@@ -103,7 +116,10 @@ def project_case(case, role):
                           for s in slots if s.patient_id == pid)
         roster[pid] = ("Α΄ Κλινική", room, "DEMO " + pid,
                        LABELS["TRANSFER"] if transferred else "παρών")
-    master = master_rows(slots, DAY, case["affected"], roster=roster, role=role)
+    registry = {pid: Patient(pid, row[2], responsible_doctor="Ιατρός " + pid)
+                for pid, row in roster.items()}
+    master = master_rows(slots, DAY, case["affected"], roster=roster, role=role,
+                         registry=registry)
     own = [s for s in slots if can_edit_scope(role, COLUMNS[column(s)])]
     result = dict(day=DAY.isoformat(), master=master)
     if own:
