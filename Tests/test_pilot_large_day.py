@@ -30,6 +30,21 @@ class LargeTest(unittest.TestCase):
             self.step("WINDOW|B1|08:30-11:30")
         self.evidence.unchanged()
 
+    def test_excel_owned_absence_dialog(self):
+        from tools.start_fictional_live_master import session_input
+        from unittest.mock import MagicMock
+        app, missing = MagicMock(), object()
+        app.InputBox.side_effect = [False, " 08:30–11:30 ", "12:15"]
+        self.assertIsNone(session_input(app, "WINDOW", "Από–έως", missing))
+        app.InputBox.assert_called_once_with("Από–έως", "ΕΚΑ • Απουσία ΦΘ", "08:30-11:30",
+                                             missing, missing, missing, missing, 2)
+        period = session_input(app, "WINDOW", "Από–έως", missing)
+        grid, _ = self.step("WINDOW|B1|" + period)
+        self.assertEqual((grid.pending_count, grid.route_labels), (2, 0))
+        self.assertEqual(session_input(app, "COVER", "Ώρα", missing), "12:15")
+        self.assertEqual(app.InputBox.call_args.args[2], "")
+        app.ActiveCell.Select.assert_not_called()
+
     def test_two_covers(self):
         initial = project(self.path,self.facts,self.base)
         for cmd, counts in zip(accepted.STEPS,[(2,0),(1,1),(0,2),(1,1),(1,1),(0,2),(0,0)],strict=True):
