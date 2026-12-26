@@ -83,4 +83,8 @@ def matrices(grid, master):
     daily[8][0] = grid.date
     daily[8][1] = f"Εκκρεμή {grid.pending_count}"
     daily[8][2] = f"Αναπληρώσεις {grid.route_labels}"
+    if grid.large_demo:
+        from tools.pilot_large_day import COMMANDS
+        for address, (label, _) in COMMANDS.items():
+            daily[int(address[1:])-1][ord(address[0])-65] = label
     return tuple(output), tuple(map(tuple, daily))
