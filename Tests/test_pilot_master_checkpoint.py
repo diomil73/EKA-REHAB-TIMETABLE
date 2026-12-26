@@ -102,6 +102,13 @@ class TestCheckpoint(unittest.TestCase):
             cp.read_book(self.path.read_bytes(),"demo",source.BASE)
 
     def test_windows_sequence_with_simulated_excel(self):
+        self.simulated_excel(False)
+
+    def test_large_windows_sequence_with_simulated_excel(self):
+        self.simulated_excel(True)
+        self.assertEqual(len(list(self.path.parent.glob("EKA_R07_*.xlsx"))),1)
+
+    def simulated_excel(self, scaled):
         import sys
         from unittest.mock import patch
         from tools import start_fictional_live_master as launcher
@@ -157,7 +164,7 @@ class TestCheckpoint(unittest.TestCase):
         with patch.dict(sys.modules,{"win32com":app,"win32com.client":client}), \
              patch.object(launcher,"PARENT",self.path.name), patch.object(launcher,"bind",return_value=bound), \
              patch("builtins.print"):
-            launcher.native_check(self.path.parent)
+            launcher.native_check(self.path.parent, scaled=scaled)
         self.assertEqual(excel.Workbooks.Add.call_count,3)
         excel.Quit.assert_called_once()
         saved.Close.assert_called_once_with(SaveChanges=False)
