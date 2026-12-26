@@ -65,8 +65,8 @@ def bind(root):
 # Toolbar lives between the two grids. Selecting a command arms just one target.
 COMMANDS = {
     "D9": ("Δευτέρα","WED"), "E9": ("Τρίτη · Σήμερα","TODAY"),
-    "F9": ("Τετάρτη · Αύριο","TOMORROW"), "G9": ("Πέμπτη","THU"),
-    "H9": ("Παρασκευή","FRI"), "I9": ("Ανανέωση","REFRESH"),
+    "F9": ("Τετάρτη · Αύριο","TOMORROW"),
+    "I9": ("Ανανέωση","REFRESH"),
     "J9": ("MASTER","MASTER"), "K9": ("Ακύρωση επιλογής","CANCEL"),
     "A10": ("Απουσία ΦΘ","WINDOW"), "B10": ("Πρόωρη επιστροφή","RETURN"),
     "C10": ("Επιστροφή ΦΘ","CLEAR"), "D10": ("Αναπλήρωση","COVER"),
@@ -123,6 +123,7 @@ def decorate(sheet, pt, grid, last):
     pt.Range("A9:K10").Font.Bold = True
     pt.Range("A9:K10").Font.Color = 0xFFFFFF
     pt.Range("D9:K9").Interior.Color = 0x83512B
+    pt.Range("G9:H9").Interior.Color = 0xDACEBF
     pt.Range("A10:I10").Interior.Color = 0x635F0B
     pt.Range("J10:K10").Interior.Color = 0x503329
     pt.Range("A1:A18").ColumnWidth = 14
