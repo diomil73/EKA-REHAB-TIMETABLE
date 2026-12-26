@@ -101,8 +101,20 @@ def resolve(facts, rows, request=None):
     return facts, tuple((d, cmd, f, totals[d]) for d, cmd, f, _ in daily), request
 
 
+def first_slot(facts):
+    """Suggest the first free weekly slot for the initial form selections."""
+    for slot in range(len(TIMES)):
+        try:
+            add(facts, f"ADMIT|{ROOMS[0]}|0|0|{slot}|-")
+        except ValueError:
+            continue
+        return slot
+    return None
+
+
 def dialog(tk, panel, facts):
     from tkinter import ttk
+    suggested = first_slot(facts)
     window = tk.Toplevel(panel)
     window.withdraw()
     window.transient(panel)
@@ -118,11 +130,12 @@ def dialog(tk, panel, facts):
     fields = []
     for i, (label, values, index) in enumerate((
             ("Θάλαμος", ROOMS, 0), ("Ημέρες θεραπειών", PATTERNS, 0),
-            ("Φυσικοθεραπευτής", facts[2].therapists, 0), ("Ώρα ΦΘ", TIMES, 1),
+            ("Φυσικοθεραπευτής", facts[2].therapists, 0), ("Ώρα ΦΘ", TIMES, suggested),
             ("Εργοθεραπεία", ("Χωρίς εργοθεραπεία", *TIMES), 0)), 2):
         ttk.Label(body, text=label).grid(row=i, column=0, sticky="w", padx=(0, 12))
         field = ttk.Combobox(body, state="readonly", values=values, width=24)
-        field.current(index)
+        if index is not None:
+            field.current(index)
         field.grid(row=i, column=1, pady=4)
         fields.append(field)
     result = None
@@ -130,6 +143,9 @@ def dialog(tk, panel, facts):
     def submit():
         nonlocal result
         room, days, pt, slot, ot = [f.current() for f in fields]
+        if slot < 0:
+            fields[3].focus_set()
+            return
         result = f"ADMIT|{ROOMS[room]}|{days}|{pt}|{slot}|{ot-1 if ot else '-'}"
         window.destroy()
 

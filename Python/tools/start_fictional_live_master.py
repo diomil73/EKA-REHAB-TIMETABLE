@@ -166,6 +166,17 @@ def initialize(book, parent_hash, base, rows, grid, master):
     return sheet, pt
 
 
+def presentation_steps(path, facts, base):
+    """The same repeatable fictional scenario for the Windows check and live demo."""
+    require(registry.enabled(base), "Η παρουσίαση απαιτεί το εικονικό μητρώο R08.")
+    rows = tuple(base)
+    for cmd, clock in (("ADMIT|A02|0|0|1|5", "09:15"), ("MOVE|B3|11:30", "11:30"),
+                       ("TOMORROW", "09:15"), ("TODAY", "11:30")):
+        rows, grid, master = advance(path, facts, rows, cmd)
+        registry.check_example(grid, master, clock)
+        yield rows, grid, master
+
+
 def native_check(root, *, scaled=False, registration=False):
     """Run on Windows without user input. Leave the verified snapshot for review."""
     import win32com.client
@@ -189,10 +200,7 @@ def native_check(root, *, scaled=False, registration=False):
             grid, master = project(path, facts, rows)
             initialize(book, parent_hash, base, rows, grid, master)
             if registration:
-                for cmd, clock in (("ADMIT|A02|0|0|1|5", "09:15"), ("MOVE|B3|11:30", "11:30"),
-                                   ("TOMORROW", "09:15"), ("TODAY", "11:30")):
-                    rows, grid, master = advance(path, facts, rows, cmd)
-                    registry.check_example(grid, master, clock)
+                for rows, grid, master in presentation_steps(path, facts, base):
                     render(book, grid, master)
             elif scaled:
                 # Exercise the new toolbar operations on the synthetic census only.
@@ -579,7 +587,7 @@ def choose_absence(tk, panel, menu, address):
     return large.absence_command(menu, address, choice)
 
 
-def run(root, *, scaled=False, registration=False):
+def run(root, *, scaled=False, registration=False, presentation=False):
     import tkinter as tk
     from tkinter import messagebox, simpledialog, filedialog
     import win32com.client
@@ -590,7 +598,12 @@ def run(root, *, scaled=False, registration=False):
     base = saved = rows = tuple(rows)
     parent_hash = checkpoint.digest(raw)
     path = root / (large.SEED if scaled and not registration else PARENT)
-    grid, master = project(path, facts, rows)
+    if presentation:
+        rows, grid, master = tuple(presentation_steps(path, facts, base))[-1]
+        saved = rows  # The initial presentation can always be rebuilt on demand.
+        evidence.unchanged()
+    else:
+        grid, master = project(path, facts, rows)
     panel = tk.Tk()
     version = "R08" if registration else "R07" if scaled else "R06B"
     panel.title("ΕΚΑ  •  " + version + " • Δοκιμή ΦΘ")
@@ -773,6 +786,9 @@ def run(root, *, scaled=False, registration=False):
             tk.Button(panel,text="Κλείσιμο",command=stop).grid(row=9,column=1,sticky="ew")
             tk.Button(panel,text="Αποθήκευση δοκιμής",command=save).grid(row=10,column=0,sticky="ew")
             tk.Button(panel,text="Άνοιγμα δοκιμής",command=reopen).grid(row=10,column=1,sticky="ew")
+        if presentation:
+            status.set("Παρουσίαση • " + grid.date)
+            print("R08_PRESENTATION=READY PATIENTS=3 PT=11:30 OT=12:15", flush=True)
         panel.mainloop()
     finally:
         if view is not None:
@@ -793,16 +809,21 @@ if __name__ == "__main__":
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--confirm-fictional-only", required=True, action="store_true")
     parser.add_argument("--check-excel", action="store_true", help="Run the native save/reopen check")
+    parser.add_argument("--presentation", action="store_true", help="Start a fresh interactive R08 presentation with three fictional patients")
     parser.add_argument("--registry-demo", action="store_true", help="R08 verified R05D registry and weekly programme")
     parser.add_argument("--large-demo", action="store_true", help="R07 synthetic 100 patient day")
     parser.add_argument("--master-only", action="store_true", help="R07 synthetic read-only MASTER without PT controls")
     args = parser.parse_args()
+    if args.presentation and (args.check_excel or args.master_only or args.large_demo):
+        parser.error("--presentation opens an interactive R08 session only")
     if args.registry_demo and (args.large_demo or args.master_only):
         parser.error("--registry-demo is a separate fictional session")
     if args.master_only and args.check_excel:
         parser.error("--master-only is an interactive preview")
     require(sys.platform == "win32", "Requires desktop Excel for Windows")
-    if args.registry_demo:
+    if args.presentation:
+        run(ROOT / "Excel" / "previews", scaled=True, registration=True, presentation=True)
+    elif args.registry_demo:
         (native_check if args.check_excel else run)(ROOT / "Excel" / "previews", scaled=True, registration=True)
     elif args.master_only:
         run_observer(ROOT / "Excel" / "previews")

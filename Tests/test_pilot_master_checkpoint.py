@@ -166,6 +166,29 @@ class TestCheckpoint(unittest.TestCase):
         with self.assertRaises(RuntimeError):
             self.restore(dest)
 
+    def test_fresh_presentation_keeps_operator_snapshot_and_initial_state(self):
+        from tools import pilot_registry_day as reg
+        from tools.start_fictional_live_master import presentation_steps
+        self.facts, base = reg.prepare(self.facts)
+        dest, _ = self.snapshot(("ADMIT|B02|1|0|1|-",), base=base)
+        previous = dest.read_bytes()
+        source_bytes = self.path.read_bytes()
+        first = tuple(presentation_steps(self.path, self.facts, base))
+        self.assertEqual([g.index for _, g, _ in first], [1, 1, 2, 1])
+        current, _, _ = reg.resolve(self.facts, first[-1][0])
+        self.assertEqual(reg.first_slot(current), 2)
+        _, _, expanded = advance(self.path, self.facts, first[-1][0], "ADMIT|A01|0|0|2|-")
+        self.assertEqual(expanded[-1]["treatments"]["ΦΘ"][0]["time"], "10:00")
+        rows, grid, master = first[-1]
+        reg.check_example(grid, master, "11:30")
+        changed, _, after = advance(self.path, self.facts, rows, "NOSHOW|B6|HERE")
+        self.assertIn("Δεν προσήλθε", after[-1]["status"])
+        self.assertNotEqual(changed, rows)
+        self.assertEqual(tuple(presentation_steps(self.path, self.facts, base)), first)
+        self.assertEqual(self.path.read_bytes(), source_bytes)
+        self.assertEqual(dest.read_bytes(), previous)
+        self.assertEqual(list(self.path.parent.glob("EKA_R08_*.xlsx")), [dest])
+
     def test_registry_dialog_selection_and_cancellation(self):
         import sys
         from unittest.mock import patch
@@ -186,7 +209,8 @@ class TestCheckpoint(unittest.TestCase):
                 actions[button]()
             panel.wait_window.side_effect = click
             with patch.dict(sys.modules, {"tkinter": MagicMock(ttk=ttk)}):
-                self.assertEqual(reg.dialog(tk, panel, self.facts), expected)
+                facts, _ = reg.prepare(self.facts)
+                self.assertEqual(reg.dialog(tk, panel, facts), expected)
 
     def test_registry_smaller_view_clears_previous_patient(self):
         from tools import pilot_registry_day as reg
