@@ -164,3 +164,36 @@ class LargeTest(unittest.TestCase):
         getter.assert_called_once_with(len("Ασθενής 001")+2,len("✚ Ιατρός 01"))
         self.assertEqual(getter.return_value.Font.Size,9)
         self.assertFalse(getter.return_value.Font.Bold)
+
+    def test_master_only_has_no_private_sheets(self):
+        from tools.start_fictional_live_master import master_preview, ApplicationView
+        from unittest.mock import MagicMock, call
+        excel = MagicMock()
+        book = excel.Workbooks.Add.return_value
+        book.Sheets.Count = 1
+        sheet = book.Worksheets.return_value
+        areas = {}
+        sheet.Range.side_effect = lambda name: areas.setdefault(name, MagicMock())
+        _, _ = self.step("WINDOW|B1|08:30-11:30")
+        grid, rows = self.step("COVER|B5|11:30")
+        master_preview(excel,grid,rows)
+        excel.Workbooks.Add.assert_called_once_with(-4167)
+        self.assertEqual(book.Worksheets.call_args_list,[call(1),call("MASTER")])
+        book.Worksheets.Add.assert_not_called()
+        sheet.Protect.assert_called_once()
+        data = areas["A2:L102"].Value2
+        self.assertEqual(data,matrices(grid,rows)[0])
+        self.assertNotIn("ΕΚΚΡΕΜΕΙ",str(data))
+        self.assertNotIn("Ανάκληση",str(data))
+        ApplicationView(excel,book).show(sheet,None)
+        self.assertEqual(book.Worksheets.call_count,2)
+
+    def test_master_only_rejects_extra_sheet(self):
+        from tools.start_fictional_live_master import master_preview
+        from unittest.mock import MagicMock
+        excel = MagicMock()
+        book = excel.Workbooks.Add.return_value
+        book.Sheets.Count = 2
+        with self.assertRaises(RuntimeError):
+            master_preview(excel,None,None)
+        book.Close.assert_called_once_with(SaveChanges=False)
