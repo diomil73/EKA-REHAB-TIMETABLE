@@ -1,0 +1,86 @@
+"""One fictional service date from the same event stream as the R05D PT grid."""
+from dataclasses import replace
+from datetime import datetime
+from tools import pilot_day_cover as cover
+from tools import pilot_multidisciplinary_day as public
+from tools.pilot_daily_scope import check_pilot_request
+from tools.pilot_patient_effects import planned, LABELS
+
+day, interval, require = cover.day, cover.interval, cover.require
+
+
+def project(path, facts, rows, request=None, *, clinics=None):
+    """History is already validated. Check only a new command against the pilot clock."""
+    rows = tuple(rows)
+    if request is not None:
+        check_pilot_request(rows, request, day.DATES, day.ACTIONS)
+    grid = cover.project(path, facts, rows, request)
+    events = rows if request is None else rows + ((None, request, None, None),)
+    clean = cover.plain(events)
+    idx, _, pending, _ = interval.replay(facts, clean)
+    index, week, effects, _ = cover.patient.replay(
+        facts, interval.base.stripped(interval.normalized(clean)))
+    require(index == idx == grid.index, "Different service dates")
+    date = day.DATES[idx]
+    active = {sid: a for sid, a in cover.replay(facts, events)[0].items()
+              if a.replacement_date == date}
+    waiting = {s.session_id for s in pending}
+    require(active.keys() <= waiting and grid.route_labels == len(active)
+            and grid.pending_count == len(waiting) - len(active), "Inconsistent cover state")
+    # Include every specialty, even when the PT grid for this date is empty.
+    slots = planned(week[idx][0], date)
+    registry = {p.patient_id: p for p in facts[0]}
+    require(len(registry) == len(facts[0]), "Duplicate patient ID")
+    status = {pid: p.status for pid, p in registry.items()}
+    hidden, effective = set(), []
+    for s in slots:
+        sid = s.session_id
+        if sid in effects:
+            effect = effects[sid]
+            if effect.scope == "FULL_DAY":
+                status[s.patient_id] = LABELS[effect.operation]
+            hidden.add(sid)
+        elif sid in active:
+            a = active[sid]
+            require(a.patient_id == s.patient_id and a.target_session_id == sid
+                    and a.original_therapist_id == s.therapist_id, "Cover identity mismatch")
+            duration = datetime.combine(date, s.end) - datetime.combine(date, s.start)
+            s = replace(s, therapist_id=a.replacement_therapist_id, start=a.replacement_time,
+                        end=(datetime.combine(date, a.replacement_time) + duration).time())
+        elif sid in waiting:
+            hidden.add(sid)
+        effective.append(s)
+    require(waiting <= {s.session_id for s in slots}, "Pending session absent from schedule")
+    visible = [s for s in effective if s.session_id not in hidden]
+    require(not public.conflicting_session_pairs(visible), "Overlapping patient appointments")
+    roster = {pid: ((clinics or {}).get(pid, ""), p.room, p.display_name, status[pid])
+              for pid, p in registry.items()}
+    master = public.master_rows(effective, date, hidden, roster=roster,
+                                role=public.AccessRole.OBSERVER, registry=registry)
+    return grid, master
+
+
+def matrices(grid, master):
+    """Two rectangular Excel ranges. Only the working sheet carries operational cues."""
+    heading = ("Θάλαμος", "Ασθενής", *public.COLUMNS, "Κατάσταση")
+    output = [heading]
+    for row in master:
+        cells = []
+        for kind in public.COLUMNS:
+            values = row["treatments"][kind]
+            cells.append("\n".join(v["time"] + ("\n" + v["therapist"] if v["therapist"] else "")
+                                   for v in values))
+        output.append((row["room"] or "", row["patient"], *cells, row["status"] or ""))
+    daily = [[""] * 11 for _ in range(18)]
+    entries = {c.cell: c.value or "" for c in grid.cells}
+    for block in (0, 1):
+        offset = 10 * block
+        daily[offset] = ["Ώρα", *grid.headers[9*block:9*block+9], "Εκκρεμή"]
+        for pos, clock in enumerate(day.THERAPIST_DAILY_TIMES, 1):
+            values = [entries[col + str(offset+pos+1)] for col in "BCDEFGHIJ"]
+            pending = [v.split(" · ", 1)[1] for v in values if v.startswith("ΕΚΚΡΕΜΕΙ · ")]
+            daily[offset+pos] = [clock.strftime("%H:%M"), *values, "\n".join(pending)]
+    daily[8][0] = grid.date
+    daily[8][1] = f"Εκκρεμή {grid.pending_count}"
+    daily[8][2] = f"Αναπληρώσεις {grid.route_labels}"
+    return tuple(output), tuple(map(tuple, daily))
