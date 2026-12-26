@@ -8,6 +8,9 @@ import sys
 if __package__ in (None, ""):
     sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 
+from rehab_core.application_access_policy import (
+    AccessRole, ReadResource, WriteScope, can_edit_scope, can_view_resource,
+)
 from rehab_core.patient_schedule import _duration_minutes
 from rehab_core.programme_scope_policy import PlannedSession, Programme, conflicting_session_pairs
 from tools.pilot_patient_effects import decide, LABELS
@@ -52,11 +55,76 @@ def schedule():
     return tuple(sessions)
 
 
-def simulate(actions):
+# Simulation only. A role here is a policy test input, never a login credential.
+COLUMNS = {
+    "ΦΘ": WriteScope.PHYSIOTHERAPY, "Ρομποτικό": WriteScope.ROBOTICS,
+    "Πισίνα": WriteScope.POOL, "Ανακλινόμενο": WriteScope.RECLINING,
+    "Εργο": WriteScope.OCCUPATIONAL_THERAPY, "Λογο": WriteScope.SPEECH_THERAPY,
+    "ΕΦΑ": WriteScope.SPECIAL_PE, "Ψυχ": WriteScope.PSYCHOLOGY,
+    "Απογευματινό": WriteScope.AFTERNOON_PROGRAM,
+}
+
+
+def column(slot):
+    return "Απογευματινό" if slot.programme is Programme.AFTERNOON else slot.treatment
+
+
+def master_rows(sessions, day, affected, *, roster, role):
+    """Common preview. Roster is the selected day's clinic/room ordered census."""
+    if not can_view_resource(role, ReadResource.MASTER):
+        raise PermissionError("No master access")
+    rows = {pid: dict(clinic=clinic, room=room, patient=name, status=status,
+                      treatments={key: [] for key in COLUMNS})
+            for pid, (clinic, room, name, status) in roster.items()}
+    seen = set()
+    for slot in sorted((s for s in sessions if s.day == day), key=lambda s: s.start):
+        if slot.session_id in seen or slot.patient_id not in rows:
+            raise ValueError("Duplicate session or missing patient")
+        seen.add(slot.session_id)
+        if slot.session_id in affected:
+            continue
+        rows[slot.patient_id]["treatments"][column(slot)].append(
+            dict(time=slot.start.strftime("%H:%M"), therapist=slot.therapist_id))
+    return list(rows.values())
+
+
+def preview_for_role(actions, role):
+    """Return only the public projection and the role's own working entries."""
+    case = simulate(actions, role=role)
+    return project_case(case, role)
+
+
+def project_case(case, role):
+    """Read an existing scenario without replaying edits as the viewer."""
+    slots = schedule()
+    roster = {}
+    for pid, room in (("A", "A01"), ("B", "A02")):
+        transferred = any(case["affected"].get(s.session_id) == LABELS["TRANSFER"]
+                          for s in slots if s.patient_id == pid)
+        roster[pid] = ("Α΄ Κλινική", room, "DEMO " + pid,
+                       LABELS["TRANSFER"] if transferred else "παρών")
+    master = master_rows(slots, DAY, case["affected"], roster=roster, role=role)
+    own = [s for s in slots if can_edit_scope(role, COLUMNS[column(s)])]
+    result = dict(day=DAY.isoformat(), master=master)
+    if own:
+        result["work"] = patient_rows(own, DAY, case["affected"])
+    return result
+
+
+def simulate(actions, *, role):
+    """Check every target before applying a simulated change."""
+    if type(role) is not AccessRole:
+        raise PermissionError("Unknown role")
     slots = {s.session_id: s for s in schedule()}
     current, history = {}, []
     for number, (sid, command, selector) in enumerate(actions, 1):
-        effect = decide(tuple(slots.values()), slots[sid], command, selector, current, number)
+        proposed = current.copy()
+        effect = decide(tuple(slots.values()), slots[sid], command, selector, proposed, number)
+        if not all(can_edit_scope(role, COLUMNS[column(s)]) for s in effect.sessions):
+            raise PermissionError("Change crosses specialty scope")
+        if effect.scope == "FULL_DAY" and role is not AccessRole.SUPERUSER:
+            raise PermissionError("Patient-wide status change")
+        current = proposed
         history.append((command, [s.session_id for s in effect.sessions]))
     affected = {sid: LABELS[e.operation] for sid, e in current.items()}
     counts = {}
@@ -111,11 +179,12 @@ def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--json", action="store_true")
     args = parser.parse_args()
-    cases = [dict(title=name, **simulate(actions)) for name, actions in CASES]
+    cases = [dict(title=name, **simulate(actions, role=AccessRole.SUPERUSER)) for name, actions in CASES]
     if args.json:
         slots = schedule()
         for case in cases:
             case["patients"] = patient_rows(slots, DAY, case["affected"])
+            case["master"] = project_case(case, AccessRole.OBSERVER)["master"]
         print(json.dumps(dict(day=DAY.isoformat(), plan=PLAN, cases=cases)))
     else:
         for case in cases:
