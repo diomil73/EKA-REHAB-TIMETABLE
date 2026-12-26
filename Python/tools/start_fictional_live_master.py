@@ -205,6 +205,8 @@ class ApplicationView:
     """Only for the isolated interactive Excel process created by DispatchEx."""
     def __init__(self, excel, book):
         self.excel = excel
+        self.book = book
+        self._last_state = -4137
         self.window = book.Windows(1)
         self.original = {key: getattr(excel, key) for key in
                          ("DisplayFullScreen", "DisplayFormulaBar", "DisplayStatusBar",
@@ -238,6 +240,32 @@ class ApplicationView:
         window.ScrollColumn = 1
         window.ScrollRow = 1
         position_master(window, sheet, fit=True, fraction=fraction)
+
+    def maintain(self):
+        """Repair Excel chrome in place, without activating a sheet or resetting zoom."""
+        app, window = self.excel, self.window
+        state = app.WindowState
+        if state == -4140:  # xlMinimized
+            self._last_state = state
+            return
+        active = app.ActiveWorkbook
+        if active is None or active.Name != self.book.Name:
+            return
+        if state == self._last_state and app.DisplayFullScreen and not (
+                app.DisplayFormulaBar or app.DisplayStatusBar or window.DisplayWorkbookTabs
+                or window.DisplayHeadings or window.DisplayGridlines):
+            return
+        # Restore Down may expose the ribbon even while Excel reports full screen.
+        # Let Excel choose the window size on re-entry. Never force focus.
+        if state == -4143 and state != self._last_state and app.DisplayFullScreen:
+            app.DisplayFullScreen = False
+        app.DisplayFullScreen = True
+        app.DisplayFormulaBar = False
+        app.DisplayStatusBar = False
+        window.DisplayWorkbookTabs = False
+        window.DisplayHeadings = False
+        window.DisplayGridlines = False
+        self._last_state = app.WindowState
 
     def save(self, book, *args):
         # A standalone snapshot must remain navigable without our application bar.
@@ -335,6 +363,7 @@ def run_observer(root):
                 if not any(w.Name == name for w in excel.Workbooks):
                     book = None
                     break
+                view.maintain()
             except pythoncom.com_error as exc:
                 if exc.hresult in (-2147417848, -2147023174, -2147023170):
                     excel = None  # The user closed the Excel process.
@@ -501,6 +530,18 @@ def run(root, *, scaled=False):
                 panel.quit()
         panel.protocol("WM_DELETE_WINDOW",stop)
         if scaled:
+            import pythoncom
+
+            def check_view():
+                try:
+                    view.maintain()
+                except pythoncom.com_error as exc:
+                    if exc.hresult in (-2147417848, -2147023174, -2147023170):
+                        return
+                    # Excel can reject calls while a dialog or cell edit is active.
+                panel.after(350, check_view)
+
+            panel.after(350, check_view)
             application_bar(tk, panel, status, execute, stop, bounds)
             large.attach(panel, excel, book, pt, execute, save, reopen, status)
         else:
