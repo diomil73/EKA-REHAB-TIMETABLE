@@ -135,6 +135,11 @@ def verify_views(sheets, grid, master):
             "Οι αποθηκευμένες προβολές διαφέρουν από το ιστορικό.")
 
 
+def prefix(path):
+    from tools.pilot_large_day import SEED
+    return "EKA_R07_" if path.name == SEED else "EKA_R06B_"
+
+
 def save(book, path, parent_hash, base, rows, grid, master):
     require(digest(path.read_bytes()) == parent_hash, "Άλλαξε το αρχικό βιβλίο.")
     values = journal(parent_hash, base, rows)
@@ -148,7 +153,7 @@ def save(book, path, parent_hash, base, rows, grid, master):
         require(values == log, "Ατελής αποθήκευση κινήσεων.")
         verify_views(sheets, grid, master)
         stamp = datetime.now().strftime("%Y%m%d_%H%M%S")
-        dest = path.parent / f"EKA_R06B_{stamp}_{uuid4().hex[:8]}_{digest(data)[:16]}.xlsx"
+        dest = path.parent / f"{prefix(path)}{stamp}_{uuid4().hex[:8]}_{digest(data)[:16]}.xlsx"
         # Publish only a complete, verified file, without replacing an earlier save.
         if sys.platform == "win32":
             temp.rename(dest)  # Windows rename fails if the destination exists.
@@ -158,9 +163,11 @@ def save(book, path, parent_hash, base, rows, grid, master):
 
 
 def resume(file, path, parent_hash, base, facts, advance):
-    match = NAME.fullmatch(file.name)
+    start = prefix(path)
+    require(file.name.startswith(start), "Άλλη έκδοση δοκιμής.")
+    match = NAME.fullmatch("EKA_R06B_" + file.name[len(start):])
     require(match and not file.is_symlink() and file.resolve().parent == path.resolve().parent
-            and file.stat().st_size <= 8_000_000, "Επιλέξτε αντίγραφο R06B από το Excel/previews.")
+            and file.stat().st_size <= 8_000_000, "Επιλέξτε αντίγραφο της δοκιμής από το Excel/previews.")
     require(digest(path.read_bytes()) == parent_hash, "Άλλαξε το αρχικό βιβλίο.")
     data = file.read_bytes()
     require(digest(data)[:16] == match[1], "Το αρχείο τροποποιήθηκε μετά την αποθήκευση.")
