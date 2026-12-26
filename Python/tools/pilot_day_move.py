@@ -10,6 +10,7 @@ ROOT = Path(__file__).resolve().parents[2]
 sys.path.insert(0, str(ROOT / "Python"))
 
 from tools import pilot_day_check as day
+from tools.pilot_daily_scope import check_pilot_request
 from rehab_core.base_schedule import pattern_applies_on_date
 from rehab_core.patient_schedule import _duration_minutes, _intervals_overlap
 
@@ -109,6 +110,7 @@ def main(folder, *, engine=None):
         prior = day.history(parent)
         require(prior and rows[:len(prior)] == prior and facts == day.facts(parent, pt_team=True),
                 "R04B requires unchanged accepted programme and history")
+        check_pilot_request(rows, request, day.DATES, day.ACTIONS)
         if engine:
             engine.check_parent(evidence, root, rows)
             day.check_saved(path, engine.project(path, facts, rows))
