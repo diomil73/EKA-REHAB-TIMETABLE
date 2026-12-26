@@ -91,7 +91,10 @@ def toolbar_transition(armed, address):
 
 def decorate(sheet, pt, grid, last):
     """Style only the large pilot. Leave the two-person read-back unchanged."""
-    for region in (sheet.Range(f"A2:L{last}"), pt.Range("A1:K18")):
+    regions = [sheet.Range(f"A2:L{last}")]
+    if pt is not None:
+        regions.append(pt.Range("A1:K18"))
+    for region in regions:
         region.Borders.LineStyle = 1
         region.Borders.Weight = 2
         region.Borders.Color = 0xDACEBF
@@ -110,6 +113,8 @@ def decorate(sheet, pt, grid, last):
     sheet.Range("A3:B52").Interior.Color = 0xF5EFE1
     sheet.Range("A53:B102").Interior.Color = 0xE8F4E0
     sheet.Range("A53:L53").Borders.Item(8).Weight = 3
+    if pt is None:
+        return
     pt.Range("A1:K18").RowHeight = 34
     pt.Range("A1:K1").RowHeight = 24
     pt.Range("A11:K11").RowHeight = 24
