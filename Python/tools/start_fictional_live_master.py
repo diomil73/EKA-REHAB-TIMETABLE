@@ -28,7 +28,7 @@ def advance(path, facts, rows, cmd):
 
 def render(book, grid, master):
     data, work = matrices(grid, master)
-    sheet, pt = book.Worksheets(1), book.Worksheets(2)
+    sheet, pt = book.Worksheets("MASTER"), book.Worksheets("PT_DAILY")
     last = len(data)+1
     app = book.Application
     app.ScreenUpdating = False
@@ -71,12 +71,9 @@ def render(book, grid, master):
 
 
 def initialize(book, parent_hash, base, rows, grid, master):
-    sheet = book.Worksheets(1)
-    sheet.Name = "MASTER"
-    pt = book.Worksheets.Add(After=sheet)
-    pt.Name = "PT_DAILY"
-    log = book.Worksheets.Add(After=pt)
-    log.Name = checkpoint.LOG
+    checkpoint.native_layout(book, "template")
+    sheet, pt = book.Worksheets("MASTER"), book.Worksheets("PT_DAILY")
+    log = book.Worksheets(checkpoint.LOG)
     sheet.Activate()
     checkpoint.write_journal(log, checkpoint.journal(parent_hash, base, rows))
     sheet.Range("A1:L1").Merge()
@@ -87,9 +84,6 @@ def initialize(book, parent_hash, base, rows, grid, master):
 def native_check(root):
     """Run on Windows without user input. Leave the verified snapshot for review."""
     import win32com.client
-    evidence, raw, facts, _, _, base = bind(root)
-    base = tuple(base)
-    parent_hash, path = checkpoint.digest(raw), root / PARENT
     excel = win32com.client.DispatchEx("Excel.Application")
     try:
         excel.AutomationSecurity = 3
@@ -97,7 +91,11 @@ def native_check(root):
         excel.DisplayAlerts = False
         excel.Visible = False
         require(int(excel.AutomationSecurity) == 3 and not excel.EnableEvents, "Excel isolation failed")
-        book = excel.Workbooks.Add(-4167)
+        checkpoint.preflight(excel)
+        evidence, raw, facts, _, _, base = bind(root)
+        base = tuple(base)
+        parent_hash, path = checkpoint.digest(raw), root / PARENT
+        book = checkpoint.new_book(excel)
         try:
             rows = base
             grid, master = project(path, facts, rows)
@@ -113,6 +111,7 @@ def native_check(root):
         require(replayed == (rows, grid, master), "Resume differs from saved state")
         saved_book = excel.Workbooks.Open(str(dest), UpdateLinks=0, ReadOnly=True, AddToMru=False)
         try:
+            checkpoint.native_layout(saved_book, "Excel reopen")
             require(saved_book.ReadOnly, "Read-only verification required")
             ranges = (("MASTER", f"A1:L{len(master)+2}"), ("PT_DAILY", "A1:K18"))
             sheets = tuple(tuple(tuple("" if v is None else str(v) for v in row)
@@ -121,7 +120,7 @@ def native_check(root):
             checkpoint.verify_views(sheets, grid, master)
         finally:
             saved_book.Close(SaveChanges=False)
-        book = excel.Workbooks.Add(-4167)
+        book = checkpoint.new_book(excel)
         try:
             rows, grid, master = replayed
             initialize(book, parent_hash, base, rows, grid, master)
@@ -157,7 +156,7 @@ def run(root):
         excel.AutomationSecurity = 3
         excel.EnableEvents = False
         require(int(excel.AutomationSecurity) == 3 and not excel.EnableEvents, "Excel isolation failed")
-        book = excel.Workbooks.Add(-4167)
+        book = checkpoint.new_book(excel)
         sheet, pt = initialize(book, parent_hash, base, rows, grid, master)
         excel.Visible = True
         for ws in (sheet, pt):
