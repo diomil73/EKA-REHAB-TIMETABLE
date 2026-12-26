@@ -5,6 +5,7 @@ import json
 from rehab_core.models import Patient, BaseScheduleEntry
 from tools import pilot_day_check as day
 
+EXCEL_BUSY = {-2147418111, -2146777998, -2147417846}
 SEED = "EKA_R07_100_V1.json"
 OTHER = ("Πισίνα","Ανακλινόμενο","Εργο","Λογο","ΕΦΑ","Ψυχ")
 WEEK = "Δε-Τρ-Τε-Πε-Πα"
@@ -150,30 +151,39 @@ def decorate(sheet, pt, grid, last):
 
 
 def attach(panel, excel, book, pt, execute, save, reopen, status):
-    state = [None]
+    armed = None
+    busy_count = 0
+
     def poll():
+        nonlocal armed, busy_count
+        reading = True
         try:
             if not excel.Workbooks.Count:
                 panel.quit()
                 return
-            if excel.ActiveWorkbook.FullName != book.FullName or book.ActiveSheet.Name != "PT_DAILY":
-                state[0] = None
+            active = excel.ActiveWorkbook
+            if active is None or active.FullName != book.FullName or book.ActiveSheet.Name != "PT_DAILY":
+                armed = None
                 return
             target = excel.ActiveCell
             addr = chr(64 + target.Column) + str(target.Row)
-            if state[0] and addr == "A9":
-                return
-            if not state[0] and addr not in COMMANDS:
-                return
-            state[0], op = toolbar_transition(state[0], addr)
+            # Finish all Excel reads and reset the button before consuming the click.
             if addr in COMMANDS:
                 pt.Range("A9").Select()
-            if state[0]:
-                prompt = "όνομα ΦΘ" if state[0] in HEAD_OPS else "θέση θεραπείας"
-                excel.StatusBar = COMMANDS[addr][0] + "  →  Επιλέξτε " + prompt
+            reading = False
+            if busy_count >= 5:
+                status.set("Επιλέξτε όνομα ΦΘ" if armed in HEAD_OPS else
+                           "Επιλέξτε θέση θεραπείας" if armed else "Επιλέξτε ενέργεια στο PT DAILY")
+            busy_count = 0
+            if armed and addr == "A9":
+                return
+            if not armed and addr not in COMMANDS:
+                return
+            armed, op = toolbar_transition(armed, addr)
+            if armed:
+                prompt = "όνομα ΦΘ" if armed in HEAD_OPS else "θέση θεραπείας"
                 status.set("Επιλέξτε " + prompt)
             else:
-                excel.StatusBar = False
                 status.set("Επιλέξτε ενέργεια στο PT DAILY")
                 if op == "SAVE":
                     save()
@@ -182,8 +192,18 @@ def attach(panel, excel, book, pt, execute, save, reopen, status):
                 elif op and op != "CANCEL":
                     execute(op)
         except Exception as exc:
-            state[0] = None
+            code = getattr(exc, "hresult", None)
+            if reading and code in EXCEL_BUSY:
+                # The next scheduled poll reads the current selection. Never replay actions.
+                busy_count += 1
+                if busy_count <= 5:
+                    print(f"R07_POLL_BUSY={code} ATTEMPT={busy_count}", flush=True)
+                if busy_count == 5:
+                    status.set("Αναμονή απόκρισης του Excel…")
+                return
+            armed, busy_count = None, 0
+            print(f"R07_TOOLBAR_ERROR={exc}", flush=True)
             status.set("Excel • " + str(exc)[:48])
         finally:
-            panel.after(220,poll)
-    panel.after(220,poll)
+            panel.after(220, poll)
+    panel.after(220, poll)
