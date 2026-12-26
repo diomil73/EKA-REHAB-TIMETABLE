@@ -146,6 +146,26 @@ def native_check(root, *, scaled=False):
     print("R06B_NATIVE_REOPEN=PASS R05D_UNCHANGED=YES PRODUCTION_APPLY_INVOKED=NO")
 
 
+def position_master(window, sheet, *, fit=False):
+    """Fit the twelve columns at startup. Keep user zoom on toolbar returns."""
+    sheet.Activate()
+    if fit:
+        window.FreezePanes = False
+        window.SplitColumn = 0
+        window.SplitRow = 0
+        window.ScrollColumn = 1
+        window.ScrollRow = 1
+        sheet.Range("A1:L2").Select()
+        window.Zoom = True  # Excel fits the selected range to the active window.
+        window.Zoom = max(65, min(85, int(window.Zoom)))
+        sheet.Range("C3").Select()
+        window.SplitColumn = 2
+        window.SplitRow = 2
+        window.FreezePanes = True
+        window.ScrollRow = 3
+    window.ScrollColumn = 3
+
+
 def run(root, *, scaled=False):
     import tkinter as tk
     from tkinter import messagebox, simpledialog, filedialog
@@ -175,9 +195,10 @@ def run(root, *, scaled=False):
                 excel.ActiveWindow.DisplayGridlines = False
         sheet.Activate()
         if scaled:
-            excel.ActiveWindow.SplitColumn = 2
-        excel.ActiveWindow.SplitRow = 2
-        excel.ActiveWindow.FreezePanes = True
+            position_master(excel.ActiveWindow, sheet, fit=True)
+        else:
+            excel.ActiveWindow.SplitRow = 2
+            excel.ActiveWindow.FreezePanes = True
 
         status = tk.StringVar(value="PT DAILY • Επιλέξτε ενέργεια" if scaled else "Εικονική ημέρα • R05D")
 
@@ -228,6 +249,10 @@ def run(root, *, scaled=False):
         def execute(op):
             nonlocal rows, grid, master
             try:
+                if scaled and op == "MASTER":
+                    sheet.Activate()
+                    position_master(excel.ActiveWindow, sheet)
+                    return
                 if op in ("MASTER", "PT_DAILY"):
                     book.Worksheets(op).Activate()
                     return
