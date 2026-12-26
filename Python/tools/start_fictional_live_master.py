@@ -47,14 +47,18 @@ def style_doctors(sheet, data):
             return
 
 
-def render(book, grid, master):
+def render(book, grid, master, *, master_only=False):
     data, work = matrices(grid, master)
-    sheet, pt = book.Worksheets("MASTER"), book.Worksheets("PT_DAILY")
+    sheet = book.Worksheets("MASTER")
+    pt = None if master_only else book.Worksheets("PT_DAILY")
     last = len(data)+1
     app = book.Application
     app.ScreenUpdating = False
     try:
-        for ws, address, values in ((sheet, f"A2:L{last}", data), (pt, "A1:K18", work)):
+        tables = [(sheet, f"A2:L{last}", data)]
+        if pt is not None:
+            tables.append((pt, "A1:K18", work))
+        for ws, address, values in tables:
             ws.Unprotect()
             cells = ws.Range(address)
             cells.NumberFormat = "@"
@@ -78,18 +82,21 @@ def render(book, grid, master):
         for col, color in zip("CDEFGHIJK", (0xF9EBDC,0xF5E9E8,0xF4EFDB,0xF6EFE8,0xDDF2E7,
                                             0xD9F3FE,0xE2F3ED,0xDEEBFB,0xF8EBF1)):
             sheet.Range(f"{col}3:{col}{last}").Interior.Color = color
-        pt.Range("K2:K18").Interior.Color = 0xDAF6FF
-        for block in (sheet.Range("A1:L2"), pt.Range("A1:K1"), pt.Range("A11:K11"),
-                      pt.Range("A9:K9")):
+        headings = [sheet.Range("A1:L2")]
+        if pt is not None:
+            pt.Range("K2:K18").Interior.Color = 0xDAF6FF
+            headings.extend(pt.Range(addr) for addr in ("A1:K1","A11:K11","A9:K9"))
+        for block in headings:
             block.Interior.Color = 0x603C1C
             block.Font.Color = 0xFFFFFF
             block.Font.Bold = True
         if grid.large_demo:
             large.decorate(sheet, pt, grid, last)
             style_doctors(sheet, data)
-        for addr in grid.struck:
-            pt.Range(addr).Font.Strikethrough = True
-        for ws in (sheet, pt):
+        if pt is not None:
+            for addr in grid.struck:
+                pt.Range(addr).Font.Strikethrough = True
+        for ws, _, _ in tables:
             ws.Protect()
     finally:
         app.ScreenUpdating = True
@@ -213,10 +220,13 @@ class ApplicationView:
         app.DisplayFormulaBar = False
         app.DisplayStatusBar = False
         window.DisplayWorkbookTabs = False
-        for ws in (sheet, pt):
+        for ws in ((sheet,) if pt is None else (sheet, pt)):
             ws.Activate()
             window.DisplayHeadings = False
             window.DisplayGridlines = False
+        if pt is None:
+            position_master(window, sheet, fit=True)
+            return
         # Fit the complete PT day including the last two appointments.
         pt.Range("A1:K1").Select()
         window.Zoom = True
@@ -250,12 +260,11 @@ def application_bar(tk, panel, status, execute, stop, bounds):
     """Keep the operators' controls outside the public schedule cells."""
     panel.withdraw()
     panel.overrideredirect(True)
-    width, x, middle, _ = rail_geometry(bounds)
     left, top, right, bottom = bounds
     panel.configure(bg="#173652", padx=6, pady=6)
     grip = tk.Label(panel, text="⁝    Ε Κ Α    ⁝", bg="#173652", fg="#FFFFFF",
                     font=("Segoe UI", 12, "bold"), cursor="fleur", pady=6)
-    grip.pack(fill="x")
+    grip.pack(side="left")
     offset = [0, 0]
 
     def move(px, py):
@@ -272,17 +281,80 @@ def application_bar(tk, panel, status, execute, stop, bounds):
     grip.bind("<ButtonPress-1>", drag_start)
     grip.bind("<B1-Motion>", drag)
     tk.Label(panel, textvariable=status, font=("Segoe UI", 9), fg="#FFFFFF",
-             bg="#173652", wraplength=width-20, height=3).pack(fill="x", pady=3)
+             bg="#173652", width=31, anchor="w").pack(side="left", padx=4)
     for label, fn, color in (("MASTER", lambda: execute("MASTER"), "#28577C"),
                               ("PT DAILY", lambda: execute("PT_DAILY"), "#106C68"),
                               ("Έξοδος", stop, "#713C45")):
         tk.Button(panel, text=label, command=fn, relief="flat", borderwidth=0,
                   fg="white", bg=color, activebackground="#375B74", activeforeground="white",
-                  font=("Segoe UI", 10, "bold"), pady=7).pack(fill="x", pady=2)
+                  font=("Segoe UI", 10, "bold"), pady=4).pack(side="left", padx=2)
     panel.update_idletasks()
-    move(x, middle-panel.winfo_reqheight()//2)
+    width = panel.winfo_reqwidth()
+    move(right-width-10, bottom-panel.winfo_reqheight()-36)
     panel.deiconify()
     panel.lift()
+
+
+def master_preview(excel, grid, master):
+    """Build only the public surface. No hidden PT sheet or event history."""
+    book = excel.Workbooks.Add(-4167)  # xlWBATWorksheet
+    try:
+        require(book.Sheets.Count == 1, "Expected a single public worksheet")
+        sheet = book.Worksheets(1)
+        sheet.Name = "MASTER"
+        sheet.Range("A1:L1").Merge()
+        render(book, grid, master, master_only=True)
+        require(sheet.ProtectContents and book.Sheets.Count == 1, "MASTER preview incomplete")
+        book.Saved = True
+        return book, sheet
+    except Exception:
+        book.Close(SaveChanges=False)
+        raise
+
+
+def run_observer(root):
+    """Synthetic presentation only. This switch is not an authentication mechanism."""
+    import time
+    import pythoncom
+    import win32com.client
+    evidence, _, facts, _, _, rows = large.bind(root)
+    grid, master = project(root / large.SEED, facts, rows)
+    excel = win32com.client.DispatchEx("Excel.Application")
+    book = view = None
+    try:
+        excel.AutomationSecurity = 3
+        excel.EnableEvents = False
+        book, sheet = master_preview(excel, grid, master)
+        excel.Visible = True
+        view = ApplicationView(excel, book)
+        view.show(sheet, None)
+        print("R07_MASTER_ONLY=YES PT_CONTROLS=NO", flush=True)
+        name = book.Name
+        while True:
+            try:
+                if not any(w.Name == name for w in excel.Workbooks):
+                    book = None
+                    break
+            except pythoncom.com_error as exc:
+                if exc.hresult in (-2147417848, -2147023174, -2147023170):
+                    excel = None  # The user closed the Excel process.
+                    break
+                if exc.hresult not in (-2147418111, -2147417846):
+                    raise
+            time.sleep(0.35)
+    finally:
+        try:
+            if excel is not None:
+                if view is not None:
+                    view.restore()
+                if book is not None:
+                    book.Close(SaveChanges=False)
+                if not excel.Workbooks.Count:
+                    excel.Quit()
+                else:
+                    excel.EnableEvents = True
+        finally:
+            evidence.unchanged()
 
 
 def run(root, *, scaled=False):
@@ -466,6 +538,12 @@ if __name__ == "__main__":
     parser.add_argument("--confirm-fictional-only", required=True, action="store_true")
     parser.add_argument("--check-excel", action="store_true", help="Run the native save/reopen check")
     parser.add_argument("--large-demo", action="store_true", help="R07 synthetic 100 patient day")
+    parser.add_argument("--master-only", action="store_true", help="R07 synthetic read-only MASTER without PT controls")
     args = parser.parse_args()
+    if args.master_only and args.check_excel:
+        parser.error("--master-only is an interactive preview")
     require(sys.platform == "win32", "Requires desktop Excel for Windows")
-    (native_check if args.check_excel else run)(ROOT / "Excel" / "previews", scaled=args.large_demo)
+    if args.master_only:
+        run_observer(ROOT / "Excel" / "previews")
+    else:
+        (native_check if args.check_excel else run)(ROOT / "Excel" / "previews", scaled=args.large_demo)
