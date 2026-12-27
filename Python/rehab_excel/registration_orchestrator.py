@@ -20,6 +20,7 @@ from .student_registration import (
     StudentRegistrationPreviewReport,
     StudentRegistrationWriteError,
 )
+from .student_registry_schema import StudentRegistrySchemaError
 from .student_registration_auto import create_auto_student_registration_preview
 from .therapist_registration import (
     TherapistRegistrationPreviewReport,
@@ -183,6 +184,7 @@ def create_registration_preview(
         PatientRegistrationWriteError,
         TherapistRegistrationWriteError,
         StudentRegistrationWriteError,
+        StudentRegistrySchemaError,
     ) as exc:
         raise RegistrationOrchestrationError(
             f"{kind.value} registration preview failed: {exc}"
