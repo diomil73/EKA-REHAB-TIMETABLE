@@ -171,7 +171,7 @@ def decorate(sheet, pt, grid, last):
                 cell.Interior.Color = 0xAEDEFF if text.startswith("ΕΚΚΡΕΜΕΙ") else 0xD5D5FC
 
 
-def attach(panel, excel, book, pt, execute, save, reopen, status):
+def attach(panel, excel, book, pt, execute, save, reopen, status, *, paused=None):
     armed = None
     busy_count = 0
 
@@ -179,6 +179,9 @@ def attach(panel, excel, book, pt, execute, save, reopen, status):
         nonlocal armed, busy_count
         reading = True
         try:
+            if paused and paused():
+                armed = None
+                return
             if not excel.Workbooks.Count:
                 panel.quit()
                 return

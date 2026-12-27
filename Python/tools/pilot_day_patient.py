@@ -16,6 +16,10 @@ PARENT = "DIOMIL_FUNCTIONAL_PILOT_d232e4263961.xlsm"
 ACTION = re.compile(r"UNDO\|([01]{8})|(TRANSFER|LEAVE|MEDICAL|DEPT|NOSHOW|RESTORE)\|([B-J](?:[2-8]|1[2-8]))\|(HERE|LAST|DAY|PT|ROBOT|BOTH|[0-9]{2}:[0-9]{2}(?:-[0-9]{2}:[0-9]{2})?)")
 
 
+# Only the persistent application can address a non-PT session directly.
+SESSION = re.compile(r"SESSION\|((?:TRANSFER|LEAVE|MEDICAL)\|DAY|(?:MEDICAL|DEPT|NOSHOW|RESTORE)\|HERE)\|([^|]+)")
+
+
 def fixed_actions(rows):
     anchor = 0
     for date, command, folder, count in rows:
@@ -61,12 +65,22 @@ def replay(facts, rows, request=None):
     index = None
     for date, command, _, count in fixed_actions(tuple(rows) + (((None, request, None, None),) if request is not None else ())):
         edit, movement = ACTION.fullmatch(command), moves.MOVE.fullmatch(command)
-        if not (edit or movement or command == "REFRESH"):
+        direct = SESSION.fullmatch(command) if getattr(facts[2], "working", False) else None
+        if not (edit or movement or direct or command == "REFRESH"):
             index = day.resolve(command, ())
         require(index is not None, "Select a date first")
         service = day.DATES[index]
         pair = week[index]
-        if edit and edit[1]:
+        if direct:
+            action, scope = direct[1].split("|")
+            anchor_id = direct[2]
+            target = [e for e in pair[0] if e.base_entry_id+"@"+service.isoformat() == anchor_id]
+            require(len(target) == 1, "Δεν βρέθηκε η ανάθεση της συνεδρίας.")
+            schedule = effects.planned((e for e in pair[0] if e.patient_id == target[0].patient_id), service)
+            anchor = next((s for s in schedule if s.session_id == anchor_id), None)
+            require(anchor is not None, "Η συγκεκριμένη συνεδρία δεν έχει προγραμματιστεί.")
+            edits.append(effects.decide(schedule, anchor, action, scope, active, len(edits)+1))
+        elif edit and edit[1]:
             chosen = [n for n, flag in enumerate(edit[1]) if flag == "1"]
             changes = visible(edits, service)
             require(chosen and max(chosen) < len(changes), "Invalid selection")
@@ -154,7 +168,7 @@ def project(path, facts, rows, request=None):
 
 
 def preview(facts, rows, request):
-    if not ACTION.fullmatch(request):
+    if not (ACTION.fullmatch(request) or (getattr(facts[2], "working", False) and SESSION.fullmatch(request))):
         return None
     before = len(replay(facts, rows)[3])
     changes = replay(facts, rows, request)[3][before:]

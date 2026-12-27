@@ -168,6 +168,11 @@ def team_headers(state, date):
     require(all(v and v.isprintable() and v.strip() == v and v[0] not in "=+-@'#"
                 and _provider_key(v) and _provider_key(v) != _provider_key(PROVIDERS[1]) for v in labels)
             and len({_provider_key(v) for v in labels}) == len(labels), "Unsafe or ambiguous PT team")
+    if getattr(state, "working", False):
+        require(len(labels) <= 17, "Δεν υπάρχει ελεύθερη στήλη ΦΘ ή φοιτητή.")
+        labels = (*labels[:2], "", *labels[2:])
+        green = tuple(i if i < 2 else i+1 for i in range(len(pts), len(pts)+len(active)))
+        return labels + ("",) * (18-len(labels)), green
     if getattr(state, "registry_demo", False):
         # The verified R05D pilot already reserves D for the cover provider.
         require(len(labels) <= 2, "Απαιτείται η ελεύθερη στήλη D της R05D.")
@@ -185,10 +190,10 @@ def week(entries, people, changes=(), *, team=None):
 
 def _week(entries, people, changes=(), *, team=None):
     available = {p.patient_id for p in people if not p.is_outpatient and p.status == "παρών"}
-    require(entries, "Missing source schedule")
+    require(entries or getattr(team, "working", False), "Missing source schedule")
     result = []
     for date in DATES:
-        effective = recurring_entries_on_date(entries, baseline_date=staff.ANCHOR,
+        effective = recurring_entries_on_date(entries, baseline_date=getattr(team, "monday", staff.ANCHOR),
                                               target_date=date, changes=changes)
         validate_effective_weekly_patient_slots(effective)
         # Check the whole patient timetable before selecting the PT team's work.
@@ -199,7 +204,7 @@ def _week(entries, people, changes=(), *, team=None):
                 require(e.therapist_id in (team.therapists if team else PROVIDERS[:1])
                         and e.start_time in THERAPIST_DAILY_TIMES, "Unexpected PT resource")
             elif e.treatment == "Εργο":
-                require(e.therapist_id in (None, PROVIDERS[1]), "Unexpected OT provider")
+                require(getattr(team, "working", False) or e.therapist_id in (None, PROVIDERS[1]), "Unexpected OT provider")
             if team is None:
                 require(e.treatment in r2.KINDS and e.therapist_id == PROVIDERS[r2.KINDS.index(e.treatment)]
                         and e.start_time in THERAPIST_DAILY_TIMES and e.day_pattern in r2.DAYS,

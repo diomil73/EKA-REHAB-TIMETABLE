@@ -77,6 +77,13 @@ def project(path, facts, rows, request=None, *, clinics=None):
                          patient_id=slot.patient_id, service_date=date.isoformat(),
                          treatment=slot.treatment, scope=effect.scope if effect else "SESSION",
                          reason_code=effect.operation if effect else "PENDING_COVER"))
+        if getattr(facts[2], "working", False):
+            for slot in effective:
+                sid = slot.session_id
+                reason = effects[sid].operation if sid in effects else "PENDING_COVER" if sid in waiting else ""
+                by_patient[slot.patient_id].setdefault("work_sessions", []).append(dict(
+                    sid=sid, patient=slot.patient_id, treatment=slot.treatment, clock=slot.start.strftime("%H:%M"),
+                    provider=slot.therapist_id or "", covered=sid in active, reason=reason))
         for row in master:
             row["legacy_status"] = row["status"]
             row["status"] = treatment_status(row)
@@ -149,4 +156,7 @@ def matrices(grid, master):
         from tools.pilot_large_day import COMMANDS
         for address, (label, _) in COMMANDS.items():
             daily[int(address[1:])-1][ord(address[0])-65] = label
+    if getattr(grid, "working", False):
+        daily[8][3:6] = ("Προηγούμενη", "Σήμερα", "Επόμενη")
+        daily[9][9:11] = ("Αντίγραφο", "Ιστορικό")
     return tuple(output), tuple(map(tuple, daily))

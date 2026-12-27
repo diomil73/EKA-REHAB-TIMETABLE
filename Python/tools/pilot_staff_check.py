@@ -55,7 +55,7 @@ def parse_day(value):
     raise RuntimeError("Χρησιμοποιήστε έγκυρη ημερομηνία ΗΗ/ΜΜ/ΕΕΕΕ.")
 
 
-def change(staff, request, assigned=()):
+def change(staff, request, assigned=(), *, effective=ANCHOR):
     """Return the new state and the single target row. End dates are inclusive."""
     action, *args = request.split("|")
     pts, students = staff.therapists, staff.students
@@ -93,7 +93,7 @@ def change(staff, request, assigned=()):
         name = args[0]
         require(not any(_key(x) == _key(name) for x in assigned),
                 "Υπάρχει πρόγραμμα σε αυτόν τον θεραπευτή. Η αποχώρηση ακυρώθηκε.")
-        require(not any(s.supervisor_therapist_id == name and s.placement_end >= ANCHOR for s in students),
+        require(not any(s.supervisor_therapist_id == name and s.placement_end >= effective for s in students),
                 "Υπάρχει ενεργή ή μελλοντική εποπτεία. Η αποχώρηση ακυρώθηκε.")
         require(len(pts) > 1, "Δεν μπορεί να αποχωρήσει ο τελευταίος θεραπευτής.")
         return replace(staff, therapists=tuple(p for p in pts if p != name),

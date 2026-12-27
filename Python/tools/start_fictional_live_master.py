@@ -104,7 +104,7 @@ def _draw(book, grid, master, master_only):
         for ws, address, values in tables:
             ws.Unprotect()
             cleanup.callback(retry_display, lambda ws=ws: ws.Protect(), "PROTECT")
-            if ws is sheet and grid.large_demo and last < 102:
+            if ws is sheet and grid.large_demo and (last < 102 or getattr(grid, "working", False)):
                 # A smaller R08 checkpoint must remove rows from the previous view.
                 used = ws.UsedRange
                 end = int(used.Row) + int(used.Rows.Count) - 1
@@ -128,6 +128,7 @@ def _draw(book, grid, master, master_only):
             cells.Font.Strikethrough = False
         sheet.Range("A1").Value2 = checkpoint.title(grid)
         sheet.Columns(2).ColumnWidth = 28
+        last = max(3, last)
         sheet.Range(f"B3:B{last}").Font.Bold = True
         for col, color in zip("CDEFGHIJK", (0xF9EBDC,0xF5E9E8,0xF4EFDB,0xF6EFE8,0xDDF2E7,
                                             0xD9F3FE,0xE2F3ED,0xDEEBFB,0xF8EBF1)):
@@ -435,7 +436,7 @@ class ApplicationView:
                 print(f"R07_RESTORE_WARNING={key} {exc}", flush=True)
 
 
-def application_bar(tk, panel, status, execute, stop, bounds, *, registration=False):
+def application_bar(tk, panel, status, execute, stop, bounds, *, registration=False, management=False):
     """Keep the operators' controls outside the public schedule cells."""
     panel.withdraw()
     panel.overrideredirect(True)
@@ -461,6 +462,10 @@ def application_bar(tk, panel, status, execute, stop, bounds, *, registration=Fa
     grip.bind("<B1-Motion>", drag)
     tk.Label(panel, textvariable=status, font=("Segoe UI", 9), fg="#FFFFFF",
              bg="#173652", width=31, anchor="w").pack(side="left", padx=4)
+    if management:
+        tk.Button(panel, text="Διαχείριση", command=lambda: execute("MANAGE"),
+                  bg="#106C68", fg="white", relief="flat", font=("Segoe UI", 10, "bold"),
+                  pady=4).pack(side="left", padx=2)
     if registration:
         tk.Button(panel, text="Νέος ασθενής", command=lambda: execute("ADMIT"),
                   bg="#106C68", fg="white", relief="flat", font=("Segoe UI", 10, "bold"),
