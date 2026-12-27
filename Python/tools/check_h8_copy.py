@@ -128,6 +128,7 @@ def inspect_copy(path, install):
             _assert_journal_module_identity(project)
             _assert_journal_sheet_contract(book)
             _assert_ledger_module_identity(project)
+            print('H8_JOURNAL_INDEX_BEFORE_SAVE=', sheet.Index, sep='')
             book.Save()
         elif 'If UBound(parts) <> 14 Then' not in source_of(report) or 'UniquePatientsPerDay' not in source_of(report):
             raise ValueError('Missing H8 report adaptation')
@@ -135,6 +136,7 @@ def inspect_copy(path, install):
             # This inventory predates the new worksheet. Its document identity
             # is verified in a fresh Excel process after the file has closed.
             return names, sheets, facts, None
+        _assert_journal_sheet_contract(book)
         return names, sheets, facts, journal_document(book, components)
     finally:
         try:
@@ -142,6 +144,26 @@ def inspect_copy(path, install):
                 book.Close(SaveChanges=False)
         finally:
             app.Quit()
+
+
+def check_sheet_inventory(original, reopened):
+    # The protected journal is addressed by name, never by tab index.
+    # Require exactly one insertion and preserve every original tab in order.
+    count = reopened.count(JOURNAL_SHEET)
+    position = reopened.index(JOURNAL_SHEET) + 1 if count == 1 else 0
+    retained = tuple(name for name in reopened if name != JOURNAL_SHEET)
+    print(f'H8_SHEET_COUNTS BEFORE={len(original)} AFTER={len(reopened)} '
+          f'JOURNALS={count} POSITION={position}')
+    if JOURNAL_SHEET in original or count != 1:
+        print('H8_SHEET_MISMATCH=JOURNAL_COUNT')
+        return False
+    if retained != original:
+        reason = 'ORDER' if sorted(retained) == sorted(original) else 'INVENTORY'
+        first = next((i for i, pair in enumerate(zip(original, retained), 1)
+                      if pair[0] != pair[1]), min(len(original), len(retained)) + 1)
+        print(f'H8_SHEET_MISMATCH={reason} FIRST_INDEX={first}')
+        return False
+    return True
 
 
 def verify_reopen(before, after):
@@ -153,7 +175,7 @@ def verify_reopen(before, after):
     checks = {
         'JOURNAL_CODENAME': bool(code) and len(expected) == len(names) + 2,
         'COMPONENTS': current == expected,
-        'SHEETS': order == sheets + (JOURNAL_SHEET,),
+        'SHEETS': check_sheet_inventory(sheets, order),
         'LEDGER': ledger == facts,
     }
     for key, passed in checks.items():

@@ -60,12 +60,31 @@ class H8Tests(unittest.TestCase):
 
 class ReopenTests(unittest.TestCase):
     def setUp(self):
-        self.before = ({'Sheet1', 'modDailyChangeLedger'}, ('Base',), ((1, 2),), None)
+        self.before = ({'Sheet1', 'Sheet2', 'modDailyChangeLedger'}, ('Base', 'Other'), ((1, 2),), None)
         self.names = self.before[0] | {h8.JOURNAL_MODULE_NAME, 'Φύλλο24'}
-        self.order = ('Base', h8.JOURNAL_SHEET)
+        self.order = ('Base', 'Other', h8.JOURNAL_SHEET)
 
     def test_localized_document_is_expected(self):
         h8.verify_reopen(self.before, (self.names, self.order, self.before[2], 'Φύλλο24'))
+
+    def test_insert_between_existing_sheets(self):
+        order = ('Base', h8.JOURNAL_SHEET, 'Other')
+        h8.verify_reopen(self.before, (self.names, order, self.before[2], 'Φύλλο24'))
+
+    def test_all_h8_insertion_positions(self):
+        original = tuple(f'S{i}' for i in range(23))
+        for i in range(24):
+            order = original[:i] + (h8.JOURNAL_SHEET,) + original[i:]
+            self.assertTrue(h8.check_sheet_inventory(original, order))
+
+    def test_sheet_integrity(self):
+        original = self.before[1]
+        journal = h8.JOURNAL_SHEET
+        for order in [original, self.order + (journal,), self.order + ('extra',),
+                      ('Base', journal), ('Base', 'Renamed', journal),
+                      ('Other', journal, 'Base'), ('Base', journal, 'Base')]:
+            with self.subTest(order=order):
+                self.assertFalse(h8.check_sheet_inventory(original, order))
 
     def test_reject_unexpected_changes(self):
         for names, sheets, facts, code in [
