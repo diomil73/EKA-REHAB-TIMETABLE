@@ -129,3 +129,38 @@ class DocumentTests(unittest.TestCase):
                              (('Other',), ('Book', 'Sheet1', 'Φύλλο24'))]:
             with self.assertRaises(ValueError):
                 self.resolve(None, owners, docs)
+
+
+class PlannerTests(unittest.TestCase):
+    def setUp(self):
+        from types import SimpleNamespace as Obj
+        self.target = Obj(Value2=((None, None, None),), HasFormula=False, MergeCells=False)
+        self.ranges = {
+            'K4:M4': Obj(Value2=(('ΨΥΧΟΛΟΓΟΙ', 'ΑΠΟΓΕΥΜΑΤΙΝΟ ΠΡΟΓΡΑΜΜΑ', 'Κατάσταση'),)),
+            'V1:W1': Obj(Value2=(('Σχόλια 1', 'Σχόλια 2'),)),
+            'X1:Z1': self.target, 'X:Z': Obj(count=0), 'K5:K1048576': Obj(count=0),
+        }
+        self.headers = Obj(Value2=(('PatientID',),))
+        sheet = Obj(Range=self.ranges.__getitem__, UsedRange=Obj(Rows=lambda i: self.headers))
+        self.book = Obj(Worksheets=Obj(Item=lambda name: sheet),
+                        Application=Obj(WorksheetFunction=Obj(CountA=lambda rng: rng.count)))
+
+    def test_fill_empty_headers_and_reopen(self):
+        h8.prepare_h8_planner(self.book, True)
+        self.assertEqual(self.target.Value2, (('Ψυχ_Ώρα', 'Ψυχ_Ημέρες', 'Ψυχ_Ψυχολόγος'),))
+        h8.prepare_h8_planner(self.book, False)
+
+    def test_no_repair_on_reopen(self):
+        with self.assertRaises(ValueError):
+            h8.prepare_h8_planner(self.book, False)
+
+    def test_conflicts_do_not_write(self):
+        for addr in ('X:Z', 'K5:K1048576'):
+            self.ranges[addr].count = 1
+            with self.assertRaises(ValueError):
+                h8.prepare_h8_planner(self.book, True)
+            self.ranges[addr].count = 0
+        self.headers.Value2 = (('PatientID', 'Ψυχ_Ώρα'),)
+        with self.assertRaises(ValueError):
+            h8.prepare_h8_planner(self.book, True)
+        self.assertEqual(self.target.Value2, ((None, None, None),))

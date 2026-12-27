@@ -86,6 +86,39 @@ def journal_document(book, components):
     return unassigned.pop()
 
 
+PSY_HEADERS = ('Ψυχ_Ώρα', 'Ψυχ_Ημέρες', 'Ψυχ_Ψυχολόγος')
+
+
+def prepare_h8_planner(book, install):
+    """Complete only the known H8 layout, without inserting or moving columns."""
+    planner = book.Worksheets.Item('PATIENT_PLANNER')
+    master = book.Worksheets.Item('MASTER_SCHEDULE')
+    target = planner.Range('X1:Z1')
+    if (tuple(master.Range('K4:M4').Value2[0]) !=
+            ('ΨΥΧΟΛΟΓΟΙ', 'ΑΠΟΓΕΥΜΑΤΙΝΟ ΠΡΟΓΡΑΜΜΑ', 'Κατάσταση')
+            or tuple(planner.Range('V1:W1').Value2[0]) != ('Σχόλια 1', 'Σχόλια 2')):
+        print('H8_PLANNER=UNKNOWN_LAYOUT')
+        raise ValueError('Unexpected H8 headers')
+    if tuple(target.Value2[0]) == PSY_HEADERS and target.HasFormula is False:
+        print('H8_PLANNER=HEADERS_OK')
+        return
+    if not install:
+        print('H8_PLANNER=READBACK_FAILED')
+        raise ValueError('Missing saved psychology headers')
+    count = book.Application.WorksheetFunction.CountA
+    if (target.MergeCells is not False or count(planner.Range('X:Z'))
+            or count(master.Range('K5:K1048576'))
+            or any(str(v or '').strip().casefold().startswith('ψυχ_')
+                   for v in planner.UsedRange.Rows(1).Value2[0])):
+        print('H8_PLANNER=CONFLICT')
+        raise ValueError('Cannot safely add H8 psychology headers')
+    target.Value2 = (PSY_HEADERS,)
+    if tuple(target.Value2[0]) != PSY_HEADERS:
+        print('H8_PLANNER=WRITE_FAILED')
+        raise ValueError('Psychology header write failed')
+    print('H8_PLANNER=HEADERS_ADDED')
+
+
 def inspect_copy(path, install):
     import win32com.client
     app = win32com.client.DispatchEx('Excel.Application')
@@ -112,6 +145,7 @@ def inspect_copy(path, install):
                 raise ValueError('Missing ledger hooks')
             updated = upgrade_report(source_of(report))
             modern = build_in_session_modern_ledger_vba(VBA_CODE)
+            prepare_h8_planner(book, True)
             ensure_daily_change_ledger_sheet(book)
             install_daily_input_journal(project)
             sheet = book.Worksheets.Add(After=book.Sheets(book.Sheets.Count))
@@ -136,6 +170,7 @@ def inspect_copy(path, install):
             # This inventory predates the new worksheet. Its document identity
             # is verified in a fresh Excel process after the file has closed.
             return names, sheets, facts, None
+        prepare_h8_planner(book, False)
         _assert_journal_sheet_contract(book)
         return names, sheets, facts, journal_document(book, components)
     finally:
