@@ -96,13 +96,36 @@ def inspect_copy(path, install):
             book.Save()
         elif 'If UBound(parts) <> 14 Then' not in source_of(report) or 'UniquePatientsPerDay' not in source_of(report):
             raise ValueError('Missing H8 report adaptation')
-        return names, sheets, facts
+        journal = book.Worksheets.Item(JOURNAL_SHEET)
+        code_name = str(journal.CodeName)
+        if not code_name.strip() or int(components.Item(code_name).Type) != 100:
+            print('H8_MISMATCH=JOURNAL_DOCUMENT')
+            raise ValueError('Expected worksheet document module')
+        return names, sheets, facts, code_name
     finally:
         try:
             if book is not None:
                 book.Close(SaveChanges=False)
         finally:
             app.Quit()
+
+
+def verify_reopen(before, after):
+    names, sheets, facts, code = before
+    current, order, ledger, reopened_code = after
+    expected = names | {JOURNAL_MODULE_NAME, code}
+    # Excel creates a document module for the new sheet, in addition to
+    # the standard journal module. CodeName is localized and workbook-specific.
+    checks = {
+        'JOURNAL_CODENAME': bool(code) and code == reopened_code and len(expected) == len(names) + 2,
+        'COMPONENTS': current == expected,
+        'SHEETS': order == sheets + (JOURNAL_SHEET,),
+        'LEDGER': ledger == facts,
+    }
+    for key, passed in checks.items():
+        print(f"H8_{key}={'PASS' if passed else 'FAIL'}")
+    if not all(checks.values()):
+        raise ValueError('Reopen integrity check failed')
 
 
 def check(source):
@@ -117,10 +140,10 @@ def check(source):
             if hashlib.sha256(book.read_bytes()).digest() != digest:
                 raise RuntimeError('Copy mismatch')
             print('H8_STAGE=INSTALL_COPY')
-            names, sheets, facts = inspect_copy(book, True)
+            before = inspect_copy(book, True)
             print('H8_STAGE=REOPEN')
-            if inspect_copy(book, False) != (names | {JOURNAL_MODULE_NAME}, sheets+(JOURNAL_SHEET,), facts):
-                raise ValueError('Unexpected component, sheet or ledger change')
+            verify_reopen(before, inspect_copy(book, False))
+            print('H8_STAGE=CONTRACT')
             assert_application_contract(book)
             print('H8_CONTRACT=PASS')
             reports(book,folder)

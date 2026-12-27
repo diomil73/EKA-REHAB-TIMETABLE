@@ -56,3 +56,27 @@ class H8Tests(unittest.TestCase):
                                    placement_end='2026-12-15'))
         with self.assertRaisesRegex(RegistrationBridgeError, 'test schema failure'):
             run_registration_bridge(request, preview_service=preview, fingerprint_service=lambda _: 'fake')
+
+
+class ReopenTests(unittest.TestCase):
+    def setUp(self):
+        self.before = ({'Sheet1', 'modDailyChangeLedger'}, ('Base',), ((1, 2),), 'Φύλλο24')
+        self.names = self.before[0] | {h8.JOURNAL_MODULE_NAME, self.before[3]}
+        self.order = ('Base', h8.JOURNAL_SHEET)
+
+    def test_localized_document_is_expected(self):
+        h8.verify_reopen(self.before, (self.names, self.order, self.before[2], 'Φύλλο24'))
+
+    def test_reject_unexpected_changes(self):
+        for names, sheets, facts, code in [
+            (self.names | {'extra'}, self.order, self.before[2], 'Φύλλο24'),
+            (self.names - {'Sheet1'}, self.order, self.before[2], 'Φύλλο24'),
+            (self.names - {'Φύλλο24'}, self.order, self.before[2], 'Φύλλο24'),
+            (self.names - {h8.JOURNAL_MODULE_NAME}, self.order, self.before[2], 'Φύλλο24'),
+            (self.names, self.order[::-1], self.before[2], 'Φύλλο24'),
+            (self.names, self.order, ((1, 3),), 'Φύλλο24'),
+            (self.names, self.order, self.before[2], 'Sheet1'),
+        ]:
+            with self.subTest(names=names, sheets=sheets, facts=facts, code=code):
+                with self.assertRaises(ValueError):
+                    h8.verify_reopen(self.before, (names, sheets, facts, code))
