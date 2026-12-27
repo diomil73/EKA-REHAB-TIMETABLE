@@ -60,8 +60,8 @@ class H8Tests(unittest.TestCase):
 
 class ReopenTests(unittest.TestCase):
     def setUp(self):
-        self.before = ({'Sheet1', 'modDailyChangeLedger'}, ('Base',), ((1, 2),), 'Φύλλο24')
-        self.names = self.before[0] | {h8.JOURNAL_MODULE_NAME, self.before[3]}
+        self.before = ({'Sheet1', 'modDailyChangeLedger'}, ('Base',), ((1, 2),), None)
+        self.names = self.before[0] | {h8.JOURNAL_MODULE_NAME, 'Φύλλο24'}
         self.order = ('Base', h8.JOURNAL_SHEET)
 
     def test_localized_document_is_expected(self):
@@ -80,3 +80,33 @@ class ReopenTests(unittest.TestCase):
             with self.subTest(names=names, sheets=sheets, facts=facts, code=code):
                 with self.assertRaises(ValueError):
                     h8.verify_reopen(self.before, (names, sheets, facts, code))
+
+
+class DocumentTests(unittest.TestCase):
+    def resolve(self, code, owners=('Sheet1',), docs=('Book', 'Sheet1', 'Φύλλο24')):
+        from types import SimpleNamespace as Obj
+        sheets = [Obj(Name=n, CodeName=n) for n in owners]
+        journal = Obj(Name=h8.JOURNAL_SHEET, CodeName=code)
+        sheets.append(journal)
+        collection = Obj(Count=len(sheets), Item=lambda i: sheets[i-1])
+        book = Obj(CodeName='Book', Sheets=collection, Worksheets=Obj(Item=lambda n: journal))
+        modules = [Obj(Name=n, Type=100) for n in docs] + [Obj(Name=h8.JOURNAL_MODULE_NAME, Type=1)]
+        return h8.journal_document(book, Obj(Count=len(modules), Item=lambda i: modules[i-1]))
+
+    def test_document_by_localized_name(self):
+        self.assertEqual(self.resolve('Φύλλο24'), 'Φύλλο24')
+
+    def test_blank_with_complete_ownership(self):
+        self.assertEqual(self.resolve(''), 'Φύλλο24')
+
+    def test_reject_standard_module(self):
+        with self.assertRaises(ValueError):
+            self.resolve(h8.JOURNAL_MODULE_NAME)
+
+    def test_reject_incomplete_or_ambiguous_ownership(self):
+        for owners, docs in [(('',), ('Book', 'Sheet1', 'Φύλλο24')),
+                             (('Sheet1',), ('Book', 'Sheet1')),
+                             (('Sheet1',), ('Book', 'Sheet1', 'Extra', 'Φύλλο24')),
+                             (('Other',), ('Book', 'Sheet1', 'Φύλλο24'))]:
+            with self.assertRaises(ValueError):
+                self.resolve(None, owners, docs)

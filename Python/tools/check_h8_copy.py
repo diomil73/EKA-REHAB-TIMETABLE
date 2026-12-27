@@ -53,6 +53,39 @@ def source_of(module):
     return str(module.Lines(1, module.CountOfLines))
 
 
+def journal_document(book, components):
+    # Enumerate by index. Names are localized, and a newly inserted sheet can
+    # have a blank CodeName until the project has been loaded again.
+    docs = set()
+    for i in range(1, components.Count + 1):
+        component = components.Item(i)
+        if int(component.Type) == 100:  # vbext_ct_Document
+            docs.add(str(component.Name))
+    journal = book.Worksheets.Item(JOURNAL_SHEET)
+    code = str(journal.CodeName or '').strip()
+    if code:
+        if code not in docs:
+            print('H8_MISMATCH=JOURNAL_TYPE_OR_NAME')
+            raise ValueError('Sheet CodeName does not identify a document')
+        print('H8_DOCUMENT=REOPEN_CODENAME')
+        return code
+
+    # Only infer identity if every other document is accounted for exactly
+    # once, including ThisWorkbook. Never infer from a name prefix or index.
+    owners = [str(book.CodeName or '').strip()]
+    for i in range(1, book.Sheets.Count + 1):
+        sheet = book.Sheets.Item(i)
+        if sheet.Name != JOURNAL_SHEET:
+            owners.append(str(sheet.CodeName or '').strip())
+    unassigned = docs - set(owners)
+    if (not all(owners) or len(set(owners)) != book.Sheets.Count
+            or not set(owners) <= docs or len(unassigned) != 1):
+        print('H8_MISMATCH=JOURNAL_OWNER_AMBIGUOUS')
+        raise ValueError('Cannot identify the journal document uniquely')
+    print('H8_DOCUMENT=UNIQUE_UNASSIGNED')
+    return unassigned.pop()
+
+
 def inspect_copy(path, install):
     import win32com.client
     app = win32com.client.DispatchEx('Excel.Application')
@@ -83,6 +116,8 @@ def inspect_copy(path, install):
             install_daily_input_journal(project)
             sheet = book.Worksheets.Add(After=book.Sheets(book.Sheets.Count))
             sheet.Name = JOURNAL_SHEET
+            # Refresh the VBProject inventory before saving the new sheet.
+            print('H8_VBA_DELTA_BEFORE_SAVE=', project.VBComponents.Count - len(names), sep='')
             for index, title in enumerate(JOURNAL_HEADERS, 1):
                 sheet.Cells(1,index).Value2 = title
             sheet.Visible = 2
@@ -96,12 +131,11 @@ def inspect_copy(path, install):
             book.Save()
         elif 'If UBound(parts) <> 14 Then' not in source_of(report) or 'UniquePatientsPerDay' not in source_of(report):
             raise ValueError('Missing H8 report adaptation')
-        journal = book.Worksheets.Item(JOURNAL_SHEET)
-        code_name = str(journal.CodeName)
-        if not code_name.strip() or int(components.Item(code_name).Type) != 100:
-            print('H8_MISMATCH=JOURNAL_DOCUMENT')
-            raise ValueError('Expected worksheet document module')
-        return names, sheets, facts, code_name
+        if install:
+            # This inventory predates the new worksheet. Its document identity
+            # is verified in a fresh Excel process after the file has closed.
+            return names, sheets, facts, None
+        return names, sheets, facts, journal_document(book, components)
     finally:
         try:
             if book is not None:
@@ -111,13 +145,13 @@ def inspect_copy(path, install):
 
 
 def verify_reopen(before, after):
-    names, sheets, facts, code = before
-    current, order, ledger, reopened_code = after
+    names, sheets, facts, _ = before
+    current, order, ledger, code = after
     expected = names | {JOURNAL_MODULE_NAME, code}
     # Excel creates a document module for the new sheet, in addition to
     # the standard journal module. CodeName is localized and workbook-specific.
     checks = {
-        'JOURNAL_CODENAME': bool(code) and code == reopened_code and len(expected) == len(names) + 2,
+        'JOURNAL_CODENAME': bool(code) and len(expected) == len(names) + 2,
         'COMPONENTS': current == expected,
         'SHEETS': order == sheets + (JOURNAL_SHEET,),
         'LEDGER': ledger == facts,
