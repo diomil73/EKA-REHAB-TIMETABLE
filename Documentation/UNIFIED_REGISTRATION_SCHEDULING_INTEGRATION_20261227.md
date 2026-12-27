@@ -61,3 +61,13 @@ The example command is **not authorized until** the V5 read-only ledger-module i
 ## Acceptance boundary
 
 The automated tests for this tool verify orchestration, path restrictions, source preservation, no-overwrite behaviour and output VBA-package presence. They do not simulate Windows Excel, click UserForm buttons, prove a native Save/Close/Reopen cycle, or authorize clinical data. Those remain separate native acceptance steps.
+
+
+## Durable project continuity records
+
+- [Next-session handover](UNIFIED_REGISTRATION_HANDOVER_20261227.md) — exact branch/PR state, ordered next actions, commands and do-not-repeat guidance.
+- [Acceptance ledger](UNIFIED_REGISTRATION_ACCEPTANCE_20261227.md) — explicit PASS/PENDING matrix and fields for real test evidence.
+- [Project next-session handover](DIOMIL_NEXT_SESSION_HANDOVER.md) — this checkpoint is also pinned at the top of the canonical handover.
+- [Session start guide](DIOMIL_SESSION_START_HERE.md) — points the next session to the handover and acceptance ledger.
+
+At this checkpoint the PR is still a draft, not merged; no CI run or native Windows Excel validation has been recorded. The Python test suite has not yet been executed. Keep all those gates marked PENDING until evidence is produced.
